@@ -98,8 +98,8 @@ test('every unlock is tied to a real achievement', () => {
   for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
 });
 
-test('ranks open floors and glass, one thing each', () => {
-  const gifts = [...FLOORS, ...GLASSES].filter((x) => x.rank);
+test('ranks open floors, glass and balls, one thing each', () => {
+  const gifts = [...FLOORS, ...GLASSES, ...BALLS].filter((x) => x.rank);
   assert.equal(new Set(gifts.map((g) => g.rank)).size, gifts.length);
   for (const g of gifts) {
     const p = new Progress(null);

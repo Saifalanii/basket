@@ -20,6 +20,7 @@ import { createStudioEnvironment } from './studio.ts';
 const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear' };
 const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
+const STEP_BACK = 0.33;
 
 /**
  * The screen is the open front of the room, so the camera is built around it: the
@@ -266,8 +267,10 @@ export class Stage {
     const cam = this.camera;
     cam.position.set(eyeX, eyeY, dist);
     cam.updateMatrixWorld();
-    const y = mid - this.slide;
-    cam.projectionMatrix.makePerspective((-wide - eyeX) * k, (wide - eyeX) * k, (y + half - eyeY) * k, (y - half - eyeY) * k, near, 20);
+    // While the view is moved up it also steps back, so the hoop stays below the phone's clock.
+    const zoom = 1 + this.slide * STEP_BACK;
+    const low = mid - half - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
+    cam.projectionMatrix.makePerspective((-wide * zoom - eyeX) * k, (wide * zoom - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 

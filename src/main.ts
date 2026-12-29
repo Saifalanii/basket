@@ -36,8 +36,8 @@ let session: Session | null = null;
 let usingMotion = false;
 let endingIn = -1;
 let honked = false;
-let countdown = 0;
-let countShown = 0;
+/** Seconds from the tap to the start of play; 0 while waiting for the tap. */
+let startIn = 0;
 let timeScale = 1;
 let slowHold = 0;
 let demoIn = 1.6;
@@ -267,7 +267,7 @@ function goMenu(): void {
   session = null;
   timeScale = 1;
   demoIn = 1.6;
-  ui.countdown(null);
+  ui.ready(null);
   ui.show('menu');
   stage.cover(ui.panel());
   releaseScreen();
@@ -275,12 +275,12 @@ function goMenu(): void {
 
 function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
   sound.unlock();
-  const begin = () => startRound(mode, challenge);
-  if (motion.status === 'active') begin();
+  const start = () => startRound(mode, challenge);
+  if (motion.status === 'active') start();
   else if (settings().control === 'motion') {
     // Permission lasts for one page load on iOS; ask again within this tap.
-    void chooseMotion().then((problem) => { if (problem) ui.controlChoice(begin); else begin(); });
-  } else ui.controlChoice(begin);
+    void chooseMotion().then((problem) => { if (problem) ui.controlChoice(start); else start(); });
+  } else ui.controlChoice(start);
 }
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
@@ -302,9 +302,20 @@ function getReady(): void {
   state = 'ready';
   endingIn = -1;
   honked = false;
-  countdown = progress.data.coached ? 2.1 : 6;
-  countShown = 0;
+  startIn = 0;
   timeScale = 1;
+  ui.ready(session?.challenge ? session.challenge.goal
+    : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds`
+      : session?.mode === 'glass' ? 'The floor is lava'
+        : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
+}
+
+function begin(): void {
+  if (state !== 'ready' || startIn > 0) return;
+  sound.unlock();
+  sound.tick(true);
+  ui.ready(null);
+  startIn = 0.3;
 }
 
 /** Between two rounds of Power Play. */
@@ -357,6 +368,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   tap() { sound.unlock(); sound.tap(); },
   play: (mode, challenge) => requestPlay(mode, challenge ?? null),
   pause,
+  begin,
   resume() { if (state === 'paused') { state = resumeTo; sound.unlock(); void holdScreen(); } },
   restart() { if (session) requestPlay(session.mode, session.challenge); },
   finish() { if (session) { session.finish(); endRound(); } },
@@ -439,27 +451,12 @@ function tick(real: number): number {
   clock += real;
   readInput(real);
 
-  if (state === 'ready') {
-    countdown -= real;
-    const coach = progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.';
-    const step = progress.data.coached ? 0.7 : 2;
-    const n = Math.ceil(countdown / step);
-    if (n !== countShown && n > 0) {
-      countShown = n;
-      sound.tick(false);
-      const line = session?.challenge ? session.challenge.goal
-        : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds`
-          : session?.mode === 'glass' ? 'The floor is lava' : coach;
-      ui.countdown(n, line);
-    }
-    if (countdown <= 0) {
-      if (settings().autoLevel) motion.interpreter.calibrate(true);
-      ui.countdown(null);
-      sound.tick(true);
-      tracker.reset();
-      state = 'play';
-      if (!progress.data.coached) ui.hint('Flick at the hoop to shoot');
-    }
+  // The tap itself jolts the phone, so play waits a moment for the hand to settle.
+  if (state === 'ready' && startIn > 0 && (startIn -= real) <= 0) {
+    if (settings().autoLevel) motion.interpreter.calibrate(true);
+    tracker.reset();
+    state = 'play';
+    if (!progress.data.coached) ui.hint('Flick at the hoop to shoot');
   }
 
   if (state === 'paused') return 0;

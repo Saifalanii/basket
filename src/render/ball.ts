@@ -1,10 +1,11 @@
 import {
-  Color, GLSL3, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoBlending, ObjectSpaceNormalMap,
+  type BufferGeometry, Color, GLSL3, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoBlending, ObjectSpaceNormalMap,
   OrthographicCamera, PlaneGeometry, Quaternion, RawShaderMaterial, RepeatWrapping, Scene, SphereGeometry,
   SRGBColorSpace, Vector3, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import type { BallDesign } from '../game/progress.ts';
 import { BALL_R } from '../physics/dimensions.ts';
+import { latticeGeometry } from './lattice.ts';
 
 /**
  * Bakes the ball's skin once per design: an albedo map (roughness in alpha is not
@@ -64,7 +65,43 @@ vec3 fields(vec3 p) {
   g -= p * dot(g, p);
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
-float seamDistance(vec3 p) { vec3 f = abs(fields(p)); return min(f.x, min(f.y, f.z)); }
+
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11;
+
+// A tennis ball's one winding seam, as a signed distance.
+float tennis(vec3 p) {
+  const float k = 3.4;
+  vec3 g = vec3(-k * p.y, -k * p.x, 1.0);
+  g -= p * dot(g, p);
+  return (p.z - k * p.x * p.y) / length(g);
+}
+
+// A football's 32 faces: how far to the nearest edge, and whether this one is a pentagon.
+vec2 football(vec3 p) {
+  float best = -1.0, next = -1.0, pent = 0.0;
+  for (int i = 0; i < 32; i++) {
+    int axis = i % 3;
+    float s1 = (i / 3) % 2 == 0 ? 1.0 : -1.0, s2 = (i / 6) % 2 == 0 ? 1.0 : -1.0;
+    vec3 c;
+    if (i < 12) c = vec3(0.0, s1, s2 * PHI) / 1.902113;
+    else if (i < 24) c = vec3(0.0, s1 * PHI, s2 / PHI) / 1.7320508;
+    else { int j = i - 24; axis = 0; c = vec3(j % 2 == 0 ? 1.0 : -1.0, (j / 2) % 2 == 0 ? 1.0 : -1.0, j / 4 == 0 ? 1.0 : -1.0) / 1.7320508; }
+    if (axis == 1) c = c.zxy; else if (axis == 2) c = c.yzx;
+    float d = dot(p, c) / (i < 12 ? 0.9393 : 0.9149);
+    if (d > best) { next = best; best = d; pent = i < 12 ? 1.0 : 0.0; } else next = max(next, d);
+  }
+  return vec2((best - next) * 1.35, pent);
+}
+
+float gore(vec3 p) { return atan(p.y, p.x) / (2.0 * PI) * 6.0 + 3.0; }
+
+float seamDistance(vec3 p) {
+  if (uPattern == TENNIS) return abs(tennis(p)) * 0.62;
+  if (uPattern == FOOTBALL) return football(p).x;
+  if (uPattern == BEACH) return min(abs(fract(gore(p) + 0.5) - 0.5) * 1.05 * length(p.xy), max(0.0, acos(abs(p.z)) - 0.2));
+  vec3 f = abs(fields(p));
+  return min(f.x, min(f.y, f.z));
+}
 
 float height(vec3 p) {
   float s = seamDistance(p);
@@ -72,6 +109,9 @@ float height(vec3 p) {
   float d = inverseSF(p, 5200.0).y;
   float pebble = 1.0 - smoothstep(0.004, 0.024, d);
   if (uPattern == 4 || uPattern == 5) pebble *= 0.35;
+  if (uPattern == TENNIS) return smoothstep(0.02, 0.05, s) * 0.010 + (noise(p * 85.0) + noise(p * 47.0)) * 0.007;
+  if (uPattern == FOOTBALL) return smoothstep(0.0, 0.05, s) * 0.030 + pebble * 0.002;
+  if (uPattern == BEACH) return smoothstep(0.0, 0.03, s) * 0.006;
   return land * 0.017 + pebble * 0.0115 * land + fbm(p * 5.0) * 0.004;
 }
 
@@ -107,6 +147,38 @@ vec3 albedo(vec3 p) {
     float stripe = sin(a * 9.0 + 2.4 * (fbm(p * 7.0) - 0.5) * 3.0);
     col = mix(uB, uA, smoothstep(-0.25, 0.2, stripe));
     col *= 0.85 + 0.3 * fbm(p * 11.0);
+  } else if (uPattern == CAMO) {
+    vec3 q = p * vec3(1.0, 1.0, 1.7) + 0.12 * vec3(noise(p * 9.0), noise(p * 9.0 + 5.0), noise(p * 9.0 + 9.0));
+    float edge = 0.012;
+    col = uB;
+    col = mix(col, uA, smoothstep(-edge, edge, fbm(q * 2.6 + 3.0) - 0.47));
+    col = mix(col, uA * 0.30, smoothstep(-edge, edge, fbm(q * 2.9 + 21.0) - 0.54));
+    col = mix(col, uSeam, smoothstep(-edge, edge, fbm(q * 3.6 + 47.0) - 0.61));
+  } else if (uPattern == LEOPARD) {
+    // Rings with gaps around darker centres, one near each point of a scattered lattice.
+    vec3 w = normalize(p + 0.05 * (vec3(noise(p * 7.0), noise(p * 7.0 + 3.0), noise(p * 7.0 + 6.0)) - 0.5));
+    vec2 near = inverseSF(w, 150.0);
+    float size = 0.075 + 0.030 * hash(near.x);
+    float ragged = 0.022 * (noise(p * 26.0) - 0.5);
+    float ring = abs(near.y + ragged - size * 0.82) - 0.021;
+    float gap = noise(p * 15.0 + near.x) - 0.36;
+    float spot = max(ring, -gap * 0.12);
+    col = mix(uA, uB, smoothstep(0.004, -0.004, near.y + ragged - size * 0.75));
+    col = mix(uSeam, col, smoothstep(-0.004, 0.004, spot));
+  } else if (uPattern == ZEBRA) {
+    float stripe = sin(p.z * 19.0 + 7.0 * (fbm(p * vec3(2.1, 2.1, 1.2) + 4.0) - 0.5) + 2.5 * abs(p.x)) + 0.5 * (noise(p * vec3(5.0, 5.0, 2.0)) - 0.5);
+    col = mix(uB, uA, smoothstep(-0.10, 0.10, stripe + 0.12));
+  } else if (uPattern == TENNIS) {
+    col = uA * (0.80 + 0.40 * noise(p * vec3(60.0, 75.0, 50.0)));
+    return mix(uSeam, col, smoothstep(0.022, 0.032, seamDistance(p)));
+  } else if (uPattern == FOOTBALL) {
+    col = football(p).y > 0.5 ? uB : uA;
+    return mix(uSeam, col, smoothstep(0.004, 0.013, seamDistance(p)));
+  } else if (uPattern == BEACH) {
+    int k = int(floor(gore(p))) % 6;
+    col = k % 2 == 1 ? uA : k == 0 ? vec3(0.85, 0.03, 0.05) : k == 2 ? vec3(0.95, 0.55, 0.01) : vec3(0.01, 0.20, 0.75);
+    if (acos(abs(p.z)) < 0.2) col = uA;
+    return col * mix(0.80, 1.0, smoothstep(0.0, 0.012, seamDistance(p)));
   }
   // Handling marks and slightly uneven dye.
   float wear = fbm(p * 3.1 + 11.0);
@@ -146,6 +218,8 @@ export class BallView {
   readonly material = lightFromBehind(new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap }));
 
   private readonly mesh: Mesh;
+  /** The printed, see-through ball; made the first time it is worn. */
+  private lattice: Mesh<BufferGeometry, MeshStandardMaterial> | null = null;
   private readonly albedo: WebGLRenderTarget;
   private readonly normals: WebGLRenderTarget;
   private readonly baker: RawShaderMaterial;
@@ -188,6 +262,16 @@ export class BallView {
   }
 
   setDesign(d: BallDesign): void {
+    const open = d.pattern === LATTICE;
+    this.mesh.visible = !open;
+    if (open && !this.lattice) {
+      const skin = lightFromBehind(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }));
+      this.lattice = new Mesh(latticeGeometry(BALL_R, d.a, d.seam), skin);
+      this.lattice.castShadow = this.lattice.receiveShadow = true;
+      this.group.add(this.lattice);
+    }
+    if (this.lattice) this.lattice.visible = open;
+    if (open) return;
     const u = this.baker.uniforms;
     u.uA.value.set(d.a); u.uB.value.set(d.b); u.uSeam.value.set(d.seam);
     u.uPattern.value = d.pattern;
@@ -209,6 +293,7 @@ export class BallView {
   }
 
   dispose(): void {
+    this.lattice?.geometry.dispose(); this.lattice?.material.dispose();
     this.albedo.dispose(); this.normals.dispose(); this.baker.dispose(); this.material.dispose(); this.mesh.geometry.dispose();
   }
 
@@ -235,7 +320,14 @@ export class BallView {
     this.group.quaternion.copy(this.align);
     this.group.scale.set(w, s, w);
     this.mesh.quaternion.copy(this.inverse).multiply(rotation);
+    if (this.lattice?.visible) {
+      this.lattice.quaternion.copy(this.mesh.quaternion);
+      this.lattice.material.emissive.copy(this.material.emissive);
+      this.lattice.material.emissiveIntensity = this.material.emissiveIntensity;
+    }
   }
 }
 
+/** The `pattern` of the airless ball. */
+const LATTICE = 12;
 const UP = new Vector3(0, 1, 0);

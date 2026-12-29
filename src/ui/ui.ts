@@ -29,6 +29,7 @@ export interface Actions {
   tap(): void;
   play(mode: ModeId, challenge?: Challenge): void;
   pause(): void;
+  begin(): void;
   resume(): void;
   restart(): void;
   finish(): void;
@@ -117,7 +118,7 @@ export class UI {
   private readonly leftText = h('p');
   private readonly rightNum = h('div', { cls: 'num' });
   private readonly rightText = h('p');
-  private readonly countEl = h('div', { cls: 'count', style: 'opacity:0' });
+  private readonly beginEl = h('button', { cls: 'begin', id: 'begin', hidden: true, onclick: () => this.act.begin() });
   private readonly versionEl = h('p', { cls: 'version', role: 'status' }, `Version ${__APP_VERSION__}`);
   private readonly recEl = h('div', { cls: 'rec num', role: 'status' });
   private shown = { score: -1, left: '', right: '' };
@@ -133,6 +134,7 @@ export class UI {
       root.append(this.screens[id]);
     }
     this.screens.hud.append(
+      this.beginEl,
       h('button', { cls: 'pause', 'aria-label': 'Pause', onclick: () => { act.tap(); act.pause(); } }, h('i')),
       h('button', { cls: 'level', onclick: (e: Event) => {
         const b = e.currentTarget as HTMLElement;
@@ -143,7 +145,7 @@ export class UI {
       } }, 'Level'),
       h('div', { cls: 'score num' }, this.scoreEl, this.scoreText),
       this.helpEl,
-      this.callEl, this.countEl, this.recEl,
+      this.callEl, this.recEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
     document.addEventListener('keydown', () => document.documentElement.classList.add('keys'));
@@ -335,9 +337,10 @@ export class UI {
       }))];
       grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Balls', BALLS, 'ball'), ...grid('Hoops', HOOPS, 'hoop'));
     };
-    body.append(note, grids);
+    body.append(grids);
     draw();
     const d = this.sheet('Locker', [body], { clear: true, onclose: () => act.locker(false) });
+    d.querySelector('header')!.after(note);
     d.style.maxHeight = '56dvh';
   }
 
@@ -572,12 +575,10 @@ export class UI {
     }
   }
 
-  countdown(n: number | null, line = ''): void {
-    if (n === null) { this.countEl.style.opacity = '0'; return; }
-    this.countEl.style.opacity = '1';
-    const num = h('div', { cls: 'num' }, String(n));
-    this.countEl.replaceChildren(num, h('p', {}, line && h('span', {}, line)));
-    num.animate([{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+  /** "Tap to begin", with what to do below it. Null takes it away. */
+  ready(line: string | null): void {
+    this.beginEl.hidden = line === null;
+    if (line !== null) this.beginEl.replaceChildren(h('div', {}, h('b', {}, 'Tap to begin'), line && h('p', {}, h('span', {}, line))));
   }
 
   private say(big: string, small: string, ms: number, strong: boolean): void {

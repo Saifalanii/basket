@@ -93,7 +93,7 @@ export const ACHIEVEMENTS: Achievement[] = [
 /** Ball pattern ids match the ones in render/ball.ts. */
 export interface BallDesign {
   id: string; name: string; pattern: number;
-  a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null;
+  a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null; rank?: number;
 }
 
 export const BALLS: BallDesign[] = [
@@ -105,6 +105,14 @@ export const BALLS: BallDesign[] = [
   { id: 'marble', name: 'Marble', pattern: 4, a: '#1f6b5c', b: '#dbe6d8', seam: '#0f2b26', gloss: 0.8, metal: 0, needs: 'half' },
   { id: 'melon', name: 'Watermelon', pattern: 5, a: '#2f6b32', b: '#a9c96a', seam: '#1c3b1e', gloss: 0.45, metal: 0, needs: 'silk' },
   { id: 'gold', name: 'Trophy', pattern: 0, a: '#e2ab43', b: '#e2ab43', seam: '#5a3a10', gloss: 0.75, metal: 1, needs: 'unstoppable' },
+  { id: 'tennis', name: 'Tennis ball', pattern: 9, a: '#c9e02a', b: '#c9e02a', seam: '#f4f3ea', gloss: 0, metal: 0, needs: null },
+  { id: 'camo', name: 'Camouflage', pattern: 6, a: '#66713a', b: '#c4ad7c', seam: '#17160f', gloss: 0.1, metal: 0, needs: null, rank: 2 },
+  { id: 'airless', name: '3D mesh', pattern: 12, a: '#f1ede4', b: '#f1ede4', seam: '#3b3650', gloss: 0, metal: 0, needs: null, rank: 5 },
+  { id: 'beach', name: 'Beach ball', pattern: 11, a: '#ffffff', b: '#ffffff', seam: '#ffffff', gloss: 1, metal: 0, needs: null, rank: 6 },
+  { id: 'zebra', name: 'Zebra', pattern: 8, a: '#17161a', b: '#f3efe6', seam: '#e8402c', gloss: 0.2, metal: 0, needs: null, rank: 9 },
+  { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular' },
+  { id: 'leopard', name: 'Leopard', pattern: 7, a: '#e0a04a', b: '#a8622a', seam: '#24140c', gloss: 0.2, metal: 0, needs: null, rank: 15 },
+  { id: 'pinkcamo', name: 'Pink camo', pattern: 6, a: '#ee4f97', b: '#ffd3e2', seam: '#3a0f2c', gloss: 0.1, metal: 0, needs: 'power8' },
 ];
 
 export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null }
