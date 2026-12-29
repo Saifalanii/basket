@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Color, DirectionalLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
+  AmbientLight, Color, DirectionalLight, Euler, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
 import { BALLS, HOOPS } from '../game/progress.ts';
@@ -7,10 +7,12 @@ import { BALL_R, GRAVITY, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensi
 import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
 import { Confetti } from './confetti.ts';
+import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
 import { RoomView } from './room.ts';
 import { createStudioEnvironment } from './studio.ts';
 
+const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 
 /**
@@ -23,6 +25,7 @@ export class Stage {
   readonly hoop: HoopView;
   readonly room = new RoomView();
   readonly confetti = new Confetti();
+  readonly fire = new FireView();
   private readonly world: World;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -72,13 +75,55 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh);
+    this.ball.material.emissive.set('#ff4a00');
+    this.ball.material.emissiveIntensity = 0;
     this.setBall('classic');
     this.setHoop('orange');
   }
 
   setBall(id: string): void { this.ball.setDesign(BALLS.find((b) => b.id === id) ?? BALLS[0]); }
   setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
+
+  /** Small pictures of every ball, taken with the game's own renderer, for the locker. */
+  portraits(): Record<string, string> {
+    if (this.pictures) return this.pictures;
+    const px = 168;
+    const { renderer } = this;
+    const view = new BallView(renderer, 512);
+    const scene = new Scene();
+    scene.background = new Color('#3d1090');
+    scene.environment = this.scene.environment;
+    scene.environmentIntensity = this.scene.environmentIntensity;
+    const key = new DirectionalLight('#ffffff', 1.9);
+    key.position.set(-1.2, 2.6, 2.4);
+    scene.add(view.group, key, new AmbientLight('#f4eaff', 1.45));
+    const camera = new OrthographicCamera(-BALL_R, BALL_R, BALL_R, -BALL_R, 0, 4);
+    camera.position.z = 2;
+    const turn = new Quaternion().setFromEuler(new Euler(0.35, 0.5, 0.25));
+    const out = document.createElement('canvas');
+    out.width = out.height = px;
+    const ctx = out.getContext('2d')!;
+    const pictures: Record<string, string> = {};
+    const ratio = renderer.getPixelRatio();
+    const autoUpdate = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setPixelRatio(1);
+    renderer.setSize(px, px, false);
+    for (const b of BALLS) {
+      view.setDesign(b);
+      view.update(ORIGIN, turn, 0);
+      renderer.render(scene, camera);
+      ctx.drawImage(renderer.domElement, 0, 0, px, px);
+      pictures[b.id] = out.toDataURL('image/jpeg', 0.9);
+    }
+    renderer.shadowMap.autoUpdate = autoUpdate;
+    renderer.setPixelRatio(ratio);
+    view.dispose();
+    this.resize(this.width, this.height);
+    return (this.pictures = pictures);
+  }
+  private pictures: Record<string, string> | null = null;
 
   /** Raise the floor onto a panel covering this many pixels; `slide` also moves the view up if that is not enough. */
   cover(pixels: number, instant = false, slide = false): void {
@@ -133,6 +178,8 @@ export class Stage {
     this.shakeVel.addScaledVector(this.shake, -420 * dt).multiplyScalar(Math.exp(-dt * 17));
     this.shake.addScaledVector(this.shakeVel, dt);
     this.placeCamera();
+    this.fire.update(b, world.field, this.camera, dt);
+    this.ball.material.emissiveIntensity = this.fire.heat * 0.22;
     this.renderer.render(this.scene, this.camera);
   }
 

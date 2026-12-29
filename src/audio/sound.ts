@@ -3,8 +3,12 @@ import type { ShotKind } from '../game/shot.ts';
 const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1', 'board-2'],
   net: ['net-1', 'net-2'], tick: ['tick'], applause: ['applause'], crowd: ['crowd'],
+  chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
 };
 type Clip = keyof typeof FILES;
+/** The recorded glockenspiel notes, and the five-note scale a combo climbs. */
+const CHIMES = [79, 84, 91, 96];
+const CLIMB = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
 
 /** Plays recorded clips (see public/sounds/CREDITS.md). Speed of impact sets loudness and brightness. */
 export class Sound {
@@ -64,7 +68,7 @@ export class Sound {
     s.buffer = buffer;
     s.loop = true;
     s.loopStart = 0.06; // step over the silence an MP3 carries at each end
-    s.loopEnd = buffer.duration - 0.06;
+    s.loopEnd = 0.06 + 10.5; // the recording repeats exactly every 10.5 s
     const g = this.ctx!.createGain();
     g.gain.value = 0.3;
     s.connect(g).connect(this.air);
@@ -129,6 +133,33 @@ export class Sound {
     this.clip('applause', Math.min(0.7, loud + streak * 0.04), { delay: 0.12, seconds: Math.min(2.4, 0.9 + streak * 0.2) });
   }
 
+  private note(midi: number, level: number, delay = 0): void {
+    const ctx = this.ctx;
+    const set = this.clips.chime;
+    if (!ctx || !set) return;
+    const i = CHIMES.reduce((best, n, k) => (Math.abs(n - midi) < Math.abs(CHIMES[best] - midi) ? k : best), 0);
+    const s = ctx.createBufferSource();
+    s.buffer = set[i];
+    s.playbackRate.value = 2 ** ((midi - CHIMES[i]) / 12);
+    const g = ctx.createGain();
+    g.gain.value = level;
+    s.connect(g).connect(this.fx);
+    s.start(ctx.currentTime + delay);
+  }
+
+  /** Each basket in a row rings higher than the last. Swishes climb faster and ring in full. */
+  combo(heat: number, swish: boolean): void {
+    if (!this.ready('combo', 0.1)) return;
+    const i = Math.min(CLIMB.length - 1, heat - 1);
+    const level = Math.min(0.62, 0.3 + heat * 0.045);
+    if (heat < 3) { this.note(CLIMB[i], level); if (swish) this.note(CLIMB[i] + 12, level * 0.5, 0.07); return; }
+    // A run up to the new note, longer as the combo grows.
+    const run = heat < 6 ? 2 : 3;
+    for (let k = run; k >= 0; k--) this.note(CLIMB[Math.max(0, i - k)], level * (k ? 0.55 : 1), (run - k) * 0.065);
+    if (swish) this.note(CLIMB[i] + 12, level * 0.5, (run + 1) * 0.065);
+  }
+
+  ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('applause', 0.8); }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1 }); }

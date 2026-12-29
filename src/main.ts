@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
-import { Session, type Challenge, type ModeId } from './game/rules.ts';
+import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
+import { learnFlick } from './input/learner.ts';
 import { MotionInput } from './input/motion.ts';
 import { TouchInput } from './input/touch.ts';
 import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
@@ -51,12 +52,17 @@ const tracker = new ShotTracker({
     if (!award) return;
     stage.scored(b.kind === 'swish', big || award.buzzer);
     sound.basket(b.kind, award.streak);
-    ui.award(award);
+    sound.combo(award.heat, b.kind === 'swish');
+    const lit = award.heat >= FIRE && stage.fire.goal === 0;
+    if (lit) sound.ignite();
+    stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
+    ui.award(award, lit);
     if (timeScale < 0.8) slowHold = 0.22;
   },
   miss(m) {
     if (state !== 'play' || !session || session.over) return;
     session.miss(m);
+    stage.fire.goal = 0;
     ui.miss(m.near, m.hint);
   },
 });
@@ -90,13 +96,13 @@ world.onStep = (w, dt) => {
 // ---- input ---------------------------------------------------------------
 
 const motion = new MotionInput({
-  flick(strength, side, raw) {
+  flick(strength, side, raw, slant) {
     if (flickSamples) {
       if (flickSamples.values.length >= 3) return;
       flickSamples.values.push(raw);
       const { values, onCount } = flickSamples;
       if (values.length === 3) {
-        settings().flickSpeed = [...values].sort((a, b) => a - b)[1];
+        Object.assign(settings(), { flickSpeed: [...values].sort((a, b) => a - b)[1], flickSlant: 0, flickShots: 5 });
         progress.save();
         applySettings();
         sound.achievement();
@@ -104,7 +110,10 @@ const motion = new MotionInput({
       onCount(values.length);
       return;
     }
+    const shots = session?.tally.attempts;
     shoot(strength, side, motion.interpreter.aim);
+    // Learn from real shots only, after they are away.
+    if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); applySettings(); }
   },
   shake(direction, energy) {
     if (state !== 'play' && state !== 'menu') return;
@@ -146,12 +155,14 @@ function applySettings(): void {
   m.tiltGain = s.tilt;
   m.sensitivity = s.sensitivity;
   m.nominalFlick = s.flickSpeed ?? DEFAULT_FLICK;
+  m.usualSlant = s.flickSlant;
   sound.setVolumes(s.effects, s.ambience);
 }
 
 // ---- flow ----------------------------------------------------------------
 
 function goMenu(): void {
+  stage.fire.goal = 0;
   state = 'menu';
   session = null;
   timeScale = 1;
@@ -177,6 +188,7 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 function startRound(mode: ModeId, challenge: Challenge | null): void {
   session = new Session(mode, challenge);
   tracker.reset();
+  stage.fire.goal = 0;
   state = 'ready';
   endingIn = -1;
   countdown = progress.data.coached ? 2.1 : 6;
@@ -192,6 +204,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
 function endRound(): void {
   if (!session) return;
   state = 'results';
+  stage.fire.goal = 0;
   releaseScreen();
   const outcome = progress.record(session);
   progress.data.coached = true;
@@ -227,7 +240,10 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   settingsChanged: applySettings,
   previewBall(id) { progress.data.ball = id; progress.save(); stage.setBall(id); },
   previewHoop(id) { progress.data.hoop = id; progress.save(); stage.setHoop(id); },
+  portraits: () => stage.portraits(),
+  tryOn(ball, hoop) { stage.setBall(ball); stage.setHoop(hoop); },
   locker(open) {
+    if (!open) { stage.setBall(progress.data.ball); stage.setHoop(progress.data.hoop); }
     document.getElementById('menu')!.classList.toggle('on', !open);
     stage.cover(open ? canvas.clientHeight * 0.56 : ui.panel(), false, open);
   },

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { gravityFromOrientation, MotionInterpreter, NEUTRAL_DOWN } from '../src/input/interpreter.ts';
+import { learnFlick } from '../src/input/learner.ts';
 import { flickVelocity } from '../src/game/launch.ts';
 import { ShotTracker } from '../src/game/shot.ts';
 import { GRAVITY } from '../src/physics/dimensions.ts';
@@ -137,5 +138,25 @@ test('twisting the phone right over during a flick does not spoil the shot', () 
     for (let i = 0; i < 40; i++) p.sample(new Vector3(), 0, 50, twist);
     const sideways = Math.abs(p.field.x) / p.field.length();
     assert.ok(sideways < 0.25, `twist ${twist} leans the ball ${sideways}`);
+  }
+});
+
+test('the game learns a player\'s own flick within a few shots', () => {
+  for (const speed of [0.55, 1.5]) {
+    const p = new Phone(true);
+    const habit = { flickSpeed: null, flickSlant: 0, flickShots: 0 };
+    let raw = 0, slant = 0;
+    const m = p.m as unknown as { events: { flick: (...a: number[]) => void } };
+    m.events.flick = (strength, side, r, s) => { p.flicks.push({ strength, side, t: p.t }); raw = r; slant = s; };
+    for (let i = 0; i < 12; i++) {
+      p.stroke(speed, 0.12, 0.3); p.rest(1);
+      learnFlick(habit, raw, slant, 0.85);
+      p.m.nominalFlick = habit.flickSpeed!;
+      p.m.usualSlant = habit.flickSlant;
+    }
+    const last = p.flicks.at(-1)!;
+    assert.equal(p.flicks.length, 12);
+    assert.ok(Math.abs(last.strength - 1) < 0.15, `strength ${last.strength}`);
+    assert.equal(last.side, 0);
   }
 });

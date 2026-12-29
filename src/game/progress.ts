@@ -8,6 +8,8 @@ export interface Settings {
   tilt: number;
   sensitivity: number;
   flickSpeed: number | null;
+  flickSlant: number;
+  flickShots: number;
   autoLevel: boolean;
   aimHelp: AimHelp;
   effects: number;
@@ -34,7 +36,7 @@ export interface Save {
 
 const FRESH: Save = {
   settings: {
-    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, autoLevel: true,
+    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, autoLevel: true,
     aimHelp: 'medium', effects: 0.8, ambience: 0.4, slowMotion: true,
   },
   totals: {

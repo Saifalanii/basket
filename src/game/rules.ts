@@ -38,7 +38,7 @@ export const CHALLENGES: Challenge[] = [
 export interface Award {
   points: number;
   kind: ShotKind;
-  streak: number;
+  streak: number; heat: number;
   bonusSeconds: number;
   buzzer: boolean;
 }
@@ -53,6 +53,8 @@ export class Session {
   readonly tally: Tally = { attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0 };
   score = 0;
   streak = 0;
+  /** Climbs with each basket in a row, twice as fast for swishes. */
+  heat = 0;
   bestStreak = 0;
   swishRun = 0;
   boardLucky = 0;
@@ -103,6 +105,7 @@ export class Session {
     this.tally[b.kind]++;
     if (b.kind === 'lucky' && b.boardHits > 0) this.boardLucky++;
     this.streak++;
+    this.heat += b.kind === 'swish' ? 2 : 1;
     this.swishRun = b.kind === 'swish' ? this.swishRun + 1 : 0;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
 
@@ -121,13 +124,14 @@ export class Session {
     const buzzer = this.overtime;
     if (buzzer) this.buzzerBeaters++;
     this.settle();
-    return { points, kind: b.kind, streak: this.streak, bonusSeconds, buzzer };
+    return { points, kind: b.kind, streak: this.streak, heat: this.heat, bonusSeconds, buzzer };
   }
 
   miss(_: Miss): void {
     if (this.over || !this.inFlight) return;
     this.inFlight = false;
     this.streak = 0;
+    this.heat = 0;
     this.swishRun = 0;
     this.settle();
   }
@@ -146,3 +150,6 @@ export class Session {
   /** The number that personal bests are kept for. */
   get result(): number { return this.mode === 'endless' ? this.bestStreak : this.score; }
 }
+
+/** Heat at which the ball catches fire. */
+export const FIRE = 3;

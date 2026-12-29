@@ -36,6 +36,9 @@ export interface Actions {
   previewBall(id: string): void;
   previewHoop(id: string): void;
   locker(open: boolean): void;
+  portraits(): Record<string, string>;
+  /** Show designs on the ball and hoop without choosing them. */
+  tryOn(ball: string, hoop: string): void;
   resetProgress(): void;
 }
 
@@ -44,6 +47,8 @@ const seconds = (t: number) => {
   const s = Math.ceil(t);
   return t < 10 ? t.toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8.2a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5.6" y="10.6" width="12.8" height="9" rx="2.4" fill="currentColor"/></svg>';
 
 export class UI {
   private readonly screens: Record<string, HTMLElement> = {};
@@ -200,28 +205,36 @@ export class UI {
   private locker(): void {
     const { progress, act } = this;
     act.locker(true);
+    const pictures = act.portraits();
     const body = h('div');
-    const note = h('p', { role: 'status', style: 'min-height:24px' });
+    const note = h('p', { role: 'status', cls: 'note' }, 'Tap any one to try it on.');
+    const grids = h('div');
+    const trying = { ball: '', hoop: '' };
     const draw = () => {
       const { data } = progress;
-      const grid = (items: (BallDesign | HoopDesign)[], current: string, ring: boolean, pick: (id: string) => void) =>
-        h('div', { cls: `swatches${ring ? ' ring' : ''}` }, ...items.map((it) => {
+      const grid = (items: (BallDesign | HoopDesign)[], kind: 'ball' | 'hoop', pick: (id: string) => void) =>
+        h('div', { cls: `swatches${kind === 'hoop' ? ' ring' : ''}` }, ...items.map((it) => {
           const open = progress.unlocked(it);
-          const look = 'pattern' in it
-            ? `background:${it.pattern === 0 ? `linear-gradient(90deg,transparent 47%,${it.seam} 47% 53%,transparent 53%),${it.a}` : `linear-gradient(115deg,${it.a} 50%,${it.b} 50%)`}`
-            : `--c:${it.colour}`;
-          return h('button', { 'aria-pressed': it.id === current, 'aria-disabled': !open, 'data-item': it.id, onclick: () => {
-            act.tap();
-            if (open) { pick(it.id); note.textContent = ''; draw(); }
-            else {
-              const a = ACHIEVEMENTS.find((x) => x.id === it.needs)!;
-              note.textContent = `${it.name}: ${a.how.toLowerCase()} to earn ${a.name}.`;
-            }
-          } }, h('i', { style: look }), it.name);
+          const look = 'pattern' in it ? `background-image:url(${pictures[it.id]})` : `--c:${it.colour}`;
+          const picture = h('i', { style: look });
+          if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
+          return h('button', {
+            'aria-pressed': it.id === data[kind], 'data-item': it.id, 'data-trying': it.id === trying[kind],
+            'aria-label': open ? it.name : `${it.name}, locked`, onclick: () => {
+              act.tap();
+              if (open) { trying[kind] = ''; pick(it.id); note.textContent = `${it.name} is on.`; } else {
+                const a = ACHIEVEMENTS.find((x) => x.id === it.needs)!;
+                trying[kind] = it.id;
+                const done = Math.min(a.goal, a.progress(data));
+                note.textContent = `${it.name} is locked. ${a.how} to earn it${a.goal > 1 ? ` (${done} of ${a.goal})` : ''}.`;
+              }
+              act.tryOn(trying.ball || data.ball, trying.hoop || data.hoop);
+              draw();
+            } }, picture, it.name);
         }));
-      body.replaceChildren(
-        grid(BALLS, data.ball, false, act.previewBall), grid(HOOPS, data.hoop, true, act.previewHoop), note);
+      grids.replaceChildren(grid(BALLS, 'ball', act.previewBall), grid(HOOPS, 'hoop', act.previewHoop));
     };
+    body.append(note, grids);
     draw();
     const d = this.sheet('Locker', [body], { clear: true, onclose: () => act.locker(false) });
     d.style.maxHeight = '56dvh';
@@ -270,9 +283,9 @@ export class UI {
             act.level(); (e.currentTarget as HTMLElement).textContent = 'Set';
           } }, 'Set level')),
           row('Level each round', 'Uses your pose at the end of the countdown', toggle('autoLevel', 'Level each round')),
-          row('Your flick', s.flickSpeed ? 'Matched to your wrist' : 'Match the power to your wrist', h('button', { cls: 'secondary', onclick: () => {
+          row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
             act.tap(); this.measure(draw);
-          } }, 'Measure')),
+          } }, 'Relearn')),
           row('Tilt response', '', slider('tilt', 0.5, 1.8, 'Tilt response')),
           row('Flick response', '', slider('sensitivity', 0.6, 1.6, 'Flick response')),
         ] : []),
@@ -374,11 +387,12 @@ export class UI {
     ], { duration: ms });
   }
 
-  award(a: Award): void {
+  award(a: Award, lit: boolean): void {
     const name = a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
     const extra: string[] = [];
     if (a.bonusSeconds) extra.push(`${a.bonusSeconds} extra second`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
+    if (lit) { this.say('On fire', `${name} +${a.points}`, 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
   }
 

@@ -132,15 +132,13 @@ void main() {
 }
 `;
 
-const TEX_W = 2048;
-
 export class BallView {
   readonly group = new Group();
   readonly material = new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap });
 
   private readonly mesh: Mesh;
-  private readonly albedo = this.target(true);
-  private readonly normals = this.target(false);
+  private readonly albedo: WebGLRenderTarget;
+  private readonly normals: WebGLRenderTarget;
   private readonly baker: RawShaderMaterial;
   private readonly renderer: WebGLRenderer;
 
@@ -151,8 +149,10 @@ export class BallView {
   private readonly align = new Quaternion();
   private readonly inverse = new Quaternion();
 
-  constructor(renderer: WebGLRenderer) {
+  constructor(renderer: WebGLRenderer, width = 2048) {
     this.renderer = renderer;
+    this.albedo = this.target(true, width);
+    this.normals = this.target(false, width);
     this.baker = new RawShaderMaterial({
       glslVersion: GLSL3, blending: NoBlending, depthTest: false, depthWrite: false,
       uniforms: {
@@ -170,8 +170,8 @@ export class BallView {
     this.group.add(this.mesh);
   }
 
-  private target(srgb: boolean): WebGLRenderTarget {
-    const t = new WebGLRenderTarget(TEX_W, TEX_W / 2, {
+  private target(srgb: boolean, width: number): WebGLRenderTarget {
+    const t = new WebGLRenderTarget(width, width / 2, {
       depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: 8, wrapS: RepeatWrapping,
     });
     if (srgb) t.texture.colorSpace = SRGBColorSpace;
@@ -197,6 +197,10 @@ export class BallView {
     }
     this.renderer.setRenderTarget(previous);
     quad.geometry.dispose();
+  }
+
+  dispose(): void {
+    this.albedo.dispose(); this.normals.dispose(); this.baker.dispose(); this.material.dispose(); this.mesh.geometry.dispose();
   }
 
   /** Compress along an impact normal. */

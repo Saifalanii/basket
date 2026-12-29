@@ -116,10 +116,13 @@ input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11.5px; border-radius: 50%; background: var(--paper); border: 0; }
 .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 6px 0 12px; }
 .swatches button { display: grid; justify-items: center; gap: 6px; font-size: 13.5px; line-height: 1.2; min-height: 84px; align-content: start; }
-.swatches i { width: 54px; height: 54px; border-radius: 50%; box-shadow: inset -5px -6px 0 #0002; }
+.swatches i { position: relative; width: 58px; height: 58px; border-radius: 50%; background-size: cover; }
+.swatches svg { position: absolute; right: -7px; bottom: -5px; width: 27px; height: 27px; padding: 3px; border-radius: 50%; background: var(--paper); color: var(--deep); }
+.swatches.ring svg { right: -16px; bottom: -14px; }
+.note { position: sticky; top: 0; z-index: 1; min-height: 46px; padding-bottom: 8px; background: var(--deep); font-size: 16px; line-height: 1.3; }
 .swatches.ring i { background: none !important; border: 9px solid var(--c); box-shadow: 0 0 0 1px #ffffff30, inset 0 0 0 1px #ffffff22; }
 .swatches button[aria-pressed=true] i { outline: 3px solid var(--paper); outline-offset: 4px; }
-.swatches button[aria-disabled=true] { color: var(--dim); } .swatches button[aria-disabled=true] i { opacity: .33; }
+.swatches button[data-trying=true] i { outline: 3px dashed var(--pop); outline-offset: 4px; }
 .dots { display: flex; justify-content: center; gap: 14px; margin: 26px 0 18px; } .dots i { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--dim); transition: .2s; } .dots i.on { background: var(--pink); border-color: var(--pink); transform: scale(1.15); }
 
 /* Small phones */

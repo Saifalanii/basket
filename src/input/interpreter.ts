@@ -13,7 +13,7 @@ export const NEUTRAL_DOWN = new Vector3(0, -Math.cos(NEUTRAL_LEAN), Math.sin(NEU
 export const DEFAULT_FLICK = 0.85;
 
 export interface InterpreterEvents {
-  flick: (strength: number, side: number, rawSpeed: number) => void;
+  flick: (strength: number, side: number, rawSpeed: number, rawSlant: number) => void;
   shake: (direction: Vector3, energy: number) => void;
 }
 
@@ -39,6 +39,8 @@ export class MotionInterpreter {
   /** Player's nominal flick speed in m/s, divided by the sensitivity setting. */
   nominalFlick = DEFAULT_FLICK;
   sensitivity = 1;
+  /** The player's usual sideways slant, taken off every stroke. */
+  usualSlant = 0;
 
   /** Unit gravity in the device frame. */
   readonly gravity = new Vector3(0, -Math.SQRT1_2, -Math.SQRT1_2);
@@ -47,6 +49,9 @@ export class MotionInterpreter {
   /** Toy-space inertial field. */
   readonly inertial = new Vector3();
 
+  /** Gravity averaged over the last moments, so levelling ignores a shaky hand. */
+  private readonly steady = new Vector3().copy(this.gravity);
+  private settled = false;
   private readonly toToy = new Quaternion();
   private flightUntil = -1;
   private readonly fast = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
@@ -78,7 +83,7 @@ export class MotionInterpreter {
 
   /** Make the current pose neutral: however you hold the phone now is "level". */
   calibrate(): void {
-    this.toToy.setFromUnitVectors(this.gravity, NEUTRAL_DOWN);
+    this.toToy.setFromUnitVectors(this.tmp.copy(this.steady).normalize(), NEUTRAL_DOWN);
     this.fast.copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
     this.aim.copy(this.fast);
     this.vUp = this.vSide = 0;
@@ -87,6 +92,7 @@ export class MotionInterpreter {
   orientation(beta: number, gamma: number): void {
     gravityFromOrientation(beta, gamma, this.gravity);
     this.hasOrientation = true;
+    if (!this.settled) { this.steady.copy(this.gravity); this.settled = true; }
   }
 
   /** One devicemotion sample. `t` is in seconds; vectors are in m/s². */
@@ -100,6 +106,8 @@ export class MotionInterpreter {
       this.tmp.set(withGravity.x, withGravity.y, withGravity.z).multiplyScalar(s / EARTH);
       this.gravity.lerp(this.tmp, this.hasMotion ? 0.12 : 1).normalize();
     }
+    if (!this.settled) { this.steady.copy(this.gravity); this.settled = true; }
+    this.steady.lerp(this.gravity, 1 - Math.exp(-dt / 0.09));
     this.hasMotion = true;
     if (!acc) return;
 
@@ -140,14 +148,15 @@ export class MotionInterpreter {
     const speed = this.vUp + Math.min(0.25, Math.max(0, turnRate - 60) * 0.0006);
     const needed = 0.3 / this.sensitivity;
     if (this.vUp > needed && aUp < -0.6 && mag > 1 && this.recentReversals(t, 0.5) < 2) {
-      const lean = this.vSide / Math.max(0.3, this.vUp);
+      const slant = this.vSide / Math.max(0.3, this.vUp);
+      const lean = slant - this.usualSlant;
       const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
       this.quietUntil = t + 0.42;
       this.holdUntil = t + 0.4;
       this.flightUntil = t + 1.2;
       this.vUp = this.vSide = 0;
       this.events.flick(
-        (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed,
+        (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed, slant,
       );
     }
   }
