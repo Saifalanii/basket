@@ -73,7 +73,9 @@ const tracker = new ShotTracker({
   },
   miss(m) {
     if (state !== 'play' || !session || session.over) return;
+    const spared = session instanceof PowerSession && session.spareMiss;
     session.miss(m);
+    if (spared) { sound.tick(true); ui.spared(); return; }
     stage.fire.goal = 0;
     ui.miss(m.near, m.hint);
   },
@@ -90,7 +92,8 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   }
   tracker.launched();
   const field = aim.clone();
-  world.launch((from, moving) => flickVelocity(from, field, strength, side, settings().aimHelp, moving));
+  const help = session instanceof PowerSession && session.active.has('magnet') ? 'magnet' : settings().aimHelp;
+  world.launch((from, moving) => flickVelocity(from, field, strength, side, help, moving));
 }
 
 world.onImpact = (hit) => {
@@ -387,7 +390,7 @@ function wantsSlowMotion(): boolean {
     || session.overtime
     || (session.timeLeft !== null && session.timeLeft < 2)
     || (session.streak > 0 && (session.streak + 1) % 5 === 0)
-    || (session instanceof PowerSession && session.target - session.roundScore <= 2)
+    || (session instanceof PowerSession && session.toGo <= 2)
     || (c !== null && c.measure(session) === c.target - 1);
 }
 
@@ -404,7 +407,7 @@ function tick(real: number): number {
       countShown = n;
       sound.tick(false);
       const line = session?.challenge ? session.challenge.goal
-        : session instanceof PowerSession ? `Round ${session.round}: score ${session.target}` : coach;
+        : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds` : coach;
       ui.countdown(n, line);
     }
     if (countdown <= 0) {

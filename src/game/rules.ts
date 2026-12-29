@@ -4,7 +4,7 @@ export type ModeId = 'classic' | 'power' | 'endless' | 'precision' | 'challenge'
 
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
-  { id: 'power', name: 'Power Play', line: 'Beat the target, buy a power-up, go again.' },
+  { id: 'power', name: 'Power Play', line: 'Beat the clock, buy power-ups.' },
   { id: 'endless', name: 'Endless', line: 'No clock. How long a streak can you build?' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'Eight set pieces, each with one goal.' },

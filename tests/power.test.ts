@@ -104,6 +104,22 @@ test('each power-up does what it says', () => {
   assert.equal(score(hot)!.points, plain);
 });
 
+test('a second chance forgives one miss, and only one', () => {
+  const s = withPower('chance');
+  score(s);
+  const { streak, heat } = s;
+  miss(s);
+  assert.deepEqual([s.streak, s.heat], [streak, heat]);
+  miss(s);
+  assert.equal(s.streak, 0);
+
+  const late = withPower('chance');
+  late.attempt();
+  late.tick(99);
+  late.miss({ near: false, hint: null });
+  assert.ok(late.over, 'it does not stop the clock');
+});
+
 test('a run keeps its best, earns XP, and never counts as one round of swishes', () => {
   const p = new Progress(null);
   const s = new PowerSession();

@@ -4,10 +4,12 @@ import { AIR_DRAG } from '../physics/world.ts';
 
 export type AimHelp = 'low' | 'medium' | 'high';
 
-const HELP: Record<AimHelp, { side: number; power: number }> = {
+const HELP: Record<AimHelp | 'magnet', { side: number; power: number }> = {
   low: { side: 0.3, power: 0 },
   medium: { side: 0.55, power: 0.15 },
   high: { side: 0.88, power: 0.55 },
+  /** Won in Power Play. */
+  magnet: { side: 1, power: 0.8 },
 };
 
 /** Height of the ball's centre at the top of an ideal arc. */
@@ -39,7 +41,7 @@ const STILL = new Vector3();
  * sensors cannot resolve a flick finely enough alone. After launch it is all physics.
  */
 export function flickVelocity(
-  pos: Vector3, field: Vector3, strength: number, side: number, help: AimHelp, moving = STILL,
+  pos: Vector3, field: Vector3, strength: number, side: number, help: AimHelp | 'magnet', moving = STILL,
 ): Vector3 {
   const h = HELP[help];
   const g = Math.max(7, -field.y);

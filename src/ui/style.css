@@ -155,12 +155,23 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .purse { display: flex; align-items: center; gap: 14px; min-height: 52px; margin-bottom: 8px; } .purse .coins { font-size: 54px; } .purse p { font-size: 15.5px; line-height: 1.25; }
 .ware { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; margin-bottom: 8px; padding: 10px 16px 10px 12px; border-radius: 20px; background: #ffffff17; text-align: left; }
 .ware:active { background: #ffffff2b; }
-.ware i { flex: none; width: 48px; } .ware svg { display: block; } .ware > div { flex: 1; min-width: 0; }
+.ware i { flex: none; width: 48px; } .ware svg { display: block; } .ware i .coin { width: 42px; height: 42px; margin: 0 3px; } .ware > div { flex: 1; min-width: 0; }
 .ware b { font: 800 27px/1 var(--big); } .ware p { font-size: 14.5px; line-height: 1.25; margin-top: 2px; }
 .ware:disabled { cursor: default; } .ware:disabled:not(.mine) > * { opacity: .45; }
 .ware.mine { background: var(--paper); color: var(--deep); } .ware.mine p, .ware.mine .done { color: var(--deep); }
+/* Points still to score, with room for a word under the number. */
+.score.run { font-size: clamp(96px, calc(var(--w) * .275), 120px); margin-top: 0; }
+.score small { display: block; font: 800 25px/1 var(--big); margin-top: 2px; text-shadow: 0 2px 0 var(--shade); }
+.score small:empty { display: none; }
+.helping { position: absolute; right: 21px; top: calc(var(--top) + 56px); } .helping i { display: block; width: 44px; height: 44px; padding: 6px; border-radius: 14px; background: var(--deep); }
+#hud .foot .coin { width: .62em; height: .62em; margin-right: 6px; }
+.count p span { padding: 5px 14px; border-radius: 14px; background: var(--deep); box-decoration-break: clone; -webkit-box-decoration-break: clone; text-shadow: none; line-height: 1.5; }
+.upnext { margin-top: 12px; text-align: center; font-weight: 700; }
+dialog .upnext { color: var(--paper); }
+.modeline #how { display: block; min-height: 30px; font-weight: 700; color: var(--pop); }
 
 /* Small phones */
+.short .score.run { font-size: 84px; } .short .score small { font-size: 21px; }
 .short .score { font-size: 104px; }
 .short .call { font-size: 32px; }
 .short #menu h1 { margin-top: 0; }

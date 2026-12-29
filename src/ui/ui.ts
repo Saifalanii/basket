@@ -6,7 +6,7 @@ import {
 } from '../game/progress.ts';
 import { FLAMES, flameAt, type Flame, type Standing } from '../game/ranks.ts';
 import { THEMES, type Theme } from '../render/themes.ts';
-import { PowerSession, targetOf, type PowerId } from '../game/power.ts';
+import { MORE_SECONDS, POWERS, PowerSession, ROUND_SECONDS, targetOf, type PowerId } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -77,8 +77,17 @@ const POWER_ICONS: Record<PowerId, string> = {
   time: '<circle cx="24" cy="27" r="17" fill="#36c5ff"/><path d="M18 2h12v5h-3v4h-6V7h-3z" fill="#36c5ff"/><path d="M24 17v10l7 5" fill="none" stroke="#3d1090" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
   hot: '<path fill="#ff5a1f" d="M25 2c2 9-6 13-10 19-4-2-4-5-4-8-5 5-7 10-7 16 0 11 9 18 20 18s20-8 20-19C44 17 32 14 25 2z"/><path fill="#ffd23e" d="M25 23c0 5-8 7-8 13 0 5 3 8 7 8s7-3 7-7c0-5-5-8-6-14z"/>',
   double: '<circle cx="18" cy="29" r="14" fill="#d98200"/><circle cx="18" cy="27" r="14" fill="#ffd23e"/><circle cx="31" cy="20" r="14" fill="#d98200"/><circle cx="31" cy="18" r="14" fill="#ffe27a"/><path d="M27 14l8 8m0-8l-8 8" stroke="#a35f00" stroke-width="4" stroke-linecap="round"/>',
+  chance: '<path fill="#ff5d8f" d="M24 44C8 33 3 25 3 16 3 9 8 4 14 4c4 0 8 2 10 6 2-4 6-6 10-6 6 0 11 5 11 12 0 9-5 17-21 28z"/><path d="M24 15v16M16 23h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  magnet: '<path d="M12 5v20a12 12 0 0 0 24 0V5" fill="none" stroke="#ff4d5e" stroke-width="10"/><path d="M7 5h10v8H7zM31 5h10v8H31z" fill="#fff"/>',
   rim: '<path d="M10 25l5 19h18l5-19M19 26l3 18M29 26l-3 18" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="18" ry="6.5" fill="none" stroke="#ff7a1c" stroke-width="6"/><path d="M8 8H1m0 0l4-4M1 8l4 4M40 8h7m0 0l-4-4m4 4l-4 4" stroke="#ffd23e" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
 };
+
+const powerIcon = (id: PowerId): HTMLElement => {
+  const i = h('i');
+  i.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${POWER_ICONS[id]}</svg>`;
+  return i;
+};
+const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
 export class UI {
   private readonly screens: Record<string, HTMLElement> = {};
@@ -88,6 +97,8 @@ export class UI {
   mode: ModeId = 'classic';
 
   private readonly scoreEl = h('b', {}, '0');
+  private readonly scoreText = h('small');
+  private readonly helpEl = h('div', { cls: 'helping' });
   private readonly callEl = h('div', { cls: 'call', role: 'status' });
   private readonly leftNum = h('div', { cls: 'num' });
   private readonly leftText = h('p');
@@ -117,7 +128,8 @@ export class UI {
         clearTimeout(this.levelled);
         this.levelled = window.setTimeout(() => { b.textContent = 'Level'; }, 900);
       } }, 'Level'),
-      h('div', { cls: 'score num' }, this.scoreEl),
+      h('div', { cls: 'score num' }, this.scoreEl, this.scoreText),
+      this.helpEl,
       this.callEl, this.countEl, this.recEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
@@ -150,10 +162,12 @@ export class UI {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id,
           onclick: () => { act.tap(); this.mode = m.id; this.renderMenu(); },
         }, m.name))),
-        h('div', { cls: 'modeline' }, h('span', {}, mode.line), h('span', {}, tag)),
+        h('div', { cls: 'modeline' }, h('span', {}, mode.line,
+          this.mode === 'power' && h('button', { id: 'how', onclick: () => { act.tap(); this.howPower(); } }, 'How it works')), h('span', {}, tag)),
         h('button', { cls: 'primary', id: 'play', onclick: () => {
           act.tap();
-          if (this.mode === 'challenge') this.challenges(); else act.play(this.mode);
+          if (this.mode === 'challenge') this.challenges();
+          else if (this.mode === 'power' && !progress.data.powerSeen) this.howPower(); else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           h('button', { onclick: () => { act.tap(); this.locker(); } }, 'Locker'),
@@ -258,7 +272,7 @@ export class UI {
       line('Baskets', `${t.baskets} of ${t.attempts}`),
       line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
       line('Longest streak', t.bestStreak),
-      line('Classic best', best.classic), line('Power Play rounds survived', best.power), line('Endless best streak', best.endless), line('Precision best', best.precision),
+      line('Classic best', best.classic), line('Power Play rounds won', best.power), line('Endless best streak', best.endless), line('Precision best', best.precision),
       line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
     ]);
   }
@@ -427,23 +441,44 @@ export class UI {
     d.addEventListener('cancel', () => d.close());
   }
 
+  /** Power Play in three pictures. */
+  private howPower(): void {
+    const step = (picture: string, title: string, line: string) => {
+      const i = h('i');
+      i.innerHTML = picture;
+      return h('div', { cls: 'ware' }, i, h('div', {}, h('b', {}, title), h('p', {}, line)));
+    };
+    const d = this.sheet('Power Play', [
+      step(BALL, 'Bring the number to zero', 'The big number is the points you still need. You have 30 seconds.'),
+      step(COIN, 'Baskets earn coins', 'Between rounds, spend them on one power-up.'),
+      step(`<svg viewBox="0 0 48 48" aria-hidden="true">${POWER_ICONS.time}</svg>`, 'Every round needs more points', 'Run out of time and the game is over.'),
+      h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: 'start-power', onclick: () => {
+        this.act.tap();
+        this.progress.data.powerSeen = true;
+        this.progress.save();
+        d.close();
+        this.act.play('power');
+      } }, 'Start')),
+    ], { close: 'Back', id: 'how-power' });
+  }
+
   /** What the round won brought, and one power-up for the next. */
   shop(run: PowerSession, go: () => void): void {
     const body = h('div');
     const draw = () => body.replaceChildren(
-      h('div', { cls: 'purse' }, coins(run.coins), h('p', {}, run.bought ? 'Yours for the next round.'
-        : `${run.spare ? `${run.spare} for the time you had left. ` : ''}Buy one, or save up.`)),
+      h('div', { cls: 'purse' }, coins(run.coins), h('p', {}, run.bought ? `${POWERS.find((p) => p.id === run.bought)!.name} is ready.`
+        : run.offers.some((p) => p.price <= run.coins) ? `Tap one to use it in round ${run.round + 1}, or keep your coins.`
+          : 'Not enough for these yet. You keep your coins.')),
       ...run.offers.map((p) => {
         const mine = run.bought === p.id;
-        const icon = h('i');
-        icon.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${POWER_ICONS[p.id]}</svg>`;
         return h('button', {
           cls: `ware${mine ? ' mine' : ''}`, 'data-power': p.id, disabled: mine || run.bought || p.price > run.coins ? '' : null,
           onclick: () => { if (run.buy(p.id)) { this.act.tap(); draw(); } },
-        }, icon, h('div', {}, h('b', {}, p.name), h('p', {}, p.line)), mine ? h('span', { cls: 'done' }, 'Bought') : coins(p.price));
+        }, powerIcon(p.id), h('div', {}, h('b', {}, p.name), h('p', {}, p.line)), mine ? h('span', { cls: 'done' }, 'Bought') : coins(p.price));
       }),
+      h('p', { cls: 'upnext' }, `Next: ${targetOf(run.round + 1)} points in ${ROUND_SECONDS + (run.bought === 'time' ? MORE_SECONDS : 0)} seconds`),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: 'next-round', onclick: () => { this.act.tap(); d.close(); } },
-        `Round ${run.round + 1}: score ${targetOf(run.round + 1)}`)));
+        `Start round ${run.round + 1}`)));
     const d = this.sheet(`Round ${run.round} won`, [body], { close: null, id: 'shop', onclose: go });
     draw();
   }
@@ -459,15 +494,21 @@ export class UI {
     this.scoreEl.style.opacity = hidden ? '0' : '1';
     const c = s.challenge;
     const run = s instanceof PowerSession ? s : null;
-    const headline = c ? c.measure(s) : run ? run.roundScore : s.mode === 'endless' ? s.streak : s.score;
+    const headline = c ? c.measure(s) : run ? run.toGo : s.mode === 'endless' ? s.streak : s.score;
+    if (this.shown.score < 0) {
+      this.scoreEl.parentElement!.classList.toggle('run', !!run);
+      this.scoreText.textContent = run ? 'points to go' : '';
+      this.helpEl.replaceChildren(...(run ? [...run.active].map(powerIcon) : []));
+    }
+    this.scoreText.style.opacity = hidden ? '0' : '1';
     if (headline !== this.shown.score) {
-      const up = headline > this.shown.score && this.shown.score >= 0;
+      const up = this.shown.score >= 0 && (run ? headline < this.shown.score : headline > this.shown.score);
       this.shown.score = headline;
       this.scoreEl.textContent = String(headline);
       if (up) this.scoreEl.animate([{ transform: 'scale(1.22) translateY(-3%)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
     }
     let left = '', leftText = '', hurry = false;
-    if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
+    if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
     else { left = String(s.bestStreak); leftText = 'longest run'; }
     if (left + leftText !== this.shown.left) {
@@ -478,12 +519,13 @@ export class UI {
     }
     let right: string, rightText: string;
     if (c) { right = `/ ${c.target}`; rightText = c.name; }
-    else if (run) { right = `/ ${run.target}`; rightText = `Round ${run.round}, ${run.coins} coins`; }
+    else if (run) { right = String(run.coins); rightText = 'coins'; }
     else if (s.mode === 'endless') { right = s.tally.attempts ? pct(s.accuracy) : '–'; rightText = 'accuracy'; }
     else { right = String(s.streak); rightText = 'in a row'; }
     if (right + rightText !== this.shown.right) {
       this.shown.right = right + rightText;
       this.rightNum.textContent = right;
+      if (run) this.rightNum.insertAdjacentHTML('afterbegin', COIN);
       this.rightText.textContent = rightText;
     }
   }
@@ -492,7 +534,7 @@ export class UI {
     if (n === null) { this.countEl.style.opacity = '0'; return; }
     this.countEl.style.opacity = '1';
     const num = h('div', { cls: 'num' }, String(n));
-    this.countEl.replaceChildren(num, h('p', {}, line));
+    this.countEl.replaceChildren(num, h('p', {}, line && h('span', {}, line)));
     num.animate([{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
   }
 
@@ -516,6 +558,8 @@ export class UI {
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
   }
+
+  spared(): void { this.helpEl.replaceChildren(); this.say('Second chance', 'That miss did not count. Streak kept', 2600, true); }
 
   shakenIn(points: number): void {
     this.say(points ? `Shaken in +${points}` : 'Shaken in', points ? '' : 'Just for fun', 2000, true);
@@ -542,7 +586,7 @@ export class UI {
 
     const promoted = r.after.rank > r.before.rank;
     this.screens.results.replaceChildren(
-      h('h2', {}, c ? c.name : run ? 'Rounds survived' : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
+      h('h2', {}, c ? c.name : run ? 'Rounds won' : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
       total,
       h('div', { cls: 'foot panel' },
       versus,
@@ -568,7 +612,7 @@ export class UI {
         versus.textContent = r.previousBest ? `New best, up from ${r.previousBest}` : 'First score on the board';
       } else {
         const gap = r.previousBest - s.result;
-        versus.textContent = gap === 0 ? (s.result ? 'Level with your best' : run ? 'Round 1 got you' : 'No baskets this time') : `${gap} short of your best, ${r.previousBest}`;
+        versus.textContent = gap === 0 ? (s.result ? 'Level with your best' : run ? `You needed ${run.toGo} more` : 'No baskets this time') : run ? `Round ${run.round} needed ${run.toGo} more. Your best is ${r.previousBest}` : `${gap} short of your best, ${r.previousBest}`;
       }
       total.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
     };

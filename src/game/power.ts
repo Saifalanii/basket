@@ -1,17 +1,19 @@
 import type { Miss } from './shot.ts';
 import { FIRE, Session } from './rules.ts';
 
-export type PowerId = 'time' | 'hot' | 'double' | 'rim';
+export type PowerId = 'time' | 'hot' | 'double' | 'chance' | 'rim' | 'magnet';
 export interface Power { id: PowerId; name: string; line: string; price: number }
 export const POWERS: Power[] = [
   { id: 'time', name: '+10 seconds', line: 'More time next round', price: 250 },
   { id: 'hot', name: 'Hot start', line: '+2 a basket until you miss', price: 200 },
   { id: 'double', name: 'Double coins', line: 'Every basket pays twice', price: 200 },
+  { id: 'chance', name: 'Second chance', line: 'One free miss: streak kept', price: 150 },
   { id: 'rim', name: 'Bigger rim', line: 'A wider hoop next round', price: 500 },
+  { id: 'magnet', name: 'Magnet ball', line: 'Shots bend to the hoop', price: 600 },
 ];
 const OFFERS = 3;
 export const ROUND_SECONDS = 30;
-const MORE_SECONDS = 10;
+export const MORE_SECONDS = 10;
 const HOT_POINTS = 2;
 const COINS_A_POINT = 15;
 const COINS_A_SECOND = 5;
@@ -32,9 +34,9 @@ export class PowerSession extends Session {
   /** What the shop has now, and what was bought there. */
   offers: Power[] = [];
   bought: PowerId | null = null;
-  /** Coins for the seconds left over in the round just won. */
-  spare = 0;
   private hot = false;
+  /** A miss that will be forgiven. */
+  spareMiss = false;
   private readonly random: () => number;
 
   constructor(random: () => number = Math.random) {
@@ -43,6 +45,8 @@ export class PowerSession extends Session {
     this.timeLeft = ROUND_SECONDS;
   }
 
+  /** Points still needed. */
+  get toGo(): number { return Math.max(0, this.target - this.roundScore); }
   get target(): number { return targetOf(this.round); }
   /** Rounds survived. */
   override get result(): number { return this.round - (this.resting ? 0 : 1); }
@@ -56,6 +60,11 @@ export class PowerSession extends Session {
   }
 
   override miss(m: Miss): void {
+    if (this.spareMiss && this.inFlight) {
+      this.spareMiss = this.inFlight = false;
+      this.settle();
+      return;
+    }
     this.hot = false;
     super.miss(m);
   }
@@ -63,8 +72,7 @@ export class PowerSession extends Session {
   protected override settle(): void {
     if (this.roundScore < this.target) { super.settle(); return; }
     this.resting = true;
-    this.spare = Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
-    this.coins += this.spare;
+    this.coins += Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
     this.bought = null;
     const left = [...POWERS];
     this.offers = Array.from({ length: OFFERS }, () => left.splice(Math.floor(this.random() * left.length), 1)[0]);
@@ -89,6 +97,7 @@ export class PowerSession extends Session {
     if (this.bought) this.active.add(this.bought);
     this.timeLeft = ROUND_SECONDS + (this.active.has('time') ? MORE_SECONDS : 0);
     this.hot = this.active.has('hot');
+    this.spareMiss = this.active.has('chance');
     if (this.hot) this.heat = Math.max(this.heat, FIRE);
   }
 }

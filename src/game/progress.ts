@@ -37,6 +37,8 @@ export interface Save {
   ball: string;
   hoop: string;
   coached: boolean;
+  /** Has seen how Power Play works. */
+  powerSeen: boolean;
 }
 
 const FRESH: Save = {
@@ -49,7 +51,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false,
 };
 
 export interface Achievement {
