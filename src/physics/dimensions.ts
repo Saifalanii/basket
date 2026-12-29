@@ -26,8 +26,8 @@ export const BALL_R = 0.22;
 /** How far in front of the glass plane nothing may go. */
 export const FRONT_Z = 0;
 
-export const RIM = { x: 0, y: 0.12, z: -1.43 };
-export const RIM_R = 0.4;
+export const RIM = { x: 0, y: 0.12, z: -1.48 };
+export const RIM_R = 0.35;
 export const RIM_TUBE = 0.045;
 
 /** A fan-shaped backboard: domed top, straight sides, tapered bottom. */

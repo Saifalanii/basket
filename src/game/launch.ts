@@ -4,8 +4,8 @@ import { RIM } from '../physics/dimensions.ts';
 export type AimHelp = 'low' | 'medium' | 'high';
 
 const HELP: Record<AimHelp, { side: number; power: number }> = {
-  low: { side: 0.4, power: 0 },
-  medium: { side: 0.68, power: 0.3 },
+  low: { side: 0.3, power: 0 },
+  medium: { side: 0.55, power: 0.15 },
   high: { side: 0.88, power: 0.55 },
 };
 

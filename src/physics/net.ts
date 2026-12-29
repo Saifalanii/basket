@@ -31,7 +31,7 @@ export class Net {
   constructor() {
     for (let j = 0; j < NET_ROWS; j++) {
       const t = j / (NET_ROWS - 1);
-      const radius = (RIM_R - RIM_TUBE) * (1 - t) + 0.2 * t - 0.03 * Math.sin(Math.PI * t);
+      const radius = (RIM_R - RIM_TUBE) * (1 - t) + 0.15 * t - 0.03 * Math.sin(Math.PI * t);
       for (let i = 0; i < NET_COLS; i++) {
         const a = ((i + (j % 2) * 0.5) / NET_COLS) * TAU;
         const k = (j * NET_COLS + i) * 3;

@@ -31,7 +31,7 @@ export const CHALLENGES: Challenge[] = [
   { id: 'high-five', name: 'High five', goal: 'Five baskets in a row', target: 5, seconds: 90, measure: (s) => s.streak },
   { id: 'off-the-glass', name: 'Off the board', goal: 'Score 2 shots off the backboard', target: 2, seconds: 90, measure: (s) => s.tally.bank + s.boardLucky },
   { id: 'back-to-back', name: 'Back to back', goal: 'Three swishes in a row', target: 3, seconds: 90, measure: (s) => s.swishRun },
-  { id: 'rush-hour', name: 'Rush hour', goal: 'Ten baskets in 30 seconds', target: 10, seconds: 30, measure: (s) => s.tally.baskets },
+  { id: 'rush-hour', name: 'Rush hour', goal: 'Eight baskets in 30 seconds', target: 8, seconds: 30, measure: (s) => s.tally.baskets },
   { id: 'no-mistakes', name: 'No mistakes', goal: 'Ten shots, ten baskets', target: 10, shots: 10, measure: (s) => s.tally.baskets },
 ];
 
