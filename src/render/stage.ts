@@ -153,11 +153,11 @@ export class Stage {
     this.renderer.setSize(this.width, this.height, false);
   }
 
-  impact(surface: 'shell' | 'rim' | 'board', point: Vector3, normal: Vector3, speed: number): void {
+  impact(surface: 'shell' | 'rim' | 'board', normal: Vector3, speed: number): void {
     this.ball.hit(normal, speed);
     const k = Math.min(1, speed / 11);
     this.shakeVel.addScaledVector(normal, -k * (surface === 'shell' ? 1.6 : 0.8));
-    if (surface === 'rim') this.hoop.hit(point, speed);
+    if (surface === 'rim') this.hoop.hit(speed);
   }
 
   scored(perfect: boolean, big: boolean): void {
@@ -180,7 +180,7 @@ export class Stage {
     const b = this.ballPos;
     const over = b.y > RIM.y + 0.05 && Math.hypot(b.x - RIM.x, b.z - RIM.z) < RIM_R - BALL_R * 0.35;
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
-    this.hoop.update(dt, this.lined);
+    this.hoop.update(dt, this.lined, world.rim);
     this.room.update(b, this.lined);
     this.confetti.update(dt, world.field);
 

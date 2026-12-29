@@ -25,8 +25,6 @@ export class HoopView {
   private readonly net: Net;
   private readonly pivot = new Group();
 
-  // Rim flex: damped springs in pitch and roll about the neck.
-  private flex = { pitch: 0, pitchV: 0, roll: 0, rollV: 0 };
   /** 0–1 warmth of the rim after a score or hit. */
   private glow = 0;
   private readonly base = new Color();
@@ -90,25 +88,13 @@ export class HoopView {
     this.paint.roughness = d.metal ? 0.42 : 0.9;
   }
 
-  hit(point: Vector3, speed: number): void {
-    const k = Math.min(1, speed / 8);
-    this.flex.pitchV += ((point.z - NECK.center.z) / 0.8) * k * 2.6;
-    this.flex.rollV += ((point.x - RIM.x) / RIM_R) * k * 2.2;
-    this.glow = Math.max(this.glow, k * 0.35);
-  }
+  hit(speed: number): void { this.glow = Math.max(this.glow, Math.min(1, speed / 8) * 0.35); }
 
   scored(perfect: boolean): void { this.glow = perfect ? 1 : 0.6; }
 
-  /** `lined` is 0-1: the ball is straight above the hoop. */
-  update(dt: number, lined: number): void {
-    const f = this.flex;
-    const steps = Math.max(1, Math.ceil(dt / 0.004));
-    const h = dt / steps;
-    for (let i = 0; i < steps; i++) {
-      f.pitchV += (-f.pitch * 1900 - f.pitchV * 13) * h; f.pitch += f.pitchV * h;
-      f.rollV += (-f.roll * 1900 - f.rollV * 13) * h; f.roll += f.rollV * h;
-    }
-    this.pivot.rotation.set(f.pitch, 0, -f.roll);
+  /** `lined` is 0-1: the ball is straight above the hoop. `rim` is how the hoop is bent. */
+  update(dt: number, lined: number, rim: { pitch: number; roll: number }): void {
+    this.pivot.rotation.set(rim.pitch, 0, -rim.roll);
     this.glow *= Math.exp(-dt * 3.4);
     this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.7);
     this.paint.color.copy(this.base).lerp(LIT, lined);

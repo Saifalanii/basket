@@ -21,17 +21,29 @@ interface Material { restitution: number; friction: number }
 /**
  * Restitution: FIBA wants a ball dropped from 1800 mm to rebound to 1035-1085 mm, so it
  * keeps 0.758-0.776 of its speed. Shot simulations use 0.75 for the board. Friction on
- * the rim (0.5) and board (0.6) was measured by Okubo and Hubbard. A real rim gives a
- * little, for which no figure was found: 0.7 is an estimate.
+ * the rim (0.5) and board (0.6) was measured by Okubo and Hubbard. The rim
+ * itself is steel, so the ball's own bounce is used and the hoop's give is worked out below.
  */
 const MATERIALS: Record<Surface, Material> = {
   shell: { restitution: 0.767, friction: 0.55 },
-  rim: { restitution: 0.7, friction: 0.5 },
+  rim: { restitution: 0.767, friction: 0.5 },
   board: { restitution: 0.75, friction: 0.6 },
 };
 
 const STEP = PHYSICS_DT;
 const MAX_SPEED = 14;
+/** Where the rim is hinged: the front face of the board. */
+const HINGE_Z = BOARD.z + BOARD.halfDepth;
+/**
+ * Weight of the hoop at the middle of the ring, in balls. Lighter gives more. An estimate,
+ * chosen with the ring's size so that a softer rim does not make scoring easier.
+ */
+const RIM_MASS = 20;
+const PITCH_INERTIA = RIM_MASS * (RIM.z - HINGE_Z) ** 2;
+const ROLL_INERTIA = RIM_MASS * RIM_R ** 2;
+/** The rim's spring and its damping, per unit of inertia: about seven quick shakes a second. */
+const RIM_SPRING = 1900;
+const RIM_DAMPING = 13;
 /** Thin-walled sphere: I = 2/3 m r². */
 const INERTIA = (2 / 3) * BALL_R * BALL_R;
 /** Fraction of slip removed by a sticking contact = 1 / (1 + m r² / I). */
@@ -88,6 +100,9 @@ export class World {
   /** Pre-step position, so rendering can interpolate between fixed steps. */
   readonly prevPos = new Vector3().copy(this.pos);
   readonly prevRot = new Quaternion();
+
+  /** How far the hoop is bent on its hinge: down in front (pitch), down at the right (roll), in radians. */
+  readonly rim = { pitch: 0, roll: 0, pitchV: 0, rollV: 0 };
 
   private accumulator = 0;
   private scoop: ((from: Vector3, moving: Vector3) => Vector3) | null = null;
@@ -180,6 +195,12 @@ export class World {
     spin.multiplyScalar(1 - SPIN_DRAG * STEP);
     pos.addScaledVector(vel, STEP);
 
+    const { rim } = this;
+    rim.pitchV += (-rim.pitch * RIM_SPRING - rim.pitchV * RIM_DAMPING) * STEP;
+    rim.rollV += (-rim.roll * RIM_SPRING - rim.rollV * RIM_DAMPING) * STEP;
+    rim.pitch += rim.pitchV * STEP;
+    rim.roll += rim.rollV * STEP;
+
     this.grounded = false;
     // A few passes so a ball wedged between two surfaces resolves cleanly.
     for (let i = 0; i < 3; i++) {
@@ -257,11 +278,12 @@ export class World {
     if (radial < 1e-6) return false;
     const cx = RIM.x + (dx / radial) * RIM_R;
     const cz = RIM.z + (dz / radial) * RIM_R;
-    this.n.set(this.pos.x - cx, this.pos.y - RIM.y, this.pos.z - cz);
+    const arm = cz - HINGE_Z;
+    this.n.set(this.pos.x - cx, this.pos.y - RIM.y + this.rim.pitch * arm + this.rim.roll * cx, this.pos.z - cz);
     const d = this.n.length();
     const pen = BALL_R + RIM_TUBE - d;
     if (pen <= 0 || d < 1e-6) return false;
-    this.resolve('rim', this.n.divideScalar(d), pen);
+    this.hitGivingRim(this.n.divideScalar(d), pen, arm, cx);
     return true;
   }
 
@@ -301,16 +323,33 @@ export class World {
     return true;
   }
 
-  private resolve(surface: Surface, n: Vector3, penetration: number): void {
+  /**
+   * A blow on the ring. The hoop swings on its hinge, so it takes a share of the blow and
+   * may already be moving. `arm` is the distance from the hinge, `side` from the middle.
+   */
+  private hitGivingRim(n: Vector3, penetration: number, arm: number, side: number): void {
+    const { rim, vel } = this;
+    const sinking = rim.pitchV * arm + rim.rollV * side;
+    const give = n.y * n.y * (arm * arm / PITCH_INERTIA + side * side / ROLL_INERTIA);
+    // Seen from the ring, so that one contact rule serves both still and moving things.
+    vel.y += sinking;
+    const blow = this.resolve('rim', n, penetration, 1 / (1 + give));
+    vel.y -= sinking;
+    rim.pitchV += (blow * n.y * arm) / PITCH_INERTIA;
+    rim.rollV += (blow * n.y * side) / ROLL_INERTIA;
+  }
+
+  /** Returns the strength of the blow. `share` is below 1 when the thing struck gives way. */
+  private resolve(surface: Surface, n: Vector3, penetration: number, share = 1): number {
     const { vel, spin } = this;
     const mat = MATERIALS[surface];
     this.pos.addScaledVector(n, penetration);
 
     const vn = vel.dot(n);
-    if (vn >= 0) return;
+    if (vn >= 0) return 0;
     const closing = -vn;
     const e = closing < REST_SPEED ? 0 : mat.restitution;
-    const jn = (1 + e) * closing;
+    const jn = (1 + e) * closing * share;
     vel.addScaledVector(n, jn);
 
     // Slip velocity of the ball's skin at the contact point.
@@ -331,5 +370,6 @@ export class World {
         point: this.pos.clone().addScaledVector(n, -BALL_R),
       });
     }
+    return jn;
   }
 }

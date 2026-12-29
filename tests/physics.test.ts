@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
+import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -21,8 +21,9 @@ test('the ball stays inside, outside the rim, finite and continuous under violen
     w.step();
     assert.ok(Number.isFinite(w.pos.x + w.pos.y + w.pos.z + w.spin.length()));
     worstShell = Math.max(worstShell, Math.abs(w.pos.x) - (sideAt(w.pos.z) - BALL_R) - 0.004, w.pos.y - (ROOM.top - BALL_R), ROOM.floor + BALL_R - w.pos.y, w.pos.z + BALL_R, BALL_R - ROOM.depth - w.pos.z);
-    const radial = Math.hypot(w.pos.x - RIM.x, w.pos.z - RIM.z) - RIM_R;
-    worstRim = Math.max(worstRim, BALL_R + RIM_TUBE - Math.hypot(radial, w.pos.y - RIM.y));
+    const away = Math.hypot(w.pos.x - RIM.x, w.pos.z - RIM.z), radial = away - RIM_R;
+    const dip = w.rim.pitch * (RIM.z + ((w.pos.z - RIM.z) / away) * RIM_R - (BOARD.z + BOARD.halfDepth)) + w.rim.roll * (w.pos.x / away) * RIM_R;
+    worstRim = Math.max(worstRim, BALL_R + RIM_TUBE - Math.hypot(radial, w.pos.y - RIM.y + dip));
     worstJump = Math.max(worstJump, w.pos.distanceTo(last));
     last.copy(w.pos);
   }
@@ -160,4 +161,30 @@ test('a rolling ball rolls on: little is lost in half a second', () => {
   for (let i = 0; i < 120; i++) w.step();
   assert.ok(w.vel.x > 1.7, `${w.vel.x}`);
   room.home = home;
+});
+
+test('the rim gives under a hard ball, softens the bounce, and springs back to rest', () => {
+  const drop = (x: number, z: number, speed: number) => {
+    const w = new World();
+    w.field.set(0, 0, 0);
+    w.pos.set(x, RIM.y + RIM_TUBE + BALL_R + 0.03, z);
+    w.vel.set(0, -speed, 0);
+    let pitch = 0, roll = 0;
+    const energy = () => w.vel.lengthSq() / 2 + (BALL_R ** 2 / 3) * w.spin.lengthSq();
+    const before = energy();
+    for (let i = 0; i < 40; i++) { w.step(); if (Math.abs(w.rim.pitch) > Math.abs(pitch)) pitch = w.rim.pitch; if (Math.abs(w.rim.roll) > Math.abs(roll)) roll = w.rim.roll; }
+    assert.ok(energy() < before, 'the ball gains nothing');
+    const back = w.vel.y / speed;
+    w.pos.set(0, ROOM.floor + BALL_R, -0.4); // out of the way
+    w.vel.set(0, 0, 0);
+    run(w, 1.5);
+    assert.ok(Math.abs(w.rim.pitch) + Math.abs(w.rim.roll) < 1e-4, 'at rest again');
+    return { pitch, roll, back };
+  };
+  const front = drop(0, RIM.z + RIM_R, 6);
+  assert.ok(front.pitch > 0.01 && front.pitch < 0.08, `bent ${front.pitch}`);
+  assert.ok(front.back > 0.4 && front.back < 0.62, `bounced at ${front.back}`);
+  assert.ok(drop(0, RIM.z + RIM_R, 2).pitch < front.pitch / 2, 'a soft touch bends it less');
+  const right = drop(RIM_R, RIM.z, 6), left = drop(-RIM_R, RIM.z, 6);
+  assert.ok(right.roll > 0.005 && Math.abs(left.roll + right.roll) < 1e-9, 'it leans to the side that was hit');
 });
