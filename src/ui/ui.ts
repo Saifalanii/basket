@@ -287,7 +287,7 @@ export class UI {
           const b = e.currentTarget as HTMLElement;
           sensing(() => { act.level(); b.textContent = 'Set'; });
         } }, 'Set level')),
-        row('Level each round', 'Uses your pose at the end of the countdown', toggle('autoLevel', 'Level each round')),
+        row('Level each round', 'Uses your pose after the countdown, then your shots', toggle('autoLevel', 'Level each round')),
         row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
           act.tap(); sensing(() => this.measure(draw));
         } }, 'Relearn')),

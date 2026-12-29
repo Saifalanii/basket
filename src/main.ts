@@ -161,6 +161,7 @@ async function chooseMotion(): Promise<string | null> {
 function applySettings(): void {
   const s = settings();
   const m = motion.interpreter;
+  m.learnsHold = settings().autoLevel;
   m.tiltGain = s.tilt;
   m.sensitivity = s.sensitivity;
   m.nominalFlick = s.flickSpeed ?? DEFAULT_FLICK;

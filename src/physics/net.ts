@@ -135,6 +135,10 @@ export class Net {
     const limit = Math.min(0.16, speed * 0.05);
     if (mag > limit) { const s = limit / mag; ix *= s; iy *= s; iz *= s; }
     if (ball.vy < 0 && ball.vy > -1.2) iy = Math.min(iy, 0);
-    ball.vx += ix; ball.vy += iy; ball.vz += iz;
+    // Cords swing aside: they slow sideways movement, but do not throw the ball across.
+    const across = ball.vx * ball.vx + ball.vz * ball.vz;
+    const along = ix * ball.vx + iz * ball.vz;
+    const slow = across > 1e-8 && along < 0 ? Math.max(-1, along / across) : 0;
+    ball.vx += ball.vx * slow; ball.vy += iy; ball.vz += ball.vz * slow;
   }
 }

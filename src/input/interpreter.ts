@@ -10,6 +10,14 @@ const WRIST = 0.13;
 /** Fastest turning (rad/s) and change of turning (rad/s²) believed; more is a glitch. */
 const MAX_TURN = 20;
 const MAX_TWIST = 300;
+/** A lean beyond this (radians) is meant. */
+const MAX_HOLD = 0.21;
+/**
+ * How much more than its share of gravity a slide of the phone moves the ball. The ball should
+ * all but stay where it is while the phone moves under it; the bare forces hardly show, because
+ * the game runs at the pace of a full-size ball.
+ */
+const SLIDE = 3;
 /** Turning this many times more sideways than away from you is a twist, not a throw. */
 const SIDEWAYS = 4;
 /** Share of a forward or back lean that acts on a shot in the air. */
@@ -54,6 +62,8 @@ export class MotionInterpreter {
   /** Player's nominal flick speed in m/s, divided by the sensitivity setting. */
   nominalFlick = DEFAULT_FLICK;
   sensitivity = 1;
+  /** Whether shots teach it how the player naturally holds the phone. */
+  learnsHold = true;
   /** The player's usual sideways slant, taken off every stroke. */
   usualSlant = 0;
 
@@ -195,7 +205,10 @@ export class MotionInterpreter {
     if (this.shot || mag < 0.5) this.inertial.set(0, 0, 0);
     else {
       this.inertial.copy(this.a).applyQuaternion(this.toToy)
-        .multiplyScalar(-SCALE * 0.8 * this.sensitivity).clampLength(0, t < this.shakeUntil ? 50 : 30);
+        .multiplyScalar(-SCALE * 0.8 * this.sensitivity);
+      this.inertial.x *= SLIDE;
+      this.inertial.z *= SLIDE;
+      this.inertial.clampLength(0, 60);
     }
   }
 
@@ -256,7 +269,18 @@ export class MotionInterpreter {
     this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
   }
 
+  /**
+   * A player lines up straight before shooting, so any sideways lean left at that moment is
+   * how they hold the phone. Take most of it off each time.
+   */
+  private learnHold(): void {
+    const lean = Math.atan2(this.aim.x, -this.aim.y);
+    if (Math.abs(lean) > MAX_HOLD) return; // leaning on purpose
+    this.toToy.premultiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), -lean * 0.75));
+  }
+
   private fire(t: number, speed: number, slant: number): void {
+    if (this.learnsHold) this.learnHold();
     const lean = slant - this.usualSlant;
     const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
     this.quietUntil = t + 0.42;

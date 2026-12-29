@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
-import { World } from '../src/physics/world.ts';
+import { ROLL_PULL, World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
 function rng(seed: number) {
@@ -62,7 +62,9 @@ test('a tilted toy makes the ball roll, without slipping, to the low side', () =
   assert.ok(slip.length() < 0.05, `slip ${slip.length()}`);
   run(w, 6);
   assert.ok(Math.abs(Math.atan2(w.pos.x, -w.pos.y) - 0.4) < 0.02);
-  assert.ok(w.vel.length() < 0.05);
+  const at = w.pos.clone();
+  run(w, 1);
+  assert.ok(w.pos.distanceTo(at) < 0.002, 'and stays there');
 });
 
 test('the net bulges as the ball passes and then recovers', () => {
@@ -97,7 +99,7 @@ test('the board bounces the ball inside its curved outline and lets it past outs
   assert.ok(!throwAt(0.76, 1.16), 'past the shoulder, where a square corner would have been');
 });
 
-test('a rolling ball speeds up like a real hollow one: three fifths of the slope\'s pull', () => {
+test('a rolling ball speeds up like a hollow one, on a slope made steeper for the game', () => {
   const w = new World();
   w.pos.set(0, ROOM.floor + BALL_R, ROOM.homeZ);
   for (let i = 0; i < 60; i++) w.step();
@@ -106,8 +108,8 @@ test('a rolling ball speeds up like a real hollow one: three fifths of the slope
   w.spin.set(0, 0, 0);
   for (let i = 0; i < 12; i++) w.step(); // 0.05 s, before drag matters
   const pull = w.vel.x / 0.05;
-  const expected = 0.6 * 3 - 0.015 * GRAVITY; // less the rolling resistance
-  assert.ok(Math.abs(pull - expected) < 0.1, `${pull}, not ${expected}`);
+  const expected = 0.6 * 3 * ROLL_PULL - 0.015 * GRAVITY; // less the rolling resistance
+  assert.ok(Math.abs(pull - expected) < 0.35, `${pull}, not ${expected}`);
 });
 
 test('a hard shake sends the ball flying but never out of the case', () => {
@@ -187,4 +189,30 @@ test('the rim gives under a hard ball, softens the bounce, and springs back to r
   assert.ok(drop(0, RIM.z + RIM_R, 2).pitch < front.pitch / 2, 'a soft touch bends it less');
   const right = drop(RIM_R, RIM.z, 6), left = drop(-RIM_R, RIM.z, 6);
   assert.ok(right.roll > 0.005 && Math.abs(left.roll + right.roll) < 1e-9, 'it leans to the side that was hit');
+});
+
+test('the net does not throw the ball sideways', () => {
+  for (const [dx, dz] of [[0.05, 0], [-0.05, 0], [0, 0.05], [0.03, -0.03]]) for (const vx of [0, 0.4, -0.4]) {
+    const w = new World();
+    w.pos.set(dx, 0.5, RIM.z + dz);
+    w.vel.set(0, -3, 0);
+    while (w.pos.y > RIM.y - 0.05) w.step();
+    w.vel.x = vx;
+    const before = Math.hypot(w.vel.x, w.vel.z);
+    while (w.pos.y > RIM.y - 0.9) w.step();
+    assert.ok(Math.hypot(w.vel.x, w.vel.z) < before + 0.02, `${dx} ${dz} ${vx}: left at ${w.vel.x}`);
+  }
+});
+
+test('a tilt moves a bouncing ball as it moves a rolling one, but leaves a ball on the rim alone', () => {
+  const pushed = (y: number) => {
+    const w = new World();
+    w.field.set(3, -GRAVITY, 0);
+    w.pos.set(0, y, -0.4);
+    w.vel.set(0, 0, 0);
+    run(w, 0.25);
+    return w.vel.x / (3 * 0.25);
+  };
+  assert.ok(pushed(-0.8) > 1.8, `below the hoop ${pushed(-0.8)}`);
+  assert.ok(Math.abs(pushed(1.2) - 1) < 0.05, `above it ${pushed(1.2)}`);
 });

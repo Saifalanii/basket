@@ -355,3 +355,42 @@ test('a twist throws the ball outwards and is no shot, while a crooked throw sti
   }
   assert.ok(twisted((t) => [0, 0, 15 * ease(t / 0.6)], 0, 0.6).edge < 0.4, 'lining up is not disturbed');
 });
+
+test('shots teach the game how the phone is held, but not a lean that is meant', () => {
+  const leanAfter = (gamma: number, shots: number, learns = true) => {
+    const p = new Phone(true);
+    p.m.learnsHold = learns;
+    const hold = (s: number) => { for (let i = 0; i < s * HZ; i++) p.sample(new Vector3(), 0, 50, gamma); };
+    hold(1);
+    for (let i = 0; i < shots; i++) {
+      gravityFromOrientation(50, gamma, p.g);
+      const up = p.g.clone().negate();
+      for (const s of [1, -1]) for (let k = 0; k < 7; k++) p.sample(up.clone().multiplyScalar(s * 11.8 * Math.sin((Math.PI * (k + 0.5)) / 7)), 200, 50, gamma);
+      hold(1.5);
+    }
+    assert.equal(p.flicks.length, shots);
+    return Math.asin(p.field.x / p.field.length()) * 57.3;
+  };
+  for (const side of [1, -1]) {
+    assert.ok(Math.abs(leanAfter(side * 12, 0)) > 6);
+    assert.ok(Math.abs(leanAfter(side * 12, 4)) < 1, `${leanAfter(side * 12, 4)}`);
+    assert.ok(Math.abs(leanAfter(side * 12, 4, false)) > 6, 'can be turned off');
+    assert.ok(Math.abs(leanAfter(side * 30, 4)) > 15, 'a big lean stays');
+  }
+});
+
+test('the ball stays behind when the phone slides away under it', () => {
+  const p = new Phone(true), w = new World();
+  p.rest(1);
+  for (let i = 0; i < 240; i++) w.step();
+  let far = 0;
+  for (let i = 0; i < 40; i++) { // 10 cm to the right in 0.3 s
+    const x = i / 18;
+    p.sample(new Vector3(x < 1 ? (0.1 / 0.09) * (60 * x - 180 * x * x + 120 * x ** 3) : 0, 0, 0));
+    w.field.copy(p.field);
+    for (let k = 0; k < 4; k++) w.step();
+    far = Math.min(far, w.pos.x);
+  }
+  assert.ok(far < -0.4, `only ${far}`);
+  assert.equal(p.flicks.length, 0);
+});

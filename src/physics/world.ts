@@ -53,8 +53,13 @@ const REST_SPEED = 0.4;
 /** Rolling resistance as a share of the ball's weight; measured balls lie near 0.01-0.025. */
 const ROLL_RESIST = 0.015;
 /** Game help, not physics: a slow ball is calmed so it can be lined up. A fast one rolls free. */
-const SETTLE = 1;
-const SETTLE_SPEED = 0.8;
+const SETTLE = 2.5;
+const SETTLE_SPEED = 0.9;
+/**
+ * Game help, not physics: a slope pulls the ball this much harder than real, except during a shot or up at the hoop, and so does
+ * the way home, so the ball answers the hand at once yet comes to rest in the same places.
+ */
+export const ROLL_PULL = 2.5;
 /** Air drag per unit of speed squared: half density x Cd 0.54 x area / mass, for a 0.62 kg ball. */
 export const AIR_DRAG = ((0.5 * 1.2 * 0.54 * Math.PI * 0.12 ** 2) / 0.62) * METRES;
 const SPIN_DRAG = 0.25;
@@ -104,6 +109,10 @@ export class World {
   /** How far the hoop is bent on its hinge: down in front (pitch), down at the right (roll), in radians. */
   readonly rim = { pitch: 0, roll: 0, pitchV: 0, rollV: 0 };
 
+  /** A shot is on its way and has touched nothing yet: it flies by gravity alone. */
+  private shot = false;
+  /** How much of the extra pull of a tilt acts, 0 to 1. */
+  private steer = 1;
   private accumulator = 0;
   private scoop: ((from: Vector3, moving: Vector3) => Vector3) | null = null;
   private thrust: { target: Vector3; left: number } | null = null;
@@ -127,6 +136,8 @@ export class World {
       velocity = velocity(this.pos, this.vel);
     }
     this.scoop = null;
+    this.shot = true;
+    this.steer = 0;
     this.thrust = { target: velocity.clone().clampLength(0, MAX_SPEED), left: duration };
   }
 
@@ -139,6 +150,7 @@ export class World {
   rattle(direction: Vector3, energy: number, random: () => number = Math.random): void {
     const any = () => (random() - 0.5) * 2;
     this.scoop = this.thrust = null;
+    this.shot = false;
     this.tmp.copy(direction).multiplyScalar(4 + energy * 6);
     this.tmp.x += any() * (1 + energy * 3);
     this.tmp.y += (1 + energy * 3) * (0.6 + any());
@@ -174,6 +186,14 @@ export class World {
 
     vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
+    // Only below the hoop, so that a ball on the rim is left to real forces.
+    if (this.shot || pos.y > RIM.y - BALL_R) this.steer = 0;
+    else {
+      this.steer = Math.min(1, this.steer + STEP / 0.1);
+      const extra = (ROLL_PULL - 1) * this.steer * STEP;
+      vel.x += this.field.x * extra;
+      vel.z += this.field.z * extra;
+    }
     if (this.scoop) {
       vel.z += (SCOOP - vel.z) * Math.min(1, STEP / 0.03);
       vel.x *= 1 - STEP / 0.05;
@@ -213,7 +233,7 @@ export class World {
     }
 
     if (this.grounded) {
-      const pull = (Math.max(0, -this.field.y) / ROOM.home) * STEP;
+      const pull = ((ROLL_PULL * Math.max(0, -this.field.y)) / ROOM.home) * STEP;
       vel.x -= pos.x * pull;
       vel.z -= (pos.z - ROOM.homeZ) * pull;
       const speed = vel.length();
@@ -348,6 +368,7 @@ export class World {
     const vn = vel.dot(n);
     if (vn >= 0) return 0;
     const closing = -vn;
+    if (!this.launching) this.shot = false;
     const e = closing < REST_SPEED ? 0 : mat.restitution;
     const jn = (1 + e) * closing * share;
     vel.addScaledVector(n, jn);
