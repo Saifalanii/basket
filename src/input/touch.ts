@@ -20,20 +20,22 @@ export class TouchInput {
   private keys = new Set<string>();
   readonly aim = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
 
-  constructor(surface: HTMLElement) {
+  constructor(surface: HTMLElement, point: (e: PointerEvent) => { x: number; y: number }) {
     surface.addEventListener('pointerdown', (e) => {
       if (!this.enabled || this.pointer) return;
-      this.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, trail: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
+      const at = point(e);
+      this.pointer = { id: e.pointerId, ...at, trail: [{ ...at, t: e.timeStamp }] };
       surface.setPointerCapture(e.pointerId);
     });
     surface.addEventListener('pointermove', (e) => {
       const p = this.pointer;
       if (!p || p.id !== e.pointerId) return;
-      p.trail.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+      const at = point(e);
+      p.trail.push({ ...at, t: e.timeStamp });
       while (p.trail.length > 2 && e.timeStamp - p.trail[0].t > 110) p.trail.shift();
-      const span = Math.min(window.innerWidth, 460);
-      this.target.x = Math.max(-1, Math.min(1, (e.clientX - p.x) / (span * 0.42)));
-      this.target.z = Math.max(-0.5, Math.min(0.5, (e.clientY - p.y) / (span * 0.9)));
+      const span = Math.min(surface.clientWidth, 460);
+      this.target.x = Math.max(-1, Math.min(1, (at.x - p.x) / (span * 0.42)));
+      this.target.z = Math.max(-0.5, Math.min(0.5, (at.y - p.y) / (span * 0.9)));
     });
     const end = (e: PointerEvent) => {
       const p = this.pointer;
@@ -44,7 +46,7 @@ export class TouchInput {
       const last = p.trail[p.trail.length - 1];
       const dt = Math.max(16, last.t - first.t) / 1000;
       const rise = first.y - last.y;
-      const speed = rise / dt / Math.min(window.innerHeight, 900);
+      const speed = rise / dt / Math.min(surface.clientHeight, 900);
       if (e.type === 'pointerup' && e.timeStamp - last.t < 90 && rise > 22 && speed > 0.45) {
         const slant = (last.x - first.x) / rise;
         const side = Math.abs(slant) < 0.1 ? 0 : Math.max(-0.8, Math.min(0.8, slant * 0.6));

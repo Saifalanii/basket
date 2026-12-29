@@ -8,12 +8,16 @@ export const ROOM = {
   /** Lowest point of the floor. Set from the screen's shape; everything else stays put. */
   floor: -2.17,
   depth: 2.12,
+  /** How much each side wall opens out per unit of depth, so the far end is not cramped. */
+  flare: 0.12,
   /** Radius of the soft corners between walls. */
-  corner: 0.45,
+  corner: 0.34,
   /** The floor is a shallow bowl, so a level phone brings the ball back to the middle. */
   bowl: 3,
   bowlZ: -0.2,
 };
+/** Distance from the middle to a side wall at depth z. */
+export const sideAt = (z: number): number => 1 - ROOM.flare * Math.min(0, z);
 export function setAspect(heightOverWidth: number): void {
   ROOM.floor = ROOM.top - 2 * Math.max(1.55, Math.min(2.3, heightOverWidth));
 }

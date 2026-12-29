@@ -126,3 +126,16 @@ test('works however the phone is held, including lying back', () => {
     assert.equal(p.flicks.length, 1, `beta ${beta}`);
   }
 });
+
+test('twisting the phone right over during a flick does not spoil the shot', () => {
+  for (const twist of [-70, 70]) {
+    const p = new Phone(true);
+    p.rest(1);
+    p.stroke(0.9);
+    assert.equal(p.flicks.length, 1);
+    p.sample(new Vector3(), 0, 50, twist);
+    for (let i = 0; i < 40; i++) p.sample(new Vector3(), 0, 50, twist);
+    const sideways = Math.abs(p.field.x) / p.field.length();
+    assert.ok(sideways < 0.25, `twist ${twist} leans the ball ${sideways}`);
+  }
+});

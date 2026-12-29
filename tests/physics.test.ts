@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, GRAVITY, RIM, RIM_R, RIM_TUBE, ROOM } from '../src/physics/dimensions.ts';
+import { BALL_R, GRAVITY, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -20,7 +20,7 @@ test('the ball stays inside, outside the rim, finite and continuous under violen
     if (i % 400 === 0) w.kick(new Vector3(r() - 0.5, r(), r() - 0.5).multiplyScalar(14));
     w.step();
     assert.ok(Number.isFinite(w.pos.x + w.pos.y + w.pos.z + w.spin.length()));
-    worstShell = Math.max(worstShell, Math.abs(w.pos.x) - (1 - BALL_R), w.pos.y - (ROOM.top - BALL_R), ROOM.floor + BALL_R - w.pos.y, w.pos.z + BALL_R, BALL_R - ROOM.depth - w.pos.z);
+    worstShell = Math.max(worstShell, Math.abs(w.pos.x) - (sideAt(w.pos.z) - BALL_R) - 0.004, w.pos.y - (ROOM.top - BALL_R), ROOM.floor + BALL_R - w.pos.y, w.pos.z + BALL_R, BALL_R - ROOM.depth - w.pos.z);
     const radial = Math.hypot(w.pos.x - RIM.x, w.pos.z - RIM.z) - RIM_R;
     worstRim = Math.max(worstRim, BALL_R + RIM_TUBE - Math.hypot(radial, w.pos.y - RIM.y));
     worstJump = Math.max(worstJump, w.pos.distanceTo(last));

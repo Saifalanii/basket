@@ -48,6 +48,7 @@ export class MotionInterpreter {
   readonly inertial = new Vector3();
 
   private readonly toToy = new Quaternion();
+  private flightUntil = -1;
   private readonly fast = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
   private hasOrientation = false;
   private hasMotion = false;
@@ -143,6 +144,7 @@ export class MotionInterpreter {
       const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
       this.quietUntil = t + 0.42;
       this.holdUntil = t + 0.4;
+      this.flightUntil = t + 1.2;
       this.vUp = this.vSide = 0;
       this.events.flick(
         (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed,
@@ -197,7 +199,10 @@ export class MotionInterpreter {
     this.tmp.normalize().multiplyScalar(GRAVITY);
     this.fast.lerp(this.tmp, 1 - Math.exp(-dt / 0.035));
     const holding = t < this.holdUntil;
-    if (!holding) this.aim.lerp(this.fast, 1 - Math.exp(-dt / 0.12));
-    return out.copy(holding ? this.aim : this.fast).add(this.inertial);
+    // A hard flick often twists the wrist too. While the shot is in the air that twist
+    // only nudges the ball; it does not throw it into the wall.
+    const flying = t < this.flightUntil;
+    if (!holding && !flying) this.aim.lerp(this.fast, 1 - Math.exp(-dt / 0.12));
+    return out.copy(holding || flying ? this.aim : this.fast).lerp(this.fast, flying && !holding ? 0.15 : 0).add(this.inertial);
   }
 }

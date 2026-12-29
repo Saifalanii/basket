@@ -8,10 +8,13 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #35106b; }
-body { position: fixed; inset: 0; font: 500 17px/1.4 var(--text); color: var(--paper); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { height: var(--h, 100%); overflow: hidden; overscroll-behavior: none; background: #35106b; }
+body { position: fixed; left: 0; right: 0; top: 0; font: 500 17px/1.4 var(--text); color: var(--paper); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#app { position: absolute; left: 0; top: 0; width: var(--w, 100%); height: var(--h, 100%); transform-origin: 0 0; }
+/* Sideways, the notch and home bar still sit at the game's own top and bottom. */
+.turned { --top: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)); --bottom: 34px; }
 /* The phone's own edges are the walls. On a wide screen, keep a phone's shape. */
-#toy, #ui { left: 50%; width: min(100%, calc(100dvh / 1.55)); transform: translateX(-50%); }
+#toy, #ui { left: 50%; width: min(100%, calc(var(--h) / 1.55)); transform: translateX(-50%); }
 #toy { position: absolute; top: 0; height: 100%; display: block; touch-action: none; }
 #ui { position: absolute; top: 0; bottom: 0; pointer-events: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
@@ -32,7 +35,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .panel { margin: auto -22px calc(-1 * var(--bottom)) !important; padding: 18px 22px calc(var(--bottom) + 4px); border-radius: 34px 34px 0 0; background: var(--deep); }
 
 /* Menu */
-#menu h1 { font-size: clamp(48px, 17vw, 78px); white-space: nowrap; text-align: center; margin-top: 10px; font-weight: 900; text-shadow: 0 6px 0 #4a129c; }
+#menu h1 { font-size: clamp(48px, calc(var(--w) * .17), 78px); white-space: nowrap; text-align: center; margin-top: 10px; font-weight: 900; text-shadow: 0 6px 0 #4a129c; }
 #menu .foot { margin-top: auto; }
 .tabs { display: flex; justify-content: space-between; margin: 0 -6px; }
 .tabs button { min-height: 46px; padding: 0 6px; font: 700 25px/1 var(--big); color: #c9aeff; transition: color .2s; position: relative; }
@@ -47,7 +50,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #hud { transition-duration: .2s; }
 #hud .pause { position: absolute; left: 14px; top: calc(var(--top) + 2px); width: 48px; height: 48px; display: grid; place-items: center; filter: drop-shadow(0 3px 0 #4a129c); }
 #hud .pause i { width: 15px; height: 18px; border: solid var(--paper); border-width: 0 5px; }
-.score { font-size: clamp(120px, 38vw, 168px); text-align: center; margin-top: 4px; font-weight: 900; text-shadow: 0 6px 0 #4a129c; }
+.score { font-size: clamp(120px, calc(var(--w) * .38), 168px); text-align: center; margin-top: 4px; font-weight: 900; text-shadow: 0 6px 0 #4a129c; }
 .score b { display: inline-block; font-weight: inherit; }
 /* Below the net, where nothing white sits behind it. */
 .call { position: absolute; left: 0; right: 0; top: 52%; text-align: center; font: 900 40px/1 var(--big); color: var(--pop); text-shadow: 0 3px 0 #4a129c; opacity: 0; }
@@ -68,7 +71,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 /* Results */
 #results .foot { margin-top: auto; }
 #results h2 { font-size: 34px; text-align: center; margin-top: 6px; }
-#results .total { font-size: clamp(110px, 34vw, 150px); text-align: center; line-height: .86; font-weight: 900; text-shadow: 0 6px 0 #4a129c; }
+#results .total { font-size: clamp(110px, calc(var(--w) * .34), 150px); text-align: center; line-height: .86; font-weight: 900; text-shadow: 0 6px 0 #4a129c; }
 #results .versus { text-align: center; font-weight: 650; min-height: 30px; margin-bottom: 8px; }
 #results .versus.best { font: 800 30px/1 var(--big); color: var(--pop); }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 16px; text-align: center; }
@@ -81,7 +84,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .pair { display: flex; gap: 10px; } .pair .primary { flex: 1; }
 
 /* Sheets */
-dialog { width: 100%; max-width: 520px; max-height: min(82dvh, 760px); margin: auto auto 0; padding: 0; border: 0; border-radius: 28px 28px 0 0; background: var(--deep); color: var(--paper); overflow: hidden; pointer-events: auto; }
+dialog { width: 100%; max-width: 520px; max-height: min(82dvh, 760px); margin: auto auto calc(-1 * var(--gap, 0px)); padding: 0; border: 0; border-radius: 28px 28px 0 0; background: var(--deep); color: var(--paper); overflow: hidden; pointer-events: auto; }
 dialog[open] { display: flex; flex-direction: column; animation: sheet .36s cubic-bezier(.2, .85, .25, 1); }
 dialog::backdrop { background: #1d045099; }
 dialog.clear::backdrop { background: none; }
@@ -119,7 +122,16 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches button[aria-disabled=true] { color: var(--dim); } .swatches button[aria-disabled=true] i { opacity: .33; }
 .dots { display: flex; justify-content: center; gap: 14px; margin: 26px 0 18px; } .dots i { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--dim); transition: .2s; } .dots i.on { background: var(--pink); border-color: var(--pink); transform: scale(1.15); }
 
-#turn { display: none; position: fixed; inset: 0; background: var(--deep); place-items: center; text-align: center; font-size: 20px; }
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) { #turn { display: grid; } }
-@media (max-height: 700px) { .score { font-size: 104px; } .call { font-size: 32px; } #menu h1 { margin-top: 0; } #hud .foot .num { font-size: 46px; } #results .total { font-size: 76px; } .count .num { font-size: 96px; } .count p { font-size: 20px; } .modeline { min-height: 40px; margin-bottom: 4px; } .won { max-height: 64px; } .facts { margin: 0 0 10px; } #results h2 { font-size: 26px; } }
+/* Small phones */
+.short .score { font-size: 104px; }
+.short .call { font-size: 32px; }
+.short #menu h1 { margin-top: 0; }
+.short #hud .foot .num { font-size: 46px; }
+.short #results .total { font-size: 76px; }
+.short .count .num { font-size: 96px; }
+.short .count p { font-size: 20px; }
+.short .modeline { min-height: 40px; margin-bottom: 4px; }
+.short .won { max-height: 64px; }
+.short .facts { margin: 0 0 10px; }
+.short #results h2 { font-size: 26px; }
 @media (prefers-reduced-motion: reduce) { .screen, dialog[open], .won div { transition-duration: .01s; animation-duration: .01s; } }

@@ -11,6 +11,7 @@ import { World } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
 import { Sound } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
+import { Viewport } from './ui/viewport.ts';
 
 type State = 'menu' | 'ready' | 'play' | 'paused' | 'results';
 
@@ -112,7 +113,7 @@ const motion = new MotionInput({
     world.kick(dv);
   },
 });
-const touch = new TouchInput(canvas);
+const touch = new TouchInput(canvas, (e) => viewport.point(e));
 touch.onFlick = (strength, side) => shoot(strength, side, touch.aim);
 
 function setControl(kind: 'motion' | 'touch'): void {
@@ -357,7 +358,6 @@ const resize = () => {
   stage.resize(canvas.clientWidth, canvas.clientHeight);
   if (state === 'menu' || state === 'results') stage.cover(ui.panel(), true);
 };
-window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lock = null; pause(); sound.suspend(); } else { previous = performance.now(); sound.resume(); }
 });
@@ -365,6 +365,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 
+const viewport = new Viewport(document.getElementById('app')!, resize);
 applySettings();
 touch.enabled = settings().control === 'touch';
 const owned = progress.data;
@@ -381,5 +382,5 @@ if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in nav
   window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 if (query.has('debug')) {
-  Object.assign(window, { hoops: { world, stage, sound, room: ROOM, motion, touch, tracker, progress, ui, tick, state: () => state, session: () => session } });
+  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, touch, tracker, progress, ui, tick, state: () => state, session: () => session } });
 }

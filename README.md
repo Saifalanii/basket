@@ -11,7 +11,7 @@ Safari only gives a page the motion sensors over **https**, so opening a local `
 2. Open the address in Safari, tap **Play**, then **Use motion** and allow access.
 3. For full screen and offline play: Share, then **Add to Home Screen**.
 
-Turn on portrait lock. Web Audio follows the ring/silent switch, so turn silent mode off to hear the game.
+Portrait lock is optional: the game stays put when the phone turns. Web Audio follows the ring/silent switch, so turn silent mode off to hear the game.
 
 ## Develop
 

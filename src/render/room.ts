@@ -2,7 +2,7 @@ import {
   BackSide, BufferGeometry, CanvasTexture, CircleGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3,
 } from 'three';
-import { BALL_R, RIM, RIM_R, ROOM } from '../physics/dimensions.ts';
+import { BALL_R, RIM, RIM_R, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -56,11 +56,11 @@ export class RoomView {
           const a = ((q + i / arc) * Math.PI) / 2;
           const square = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
           const out = r * (round + (1 - round) * square);
-          const x = sx * (1 - c) + Math.cos(a) * out;
+          const x = sx * (sideAt(z) - c) + Math.cos(a) * out;
           const y = (sy > 0 ? ROOM.top - c : LOW + c) + Math.sin(a) * out;
           v.push(x, y, z);
           nor.push(Math.cos(a) * Math.cos(turn), Math.sin(a) * Math.cos(turn), -Math.sin(turn));
-          uv.push((x + 1) / 2, (y - LOW) / (ROOM.top - LOW));
+          uv.push((x / sideAt(z) + 1) / 2, (y - LOW) / (ROOM.top - LOW));
         }
       }
     };
@@ -102,7 +102,7 @@ export class RoomView {
   }
 
   private court(): Mesh {
-    const w = 2.1, d = ROOM.depth + 0.25;
+    const w = 2.7, d = ROOM.depth + 0.25;
     const g = new PlaneGeometry(w, d, 48, 48).rotateX(-Math.PI / 2).translate(0, 0, -ROOM.depth / 2 + 0.02);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, bowl(p.getX(i), p.getZ(i)));
