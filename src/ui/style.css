@@ -51,7 +51,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 
 /* Heads-up display */
 #hud { transition-duration: .2s; }
-#hud .pause { position: absolute; left: 14px; top: calc(var(--top) + 2px); width: 48px; height: 48px; display: grid; place-items: center; filter: drop-shadow(0 3px 0 var(--shade)); }
+#hud .pause { position: absolute; left: 30px; top: calc(var(--top) + 2px); width: 48px; height: 48px; display: grid; place-items: center; filter: drop-shadow(0 3px 0 var(--shade)); }
 #hud .level { position: absolute; right: 14px; top: calc(var(--top) + 4px); width: 58px; height: 44px; border-radius: 14px; background: var(--deep); color: var(--paper); font: 800 21px/1 var(--big); }
 /* Under the Level button, clear of the score. */
 .rec { position: absolute; right: 14px; top: calc(var(--top) + 56px); font: 700 16px/1 var(--text); color: var(--pop); text-shadow: 0 2px 0 var(--shade); }
@@ -65,7 +65,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 /* Clear of the screen's round corners and the home bar. */
 #hud .foot { margin: auto 16px 8px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
 #hud .foot .num { font-size: 58px; font-weight: 900; text-shadow: 0 4px 0 #0f1018; }
-#hud .foot p { font-size: 15px; line-height: 1.2; margin-top: 3px; color: #fff; font-weight: 750; text-shadow: 0 1.5px 0 #0f1018; }
+#hud .foot p { font-size: 15px; line-height: 1.2; margin-top: 3px; color: #fff; font-weight: 750; text-shadow: 0 1.5px 0 #0f1018, 0 0 5px #0f1018cc; }
 #hud .foot div:last-child { text-align: right; }
 #hud .foot .hurry { color: #fff34d; animation: beat 1s infinite; }
 @keyframes beat { 0% { transform: scale(1.12); } 40% { transform: none; } }

@@ -5,8 +5,8 @@ export interface Theme {
   out: [string, string, string];
   /** The back panel behind the hoop, top to bottom. */
   wall: [string, string, string];
-  /** Court ground, and the painted zone. */
-  ground: string; zone: string;
+  /** Court ground, and the painted zone. With `wood` the ground is boards of that colour and only the lane is painted. */
+  ground: string; zone: string; wood?: boolean;
   /** Outline of the glass. */
   line: string;
   /** Panels, the shade under big letters, and the main button with its edge. */
@@ -15,7 +15,7 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   { id: 'purple', name: 'Purple', needs: null, out: ['#8a4df0', '#ac7bff', '#cda8ff'], wall: ['#6a1ce6', '#8f3bff', '#b061ff'],
-    ground: '#2b2350', zone: '#3d9be0', line: '#3c109a', panel: '#3d1090', shade: '#4a129c', button: '#ff2f92', edge: '#b3125f' },
+    ground: '#cf9a5f', zone: '#6a22d8', wood: true, line: '#3c109a', panel: '#3d1090', shade: '#4a129c', button: '#ff2f92', edge: '#b3125f' },
   { id: 'teal', name: 'Teal', needs: null, out: ['#7fb0ab', '#a3cbc3', '#b9d8cd'], wall: ['#a9dcd4', '#c6ebe2', '#e2f7ee'],
     ground: '#343746', zone: '#3d9be0', line: '#336b6b', panel: '#1c5552', shade: '#2f6663', button: '#f4511e', edge: '#a8320c' },
   { id: 'blue', name: 'Blue', needs: 'warm', out: ['#4b8df0', '#7fb4ff', '#b0d3ff'], wall: ['#1f6be8', '#3f8dff', '#74b2ff'],

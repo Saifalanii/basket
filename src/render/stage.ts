@@ -187,7 +187,7 @@ export class Stage {
     const over = b.y > RIM.y + 0.05 && Math.hypot(b.x - RIM.x, b.z - RIM.z) < RIM_R - BALL_R * 0.35;
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
     this.hoop.update(dt, this.lined, world.rim);
-    this.room.update(b, this.lined);
+    this.room.update(b, this.lined, dt);
     this.confetti.update(dt, world.field);
 
     this.tilt.x += (world.field.x / GRAVITY - this.tilt.x) * ease;

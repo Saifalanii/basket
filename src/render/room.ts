@@ -1,7 +1,7 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
-  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, type Vector3, Vector4,
+  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
 import type { Theme } from './themes.ts';
 import { BALL_R, ROOM, sideAt } from '../physics/dimensions.ts';
@@ -14,6 +14,25 @@ function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
   return t;
+}
+
+/** Floorboards over a ground colour, running from baseline to baseline. The same every time. */
+function boards(x: CanvasRenderingContext2D): void {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const wide = 2048 / 46;
+  for (let i = 0; i < 46; i++) for (let y = -rnd() * 700; y < 2048;) {
+    const long = 420 + rnd() * 520, left = i * wide, tone = rnd();
+    x.fillStyle = tone > 0.5 ? `rgba(255,226,178,${(tone - 0.5) * 0.44})` : `rgba(110,56,18,${(0.5 - tone) * 0.4})`;
+    x.fillRect(left, y, wide, long);
+    for (let k = 0; k < 7; k++) { // grain
+      x.fillStyle = `rgba(105,55,20,${0.05 + rnd() * 0.08})`;
+      x.fillRect(left + rnd() * wide, y + rnd() * long * 0.5, 1.5 + rnd() * 2.5, long * (0.3 + rnd() * 0.5));
+    }
+    x.fillStyle = 'rgba(84,42,14,.42)';
+    x.fillRect(left, y, 2.5, long); x.fillRect(left, y, wide, 3.5);
+    y += long;
+  }
 }
 
 /** The case runs on below the lowest floor, out of sight. */
@@ -50,7 +69,7 @@ vec3 inside(vec3 p, vec3 r) {
   }
   if (r.y < -1e-3) {
     float t = (uFloor - p.y) / r.y;
-    if (t > 0.0 && t < far) { far = t; vec3 h = p + r * t; c = texture2D(uCourt, vec2(h.x / 2.7 + 0.5, h.z / D + 1.0)).rgb; }
+    if (t > 0.0 && t < far) { far = t; vec3 h = p + r * t; c = texture2D(uCourt, vec2(h.x / 2.7 + 0.5, h.z / D + 1.0), 2.5).rgb; }
   }
   vec3 o = p - uBall.xyz; float b = dot(o, r), k = b * b - dot(o, o) + uBall.w * uBall.w;
   if (k > 0.0) {
@@ -70,9 +89,9 @@ void main() {
   vec3 r = reflect(d, n);
 #ifdef OUTSIDE
   float f = one, fade = smoothstep(0.0, 0.05, 1.0 - n.z); // no visible start to the bend
-  vec3 light = outside(r) * fade;
+  vec3 light = outside(r) * fade * (1.0 - 0.9 * smoothstep(0.9, 1.4, vP.y)); // clear of the buttons
 #else
-  float f = min(1.0, 3.0 * one / (1.0 + one)); // both faces of the pane, and a little over
+  float f = min(0.34, 1.3 * one / (1.0 + one)); // less than real: the sides are to look like panes, not mirrors
   vec3 light = inside(vP, r) * mix(vec3(1.0), TINT, 0.12);
 #endif
   // Looking into the thickness of the bend: a bright line, then the dark rim.
@@ -98,6 +117,43 @@ void main() {
   gl_FragColor = vec4(sRGBTransferOETF(vec4(min(c, vec3(1.0)), 1.0)).rgb * a, a);
 }`;
 
+/** How many places the ball's track on the front glass is made of, and how long it lasts (s). */
+const TRACK = 10;
+const TRACK_LIFE = 1.1;
+
+/**
+ * The flat front. Straight on it reflects next to nothing, so two things show that it is there:
+ * a faint, wide band of window light that slides as the phone tilts and passes over the ball,
+ * and what a ball does to glass: its shade closes in as it comes near, and rolling along the
+ * pane it leaves a misty track that clears again.
+ */
+const FRONT_FRAGMENT = /* glsl */ `
+varying vec3 vN, vP;
+uniform vec4 uBall; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
+float band(float x, float c, float w) { return smoothstep(c - w, c - w + 0.03, x) * (1.0 - smoothstep(c + w - 0.03, c + w, x)); }
+void main() {
+  vec2 p = vP.xy;
+  vec2 e = abs(p - vec2(0.0, -8.0)) - vec2(0.97, 10.11) + 0.27; // the rounded outline
+  float inside = 1.0 - smoothstep(-0.05, 0.0, length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.27);
+  float u = p.x + p.y * 0.42 - cameraPosition.x * 0.7 - (cameraPosition.y - 1.8) * 0.9;
+  float light = (0.105 * band(u, -0.28, 0.26) + 0.07 * band(u, 0.12, 0.06)) * (0.45 + 0.55 * smoothstep(-2.2, 1.6, p.y));
+  // The shade of the ball on the pane, seen only beside the ball itself.
+  float gap = max(0.0, -uBall.z - uBall.w) / uBall.w;
+  vec3 d = normalize(vP - cameraPosition), o = cameraPosition - uBall.xyz;
+  float b = dot(o, d), clear = smoothstep(0.98, 1.02, sqrt(max(0.0, dot(o, o) - b * b)) / uBall.w);
+  float shade = 0.42 * exp(-gap * 1.6) * clear * (1.0 - smoothstep(0.75, 1.25 + gap, length(p - uBall.xy - vec2(0.02, -0.04)) / uBall.w));
+  float mist = 0.0;
+  if (uTracked > 0.0) for (int i = 1; i < ${TRACK}; i++) {
+    vec3 s = uTrack[i - 1], t = uTrack[i];
+    if (min(s.z, t.z) <= 0.0) continue;
+    vec2 a = p - s.xy, l = t.xy - s.xy;
+    float k = clamp(dot(a, l) / max(dot(l, l), 1e-5), 0.0, 1.0);
+    mist = max(mist, mix(s.z, t.z, k) * (1.0 - smoothstep(0.03, 0.10, length(a - l * k))));
+  }
+  float white = (light + 0.20 * mist) * inside;
+  gl_FragColor = vec4(vec3(white), clamp(white + shade * inside, 0.0, 1.0));
+}`;
+
 /**
  * A case with the hoop and a half court inside. One rounded piece of glass wraps the
  * front and sides; the back panel is solid. Same size as the walls the physics uses.
@@ -116,7 +172,7 @@ export class RoomView {
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
     uLine: { value: new Color() }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') },
-    uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
+    uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
 
   /** Repaint everything for a theme. */
@@ -129,7 +185,7 @@ export class RoomView {
     const put = (m: MeshBasicMaterial | MeshLambertMaterial, map: CanvasTexture) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
     put(this.out.material, shades(t.out, 300, 760));
     put(this.back.material, shades(t.wall, 0, 900));
-    put(this.floorMesh.material, this.markings(t.ground, t.zone));
+    put(this.floorMesh.material, this.markings(t.ground, t.zone, t.wood));
     this.glass.uLine.value.set(t.line);
     this.glass.uWall.value = this.back.material.map;
     this.glass.uCourt.value = this.floorMesh.material.map;
@@ -188,11 +244,15 @@ export class RoomView {
       }));
       m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
     }
+    const front = new Mesh(new PlaneGeometry(2 * 0.985, H + 0.5), new ShaderMaterial({
+      transparent: true, depthWrite: false, premultipliedAlpha: true, uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: FRONT_FRAGMENT,
+    }));
+    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front);
     return g;
   }
 
   /** A half court to scale, marked like the real thing. */
-  private markings(DARK: string, BLUE: string): CanvasTexture {
+  private markings(ground: string, paintwork: string, wood = false): CanvasTexture {
     const w = 2.7, d = ROOM.depth;
     return paint(2048, 2048, (x) => {
       const u = 0.0415; // one real foot
@@ -202,7 +262,8 @@ export class RoomView {
       const at = (ft: number) => base + ft * u;
       const oval = (cz: number, rad: number, a: number, b: number) => { x.beginPath(); x.ellipse(X(0), Z(cz), (rad / w) * 2048, (rad / d) * 2048, 0, a, b); };
       const box = (hw: number, z0: number, z1: number) => { x.beginPath(); x.rect(X(-hw), Z(z0), X(hw) - X(-hw), Z(z1) - Z(z0)); };
-      x.fillStyle = DARK; x.fillRect(0, 0, 2048, 2048);
+      x.fillStyle = ground; x.fillRect(0, 0, 2048, 2048);
+      if (wood) boards(x);
       x.strokeStyle = '#ffffff'; x.lineWidth = 15;
       // Three-point zone: straight at the corners, then the arc.
       const arc = 23.75, half = 22, rim = 5.25, turn = Math.acos(half / arc);
@@ -211,16 +272,18 @@ export class RoomView {
         for (let i = 0; i <= 60; i++) { const a = turn + ((Math.PI - 2 * turn) * i) / 60; x.lineTo(X(Math.cos(a) * arc * u), Z(at(rim + Math.sin(a) * arc))); }
         x.lineTo(X(-half * u), Z(base)); x.closePath();
       };
-      zone(); x.fillStyle = BLUE; x.fill(); x.stroke();
+      zone(); if (!wood) { x.fillStyle = paintwork; x.fill(); } x.stroke();
       const lane = 8 * u, ft = at(19), ring = 6 * u;
-      box(lane, base, ft); x.fillStyle = DARK; x.fill();
-      oval(ft, ring, Math.PI, 2 * Math.PI); x.fillStyle = BLUE; x.fill();
-      oval(ft, ring, 0, Math.PI); x.fillStyle = DARK; x.fill();
+      box(lane, base, ft); x.fillStyle = wood ? paintwork : ground; x.fill();
+      if (!wood) {
+        oval(ft, ring, Math.PI, 2 * Math.PI); x.fillStyle = paintwork; x.fill();
+        oval(ft, ring, 0, Math.PI); x.fillStyle = ground; x.fill();
+      }
       box(lane, base, ft); x.stroke();
       oval(ft, ring, 0, 7); x.stroke();
       oval(at(rim), 4 * u, 0, Math.PI); x.stroke();
       // Halfway line and centre circle, under the ball's resting place.
-      oval(at(46), ring, 0, 7); x.fillStyle = BLUE; x.fill(); x.stroke();
+      oval(at(46), ring, 0, 7); x.fillStyle = paintwork; x.fill(); x.stroke();
       x.beginPath(); x.moveTo(X(-25 * u), Z(at(46))); x.lineTo(X(25 * u), Z(at(46))); x.stroke();
       box(24.6 * u, base, 1); x.stroke();
     });
@@ -243,10 +306,27 @@ export class RoomView {
     return group;
   }
 
+  /** Lay the ball's track on the front glass while it touches, and let it clear. Newest first; z is how fresh. */
+  private track(ball: Vector3, dt: number): void {
+    const track = this.glass.uTrack.value;
+    for (const t of track) t.z = Math.max(0, t.z - dt / TRACK_LIFE);
+    const touching = ball.z > -BALL_R - 0.015, [head, next] = track;
+    if (touching && (head.z <= 0 || !this.touching || Math.hypot(head.x - next.x, head.y - next.y) > 0.11)) {
+      const last = track.pop()!;
+      // A gap in the track, so that two touches are not joined up.
+      if (!this.touching) track.unshift(last.set(ball.x, ball.y, 0)); else track.unshift(last);
+    }
+    if (touching) track[0].set(ball.x, ball.y, this.touching ? 1 : 0);
+    this.touching = touching;
+    this.glass.uTracked.value = track.some((t) => t.z > 0) ? 1 : 0;
+  }
+  private touching = false;
+
   /** The ball's main colour, for its mirror image. */
   setBall(colour: string): void { this.glass.uSkin.value.set(colour); }
 
-  update(ball: Vector3, lined: number): void {
+  update(ball: Vector3, lined: number, dt: number): void {
+    this.track(ball, dt);
     this.floor.position.y = this.glass.uFloor.value = ROOM.floor;
     this.glass.uBall.value.set(ball.x, ball.y, ball.z, BALL_R);
     this.marker.position.set(ball.x, 0.012, ball.z);
