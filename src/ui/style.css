@@ -83,7 +83,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .facts .num { font-size: 34px; }
 .facts p { font-size: 14px; line-height: 1.2; color: var(--dim); font-weight: 600; margin-top: 3px; }
 .won { display: grid; gap: 6px; margin-bottom: 12px; max-height: 116px; overflow-y: auto; pointer-events: auto; }
-.won div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 14px; background: var(--paper); color: var(--ink); animation: rise .5s both cubic-bezier(.2, 1.2, .3, 1); }
+.won div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 14px; background: var(--paper); color: var(--deep); animation: rise .5s both cubic-bezier(.2, 1.2, .3, 1); }
 .won b { font: 800 23px/1 var(--big); } .won span { font-size: 14px; text-align: right; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 .pair { display: flex; gap: 10px; } .pair .primary { flex: 1; }
@@ -134,6 +134,19 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches button[data-trying=true] i { outline: 3px dashed var(--pop); outline-offset: 4px; }
 .dots { display: flex; justify-content: center; gap: 14px; margin: 26px 0 18px; } .dots i { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--dim); transition: .2s; } .dots i.on { background: var(--pink); border-color: var(--pink); transform: scale(1.15); }
 
+/* Rank */
+.flame { position: relative; flex: none; display: block; width: 36px; } .flame svg:first-child { display: block; width: 100%; }
+.rank { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; }
+.rank > div { flex: 1; min-width: 0; } .rank > div > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rank b { font: 800 25px/1 var(--big); }
+.rank .meter { width: 100%; height: 9px; border-radius: 5px; margin-top: 6px; } .rank .meter i { border-radius: 5px; background: var(--pop); }
+.rank p { font-size: 14px; line-height: 1.2; margin-top: 5px; color: var(--dim); }
+.won .up { background: var(--pop); }
+.flames { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px 4px; padding: 4px 0 16px; text-align: center; font-size: 14px; line-height: 1.2; }
+.flames .flame { margin: 0 auto 6px; } .flames small { display: block; font-size: 12.5px; color: var(--dim); }
+.flames .flame svg + svg { position: absolute; right: -9px; bottom: -4px; width: 23px; height: 23px; padding: 3px; border-radius: 50%; background: var(--paper); color: var(--deep); }
+.flames .shut .flame svg:first-child { opacity: .55; }
+
 /* Small phones */
 .short .score { font-size: 104px; }
 .short .call { font-size: 32px; }
@@ -145,6 +158,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .short .modeline { min-height: 40px; margin-bottom: 4px; }
 .short .won { max-height: 64px; }
 .short .facts { margin: 0 0 10px; }
+.short .rank { margin-bottom: 10px; }
 .short #results h2 { font-size: 26px; }
 @media (prefers-reduced-motion: reduce) { .screen, dialog[open], .won div { transition-duration: .01s; animation-duration: .01s; } }
 dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size: 14px; color: #ffffffb3; user-select: none; -webkit-user-select: none; touch-action: manipulation; }

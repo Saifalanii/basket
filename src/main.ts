@@ -253,10 +253,13 @@ function endRound(): void {
   const outcome = progress.record(session);
   progress.data.coached = true;
   progress.save();
+  const promoted = outcome.after.rank > outcome.before.rank;
+  stage.setRank(outcome.after.rank);
+  if (promoted) { stage.fire.goal = 1; stage.confetti.burst(60); } // show off the new flame
   ui.results(session, outcome, () => sound.tick(false));
   ui.show('results');
   stage.cover(ui.panel());
-  if (outcome.unlocked.length || outcome.isBest || session.won) sound.achievement(); else sound.end();
+  if (outcome.unlocked.length || outcome.isBest || session.won || promoted) sound.achievement(); else sound.end();
 }
 
 function pause(): void {
@@ -307,6 +310,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     stage.setBall(progress.data.ball);
     stage.setHoop(progress.data.hoop);
     stage.setTheme(progress.data.theme);
+    stage.setRank(progress.standing.rank);
     if (state === 'menu') ui.show('menu');
   },
 });
@@ -450,6 +454,7 @@ const owned = progress.data;
 stage.setBall(owned.ball);
 stage.setHoop(owned.hoop);
 stage.setTheme(owned.theme);
+stage.setRank(progress.standing.rank);
 ui.show('menu');
 resize();
 world.pos.set(0, ROOM.floor + 0.6, ROOM.homeZ);

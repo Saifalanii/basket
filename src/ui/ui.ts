@@ -2,8 +2,9 @@ import type { UpdateState } from '../updates.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
-  ACHIEVEMENTS, BALLS, HOOPS, type Achievement, type BallDesign, type HoopDesign, type Progress,
+  ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Outcome, type Progress,
 } from '../game/progress.ts';
+import { FLAMES, flameAt, type Flame, type Standing } from '../game/ranks.ts';
 import { THEMES, type Theme } from '../render/themes.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
@@ -58,6 +59,12 @@ const seconds = (t: number) => {
 };
 
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8.2a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5.6" y="10.6" width="12.8" height="9" rx="2.4" fill="currentColor"/></svg>';
+
+const flameIcon = (f: Flame): HTMLElement => {
+  const i = h('i', { cls: 'flame' });
+  i.innerHTML = `<svg viewBox="0 0 24 28" aria-hidden="true"><path fill="${f.edge}" d="M12.6 0c1 5-3 7-5.4 10.6C5 9.6 5.2 7.6 5.3 6.2 2.6 9 1 12.5 1 16.3 1 23 5.9 28 12 28s11-4.7 11-11.2C23 9.5 16.2 7.5 12.6 0z"/><path fill="${f.body}" d="M12.8 6.5c.3 4-3.3 5.3-4.7 8.7-.9-.6-1.3-1.5-1.5-2.5C4.9 14.5 4 16.3 4 18.3 4 22.8 7.5 26 12 26s8-3.2 8-7.9c0-5-4.7-6.8-7.2-11.6z"/><path fill="${f.heart}" d="M12.3 14c0 2.6-4.3 4-4.3 7.4C8 23.7 9.7 25.5 12 25.5s4-1.7 4-4c0-3-2.9-4.3-3.7-7.5z"/></svg>`;
+  return i;
+};
 
 export class UI {
   private readonly screens: Record<string, HTMLElement> = {};
@@ -189,7 +196,14 @@ export class UI {
 
   private awards(): void {
     const { data } = this.progress;
-    this.sheet('Awards', ACHIEVEMENTS.map((a) => {
+    const at = this.progress.standing;
+    const flames = h('div', { cls: 'flames' }, ...FLAMES.map((f, i) => {
+      const open = at.rank > i;
+      const icon = flameIcon(f);
+      if (!open) icon.insertAdjacentHTML('beforeend', LOCK);
+      return h('div', { cls: open ? '' : 'shut', 'aria-label': `${f.name} fire, rank ${i + 1}${open ? '' : ', locked'}` }, icon, h('span', {}, f.name), h('small', {}, `Rank ${i + 1}`));
+    }));
+    this.sheet('Awards', [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
       const now = Math.min(a.goal, a.progress(data));
       const got = a.id in data.achievements;
       const prize = this.prize(a);
@@ -197,7 +211,19 @@ export class UI {
         h('div', {}, h('b', {}, a.name), h('p', {}, a.how + (prize ? `. Unlocks ${prize}` : '')),
           !got && a.goal > 1 && h('div', { cls: 'meter' }, h('i', { style: `width:${(now / a.goal) * 100}%` }))),
         h('span', { cls: 'done' }, got ? 'Earned' : a.goal > 1 ? `${now} / ${a.goal}` : ''));
-    }));
+    })]);
+  }
+
+  /** Rank, how far through it, and what the next one brings. `from` is where the bar starts filling. */
+  private rankBar(at: Standing, from: number, gained: string | null = null): HTMLElement {
+    const next = at.rank < FLAMES.length ? `${FLAMES[at.rank].name} fire` : `rank ${at.rank + 1}`;
+    const fill = h('i', { style: `width:${at.part * 100}%` });
+    fill.animate([{ width: `${from * 100}%` }, { width: `${at.part * 100}%` }], { duration: 900, delay: 500, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
+    return h('div', { cls: 'rank' }, flameIcon(flameAt(at.rank)),
+      h('div', {},
+        h('div', {}, h('b', {}, `${at.title}, rank ${at.rank}`), h('span', { cls: 'done' }, gained ?? `${at.xp.toLocaleString('en')} XP`)),
+        h('div', { cls: 'meter' }, fill),
+        h('p', {}, `${at.toNext.toLocaleString('en')} XP to ${next}`)));
   }
 
   private prize(a: Achievement): string {
@@ -287,7 +313,7 @@ export class UI {
       let sure = false;
       const reset = h('button', { cls: 'secondary', onclick: () => {
         act.tap();
-        if (!sure) { sure = true; reset.textContent = 'Tap again to erase scores and awards'; return; }
+        if (!sure) { sure = true; reset.textContent = 'Tap again to erase scores, rank and awards'; return; }
         act.resetProgress(); reset.textContent = 'Progress erased'; sure = false;
       } }, 'Reset progress');
 
@@ -465,7 +491,7 @@ export class UI {
 
   // ---- results ---------------------------------------------------------
 
-  results(s: Session, r: { previousBest: number; isBest: boolean; unlocked: Achievement[] }, tick: () => void): void {
+  results(s: Session, r: Outcome, tick: () => void): void {
     const { act } = this;
     const c = s.challenge;
     const total = h('div', { cls: 'total num' }, c ? (s.won ? 'Done' : `${Math.min(c.target, c.measure(s))}/${c.target}`) : '0');
@@ -473,6 +499,7 @@ export class UI {
     const next = c && s.won ? CHALLENGES[CHALLENGES.indexOf(c) + 1] : null;
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
+    const promoted = r.after.rank > r.before.rank;
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
       total,
@@ -481,7 +508,10 @@ export class UI {
       h('div', { cls: 'facts' },
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
-      r.unlocked.length > 0 && h('div', { cls: 'won' }, ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
+      this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
+      (promoted || r.unlocked.length > 0) && h('div', { cls: 'won' },
+        promoted && h('div', { cls: 'up' }, h('b', {}, `Rank ${r.after.rank}`), h('span', {}, r.before.rank < FLAMES.length ? `Your fire is now ${flameAt(r.after.rank).name}` : r.after.title)),
+        ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),
       h('div', { cls: 'pair' },
         h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),

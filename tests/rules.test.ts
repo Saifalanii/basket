@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { THEMES } from '../src/render/themes.ts';
+import { flameAt, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
 import type { ShotKind } from '../src/game/shot.ts';
@@ -128,4 +129,28 @@ test('the start of a shake is taken back, and baskets shaken in are only a bonus
   const c = new Session('classic');
   assert.equal(c.shakenIn(), 1);
   assert.deepEqual([c.score, c.streak, c.tally.baskets, c.tally.attempts], [1, 0, 0, 0]);
+});
+
+test('XP: rounds move the rank, old baskets count, and a reset starts over', () => {
+  assert.deepEqual([0, 199, 200, 799, 800, 16200].map(rankAt), [1, 1, 2, 2, 3, 10]);
+  for (let r = 1; r < 30; r++) assert.equal(rankAt(startOf(r)), r);
+  assert.equal(flameAt(1).name, 'Orange');
+  assert.equal(flameAt(40).name, 'Gold');
+
+  const store = memory('{"totals":{"swish":20,"rim":10}}');
+  const p = new Progress(store);
+  assert.equal(p.data.xp, 400);
+  const s = new Session('endless');
+  for (let i = 0; i < 3; i++) { s.attempt(); s.basket({ kind: 'swish', flicked: true, boardHits: 0 } as never); }
+  s.finish();
+  const r = p.record(s);
+  assert.equal(r.xp, 3 * 15 + 2 * 5);
+  assert.equal(r.before.xp + r.xp, r.after.xp);
+  assert.equal(new Progress(store).data.xp, 455, 'old baskets are only counted once');
+  p.reset();
+  assert.equal(new Progress(store).standing.rank, 1);
+
+  const idle = new Session('endless');
+  idle.finish();
+  assert.equal(p.record(idle).xp, 0, 'nothing for a round without a basket');
 });

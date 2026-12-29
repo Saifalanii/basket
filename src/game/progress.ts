@@ -1,4 +1,5 @@
 import type { AimHelp } from './launch.ts';
+import { basketXp, roundXp, standing, type Standing } from './ranks.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
 const KEY = 'pocket-hoops:v1';
@@ -28,6 +29,8 @@ export interface Save {
   settings: Settings;
   totals: Totals;
   best: Record<'classic' | 'endless' | 'precision', number>;
+  /** Null in a save from before there were ranks. */
+  xp: number | null;
   achievements: Record<string, number>;
   challenges: string[];
   theme: string;
@@ -46,7 +49,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, endless: 0, precision: 0 },
-  achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false,
 };
 
 export interface Achievement {
@@ -123,6 +126,11 @@ function merge<T>(base: T, stored: unknown): T {
 /** Raise when flicks are measured differently, so old habits are learned afresh. */
 const FLICK_READING = 2;
 
+export interface Outcome {
+  previousBest: number; isBest: boolean; unlocked: Achievement[];
+  xp: number; before: Standing; after: Standing;
+}
+
 export class Progress {
   data: Save;
   private storage: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -133,6 +141,7 @@ export class Progress {
     try { stored = JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { /* corrupt or blocked: start fresh */ }
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
+    if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
     const s = this.data.settings;
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
@@ -144,13 +153,15 @@ export class Progress {
 
   reset(): void {
     const { settings, coached } = this.data;
-    this.data = { ...structuredClone(FRESH), settings, coached };
+    this.data = { ...structuredClone(FRESH), xp: 0, settings, coached };
     this.save();
   }
 
   unlocked(item: { needs: string | null }): boolean {
     return item.needs === null || item.needs in this.data.achievements;
   }
+
+  get standing(): Standing { return standing(this.data.xp ?? 0); }
 
   bestFor(mode: ModeId): number { return mode === 'challenge' ? 0 : this.data.best[mode]; }
 
@@ -161,7 +172,10 @@ export class Progress {
   }
 
   /** Fold a finished round into the save. */
-  record(s: Session): { previousBest: number; isBest: boolean; unlocked: Achievement[] } {
+  record(s: Session): Outcome {
+    const before = this.standing;
+    const xp = roundXp(s);
+    this.data.xp = before.xp + xp;
     const { totals, best, challenges } = this.data;
     totals.rounds++;
     totals.seconds += s.elapsed;
@@ -185,6 +199,6 @@ export class Progress {
     }
     const unlocked = this.earn();
     this.save();
-    return { previousBest, isBest, unlocked };
+    return { previousBest, isBest, unlocked, xp, before, after: this.standing };
   }
 }

@@ -3,6 +3,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { BALLS, HOOPS } from '../game/progress.ts';
+import { flameAt } from '../game/ranks.ts';
 import { BALL_R, GRAVITY, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
@@ -78,12 +79,12 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh);
-    this.ball.material.emissive.set('#ff4a00');
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers);
     this.ball.material.emissiveIntensity = 0;
     this.setBall('classic');
     this.setHoop('orange');
     this.setTheme('purple');
+    this.setRank(1);
   }
 
   setBall(id: string): void {
@@ -92,6 +93,13 @@ export class Stage {
     this.room.setBall(design.a);
   }
   setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
+
+  /** The flame takes its colour from the player's rank, and lights the ball with it. */
+  setRank(rank: number): void {
+    const flame = flameAt(rank);
+    this.fire.setFlame(flame);
+    this.ball.material.emissive.set(flame.body);
+  }
 
   setTheme(id: string): void {
     const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
@@ -196,7 +204,7 @@ export class Stage {
     this.shake.addScaledVector(this.shakeVel, dt);
     this.placeCamera();
     this.fire.update(b, world.field, this.camera, dt);
-    this.ball.material.emissiveIntensity = this.fire.heat * 0.22;
+    this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
     this.renderer.render(this.scene, this.camera);
   }
 

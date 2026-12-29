@@ -132,9 +132,18 @@ void main() {
 }
 `;
 
+/** Fire light falls on the ball's edges, since the flame stands behind it. */
+function lightFromBehind(m: MeshStandardMaterial): MeshStandardMaterial {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      'totalEmissiveRadiance *= 0.06 + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);');
+  };
+  return m;
+}
+
 export class BallView {
   readonly group = new Group();
-  readonly material = new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap });
+  readonly material = lightFromBehind(new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap }));
 
   private readonly mesh: Mesh;
   private readonly albedo: WebGLRenderTarget;
