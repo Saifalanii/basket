@@ -1,0 +1,203 @@
+import { Quaternion, Vector3 } from 'three';
+import { GRAVITY, NEUTRAL_LEAN } from '../physics/dimensions.ts';
+
+const EARTH = 9.81;
+/** World units of field per m/s² of real acceleration. */
+const SCALE = GRAVITY / EARTH;
+const RAD = Math.PI / 180;
+
+/** Where gravity points, in toy space, when the phone is held in its neutral pose. */
+export const NEUTRAL_DOWN = new Vector3(0, -Math.cos(NEUTRAL_LEAN), Math.sin(NEUTRAL_LEAN));
+
+/** Default upward speed (m/s) of a comfortable wrist flick. */
+export const DEFAULT_FLICK = 0.85;
+
+export interface InterpreterEvents {
+  flick: (strength: number, side: number, rawSpeed: number) => void;
+  shake: (direction: Vector3, energy: number) => void;
+}
+
+/** Gravity in the W3C device frame (x right, y top of phone, z out of screen). */
+export function gravityFromOrientation(beta: number, gamma: number, out: Vector3): Vector3 {
+  const b = beta * RAD;
+  const g = gamma * RAD;
+  return out.set(Math.cos(b) * Math.sin(g), -Math.sin(b), -Math.cos(b) * Math.cos(g));
+}
+
+/**
+ * Turns raw sensor samples into a force field for the chamber plus two discrete
+ * gestures. No DOM here, so it can be tested with synthetic samples.
+ *
+ * - Orientation (sensor-fused, steady) gives gravity.
+ * - Linear acceleration gives the inertial force of the moving toy.
+ * - A flick is the moment an upward stroke starts to brake: exactly when a real
+ *   ball would leave the floor. Its strength is the stroke's speed.
+ * - A shake is several hard reversals in quick succession.
+ */
+export class MotionInterpreter {
+  tiltGain = 1;
+  /** Player's nominal flick speed in m/s, divided by the sensitivity setting. */
+  nominalFlick = DEFAULT_FLICK;
+  sensitivity = 1;
+
+  /** Unit gravity in the device frame. */
+  readonly gravity = new Vector3(0, -Math.SQRT1_2, -Math.SQRT1_2);
+  /** Slowly filtered toy-space field: the player's aim, ignoring the flick's own wobble. */
+  readonly aim = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
+  /** Toy-space inertial field. */
+  readonly inertial = new Vector3();
+
+  private readonly toToy = new Quaternion();
+  private readonly fast = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
+  private hasOrientation = false;
+  private hasMotion = false;
+  /** +1 when the browser reports true acceleration, -1 for iOS's inverted sign. 0 = not yet known. */
+  private sign = 0;
+  private signVotes = 0;
+
+  private vUp = 0;
+  private vSide = 0;
+  private quietUntil = 0;
+  private holdUntil = 0;
+  private lastPeak = new Vector3();
+  private lastPeakAt = -1;
+  private reversals: number[] = [];
+  private shakeUntil = 0;
+
+  private readonly a = new Vector3();
+  private readonly q = new Quaternion();
+  private readonly tmp = new Vector3();
+  private readonly axis = new Vector3();
+  private events: InterpreterEvents;
+
+  constructor(events: InterpreterEvents) {
+    this.events = events;
+    this.calibrate();
+  }
+
+  /** Make the current pose neutral: however you hold the phone now is "level". */
+  calibrate(): void {
+    this.toToy.setFromUnitVectors(this.gravity, NEUTRAL_DOWN);
+    this.fast.copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
+    this.aim.copy(this.fast);
+    this.vUp = this.vSide = 0;
+  }
+
+  orientation(beta: number, gamma: number): void {
+    gravityFromOrientation(beta, gamma, this.gravity);
+    this.hasOrientation = true;
+  }
+
+  /** One devicemotion sample. `t` is in seconds; vectors are in m/s². */
+  motion(
+    t: number, dt: number, acc: { x: number; y: number; z: number } | null,
+    withGravity: { x: number; y: number; z: number } | null, turnRate: number, inverted: boolean,
+  ): void {
+    if (!this.hasOrientation && withGravity) {
+      // No orientation events: fall back to a low-passed accelerometer.
+      const s = inverted ? 1 : -1;
+      this.tmp.set(withGravity.x, withGravity.y, withGravity.z).multiplyScalar(s / EARTH);
+      this.gravity.lerp(this.tmp, this.hasMotion ? 0.12 : 1).normalize();
+    }
+    this.hasMotion = true;
+    if (!acc) return;
+
+    // iOS reports acceleration with the opposite sign to the specification.
+    // Decide from the data: the gravity left after subtraction shows which it is.
+    if (withGravity && this.hasOrientation && Math.abs(this.signVotes) < 12) {
+      this.tmp.set(withGravity.x - acc.x, withGravity.y - acc.y, withGravity.z - acc.z);
+      const agree = this.tmp.dot(this.gravity);
+      if (Math.abs(agree) > 5) this.signVotes += agree > 0 ? -1 : 1;
+      this.sign = Math.sign(this.signVotes);
+    }
+    const sign = this.sign || (inverted ? -1 : 1);
+    this.a.set(acc.x, acc.y, acc.z).multiplyScalar(sign);
+    const mag = this.a.length();
+
+    this.detectShake(t, mag);
+    this.detectFlick(t, dt, mag, turnRate);
+
+    // The chamber accelerates by a, so its contents feel -a.
+    if (t < this.quietUntil || mag < 0.5) this.inertial.set(0, 0, 0);
+    else {
+      this.inertial.copy(this.a).applyQuaternion(this.toToy)
+        .multiplyScalar(-SCALE * 0.8 * this.sensitivity).clampLength(0, 30);
+    }
+  }
+
+  private detectFlick(t: number, dt: number, mag: number, turnRate: number): void {
+    const aUp = -this.a.dot(this.gravity);
+    const side = this.tmp.copy(this.a).applyQuaternion(this.toToy).x;
+    const leak = Math.exp(-dt / 0.3);
+    this.vUp = this.vUp * leak + (Math.abs(aUp) > 0.4 ? aUp * dt : 0);
+    this.vSide = this.vSide * leak + (Math.abs(side) > 0.4 ? side * dt : 0);
+
+    if (this.vUp > 0.12) this.holdUntil = t + 0.12; // freeze the aim while a stroke is under way
+    if (t < this.quietUntil || t < this.shakeUntil) return;
+
+    // A wrist flick turns the phone as well as lifting it; credit the rotation.
+    const speed = this.vUp + Math.min(0.25, Math.max(0, turnRate - 60) * 0.0006);
+    const needed = 0.3 / this.sensitivity;
+    if (this.vUp > needed && aUp < -0.6 && mag > 1 && this.recentReversals(t, 0.5) < 2) {
+      const lean = this.vSide / Math.max(0.3, this.vUp);
+      const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
+      this.quietUntil = t + 0.42;
+      this.holdUntil = t + 0.4;
+      this.vUp = this.vSide = 0;
+      this.events.flick(
+        (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed,
+      );
+    }
+  }
+
+  private recentReversals(t: number, window: number): number {
+    let n = 0;
+    for (const r of this.reversals) if (t - r < window) n++;
+    return n;
+  }
+
+  private detectShake(t: number, mag: number): void {
+    const threshold = 9 / this.sensitivity;
+    if (mag < threshold) return;
+    if (this.lastPeakAt > 0 && t - this.lastPeakAt < 0.35) {
+      const cos = this.a.dot(this.lastPeak) / (mag * this.lastPeak.length());
+      if (cos < -0.4) {
+        this.reversals.push(t);
+        this.lastPeak.copy(this.a);
+      } else if (mag > this.lastPeak.length()) this.lastPeak.copy(this.a);
+    } else this.lastPeak.copy(this.a);
+    this.lastPeakAt = t;
+    this.reversals = this.reversals.filter((r) => t - r < 0.9);
+
+    if (this.reversals.length >= 3 && t > this.shakeUntil) {
+      this.shakeUntil = t + 0.55;
+      this.reversals.length = 0;
+      this.vUp = 0;
+      const dir = this.tmp.copy(this.a).applyQuaternion(this.toToy).multiplyScalar(-1).normalize().clone();
+      this.events.shake(dir, Math.min(1, (mag * this.sensitivity) / 28));
+    }
+  }
+
+  /** Force field for this frame, in toy space. */
+  sample(t: number, dt: number, out: Vector3): Vector3 {
+    this.tmp.copy(this.gravity).applyQuaternion(this.toToy);
+    if (this.tiltGain !== 1) {
+      const angle = NEUTRAL_DOWN.angleTo(this.tmp);
+      if (angle > 1e-4 && angle < 3) {
+        this.axis.crossVectors(NEUTRAL_DOWN, this.tmp).normalize();
+        this.q.setFromAxisAngle(this.axis, Math.min(Math.PI, angle * this.tiltGain));
+        this.tmp.copy(NEUTRAL_DOWN).applyQuaternion(this.q);
+      }
+    }
+    // Hands drift in pitch without noticing, and a ball resting under the hoop has
+    // no clean shot, so small pitch errors count for less than sideways lean.
+    const pitch = this.tmp.z - NEUTRAL_DOWN.z;
+    const soft = pitch * (0.4 + 0.6 * Math.min(1, Math.abs(pitch) / 0.8));
+    this.tmp.z = NEUTRAL_DOWN.z + soft;
+    this.tmp.normalize().multiplyScalar(GRAVITY);
+    this.fast.lerp(this.tmp, 1 - Math.exp(-dt / 0.035));
+    const holding = t < this.holdUntil;
+    if (!holding) this.aim.lerp(this.fast, 1 - Math.exp(-dt / 0.12));
+    return out.copy(holding ? this.aim : this.fast).add(this.inertial);
+  }
+}

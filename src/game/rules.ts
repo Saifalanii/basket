@@ -1,0 +1,148 @@
+import type { Basket, Miss, ShotKind } from './shot.ts';
+
+export type ModeId = 'classic' | 'endless' | 'precision' | 'challenge';
+
+export const MODES: { id: ModeId; name: string; line: string }[] = [
+  { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
+  { id: 'endless', name: 'Endless', line: 'No clock. How long a streak can you build?' },
+  { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
+  { id: 'challenge', name: 'Challenge', line: 'Eight set pieces, each with one goal.' },
+];
+
+export interface Tally {
+  attempts: number; baskets: number;
+  swish: number; rim: number; bank: number; lucky: number;
+}
+
+export interface Challenge {
+  id: string;
+  name: string;
+  goal: string;
+  target: number;
+  seconds?: number;
+  shots?: number;
+  measure: (s: Session) => number;
+}
+
+export const CHALLENGES: Challenge[] = [
+  { id: 'warm-up', name: 'Warm-up', goal: 'Score 3 baskets in 45 seconds', target: 3, seconds: 45, measure: (s) => s.tally.baskets },
+  { id: 'untouched', name: 'Untouched', goal: 'Score without touching the rim, in 5 shots', target: 1, shots: 5, measure: (s) => s.tally.swish },
+  { id: 'soft-hands', name: 'Soft hands', goal: 'Three swishes in one minute', target: 3, seconds: 60, measure: (s) => s.tally.swish },
+  { id: 'high-five', name: 'High five', goal: 'Five baskets in a row', target: 5, seconds: 90, measure: (s) => s.streak },
+  { id: 'off-the-glass', name: 'Off the glass', goal: 'Score 2 shots off the backboard', target: 2, seconds: 90, measure: (s) => s.tally.bank + s.boardLucky },
+  { id: 'back-to-back', name: 'Back to back', goal: 'Three swishes in a row', target: 3, seconds: 90, measure: (s) => s.swishRun },
+  { id: 'rush-hour', name: 'Rush hour', goal: 'Ten baskets in 30 seconds', target: 10, seconds: 30, measure: (s) => s.tally.baskets },
+  { id: 'no-mistakes', name: 'No mistakes', goal: 'Ten shots, ten baskets', target: 10, shots: 10, measure: (s) => s.tally.baskets },
+];
+
+export interface Award {
+  points: number;
+  kind: ShotKind;
+  streak: number;
+  bonusSeconds: number;
+  buzzer: boolean;
+}
+
+export const SWISH_SECONDS = 1;
+export const PRECISION_SHOTS = 10;
+
+/** One round. Pure rules: no rendering, no timers of its own. */
+export class Session {
+  readonly mode: ModeId;
+  readonly challenge: Challenge | null;
+  readonly tally: Tally = { attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0 };
+  score = 0;
+  streak = 0;
+  bestStreak = 0;
+  swishRun = 0;
+  boardLucky = 0;
+  buzzerBeaters = 0;
+  elapsed = 0;
+  timeLeft: number | null = null;
+  shotsLeft: number | null = null;
+  /** Time is up, but a ball in the air is still allowed to drop. */
+  overtime = false;
+  over = false;
+  won = false;
+  private inFlight = false;
+
+  constructor(mode: ModeId, challenge: Challenge | null = null) {
+    this.mode = mode;
+    this.challenge = challenge;
+    if (mode === 'classic') this.timeLeft = 60;
+    if (mode === 'precision') this.shotsLeft = PRECISION_SHOTS;
+    if (challenge?.seconds) this.timeLeft = challenge.seconds;
+    if (challenge?.shots) this.shotsLeft = challenge.shots;
+  }
+
+  /** `dt` is game time, so slow motion never costs the player seconds. */
+  tick(dt: number): void {
+    if (this.over) return;
+    this.elapsed += dt;
+    if (this.timeLeft === null || this.overtime) return;
+    this.timeLeft = Math.max(0, this.timeLeft - dt);
+    if (this.timeLeft === 0) {
+      if (this.inFlight) this.overtime = true;
+      else this.over = true;
+    }
+  }
+
+  /** False when the shot may not count (no shots or time left). */
+  attempt(): boolean {
+    if (this.over || this.overtime || this.shotsLeft === 0) return false;
+    this.tally.attempts++;
+    this.inFlight = true;
+    if (this.shotsLeft !== null) this.shotsLeft--;
+    return true;
+  }
+
+  basket(b: Basket): Award | null {
+    if (this.over || !this.inFlight) return null;
+    this.inFlight = false;
+    this.tally.baskets++;
+    this.tally[b.kind]++;
+    if (b.kind === 'lucky' && b.boardHits > 0) this.boardLucky++;
+    this.streak++;
+    this.swishRun = b.kind === 'swish' ? this.swishRun + 1 : 0;
+    this.bestStreak = Math.max(this.bestStreak, this.streak);
+
+    let points: number;
+    let bonusSeconds = 0;
+    if (this.mode === 'precision') points = b.kind === 'swish' ? 3 : b.kind === 'bank' ? 2 : 1;
+    else {
+      const base = b.kind === 'swish' ? 3 : b.kind === 'lucky' ? 3 : 2;
+      points = base + Math.min(3, Math.floor((this.streak - 1) / 3));
+      if (this.mode === 'classic' && b.kind === 'swish' && !this.overtime) {
+        bonusSeconds = SWISH_SECONDS;
+        this.timeLeft = Math.min(99, this.timeLeft! + bonusSeconds);
+      }
+    }
+    this.score += points;
+    const buzzer = this.overtime;
+    if (buzzer) this.buzzerBeaters++;
+    this.settle();
+    return { points, kind: b.kind, streak: this.streak, bonusSeconds, buzzer };
+  }
+
+  miss(_: Miss): void {
+    if (this.over || !this.inFlight) return;
+    this.inFlight = false;
+    this.streak = 0;
+    this.swishRun = 0;
+    this.settle();
+  }
+
+  /** Endless rounds end when the player says so. */
+  finish(): void { this.over = true; }
+
+  private settle(): void {
+    if (this.challenge && this.challenge.measure(this) >= this.challenge.target) {
+      this.won = this.over = true;
+    } else if (this.overtime || this.shotsLeft === 0) this.over = true;
+  }
+
+  get accuracy(): number { return this.tally.attempts ? this.tally.baskets / this.tally.attempts : 0; }
+
+  /** The number that personal bests are kept for. */
+  get result(): number { return this.mode === 'endless' ? this.bestStreak : this.score; }
+}

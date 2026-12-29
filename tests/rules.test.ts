@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
+import { CHALLENGES, Session } from '../src/game/rules.ts';
+import type { ShotKind } from '../src/game/shot.ts';
+
+const make = (s: Session, kind: ShotKind = 'swish') => {
+  s.attempt();
+  return s.basket({ kind, rimHits: 0, boardHits: kind === 'bank' ? 1 : 0, ceiling: false, flicked: true });
+};
+const miss = (s: Session) => { s.attempt(); s.miss({ near: false, hint: null }); };
+const memory = (seed?: string) => {
+  const m = new Map<string, string>(seed ? [['pocket-hoops:v1', seed]] : []);
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+};
+
+test('Classic: swishes pay more and add time, streaks build and break', () => {
+  const s = new Session('classic');
+  s.tick(10);
+  assert.equal(make(s, 'rim')!.points, 2);
+  assert.equal(s.timeLeft, 50);
+  assert.equal(make(s)!.points, 3);
+  assert.equal(s.timeLeft, 51);
+  make(s, 'rim');
+  assert.equal(make(s, 'rim')!.points, 3, 'fourth in a row earns a bonus');
+  miss(s);
+  assert.equal(s.streak, 0);
+  assert.equal(s.bestStreak, 4);
+});
+
+test('Classic: a ball in the air at zero may still drop, and nothing after it', () => {
+  const s = new Session('classic');
+  s.attempt();
+  s.tick(61);
+  assert.ok(s.overtime && !s.over);
+  assert.ok(s.basket({ kind: 'rim', rimHits: 1, boardHits: 0, ceiling: false, flicked: true })!.buzzer);
+  assert.ok(s.over);
+  assert.equal(s.attempt(), false);
+  const t = new Session('classic');
+  t.tick(61);
+  assert.ok(t.over);
+});
+
+test('Precision ends after ten shots; Endless only when told', () => {
+  const s = new Session('precision');
+  for (let i = 0; i < 9; i++) make(s);
+  assert.ok(!s.over);
+  miss(s);
+  assert.ok(s.over);
+  assert.equal(s.score, 27);
+  assert.equal(s.accuracy, 0.9);
+  const e = new Session('endless');
+  for (let i = 0; i < 40; i++) { make(e); e.tick(5); }
+  assert.ok(!e.over);
+  assert.equal(e.result, 40);
+});
+
+test('every challenge can be won and lost', () => {
+  for (const c of CHALLENGES) {
+    const w = new Session('challenge', c);
+    for (let i = 0; i < 12 && !w.over; i++) make(w, c.id === 'off-the-glass' ? 'bank' : 'swish');
+    assert.ok(w.won, `${c.id} winnable`);
+    const l = new Session('challenge', c);
+    for (let i = 0; i < 200 && !l.over; i++) { miss(l); l.tick(1); }
+    assert.ok(l.over && !l.won, `${c.id} losable`);
+  }
+});
+
+test('progress is stored, survives reload, and achievements unlock once', () => {
+  const store = memory();
+  const p = new Progress(store);
+  assert.ok(!p.unlocked(BALLS[1]));
+  const s = new Session('classic');
+  for (let i = 0; i < 5; i++) make(s, 'rim');
+  const r = p.record(s);
+  assert.deepEqual(r.unlocked.map((a) => a.id), ['first', 'five']);
+  assert.ok(r.isBest);
+  const again = new Progress(store);
+  assert.equal(again.data.best.classic, s.score);
+  assert.equal(again.data.totals.baskets, 5);
+  assert.ok(again.unlocked(BALLS[1]));
+  assert.deepEqual(again.record(new Session('classic')).unlocked, []);
+});
+
+test('corrupt or partial saves fall back safely', () => {
+  assert.equal(new Progress(memory('{nope')).data.ball, 'classic');
+  const p = new Progress(memory('{"best":{"classic":31},"settings":{"tilt":"x"},"totals":null}'));
+  assert.equal(p.data.best.classic, 31);
+  assert.equal(p.data.settings.tilt, 1);
+  assert.equal(p.data.totals.rounds, 0);
+  assert.equal(new Progress(null).data.hoop, 'orange');
+});
+
+test('every unlock is tied to a real achievement', () => {
+  const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
+  for (const it of [...BALLS, ...HOOPS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+});

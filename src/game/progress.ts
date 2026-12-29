@@ -1,0 +1,168 @@
+import type { AimHelp } from './launch.ts';
+import { CHALLENGES, type ModeId, type Session } from './rules.ts';
+
+const KEY = 'pocket-hoops:v1';
+
+export interface Settings {
+  control: 'unset' | 'motion' | 'touch';
+  tilt: number;
+  sensitivity: number;
+  flickSpeed: number | null;
+  autoLevel: boolean;
+  aimHelp: AimHelp;
+  effects: number;
+  ambience: number;
+  slowMotion: boolean;
+}
+
+export interface Totals {
+  rounds: number; seconds: number; attempts: number; baskets: number;
+  swish: number; rim: number; bank: number; lucky: number;
+  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number;
+}
+
+export interface Save {
+  settings: Settings;
+  totals: Totals;
+  best: Record<'classic' | 'endless' | 'precision', number>;
+  achievements: Record<string, number>;
+  challenges: string[];
+  ball: string;
+  hoop: string;
+  coached: boolean;
+}
+
+const FRESH: Save = {
+  settings: {
+    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, autoLevel: true,
+    aimHelp: 'medium', effects: 0.8, ambience: 0.4, slowMotion: true,
+  },
+  totals: {
+    rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
+    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
+  },
+  best: { classic: 0, endless: 0, precision: 0 },
+  achievements: {}, challenges: [], ball: 'classic', hoop: 'orange', coached: false,
+};
+
+export interface Achievement {
+  id: string;
+  name: string;
+  how: string;
+  goal: number;
+  progress: (s: Save) => number;
+}
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'first', name: 'First Basket', how: 'Get one through the hoop', goal: 1, progress: (s) => s.totals.baskets },
+  { id: 'net', name: 'Nothing But Net', how: 'Score 10 swishes', goal: 10, progress: (s) => s.totals.swish },
+  { id: 'five', name: 'Five in a Row', how: 'Reach a streak of 5', goal: 5, progress: (s) => s.totals.bestStreak },
+  { id: 'fortune', name: 'Fortune Cookie', how: 'Score 5 lucky bounces', goal: 5, progress: (s) => s.totals.lucky },
+  { id: 'glass', name: 'Window Cleaner', how: 'Score 10 off the backboard', goal: 10, progress: (s) => s.totals.bank },
+  { id: 'half', name: 'Half Century', how: 'Score 50 in one Classic round', goal: 50, progress: (s) => s.best.classic },
+  { id: 'rim', name: 'Rim Master', how: 'Score 50 off the rim', goal: 50, progress: (s) => s.totals.rim },
+  { id: 'buzzer', name: 'Buzzer Beater', how: 'Score after the clock hits zero', goal: 1, progress: (s) => s.totals.buzzers },
+  { id: 'ten', name: 'Perfect Ten', how: 'Hit all 10 shots in Precision', goal: 10, progress: (s) => s.totals.precisionHits },
+  { id: 'silk', name: 'Silk', how: 'Score 10 swishes in one round', goal: 10, progress: (s) => s.totals.swishRound },
+  { id: 'setpieces', name: 'Set Pieces', how: 'Complete every challenge', goal: CHALLENGES.length, progress: (s) => s.challenges.length },
+  { id: 'unstoppable', name: 'Unstoppable', how: 'Reach a streak of 20', goal: 20, progress: (s) => s.totals.bestStreak },
+  { id: 'regular', name: 'Regular', how: 'Score 250 baskets', goal: 250, progress: (s) => s.totals.baskets },
+];
+
+/** Ball pattern ids match the ones in render/ball.ts. */
+export interface BallDesign {
+  id: string; name: string; pattern: number;
+  a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null;
+}
+
+export const BALLS: BallDesign[] = [
+  { id: 'classic', name: 'Classic', pattern: 0, a: '#cf4a10', b: '#cf4a10', seam: '#17110e', gloss: 0.12, metal: 0, needs: null },
+  { id: 'street', name: 'Blacktop', pattern: 0, a: '#24262a', b: '#24262a', seam: '#d8a13c', gloss: 0.3, metal: 0, needs: 'first' },
+  { id: 'tricolour', name: 'Seventy-Six', pattern: 1, a: '#c2272d', b: '#24479c', seam: '#efe9dc', gloss: 0.25, metal: 0, needs: 'five' },
+  { id: 'varsity', name: 'Varsity', pattern: 2, a: '#7a2b22', b: '#ead9b8', seam: '#241511', gloss: 0.15, metal: 0, needs: 'net' },
+  { id: 'terrazzo', name: 'Terrazzo', pattern: 3, a: '#e9e1d3', b: '#d9581c', seam: '#55605a', gloss: 0.55, metal: 0, needs: 'glass' },
+  { id: 'marble', name: 'Marble', pattern: 4, a: '#1f6b5c', b: '#dbe6d8', seam: '#0f2b26', gloss: 0.8, metal: 0, needs: 'half' },
+  { id: 'melon', name: 'Watermelon', pattern: 5, a: '#2f6b32', b: '#a9c96a', seam: '#1c3b1e', gloss: 0.45, metal: 0, needs: 'silk' },
+  { id: 'gold', name: 'Trophy', pattern: 0, a: '#e2ab43', b: '#e2ab43', seam: '#5a3a10', gloss: 0.75, metal: 1, needs: 'unstoppable' },
+];
+
+export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null }
+
+export const HOOPS: HoopDesign[] = [
+  { id: 'orange', name: 'Rim orange', colour: '#e8481a', metal: 0, needs: null },
+  { id: 'red', name: 'Pillar red', colour: '#b81420', metal: 0, needs: 'fortune' },
+  { id: 'white', name: 'Enamel', colour: '#eeeae0', metal: 0, needs: 'rim' },
+  { id: 'yellow', name: 'Signal yellow', colour: '#f2b50f', metal: 0, needs: 'buzzer' },
+  { id: 'black', name: 'Blackout', colour: '#1b1c1e', metal: 0, needs: 'setpieces' },
+  { id: 'brass', name: 'Brass', colour: '#d9a441', metal: 1, needs: 'ten' },
+];
+
+/** Deep-merge stored data over defaults, so old saves survive new fields. */
+function merge<T>(base: T, stored: unknown): T {
+  if (typeof base !== 'object' || base === null) return (typeof stored === typeof base ? stored : base) as T;
+  if (Array.isArray(base)) return (Array.isArray(stored) ? stored : [...base]) as T;
+  const src = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(base)) {
+    out[k] = v === null ? (src[k] ?? null) : k in src ? merge(v, src[k]) : structuredClone(v);
+  }
+  if (Object.keys(base).length === 0) Object.assign(out, src);
+  return out as T;
+}
+
+export class Progress {
+  data: Save;
+  private storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+
+  constructor(storage: Pick<Storage, 'getItem' | 'setItem'> | null) {
+    this.storage = storage;
+    let stored: unknown = null;
+    try { stored = JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { /* corrupt or blocked: start fresh */ }
+    this.data = merge(FRESH, stored);
+  }
+
+  save(): void {
+    try { this.storage?.setItem(KEY, JSON.stringify(this.data)); } catch { /* private mode or full */ }
+  }
+
+  reset(): void {
+    const { settings, coached } = this.data;
+    this.data = { ...structuredClone(FRESH), settings, coached };
+    this.save();
+  }
+
+  unlocked(item: { needs: string | null }): boolean {
+    return item.needs === null || item.needs in this.data.achievements;
+  }
+
+  bestFor(mode: ModeId): number { return mode === 'challenge' ? 0 : this.data.best[mode]; }
+
+  /** Fold a finished round into the save. */
+  record(s: Session): { previousBest: number; isBest: boolean; unlocked: Achievement[] } {
+    const { totals, best, challenges } = this.data;
+    totals.rounds++;
+    totals.seconds += s.elapsed;
+    totals.attempts += s.tally.attempts;
+    totals.baskets += s.tally.baskets;
+    totals.swish += s.tally.swish;
+    totals.rim += s.tally.rim;
+    totals.bank += s.tally.bank;
+    totals.lucky += s.tally.lucky;
+    totals.buzzers += s.buzzerBeaters;
+    totals.bestStreak = Math.max(totals.bestStreak, s.bestStreak);
+    totals.swishRound = Math.max(totals.swishRound, s.tally.swish);
+    if (s.mode === 'precision') totals.precisionHits = Math.max(totals.precisionHits, s.tally.baskets);
+    if (s.won && s.challenge && !challenges.includes(s.challenge.id)) challenges.push(s.challenge.id);
+
+    let previousBest = 0;
+    let isBest = false;
+    if (s.mode !== 'challenge') {
+      previousBest = best[s.mode];
+      if (s.result > previousBest) { best[s.mode] = s.result; isBest = true; }
+    }
+    const unlocked = ACHIEVEMENTS.filter((a) => !(a.id in this.data.achievements) && a.progress(this.data) >= a.goal);
+    for (const a of unlocked) this.data.achievements[a.id] = Date.now();
+    this.save();
+    return { previousBest, isBest, unlocked };
+  }
+}

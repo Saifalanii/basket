@@ -1,0 +1,231 @@
+import {
+  Color, GLSL3, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoBlending, ObjectSpaceNormalMap,
+  OrthographicCamera, PlaneGeometry, Quaternion, RawShaderMaterial, RepeatWrapping, Scene, SphereGeometry,
+  SRGBColorSpace, Vector3, WebGLRenderTarget, type WebGLRenderer,
+} from 'three';
+import type { BallDesign } from '../game/progress.ts';
+import { BALL_R } from '../physics/dimensions.ts';
+
+/**
+ * Bakes the ball's skin once per design: an albedo map (roughness in alpha is not
+ * needed) and an object-space normal map with ~5,000 pebbles and recessed seams.
+ */
+const BAKE = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform vec3 uA, uB, uSeam;
+uniform int uPattern;
+uniform bool uNormal;
+in vec2 vUv;
+out vec4 outColor;
+const float PI = 3.14159265359;
+const float PHI = 1.61803398875;
+
+float hash(float n) { return fract(sin(n) * 43758.5453); }
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { return noise(p) * 0.5 + noise(p * 2.03) * 0.27 + noise(p * 4.1) * 0.15 + noise(p * 8.3) * 0.08; }
+
+// Nearest point of a Fibonacci lattice on the sphere (after Keinert et al., via I. Quilez).
+vec2 inverseSF(vec3 p, float n) {
+  float m = 1.0 - 1.0 / n;
+  float phi = min(atan(p.y, p.x), PI), cosT = p.z;
+  float k = max(2.0, floor(log(n * PI * sqrt(5.0) * (1.0 - cosT * cosT)) / log(PHI + 1.0)));
+  float Fk = pow(PHI, k) / sqrt(5.0);
+  vec2 F = vec2(round(Fk), round(Fk * PHI));
+  vec2 ka = 2.0 * F / n;
+  vec2 kb = 2.0 * PI * (fract((F + 1.0) * PHI) - (PHI - 1.0));
+  mat2 iB = mat2(ka.y, -ka.x, kb.y, -kb.x) / (ka.y * kb.x - ka.x * kb.y);
+  vec2 c = floor(iB * vec2(phi, cosT - m));
+  float d = 8.0, j = 0.0;
+  for (int s = 0; s < 4; s++) {
+    vec2 uv = vec2(float(s - 2 * (s / 2)), float(s / 2));
+    float z = m - dot(ka, uv + c);
+    float ct = clamp(z, -1.0, 1.0) * 2.0 - z;
+    float i = floor(n * 0.5 - ct * n * 0.5);
+    float ph = 2.0 * PI * fract(i * PHI);
+    ct = 1.0 - (2.0 * i + 1.0) / n;
+    float st = sqrt(1.0 - ct * ct);
+    vec3 q = vec3(cos(ph) * st, sin(ph) * st, ct);
+    float dd = dot(q - p, q - p);
+    if (dd < d) { d = dd; j = i; }
+  }
+  return vec2(j, sqrt(d));
+}
+
+// Signed fields whose zero sets are the seams: two great circles and a pair of ovals.
+vec3 fields(vec3 p) {
+  float oval = p.x * p.x - 0.27 - 0.62 * p.y * p.y;
+  vec3 g = vec3(2.0 * p.x, -1.24 * p.y, 0.0);
+  g -= p * dot(g, p);
+  return vec3(p.x, p.y, oval / max(length(g), 0.2));
+}
+float seamDistance(vec3 p) { vec3 f = abs(fields(p)); return min(f.x, min(f.y, f.z)); }
+
+float height(vec3 p) {
+  float s = seamDistance(p);
+  float land = smoothstep(0.020, 0.046, s);
+  float d = inverseSF(p, 5200.0).y;
+  float pebble = 1.0 - smoothstep(0.004, 0.024, d);
+  if (uPattern == 4 || uPattern == 5) pebble *= 0.35;
+  return land * 0.017 + pebble * 0.0115 * land + fbm(p * 5.0) * 0.004;
+}
+
+vec3 albedo(vec3 p) {
+  vec3 f = fields(p);
+  vec3 col = uA;
+  if (uPattern == 1) {
+    float k = f.z > 0.0 ? 0.0 : (f.y > 0.0 ? 1.0 : 2.0);
+    vec3 cream = vec3(0.86, 0.82, 0.74);
+    col = k < 0.5 ? cream : (k < 1.5 ? uA : uB);
+    if (f.z > 0.0 && f.y * f.x > 0.0) col = mix(uA, uB, step(0.0, f.y));
+  } else if (uPattern == 2) {
+    col = f.z > 0.0 ? uB : uA;
+  } else if (uPattern == 3) {
+    vec3 best = vec3(9.0);
+    vec3 q = p * 5.5, c0 = floor(q);
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+      vec3 c = c0 + vec3(x, y, z);
+      vec3 o = vec3(hash3(c), hash3(c + 7.7), hash3(c + 3.3));
+      vec3 r = q - c - o;
+      r = r * mat3(0.8, 0.6, 0.0, -0.6, 0.8, 0.0, 0.0, 0.0, 1.0) * vec3(1.0, 1.7, 1.2);
+      float d = max(max(abs(r.x), abs(r.y)), abs(r.x + r.y + r.z) * 0.6) / (0.14 + 0.26 * hash3(c + 1.1));
+      if (d < best.x) best = vec3(d, hash3(c + 5.5), 0.0);
+    }
+    vec3 chip = best.y < 0.35 ? uB : best.y < 0.6 ? vec3(0.08, 0.17, 0.16) : best.y < 0.8 ? vec3(0.62, 0.40, 0.12) : vec3(0.45, 0.50, 0.48);
+    col = mix(chip, uA, smoothstep(0.92, 1.0, best.x));
+  } else if (uPattern == 4) {
+    float w = fbm(p * 2.2 + 3.0 * vec3(fbm(p * 1.6), fbm(p * 1.6 + 4.0), fbm(p * 1.6 + 9.0)));
+    col = mix(uA * 0.55, uA, smoothstep(0.25, 0.62, w));
+    col = mix(col, uB, 1.0 - smoothstep(0.0, 0.028, abs(w - 0.52)));
+  } else if (uPattern == 5) {
+    float a = atan(p.z, p.x);
+    float stripe = sin(a * 9.0 + 2.4 * (fbm(p * 7.0) - 0.5) * 3.0);
+    col = mix(uB, uA, smoothstep(-0.25, 0.2, stripe));
+    col *= 0.85 + 0.3 * fbm(p * 11.0);
+  }
+  // Handling marks and slightly uneven dye.
+  float wear = fbm(p * 3.1 + 11.0);
+  col *= 0.86 + 0.28 * wear;
+  col = mix(col, col * 0.72, smoothstep(0.58, 0.75, fbm(p * 9.0 + 2.0)) * 0.35);
+  float d = inverseSF(p, 5200.0).y;
+  col *= mix(0.70, 1.08, 1.0 - smoothstep(0.006, 0.026, d));
+  return mix(uSeam, col, smoothstep(0.017, 0.024, seamDistance(p)));
+}
+
+void main() {
+  float phi = vUv.x * 2.0 * PI, theta = (1.0 - vUv.y) * PI;
+  vec3 p = vec3(-cos(phi) * sin(theta), cos(theta), sin(phi) * sin(theta)); // three's SphereGeometry
+  vec3 s = p.zxy; // keep the lattice poles off the texture poles
+  if (!uNormal) { outColor = vec4(albedo(normalize(s)), 1.0); return; }
+  vec3 up = abs(s.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0);
+  vec3 t = normalize(cross(up, s)), b = cross(s, t);
+  float e = 0.0035;
+  float gx = height(normalize(s + t * e)) - height(normalize(s - t * e));
+  float gy = height(normalize(s + b * e)) - height(normalize(s - b * e));
+  vec3 n = normalize(s - (t * gx + b * gy) / (2.0 * e) * 1.15);
+  outColor = vec4(n.yzx * 0.5 + 0.5, 1.0);
+}
+`;
+
+const TEX_W = 2048;
+
+export class BallView {
+  readonly group = new Group();
+  readonly material = new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap });
+  /** Average colour, for reflections in the glass and for the dust. */
+  readonly tint = new Color();
+
+  private readonly mesh: Mesh;
+  private readonly albedo = this.target(true);
+  private readonly normals = this.target(false);
+  private readonly baker: RawShaderMaterial;
+  private readonly renderer: WebGLRenderer;
+
+  // Squash: a damped spring along the last impact normal.
+  private squash = 0;
+  private squashVel = 0;
+  private readonly normal = new Vector3(0, 1, 0);
+  private readonly align = new Quaternion();
+  private readonly inverse = new Quaternion();
+
+  constructor(renderer: WebGLRenderer) {
+    this.renderer = renderer;
+    this.baker = new RawShaderMaterial({
+      glslVersion: GLSL3, blending: NoBlending, depthTest: false, depthWrite: false,
+      uniforms: {
+        uA: { value: new Color() }, uB: { value: new Color() }, uSeam: { value: new Color() },
+        uPattern: { value: 0 }, uNormal: { value: false },
+      },
+      vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: BAKE,
+    });
+    this.material.map = this.albedo.texture;
+    this.material.normalMap = this.normals.texture;
+    this.mesh = new Mesh(new SphereGeometry(BALL_R, 64, 40), this.material);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.group.add(this.mesh);
+  }
+
+  private target(srgb: boolean): WebGLRenderTarget {
+    const t = new WebGLRenderTarget(TEX_W, TEX_W / 2, {
+      depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, anisotropy: 8, wrapS: RepeatWrapping,
+    });
+    if (srgb) t.texture.colorSpace = SRGBColorSpace;
+    return t;
+  }
+
+  setDesign(d: BallDesign): void {
+    const u = this.baker.uniforms;
+    u.uA.value.set(d.a); u.uB.value.set(d.b); u.uSeam.value.set(d.seam);
+    u.uPattern.value = d.pattern;
+    this.tint.set(d.a);
+    if (d.pattern === 3) this.tint.set(d.b);
+    this.material.roughness = 0.74 - d.gloss * 0.5;
+    this.material.metalness = d.metal;
+    const scene = new Scene();
+    const quad = new Mesh(new PlaneGeometry(2, 2), this.baker);
+    quad.frustumCulled = false;
+    scene.add(quad);
+    const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const previous = this.renderer.getRenderTarget();
+    for (const [target, normal] of [[this.albedo, false], [this.normals, true]] as const) {
+      u.uNormal.value = normal;
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(scene, camera);
+    }
+    this.renderer.setRenderTarget(previous);
+    quad.geometry.dispose();
+  }
+
+  /** Compress along an impact normal. */
+  hit(normal: Vector3, speed: number): void {
+    if (speed < 0.6) return;
+    this.normal.copy(normal);
+    this.squashVel = -Math.min(9, speed * 1.9);
+  }
+
+  update(position: Vector3, rotation: Quaternion, dt: number): void {
+    const steps = Math.max(1, Math.ceil(dt / 0.004));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.squashVel += (-this.squash * 2600 - this.squashVel * 46) * h;
+      this.squash += this.squashVel * h;
+    }
+    const s = Math.max(0.78, Math.min(1.12, 1 + this.squash * 1.6));
+    const w = 1 / Math.sqrt(s);
+    this.align.setFromUnitVectors(UP, this.normal);
+    this.inverse.copy(this.align).invert();
+    // The skin stays in contact with the surface, so the centre moves in.
+    this.group.position.copy(position).addScaledVector(this.normal, Math.min(0, s - 1) * BALL_R);
+    this.group.quaternion.copy(this.align);
+    this.group.scale.set(w, s, w);
+    this.mesh.quaternion.copy(this.inverse).multiply(rotation);
+  }
+}
+
+const UP = new Vector3(0, 1, 0);

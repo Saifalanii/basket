@@ -1,0 +1,440 @@
+import './style.css';
+import type { AimHelp } from '../game/launch.ts';
+import {
+  ACHIEVEMENTS, BALLS, HOOPS, type Achievement, type BallDesign, type HoopDesign, type Progress,
+} from '../game/progress.ts';
+import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
+
+type Child = Node | string | null | false;
+type Props = Record<string, unknown>;
+
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v as EventListener);
+    else if (v !== undefined && v !== null) el.setAttribute(k === 'cls' ? 'class' : k, String(v));
+  }
+  for (const c of children) if (c) el.append(c);
+  return el;
+}
+
+export type ScreenName = 'menu' | 'hud' | 'results' | 'none';
+
+export interface Actions {
+  tap(): void;
+  play(mode: ModeId, challenge?: Challenge): void;
+  pause(): void;
+  resume(): void;
+  restart(): void;
+  finish(): void;
+  menu(): void;
+  chooseMotion(): Promise<string | null>;
+  chooseTouch(): void;
+  level(): void;
+  measureFlick(onCount: (n: number) => void): () => void;
+  settingsChanged(): void;
+  previewBall(id: string): void;
+  previewHoop(id: string): void;
+  locker(open: boolean): void;
+  resetProgress(): void;
+}
+
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const seconds = (t: number) => {
+  const s = Math.ceil(t);
+  return t < 10 ? t.toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export class UI {
+  private readonly screens: Record<string, HTMLElement> = {};
+  private readonly root: HTMLElement;
+  private readonly progress: Progress;
+  private readonly act: Actions;
+  mode: ModeId = 'classic';
+
+  private readonly scoreEl = h('b', {}, '0');
+  private readonly callEl = h('div', { cls: 'call', role: 'status' });
+  private readonly leftNum = h('div', { cls: 'num' });
+  private readonly leftText = h('p');
+  private readonly rightNum = h('div', { cls: 'num' });
+  private readonly rightText = h('p');
+  private readonly countEl = h('div', { cls: 'count', style: 'opacity:0' });
+  private readonly chargeBar = h('i');
+  private readonly chargeEl = h('div', { cls: 'charge' }, this.chargeBar);
+  private shown = { score: -1, left: '', right: '' };
+
+  constructor(root: HTMLElement, progress: Progress, act: Actions) {
+    this.root = root;
+    this.progress = progress;
+    this.act = act;
+    for (const id of ['menu', 'hud', 'results']) {
+      this.screens[id] = h('section', { cls: 'screen', id });
+      root.append(this.screens[id]);
+    }
+    this.screens.hud.append(
+      h('button', { cls: 'pause', 'aria-label': 'Pause', onclick: () => { act.tap(); act.pause(); } }, h('i')),
+      h('div', { cls: 'score num' }, this.scoreEl),
+      this.callEl, this.countEl, this.chargeEl,
+      h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
+    );
+    this.renderMenu();
+  }
+
+  show(name: ScreenName): void {
+    if (name === 'menu') this.renderMenu();
+    for (const [id, el] of Object.entries(this.screens)) {
+      el.classList.toggle('on', id === name);
+      el.inert = id !== name;
+    }
+  }
+
+  // ---- menu ------------------------------------------------------------
+
+  private renderMenu(): void {
+    const { act, progress } = this;
+    const mode = MODES.find((m) => m.id === this.mode)!;
+    const best = progress.bestFor(this.mode);
+    const tag = this.mode === 'challenge' ? `${progress.data.challenges.length} of ${CHALLENGES.length} done`
+      : best ? `${this.mode === 'endless' ? 'Best streak' : 'Best'} ${best}` : '';
+    this.screens.menu.replaceChildren(
+      h('h1', {}, 'Pocket Hoops'),
+      h('div', { cls: 'foot' },
+        h('div', { cls: 'tabs', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
+          'aria-pressed': m.id === this.mode, 'data-mode': m.id,
+          onclick: () => { act.tap(); this.mode = m.id; this.renderMenu(); },
+        }, m.name))),
+        h('div', { cls: 'modeline' }, h('span', {}, mode.line), h('span', {}, tag)),
+        h('button', { cls: 'primary', id: 'play', onclick: () => {
+          act.tap();
+          if (this.mode === 'challenge') this.challenges(); else act.play(this.mode);
+        } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
+        h('nav', { cls: 'links' },
+          h('button', { onclick: () => { act.tap(); this.locker(); } }, 'Locker'),
+          h('button', { onclick: () => { act.tap(); this.awards(); } }, 'Awards'),
+          h('button', { onclick: () => { act.tap(); this.stats(); } }, 'Stats'),
+          h('button', { onclick: () => { act.tap(); this.settings(); } }, 'Settings'))),
+    );
+  }
+
+  // ---- sheets ----------------------------------------------------------
+
+  /** Opens a bottom sheet. `onclose` runs however it is dismissed. */
+  sheet(title: string, body: Child[], opts: { close?: string | null; clear?: boolean; onclose?: () => void; id?: string } = {}): HTMLDialogElement {
+    const d = h('dialog', { cls: opts.clear ? 'clear' : '', id: opts.id, 'aria-label': title },
+      h('header', {}, h('h2', {}, title),
+        opts.close !== null && h('button', { onclick: () => { this.act.tap(); d.close(); } }, opts.close ?? 'Done')),
+      h('div', { cls: 'body' }, ...body));
+    d.addEventListener('close', () => { d.remove(); opts.onclose?.(); });
+    if (opts.close === null) d.addEventListener('cancel', (e) => e.preventDefault());
+    else d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    this.root.append(d);
+    d.showModal();
+    return d;
+  }
+
+  closeSheets(): void { this.root.querySelectorAll('dialog').forEach((d) => d.close()); }
+
+  controlChoice(then: () => void): void {
+    const note = h('p', { role: 'status' });
+    const d = this.sheet('Your phone is the toy', [
+      h('p', {}, 'Pocket Hoops reads the motion sensors so that tilting rolls the ball and a flick of the wrist shoots it. Your phone will ask permission. Nothing is recorded or sent anywhere.'),
+      note,
+      h('div', { cls: 'stack' },
+        h('button', { cls: 'primary', id: 'allow-motion', onclick: async (e: Event) => {
+          // The permission call has to happen inside this tap, so no await comes before it.
+          const pending = this.act.chooseMotion();
+          const b = e.currentTarget as HTMLButtonElement;
+          b.disabled = true;
+          const problem = await pending;
+          b.disabled = false;
+          if (problem) { note.textContent = problem; note.style.cssText = 'color:#ffc7a8;margin-top:12px'; return; }
+          d.close(); then();
+        } }, 'Use motion'),
+        h('button', { cls: 'secondary', id: 'use-touch', onclick: () => { this.act.tap(); this.act.chooseTouch(); d.close(); then(); } }, 'Play with touch instead')),
+    ], { close: 'Back', id: 'controls' });
+  }
+
+  private challenges(): void {
+    const done = this.progress.data.challenges;
+    const d = this.sheet('Challenges', CHALLENGES.map((c) => h('button', { cls: 'row', 'data-challenge': c.id, onclick: () => {
+      this.act.tap(); d.close(); this.act.play('challenge', c);
+    } }, h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), h('span', { cls: 'done' }, done.includes(c.id) ? 'Done' : ''))), { close: 'Back' });
+  }
+
+  private awards(): void {
+    const { data } = this.progress;
+    this.sheet('Awards', ACHIEVEMENTS.map((a) => {
+      const now = Math.min(a.goal, a.progress(data));
+      const got = a.id in data.achievements;
+      const prize = this.prize(a);
+      return h('div', { cls: `row${got ? '' : ' dim'}` },
+        h('div', {}, h('b', {}, a.name), h('p', {}, a.how + (prize ? `. Unlocks ${prize}` : '')),
+          !got && a.goal > 1 && h('div', { cls: 'meter' }, h('i', { style: `width:${(now / a.goal) * 100}%` }))),
+        h('span', { cls: 'done' }, got ? 'Earned' : a.goal > 1 ? `${now} / ${a.goal}` : ''));
+    }));
+  }
+
+  private prize(a: Achievement): string {
+    const ball = BALLS.find((b) => b.needs === a.id);
+    const hoop = HOOPS.find((x) => x.needs === a.id);
+    return ball ? `the ${ball.name} ball` : hoop ? `the ${hoop.name} hoop` : '';
+  }
+
+  private stats(): void {
+    const { totals: t, best } = this.progress.data;
+    const line = (label: string, value: string | number) => h('div', { cls: 'row' }, h('div', {}, label), h('div', { cls: 'num' }, String(value)));
+    const mins = Math.floor(t.seconds / 60);
+    this.sheet('Stats', [
+      line('Shot accuracy', t.attempts ? pct(t.baskets / t.attempts) : '–'),
+      line('Baskets', `${t.baskets} of ${t.attempts}`),
+      line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
+      line('Longest streak', t.bestStreak),
+      line('Classic best', best.classic), line('Endless best streak', best.endless), line('Precision best', best.precision),
+      line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
+    ]);
+  }
+
+  private locker(): void {
+    const { progress, act } = this;
+    act.locker(true);
+    const body = h('div');
+    const note = h('p', { role: 'status', style: 'min-height:24px' });
+    const draw = () => {
+      const { data } = progress;
+      const grid = (items: (BallDesign | HoopDesign)[], current: string, ring: boolean, pick: (id: string) => void) =>
+        h('div', { cls: `swatches${ring ? ' ring' : ''}` }, ...items.map((it) => {
+          const open = progress.unlocked(it);
+          const look = 'pattern' in it
+            ? `background:${it.pattern === 0 ? `linear-gradient(90deg,transparent 47%,${it.seam} 47% 53%,transparent 53%),${it.a}` : `linear-gradient(115deg,${it.a} 50%,${it.b} 50%)`}`
+            : `--c:${it.colour}`;
+          return h('button', { 'aria-pressed': it.id === current, 'aria-disabled': !open, 'data-item': it.id, onclick: () => {
+            act.tap();
+            if (open) { pick(it.id); note.textContent = ''; draw(); }
+            else {
+              const a = ACHIEVEMENTS.find((x) => x.id === it.needs)!;
+              note.textContent = `${it.name}: ${a.how.toLowerCase()} to earn ${a.name}.`;
+            }
+          } }, h('i', { style: look }), it.name);
+        }));
+      body.replaceChildren(
+        grid(BALLS, data.ball, false, act.previewBall), grid(HOOPS, data.hoop, true, act.previewHoop), note);
+    };
+    draw();
+    const d = this.sheet('Locker', [body], { clear: true, onclose: () => act.locker(false) });
+    d.style.maxHeight = '56dvh';
+  }
+
+  settings(onclose?: () => void): void {
+    const { act, progress } = this;
+    const body = h('div');
+    const draw = () => {
+      const s = progress.data.settings;
+      const set = () => { progress.save(); act.settingsChanged(); };
+      const row = (name: string, hint: string, control: Node) => h('div', { cls: 'row' }, h('div', {}, name, hint ? h('p', {}, hint) : null), control);
+      const slider = (key: 'tilt' | 'sensitivity' | 'effects' | 'ambience', min: number, max: number, label: string) => {
+        const i = h('input', { type: 'range', min, max, step: 0.05, value: s[key], 'aria-label': label });
+        i.addEventListener('input', () => { s[key] = +i.value; set(); });
+        return i;
+      };
+      const toggle = (key: 'autoLevel' | 'slowMotion', label: string) => {
+        const b = h('button', { cls: 'switch', role: 'switch', 'aria-checked': s[key], 'aria-label': label, onclick: () => {
+          act.tap(); s[key] = !s[key]; b.setAttribute('aria-checked', String(s[key])); set();
+        } });
+        return b;
+      };
+      const pick = (options: [string, string][], current: string, choose: (v: string) => void) => h('div', { cls: 'pick' },
+        ...options.map(([v, label]) => h('button', { 'aria-pressed': v === current, onclick: () => { act.tap(); choose(v); } }, label)));
+      const motion = s.control === 'motion';
+
+      let sure = false;
+      const reset = h('button', { cls: 'secondary', onclick: () => {
+        act.tap();
+        if (!sure) { sure = true; reset.textContent = 'Tap again to erase scores and awards'; return; }
+        act.resetProgress(); reset.textContent = 'Progress erased'; sure = false;
+      } }, 'Reset progress');
+
+      body.replaceChildren(...[
+        row('Controls', motion ? 'Tilt to roll, flick up to shoot, shake to rattle' : 'Drag to lean the toy, swipe up to shoot',
+          pick([['motion', 'Motion'], ['touch', 'Touch']], s.control, (v) => {
+            if (v === 'touch') { act.chooseTouch(); draw(); }
+            else void act.chooseMotion().then((problem) => {
+              draw();
+              if (problem) body.prepend(h('p', { role: 'status', style: 'color:#ffc7a8' }, problem));
+            });
+          })),
+        ...(motion ? [
+          row('Level', 'Hold the phone how you like to play, then tap', h('button', { cls: 'secondary', onclick: (e: Event) => {
+            act.level(); (e.currentTarget as HTMLElement).textContent = 'Set';
+          } }, 'Set level')),
+          row('Level each round', 'Uses your pose at the end of the countdown', toggle('autoLevel', 'Level each round')),
+          row('Your flick', s.flickSpeed ? 'Matched to your wrist' : 'Match the power to your wrist', h('button', { cls: 'secondary', onclick: () => {
+            act.tap(); this.measure(draw);
+          } }, 'Measure')),
+          row('Tilt response', '', slider('tilt', 0.5, 1.8, 'Tilt response')),
+          row('Flick response', '', slider('sensitivity', 0.6, 1.6, 'Flick response')),
+        ] : []),
+        row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.aimHelp, (v) => {
+          s.aimHelp = v as AimHelp; set(); draw();
+        })),
+        row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
+        row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
+        row('Room ambience', '', slider('ambience', 0, 1, 'Room ambience')),
+        h('div', { cls: 'stack' }, reset),
+      ]);
+    };
+    draw();
+    this.sheet('Settings', [body], { onclose });
+  }
+
+  private measure(done: () => void): void {
+    const dots = [0, 1, 2].map(() => h('i'));
+    const text = h('p', { style: 'text-align:center' }, 'Flick the phone up three times, the way you would like to shoot. Pause between each.');
+    const stop = this.act.measureFlick((n) => {
+      dots.forEach((d, i) => d.classList.toggle('on', i < n));
+      if (n >= 3) { text.textContent = 'Got it. That is now a perfect-power shot.'; setTimeout(() => d.close(), 1100); }
+    });
+    const d = this.sheet('Your flick', [text, h('div', { cls: 'dots' }, ...dots)], { close: 'Cancel', onclose: () => { stop(); done(); } });
+  }
+
+  pauseSheet(endless: boolean): void {
+    let next: () => void = this.act.resume;
+    const choose = (fn: () => void) => () => { this.act.tap(); next = fn; d.close(); };
+    const d = this.sheet('Paused', [h('div', { cls: 'stack', style: 'margin-top:4px' },
+      h('button', { cls: 'primary', id: 'resume', onclick: choose(this.act.resume) }, 'Resume'),
+      endless && h('button', { cls: 'secondary', id: 'finish', onclick: choose(this.act.finish) }, 'Finish and save streak'),
+      h('button', { cls: 'secondary', onclick: choose(this.act.restart) }, 'Restart'),
+      h('button', { cls: 'secondary', onclick: () => { this.act.tap(); this.settings(); } }, 'Settings'),
+      h('button', { cls: 'secondary', id: 'quit', onclick: choose(this.act.menu) }, 'Quit to menu'))],
+    { close: null, id: 'paused', onclose: () => next() });
+    d.addEventListener('cancel', () => d.close());
+  }
+
+  // ---- play ------------------------------------------------------------
+
+  resetHud(): void {
+    this.shown = { score: -1, left: '', right: '' };
+    this.callEl.getAnimations().forEach((a) => a.cancel());
+  }
+
+  updateHud(s: Session, hidden: boolean): void {
+    this.scoreEl.style.opacity = hidden ? '0' : '1';
+    const c = s.challenge;
+    const headline = c ? c.measure(s) : s.mode === 'endless' ? s.streak : s.score;
+    if (headline !== this.shown.score) {
+      const up = headline > this.shown.score && this.shown.score >= 0;
+      this.shown.score = headline;
+      this.scoreEl.textContent = String(headline);
+      if (up) this.scoreEl.animate([{ transform: 'scale(1.22) translateY(-3%)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+    }
+    let left = '', leftText = '', hurry = false;
+    if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
+    else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
+    else { left = String(s.bestStreak); leftText = 'longest run'; }
+    if (left + leftText !== this.shown.left) {
+      this.shown.left = left + leftText;
+      this.leftNum.textContent = left;
+      this.leftText.textContent = leftText;
+      this.leftNum.classList.toggle('hurry', hurry);
+    }
+    let right: string, rightText: string;
+    if (c) { right = `/ ${c.target}`; rightText = c.name; }
+    else if (s.mode === 'endless') { right = s.tally.attempts ? pct(s.accuracy) : '–'; rightText = 'accuracy'; }
+    else { right = String(s.streak); rightText = 'in a row'; }
+    if (right + rightText !== this.shown.right) {
+      this.shown.right = right + rightText;
+      this.rightNum.textContent = right;
+      this.rightText.textContent = rightText;
+    }
+  }
+
+  charge(v: number): void {
+    this.chargeEl.style.opacity = v > 0 ? '1' : '0';
+    this.chargeBar.style.transform = `scaleX(${v})`;
+  }
+
+  countdown(n: number | null, line = ''): void {
+    if (n === null) { this.countEl.style.opacity = '0'; return; }
+    this.countEl.style.opacity = '1';
+    const num = h('div', { cls: 'num' }, String(n));
+    this.countEl.replaceChildren(num, h('p', {}, line));
+    num.animate([{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+  }
+
+  private say(big: string, small: string, ms: number, strong: boolean): void {
+    this.callEl.replaceChildren(big, small ? h('small', {}, small) : '');
+    this.callEl.getAnimations().forEach((a) => a.cancel());
+    this.callEl.animate([
+      { opacity: 0, transform: `translateY(14px) scale(${strong ? 0.8 : 0.95})` },
+      { opacity: 1, transform: 'none', offset: 0.14, easing: 'linear' },
+      { opacity: 1, transform: 'none', offset: 0.72 },
+      { opacity: 0, transform: 'translateY(-8px)' },
+    ], { duration: ms, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+  }
+
+  award(a: Award): void {
+    const name = a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the glass', lucky: 'Lucky bounce' }[a.kind];
+    const extra = [`+${a.points}`];
+    if (a.bonusSeconds) extra.push(`+${a.bonusSeconds} second`);
+    if (a.streak >= 3) extra.push(`${a.streak} in a row`);
+    this.say(name, extra.join(', '), 1500, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
+  }
+
+  miss(near: boolean, hint: string | null): void {
+    const why = { soft: 'A touch soft', hot: 'Too much on it', left: 'Drifted left', right: 'Drifted right' }[hint ?? ''] ?? '';
+    if (near) this.say('So close', why, 1100, false);
+    else if (why) this.say(why, '', 1000, false);
+  }
+
+  hint(text: string): void { this.say(text, '', 3200, false); }
+
+  // ---- results ---------------------------------------------------------
+
+  results(s: Session, r: { previousBest: number; isBest: boolean; unlocked: Achievement[] }, tick: () => void): void {
+    const { act } = this;
+    const c = s.challenge;
+    const total = h('div', { cls: 'total num' }, c ? (s.won ? 'Done' : `${Math.min(c.target, c.measure(s))}/${c.target}`) : '0');
+    const versus = h('p', { cls: 'versus' });
+    const next = c && s.won ? CHALLENGES[CHALLENGES.indexOf(c) + 1] : null;
+    const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
+
+    this.screens.results.replaceChildren(h('div', { cls: 'foot' },
+      h('h2', {}, c ? c.name : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
+      total, versus,
+      h('div', { cls: 'facts' },
+        fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
+        fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
+      r.unlocked.length > 0 && h('div', { cls: 'won' }, ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
+        h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),
+      h('div', { cls: 'pair' },
+        h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),
+        h('button', { cls: 'primary', id: 'again', onclick: () => {
+          act.tap();
+          if (next) act.play('challenge', next); else act.restart();
+        } }, next ? `Next: ${next.name}` : c && !s.won ? 'Try again' : 'Play again'))));
+
+    const verdict = () => {
+      if (c) versus.textContent = s.won ? c.goal : `${c.goal}. Go again.`;
+      else if (r.isBest) {
+        versus.className = 'versus best';
+        versus.textContent = r.previousBest ? `New best, up from ${r.previousBest}` : 'First score on the board';
+      } else {
+        const gap = r.previousBest - s.result;
+        versus.textContent = gap === 0 ? (s.result ? 'Level with your best' : 'No baskets this time') : `${gap} short of your best, ${r.previousBest}`;
+      }
+      total.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+    };
+    if (c || s.result === 0) { verdict(); return; }
+
+    const start = performance.now() + 350;
+    const span = Math.min(1300, 350 + s.result * 28);
+    let last = 0;
+    const step = (now: number) => {
+      if (!total.isConnected) return;
+      const k = Math.max(0, Math.min(1, (now - start) / span));
+      const v = Math.round(s.result * (1 - (1 - k) ** 3));
+      if (v !== last) { last = v; total.textContent = String(v); tick(); }
+      if (k < 1) requestAnimationFrame(step); else verdict();
+    };
+    requestAnimationFrame(step);
+  }
+}

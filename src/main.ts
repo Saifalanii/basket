@@ -1,0 +1,383 @@
+import { Vector3 } from 'three';
+import { flickVelocity } from './game/launch.ts';
+import { Progress } from './game/progress.ts';
+import { Session, type Challenge, type ModeId } from './game/rules.ts';
+import { ShotTracker } from './game/shot.ts';
+import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
+import { MotionInput } from './input/motion.ts';
+import { TouchInput } from './input/touch.ts';
+import { GRAVITY, RIM, RIM_R } from './physics/dimensions.ts';
+import { World } from './physics/world.ts';
+import { Stage } from './render/stage.ts';
+import { Sound } from './audio/sound.ts';
+import { UI } from './ui/ui.ts';
+
+type State = 'menu' | 'ready' | 'play' | 'paused' | 'results';
+
+const query = new URLSearchParams(location.search);
+const canvas = document.getElementById('toy') as HTMLCanvasElement;
+
+let storage: Storage | null = null;
+try { storage = window.localStorage; } catch { /* blocked: play without saving */ }
+const progress = new Progress(storage);
+const settings = () => progress.data.settings;
+
+const world = new World();
+const stage = new Stage(canvas, world, query.has('dpr') ? Number(query.get('dpr')) : undefined);
+const sound = new Sound();
+
+let state: State = 'menu';
+let session: Session | null = null;
+let usingMotion = false;
+let endingIn = -1;
+let countdown = 0;
+let countShown = 0;
+let timeScale = 1;
+let slowHold = 0;
+let demoIn = 1.6;
+let netHeard = false;
+let resumeTo: State = 'play';
+let flickSamples: { values: number[]; onCount: (n: number) => void } | null = null;
+
+// ---- shots ---------------------------------------------------------------
+
+const tracker = new ShotTracker({
+  attempt() { netHeard = false; if (state === 'play') session?.attempt(); },
+  basket(b) {
+    const big = b.kind === 'lucky';
+    if (state !== 'play' || !session) { stage.scored(b.kind === 'swish', false); return; }
+    const award = session.basket(b);
+    if (!award) return;
+    stage.scored(b.kind === 'swish', big || award.buzzer);
+    sound.basket(b.kind, award.streak);
+    ui.award(award);
+    if (timeScale < 0.8) slowHold = 0.22;
+  },
+  miss(m) {
+    if (state !== 'play' || !session || session.over) return;
+    session.miss(m);
+    ui.miss(m.near, m.hint);
+  },
+});
+
+function shoot(strength: number, side: number, aim: Vector3): void {
+  if (flickSamples || (state !== 'play' && state !== 'menu')) return;
+  if (state === 'play' && (!session || session.over || session.overtime || session.shotsLeft === 0)) return;
+  sound.launch(strength);
+  if (world.pos.y > -0.3) {
+    // Already in the air: the stroke jostles the ball but is not a new shot.
+    world.kick(new Vector3(side * 0.6, 0.8 * Math.min(1.5, strength), 0));
+    return;
+  }
+  tracker.launched();
+  world.launch(flickVelocity(world.pos, aim, strength, side, settings().aimHelp));
+}
+
+world.onImpact = (hit) => {
+  tracker.impact(hit);
+  stage.impact(hit.surface, hit.point, hit.normal, hit.speed);
+  if (state !== 'menu') sound.impact(hit.surface, hit.speed, hit.point.x);
+};
+world.onStep = (w, dt) => {
+  tracker.step(w, dt);
+  if (!netHeard && tracker.inHoop && w.net.touching >= 4) {
+    netHeard = true;
+    if (state !== 'menu') sound.net(w.vel.length());
+  }
+};
+
+// ---- input ---------------------------------------------------------------
+
+const motion = new MotionInput({
+  flick(strength, side, raw) {
+    if (flickSamples) {
+      if (flickSamples.values.length >= 3) return;
+      flickSamples.values.push(raw);
+      const { values, onCount } = flickSamples;
+      if (values.length === 3) {
+        settings().flickSpeed = [...values].sort((a, b) => a - b)[1];
+        progress.save();
+        applySettings();
+        sound.achievement();
+      } else sound.tick(false);
+      onCount(values.length);
+      return;
+    }
+    shoot(strength, side, motion.interpreter.aim);
+  },
+  shake(direction, energy) {
+    if (state !== 'play' && state !== 'menu') return;
+    const dv = direction.multiplyScalar(1.6 + energy * 2.4);
+    dv.y += 1 + energy * 1.6;
+    world.kick(dv);
+  },
+});
+const touch = new TouchInput(canvas);
+touch.onFlick = (strength, side) => shoot(strength, side, touch.aim);
+
+function setControl(kind: 'motion' | 'touch'): void {
+  usingMotion = kind === 'motion';
+  touch.enabled = !usingMotion;
+  if (!usingMotion) motion.disable();
+  settings().control = kind;
+  progress.save();
+}
+
+const PROBLEMS: Record<string, string> = {
+  denied: 'Motion access was declined. To change that, close this tab, reopen the game and choose Use motion again. If iPhone does not ask, clear this site in Settings, Safari, Advanced, Website Data.',
+  unsupported: 'This browser has no motion sensors to read. Touch controls work here.',
+  insecure: 'Motion sensors only work over a secure https address. Touch controls work here.',
+  embedded: 'This preview runs inside another page, which blocks the motion sensors. Touch controls work here; open the game at its own address for motion.',
+  silent: 'No sensor readings arrived, so this device probably has none. Touch controls work here.',
+};
+
+async function chooseMotion(): Promise<string | null> {
+  sound.unlock();
+  const status = await motion.enable(); // requests permission synchronously, inside the tap
+  if (status === 'active') { setControl('motion'); motion.interpreter.calibrate(); return null; }
+  if (usingMotion) setControl('touch');
+  return PROBLEMS[status];
+}
+
+function applySettings(): void {
+  const s = settings();
+  const m = motion.interpreter;
+  m.tiltGain = s.tilt;
+  m.sensitivity = s.sensitivity;
+  m.nominalFlick = s.flickSpeed ?? DEFAULT_FLICK;
+  sound.setVolumes(s.effects, s.ambience);
+}
+
+// ---- flow ----------------------------------------------------------------
+
+function goMenu(): void {
+  state = 'menu';
+  session = null;
+  timeScale = 1;
+  demoIn = 1.6;
+  stage.frame('menu');
+  ui.countdown(null);
+  ui.show('menu');
+  releaseScreen();
+}
+
+function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
+  sound.unlock();
+  const begin = () => startRound(mode, challenge);
+  const control = settings().control;
+  if (control === 'touch') { setControl('touch'); begin(); }
+  else if (control === 'motion' && motion.status === 'active') begin();
+  else if (control === 'motion') {
+    // Permission lasts for one page load on iOS; ask again within this tap.
+    void chooseMotion().then((problem) => { if (problem) ui.controlChoice(begin); else begin(); });
+  } else ui.controlChoice(begin);
+}
+
+function startRound(mode: ModeId, challenge: Challenge | null): void {
+  session = new Session(mode, challenge);
+  tracker.reset();
+  state = 'ready';
+  endingIn = -1;
+  countdown = progress.data.coached ? 2.1 : 4.2;
+  countShown = 0;
+  timeScale = 1;
+  ui.resetHud();
+  ui.updateHud(session, true);
+  ui.show('hud');
+  stage.frame('play');
+  void holdScreen();
+}
+
+function endRound(): void {
+  if (!session) return;
+  state = 'results';
+  releaseScreen();
+  const outcome = progress.record(session);
+  progress.data.coached = true;
+  progress.save();
+  stage.frame('results');
+  ui.results(session, outcome, () => sound.tick(false));
+  ui.show('results');
+  if (outcome.unlocked.length || outcome.isBest || session.won) sound.achievement(); else sound.end();
+}
+
+function pause(): void {
+  if (state !== 'play' && state !== 'ready') return;
+  resumeTo = state;
+  state = 'paused';
+  sound.rolling(0);
+  ui.pauseSheet(session?.mode === 'endless');
+}
+
+const ui = new UI(document.getElementById('ui')!, progress, {
+  tap() { sound.unlock(); sound.tap(); },
+  play: (mode, challenge) => requestPlay(mode, challenge ?? null),
+  pause,
+  resume() { if (state === 'paused') { state = resumeTo; sound.unlock(); void holdScreen(); } },
+  restart() { if (session) requestPlay(session.mode, session.challenge); },
+  finish() { if (session) { session.finish(); endRound(); } },
+  menu: goMenu,
+  chooseMotion,
+  chooseTouch() { setControl('touch'); },
+  level() { motion.interpreter.calibrate(); sound.tick(true); },
+  measureFlick(onCount) {
+    flickSamples = { values: [], onCount };
+    return () => { flickSamples = null; };
+  },
+  settingsChanged: applySettings,
+  previewBall(id) { progress.data.ball = id; progress.save(); stage.setBall(id); },
+  previewHoop(id) { progress.data.hoop = id; progress.save(); stage.setHoop(id); },
+  locker(open) {
+    document.getElementById('menu')!.classList.toggle('on', !open);
+    stage.frame(open ? 'locker' : 'menu');
+  },
+  resetProgress() {
+    progress.reset();
+    stage.setBall(progress.data.ball);
+    stage.setHoop(progress.data.hoop);
+    if (state === 'menu') ui.show('menu');
+  },
+});
+
+// ---- frame ---------------------------------------------------------------
+
+const neutral = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
+let clock = 0;
+
+function readInput(dt: number): void {
+  if (state === 'ready') { world.field.lerp(neutral, 1 - Math.exp(-dt * 8)); if (usingMotion) motion.sample(dt, scratch); return; }
+  if (state === 'play' || (usingMotion && state === 'menu')) {
+    if (usingMotion) motion.sample(dt, world.field); else touch.sample(dt, world.field);
+    return;
+  }
+  // On the menu and results the toy rocks gently and plays with itself.
+  scratch.copy(neutral);
+  scratch.x += Math.sin(clock * 0.55) * 0.55;
+  scratch.z += Math.sin(clock * 0.4) * 0.3;
+  world.field.lerp(scratch, 1 - Math.exp(-dt * 3));
+}
+const scratch = new Vector3();
+
+function wantsSlowMotion(): boolean {
+  if (!settings().slowMotion || !session || !tracker.active) return false;
+  const { pos, vel } = world;
+  const over = Math.hypot(pos.x - RIM.x, pos.z - RIM.z);
+  if (vel.y > 0.4 || over > RIM_R * 0.95 || pos.y > RIM.y + 0.34 || pos.y < RIM.y - 0.28) return false;
+  const c = session.challenge;
+  return tracker.rimHits >= 2
+    || session.overtime
+    || (session.timeLeft !== null && session.timeLeft < 2)
+    || (session.streak > 0 && (session.streak + 1) % 5 === 0)
+    || (c !== null && c.measure(session) === c.target - 1);
+}
+
+function tick(real: number): number {
+  clock += real;
+  readInput(real);
+
+  if (state === 'ready') {
+    countdown -= real;
+    const coach = progress.data.coached ? '' : usingMotion
+      ? 'Tilt to line the ball up. Flick your wrist up to shoot.'
+      : 'Drag to line the ball up. Swipe up to shoot.';
+    const step = progress.data.coached ? 0.7 : 1.4;
+    const n = Math.ceil(countdown / step);
+    if (n !== countShown && n > 0) {
+      countShown = n;
+      sound.tick(false);
+      const line = session?.challenge ? session.challenge.goal : coach;
+      ui.countdown(n, line || (usingMotion && settings().autoLevel ? 'Hold it how you like to play' : ''));
+    }
+    if (countdown <= 0) {
+      if (usingMotion && settings().autoLevel) motion.interpreter.calibrate();
+      ui.countdown(null);
+      sound.tick(true);
+      tracker.reset();
+      state = 'play';
+      if (!progress.data.coached) ui.hint(usingMotion ? 'Flick up to shoot' : 'Swipe up to shoot');
+    }
+  }
+
+  if (state === 'paused') return 0;
+
+  if (state === 'play') {
+    slowHold = Math.max(0, slowHold - real);
+    const target = wantsSlowMotion() || slowHold > 0 ? 0.36 : 1;
+    timeScale += (target - timeScale) * (1 - Math.exp(-real * (target < timeScale ? 20 : 7)));
+  } else timeScale = 1;
+
+  if ((state === 'menu' && !usingMotion) || state === 'results') {
+    demoIn -= real;
+    if (demoIn <= 0 && world.pos.y < -0.6) {
+      demoIn = 3.4 + Math.random() * 1.6;
+      tracker.launched();
+      world.launch(flickVelocity(world.pos, world.field, 0.75 + Math.random() * 0.5, 0, 'high'));
+    }
+  }
+
+  const dt = real * timeScale;
+  if (state === 'play' && session && endingIn < 0) {
+    const before = session.timeLeft;
+    session.tick(dt);
+    if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(session.timeLeft === 0);
+  }
+  const alpha = world.advance(dt);
+  sound.rolling(state === 'play' ? world.rollSpeed : 0);
+
+  if (state === 'play' && session) {
+    ui.updateHud(session, false);
+    ui.charge(touch.charge);
+    if (session.over && endingIn < 0) endingIn = 1;
+    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; endRound(); } }
+  }
+  return alpha;
+}
+
+let previous = performance.now();
+let alpha = 1;
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const real = Math.min(0.1, Math.max(0, (now - previous) / 1000));
+  previous = now;
+  if (document.hidden) return;
+  const a = tick(real);
+  if (state !== 'paused') alpha = a;
+  stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);
+  if (!query.has('dpr')) stage.adapt(real);
+}
+
+// ---- device --------------------------------------------------------------
+
+let lock: WakeLockSentinel | null = null;
+/** Motion play involves no touches, so iOS would dim the screen mid-round. */
+async function holdScreen(): Promise<void> {
+  try { lock ??= (await navigator.wakeLock?.request('screen')) ?? null; } catch { /* low power mode or unsupported */ }
+}
+function releaseScreen(): void { void lock?.release().catch(() => {}); lock = null; }
+
+const resize = () => stage.resize(window.innerWidth, window.innerHeight);
+window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { lock = null; pause(); sound.suspend(); } else { previous = performance.now(); sound.resume(); }
+});
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+resize();
+applySettings();
+touch.enabled = settings().control === 'touch';
+const owned = progress.data;
+stage.setBall(owned.ball);
+stage.setHoop(owned.hoop);
+stage.frame('menu', true);
+ui.show('menu');
+world.field.copy(neutral);
+requestAnimationFrame(frame);
+
+if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+if (query.has('debug')) {
+  Object.assign(window, { hoops: { world, stage, motion, touch, tracker, progress, ui, tick, state: () => state, session: () => session } });
+}
