@@ -96,8 +96,22 @@ export class World {
 
   get launching(): boolean { return this.thrust !== null || this.scoop !== null; }
 
-  /** Add momentum directly (shakes). */
+  /** Add momentum directly. */
   kick(dv: Vector3): void { this.vel.add(dv).clampLength(0, MAX_SPEED); }
+
+  /** One jerk of a shaken phone: the ball is flung along `direction`, with some scatter. */
+  rattle(direction: Vector3, energy: number, random: () => number = Math.random): void {
+    const any = () => (random() - 0.5) * 2;
+    this.scoop = this.thrust = null;
+    this.tmp.copy(direction).multiplyScalar(4 + energy * 6);
+    this.tmp.x += any() * (1 + energy * 3);
+    this.tmp.y += (1 + energy * 3) * (0.6 + any());
+    this.tmp.z += any() * (1 + energy * 2);
+    this.kick(this.tmp);
+    this.spin.x += any() * 14 * energy;
+    this.spin.y += any() * 14 * energy;
+    this.spin.z += any() * 14 * energy;
+  }
 
   /** Advance by wall-clock time; returns the interpolation factor for rendering. */
   advance(seconds: number): number {

@@ -394,6 +394,10 @@ export class UI {
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
   }
 
+  shakenIn(points: number): void {
+    this.say(points ? `Shaken in +${points}` : 'Shaken in', points ? '' : 'Just for fun', 2000, true);
+  }
+
   miss(near: boolean, hint: string | null): void {
     const why = { soft: 'A touch soft', hot: 'Too much on it', left: 'Drifted left', right: 'Drifted right' }[hint ?? ''] ?? '';
     if (near) this.say('So close', why, 2800, false);

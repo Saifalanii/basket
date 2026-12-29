@@ -114,3 +114,18 @@ test('a flick learned under the old reading is forgotten once, then kept', () =>
   p.save();
   assert.equal(new Progress(store).data.settings.flickSpeed, 1.1);
 });
+
+test('the start of a shake is taken back, and baskets shaken in are only a bonus', () => {
+  const s = new Session('precision');
+  make(s, 'rim');
+  s.attempt();
+  s.takeBack();
+  assert.equal(s.tally.attempts, 1);
+  assert.equal(s.shotsLeft, 9);
+  assert.equal(s.streak, 1, 'the streak survives');
+  assert.equal(s.shakenIn(), 0);
+  assert.equal(s.score, 1);
+  const c = new Session('classic');
+  assert.equal(c.shakenIn(), 1);
+  assert.deepEqual([c.score, c.streak, c.tally.baskets, c.tally.attempts], [1, 0, 0, 0]);
+});

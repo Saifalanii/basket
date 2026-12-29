@@ -82,3 +82,19 @@ test('a ball pushed up through the net does not score', () => {
   assert.ok(above, 'the test ball did rise through the hoop');
   assert.equal(baskets, 0);
 });
+
+test('a ball shaken over the rim is no attempt and no miss, and a shake undoes a false shot', () => {
+  const w = new World();
+  let shots = 0, misses = 0;
+  const t = new ShotTracker({ attempt(f) { if (f) shots++; }, basket() {}, miss() { misses++; } });
+  w.onStep = (x, d) => t.step(x, d);
+  t.launched();
+  assert.ok(t.shaken());
+  assert.ok(!t.shaken());
+  w.pos.set(0, RIM.y - 0.4, -0.4);
+  w.vel.set(0, 6, 0);
+  for (let i = 0; i < 240 * 3; i++) w.step();
+  assert.deepEqual([shots, misses], [1, 0]);
+  t.launched();
+  assert.equal(shots, 2, 'a flick straight afterwards counts');
+});

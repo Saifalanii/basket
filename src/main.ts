@@ -4,7 +4,7 @@ import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
-import { learnFlick } from './input/learner.ts';
+import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput } from './input/motion.ts';
 import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
 import { World } from './physics/world.ts';
@@ -43,10 +43,18 @@ let flickSamples: { values: number[]; onCount: (n: number) => void } | null = nu
 // ---- shots ---------------------------------------------------------------
 
 const tracker = new ShotTracker({
-  attempt() { netHeard = false; if (state === 'play') session?.attempt(); },
+  attempt(flicked) { netHeard = false; if (flicked && state === 'play') session?.attempt(); },
   basket(b) {
     const big = b.kind === 'lucky';
     if (state !== 'play' || !session) { stage.scored(b.kind === 'swish', false); return; }
+    if (!b.flicked) {
+      const points = session.shakenIn();
+      if (points === null) return;
+      stage.scored(false, false);
+      sound.basket('lucky', session.streak);
+      ui.shakenIn(points);
+      return;
+    }
     const award = session.basket(b);
     if (!award) return;
     stage.scored(b.kind === 'swish', big || award.buzzer);
@@ -95,6 +103,9 @@ world.onStep = (w, dt) => {
 
 // ---- input ---------------------------------------------------------------
 
+/** What was known of the player's flick before the last one, in case it was a shake. */
+let habit: Habit | null = null;
+
 const motion = new MotionInput({
   flick(strength, side, raw, slant) {
     if (flickSamples) {
@@ -111,15 +122,19 @@ const motion = new MotionInput({
       return;
     }
     const shots = session?.tally.attempts;
+    const { flickSpeed, flickSlant, flickShots } = settings();
+    habit = { flickSpeed, flickSlant, flickShots };
     shoot(strength, side, motion.interpreter.aim);
     // Learn from real shots only, after they are away.
     if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); applySettings(); }
   },
-  shake(direction, energy) {
+  shake(direction, energy, first) {
     if (state !== 'play' && state !== 'menu') return;
-    const dv = direction.multiplyScalar(2.8 + energy * 4);
-    dv.y += 1.8 + energy * 2.8;
-    world.kick(dv);
+    if (first && tracker.shaken() && state === 'play') {
+      session?.takeBack();
+      if (habit) { Object.assign(settings(), habit); applySettings(); }
+    }
+    world.rattle(direction, energy);
   },
 });
 
@@ -270,7 +285,7 @@ function readInput(dt: number): void {
 const scratch = new Vector3();
 
 function wantsSlowMotion(): boolean {
-  if (!settings().slowMotion || !session || !tracker.active) return false;
+  if (!settings().slowMotion || !session || !tracker.active || !tracker.flicked) return false;
   const { pos, vel } = world;
   const over = Math.hypot(pos.x - RIM.x, pos.z - RIM.z);
   if (vel.y > 0.4 || over > RIM_R * 0.95 || pos.y > RIM.y + 0.6 || pos.y < RIM.y - 0.5) return false;

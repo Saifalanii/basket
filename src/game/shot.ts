@@ -22,7 +22,8 @@ export interface Miss {
 }
 
 export interface ShotEvents {
-  attempt: () => void;
+  /** `flicked` is false when a shake threw the ball up; that costs nothing. */
+  attempt: (flicked: boolean) => void;
   basket: (b: Basket) => void;
   miss: (m: Miss) => void;
 }
@@ -40,7 +41,7 @@ export class ShotTracker {
   rimHits = 0;
   boardHits = 0;
   private ceiling = false;
-  private flicked = false;
+  flicked = false;
   private invalid = false;
   private apex = -1;
   private closest = 9;
@@ -59,9 +60,16 @@ export class ShotTracker {
 
   /** A deliberate launch: always an attempt, even a feeble one. */
   launched(): void {
-    if (this.active && !this.inHoop && this.age < 0.25) return;
+    if (this.active && this.flicked && !this.inHoop && this.age < 0.25) return;
     if (this.active && !this.inHoop) this.finishMiss();
     this.begin(true);
+  }
+
+  /** A shake has begun. If its first jerk was taken for a flick, that was no shot. */
+  shaken(): boolean {
+    if (!this.active || !this.flicked || this.inHoop || this.age > 0.8) return false;
+    this.flicked = false;
+    return true;
   }
 
   private begin(flicked: boolean): void {
@@ -72,7 +80,7 @@ export class ShotTracker {
     this.apex = -1;
     this.closest = 9;
     this.age = 0;
-    this.events.attempt();
+    this.events.attempt(flicked);
   }
 
   impact(hit: Impact): void {
@@ -91,7 +99,7 @@ export class ShotTracker {
     const above = pos.y > RIM.y;
     const inside = radial < RIM_R;
 
-    // Shaken or rolled up near the hoop without a flick: that is a shot too.
+    // Shaken up past the rim: it can drop in, but it is not a shot and cannot be a miss.
     if (!this.active && above && !wasAbove && !(inside && !this.invalid && this.inHoop)) this.begin(false);
 
     if (above && !wasAbove && inside) this.invalid = true; // came up through the net
@@ -135,6 +143,7 @@ export class ShotTracker {
 
   private finishMiss(): void {
     this.active = false;
+    if (!this.flicked) return;
     let hint: Miss['hint'] = null;
     if (this.apex < RIM.y + 0.4) hint = 'soft';
     else if (this.ceiling) hint = 'hot';

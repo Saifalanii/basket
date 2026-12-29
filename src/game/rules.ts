@@ -98,6 +98,26 @@ export class Session {
     return true;
   }
 
+  /** The last attempt turned out to be the start of a shake: take it back. */
+  takeBack(): void {
+    if (!this.inFlight) return;
+    this.inFlight = false;
+    this.tally.attempts--;
+    if (this.shotsLeft !== null) this.shotsLeft++;
+    if (this.overtime) this.over = true;
+  }
+
+  /**
+   * Shaken in rather than shot. A bonus point against the clock, and only fun elsewhere:
+   * it is never a shot, so it neither builds nor breaks a streak.
+   */
+  shakenIn(): number | null {
+    if (this.over || this.overtime) return null;
+    const points = this.mode === 'classic' ? 1 : 0;
+    this.score += points;
+    return points;
+  }
+
   basket(b: Basket): Award | null {
     if (this.over || !this.inFlight) return null;
     this.inFlight = false;

@@ -107,3 +107,25 @@ test('a rolling ball speeds up like a real hollow one: three fifths of the slope
   const share = w.vel.x / 0.05 / 3;
   assert.ok(Math.abs(share - 0.6) < 0.05, `share ${share}`);
 });
+
+test('a hard shake sends the ball flying but never out of the case', () => {
+  const r = rng(3);
+  const w = new World();
+  let fastest = 0, hits = 0;
+  w.onImpact = (h) => { if (h.speed > 1) hits++; };
+  w.onStep = (x) => {
+    fastest = Math.max(fastest, x.vel.length());
+    const { x: px, y, z } = x.pos;
+    assert.ok(Number.isFinite(px + y + z));
+    assert.ok(Math.abs(px) < sideAt(z) - BALL_R + 0.03 && z < -BALL_R + 0.03 && z > -ROOM.depth + BALL_R - 0.03, `out at ${px} ${y} ${z}`);
+    assert.ok(y > ROOM.floor + BALL_R - 0.03 && y < ROOM.top - BALL_R + 0.03, `out at height ${y}`);
+  };
+  for (let i = 0; i < 200; i++) {
+    w.rattle(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), 1, r);
+    run(w, 0.1);
+  }
+  assert.ok(fastest > 11 && hits > 80, `${fastest} ${hits}`);
+  w.onStep = null;
+  run(w, 6);
+  assert.ok(w.vel.length() < 0.3, `still moving at ${w.vel.length()}`);
+});

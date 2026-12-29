@@ -82,12 +82,15 @@ for (const ios of [true, false]) {
     assert.equal(p.shakes.length, 0);
   });
 
-  test(`${name}: a side-to-side shake is one shake per burst and never a flick`, () => {
+  test(`${name}: every jerk of a shake throws the ball, and none is a flick`, () => {
     const p = new Phone(ios);
     for (let i = 0; i < 0.6 * HZ; i++) p.sample(new Vector3(24 * Math.sin(i * 2 * Math.PI * 4 / HZ), 0, 0), 150);
     p.rest(1);
     assert.equal(p.flicks.length, 0);
-    assert.equal(p.shakes.length, 1);
+    assert.ok(p.shakes.length >= 2, `${p.shakes.length}`);
+    for (let i = 1; i < p.shakes.length; i++) assert.ok(p.shakes[i].dir.x * p.shakes[i - 1].dir.x < 0, 'each jerk throws the other way');
+    p.stroke(0.9); p.rest(1);
+    assert.equal(p.flicks.length, 1, 'a flick after the shake is a shot again');
   });
 
   test(`${name}: the ball feels the opposite of the phone's acceleration`, () => {
@@ -263,4 +266,29 @@ test('gentle throws count, and the shot flies on even if the hand stays tipped',
   p.stroke(0.9);
   for (let i = 0; i < 40; i++) p.sample(new Vector3(0, 4, 0), 0, 15);
   assert.ok(Math.abs(p.field.z) < 0.5, `pulled by ${p.field.z}`);
+});
+
+test('soon after any shake, a throw or a lift is one shot again', () => {
+  for (const axis of [0, 1]) for (const f of [3, 4, 5]) for (const cycles of [6, 6.5, 7.25]) for (const gap of [0.5, 1, 2.5]) for (const lift of [false, true]) {
+    const length = cycles / f, start = length + gap;
+    let t = 0, shots = 0;
+    const m = new MotionInterpreter({ flick: () => { if (t > start - 0.05) shots++; }, shake() {} });
+    const stroke = there(1, 0.18, 0.05, 0.3);
+    const at = (s: number) => {
+      const env = s <= 0 || s >= length ? 0 : Math.min(1, s * 8, (length - s) * 8);
+      const shake = 0.05 * env * Math.sin(s * 2 * Math.PI * f);
+      const b = ((50 - (lift ? 0 : 45 * stroke(s - start))) * Math.PI) / 180;
+      return { b, p: new Vector3(axis ? 0 : shake, (axis ? shake : 0) + (lift ? 0.12 * stroke(s - start) : 0) + 0.14 * Math.sin(b), -0.14 * Math.cos(b)) };
+    };
+    for (let i = -60; i < (start + 1.5) * 60; i++) {
+      t = i / 60;
+      const { b, p } = at(t), e = 0.002;
+      const a = at(t + e).p.add(at(t - e).p).addScaledVector(p, -2).divideScalar(e * e);
+      const read = (v: Vector3) => ({ x: -v.x, y: -(v.y * Math.sin(b) - v.z * Math.cos(b)), z: -(v.y * Math.cos(b) + v.z * Math.sin(b)) });
+      m.orientation((b * 180) / Math.PI, 0);
+      if (i === -30) m.calibrate();
+      m.motion(t + 5, 1 / 60, read(a), read(a.clone().add(new Vector3(0, 9.81, 0))), 0, true);
+    }
+    assert.equal(shots, 1, `${lift ? 'lift' : 'throw'} ${gap}s after axis ${axis} at ${f}/s, ${cycles} cycles`);
+  }
 });

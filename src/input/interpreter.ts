@@ -18,7 +18,8 @@ export const DEFAULT_FLICK = 0.85;
 
 export interface InterpreterEvents {
   flick: (strength: number, side: number, rawSpeed: number, rawSlant: number) => void;
-  shake: (direction: Vector3, energy: number) => void;
+  /** One jerk of a shake. `first` marks the start of a new shake. */
+  shake: (direction: Vector3, energy: number, first: boolean) => void;
 }
 
 /** Gravity in the W3C device frame (x right, y top of phone, z out of screen). */
@@ -38,7 +39,8 @@ export function gravityFromOrientation(beta: number, gamma: number, out: Vector3
  *   wrist is at its fastest, and the hand coming back never counts.
  * - A lift is also a flick: the moment an upward stroke starts to brake: exactly when a real
  *   ball would leave the floor. Its strength is the stroke's speed.
- * - A shake is several hard reversals in quick succession.
+ * - A shake is several hard reversals in quick succession. From then on every jerk
+ *   throws the ball, and nothing counts as a flick until the hand is calm.
  */
 export class MotionInterpreter {
   tiltGain = 1;
@@ -90,7 +92,9 @@ export class MotionInterpreter {
   private lastPeak = new Vector3();
   private lastPeakAt = -1;
   private reversals: number[] = [];
-  private shakeUntil = 0;
+  private shakeUntil = -1;
+  private stillSince = 0;
+  private wasShaking = false;
 
   private readonly a = new Vector3();
   private readonly q = new Quaternion();
@@ -149,6 +153,13 @@ export class MotionInterpreter {
     const mag = this.a.length();
 
     this.detectShake(t, mag);
+    // Speed is worked out by adding up small readings, so errors pile up. A hand at rest,
+    // or one that has just finished shaking, is a chance to start again from zero.
+    if (mag > 0.6) this.stillSince = t;
+    const shaking = t < this.shakeUntil;
+    if ((this.wasShaking && !shaking) || t - this.stillSince > 0.4) this.vUp = this.vSide = this.vRise = this.rise = this.dip = 0;
+    if (this.wasShaking && !shaking) { this.reversals.length = 0; this.lastPeakAt = -1; }
+    this.wasShaking = shaking;
     this.trackPitch(dt);
     this.detectThrow(t);
     this.detectFlick(t, dt, mag, turnRate);
@@ -157,7 +168,7 @@ export class MotionInterpreter {
     if (t < this.quietUntil || this.fastest > 0 || mag < 0.5) this.inertial.set(0, 0, 0);
     else {
       this.inertial.copy(this.a).applyQuaternion(this.toToy)
-        .multiplyScalar(-SCALE * 0.8 * this.sensitivity).clampLength(0, 30);
+        .multiplyScalar(-SCALE * 0.8 * this.sensitivity).clampLength(0, t < this.shakeUntil ? 50 : 30);
     }
   }
 
@@ -239,25 +250,31 @@ export class MotionInterpreter {
   }
 
   private detectShake(t: number, mag: number): void {
-    const threshold = 9 / this.sensitivity;
-    if (mag < threshold) return;
+    if (mag < 9 / this.sensitivity) return;
+    let turned = false;
+    let hardest = mag;
     if (this.lastPeakAt > 0 && t - this.lastPeakAt < 0.35) {
-      const cos = this.a.dot(this.lastPeak) / (mag * this.lastPeak.length());
-      if (cos < -0.4) {
+      const last = this.lastPeak.length();
+      if (this.a.dot(this.lastPeak) / (mag * last) < -0.4) {
         this.reversals.push(t);
+        turned = true;
+        hardest = Math.max(mag, last); // the stroke that just ended tells how hard
         this.lastPeak.copy(this.a);
-      } else if (mag > this.lastPeak.length()) this.lastPeak.copy(this.a);
+      } else if (mag > last) this.lastPeak.copy(this.a);
     } else this.lastPeak.copy(this.a);
     this.lastPeakAt = t;
     this.reversals = this.reversals.filter((r) => t - r < 0.9);
+    if (!turned) return;
 
-    if (this.reversals.length >= 3 && t > this.shakeUntil) {
-      this.shakeUntil = t + 0.55;
-      this.reversals.length = 0;
-      this.vUp = 0;
-      const dir = this.tmp.copy(this.a).applyQuaternion(this.toToy).multiplyScalar(-1).normalize().clone();
-      this.events.shake(dir, Math.min(1, (mag * this.sensitivity) / 28));
-    }
+    const already = t < this.shakeUntil;
+    if (!already && this.reversals.length < 3) return;
+    this.shakeUntil = t + 0.35;
+    // Anything the first jerk was taken for is over: the ball is loose now.
+    this.quietUntil = this.holdUntil = 0;
+    this.flightUntil = this.returnUntil = -1;
+    this.vUp = this.vSide = this.vRise = this.rise = this.dip = this.fastest = 0;
+    const dir = this.tmp.copy(this.a).applyQuaternion(this.toToy).multiplyScalar(-1).normalize().clone();
+    this.events.shake(dir, Math.min(1, (hardest * this.sensitivity) / 32), !already);
   }
 
   /** Force field for this frame, in toy space. */
