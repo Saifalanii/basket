@@ -51,26 +51,24 @@ const beside = (open: boolean) => {
   const w = new World();
   w.setMat(true);
   w.open = open;
-  w.pos.set(MAT.x + 0.2, ROOM.floor + 0.5, -0.8);
-  w.vel.x = 1;
+  w.pos.set(MAT.x + 0.24, ROOM.floor + 0.5, -0.8);
+  w.vel.x = 0.3;
   let lost = 0;
   w.onLost = () => { lost++; };
   for (let i = 0; i < 240 * 3; i++) w.step();
   return { w, lost };
 };
 
-test('beside the trampoline the glass saves the ball, which hops back on', () => {
-  const { w, lost } = beside(false);
-  assert.equal(lost, 0);
-  assert.ok(Math.abs(w.pos.x) < MAT.x && w.pos.y > ROOM.floor + MAT.stand);
-});
-
-test('without glass a ball beside the trampoline is lost once and drops out of the toy', () => {
-  const { w, lost } = beside(true);
-  assert.equal(lost, 1);
-  assert.ok(w.pos.y < ROOM.floor - 2);
-  w.setMat(true);
-  assert.ok(!w.lost && !w.open && w.pos.y > ROOM.floor);
+test('a ball that misses the trampoline is lost once and sinks into the lava, glass or no glass', () => {
+  for (const open of [false, true]) {
+    const { w, lost } = beside(open);
+    assert.equal(lost, 1);
+    assert.equal(w.burning, true);
+    assert.ok(w.pos.y < ROOM.floor - 0.2, `sank to ${w.pos.y - ROOM.floor}`);
+    assert.ok(Math.abs(w.pos.x) > MAT.x + 0.1, 'not through the trampoline');
+    w.setMat(true);
+    assert.ok(!w.lost && !w.burning && !w.open && w.pos.y > ROOM.floor);
+  }
 });
 
 test('the blow that breaks the glass does not carry the ball off', () => {

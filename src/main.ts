@@ -130,7 +130,11 @@ let shattered = false;
 world.onLost = () => {
   if (state !== 'play' || !(session instanceof GlassSession)) return;
   session.fell();
-  ui.fell();
+};
+world.onLava = () => {
+  stage.burn(world.pos);
+  sound.lava();
+  if (state === 'play') ui.burned();
 };
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
@@ -251,6 +255,8 @@ function floorFor(mode: ModeId | null): void {
   shattered = false;
   world.setMat(mode === 'glass');
   stage.setTrampoline(world.springy);
+  stage.setRank(progress.standing.rank);
+  sound.simmer(world.springy);
 }
 
 function goMenu(): void {
@@ -443,7 +449,7 @@ function tick(real: number): number {
       sound.tick(false);
       const line = session?.challenge ? session.challenge.goal
         : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds`
-          : session?.mode === 'glass' ? 'Score, and stay on the trampoline' : coach;
+          : session?.mode === 'glass' ? 'The floor is lava' : coach;
       ui.countdown(n, line);
     }
     if (countdown <= 0) {
@@ -488,7 +494,7 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.2 : 1;
+    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.7 : 1;
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
   }
   return alpha;

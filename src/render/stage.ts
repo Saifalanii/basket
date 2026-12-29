@@ -10,6 +10,7 @@ import { BallView } from './ball.ts';
 import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
+import { LavaView } from './lava.ts';
 import { RoomView } from './room.ts';
 import { FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import { CracksView } from './cracks.ts';
@@ -33,6 +34,7 @@ export class Stage {
   readonly fire = new FireView();
   readonly cracks = new CracksView();
   private readonly trampoline = new TrampolineView();
+  private readonly lava = new LavaView(this.room.ground);
   private readonly world: World;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -84,7 +86,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.trampoline.group, this.cracks.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.trampoline.group, this.cracks.group, this.lava.group);
     this.ball.material.emissiveIntensity = 0;
     this.dress(PLAIN);
     this.setRank(1);
@@ -105,9 +107,17 @@ export class Stage {
   }
   private setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
 
-  /** Set up, or take down, the trampoline. Either way the glass is whole again. */
+  /** The ball goes into the lava, and up in flames. */
+  burn(at: Vector3): void {
+    this.lava.splash(at.x, at.z);
+    this.fire.setFlame(flameAt(1));
+    this.fire.goal = 1;
+  }
+
+  /** Set up, or take down, the trampoline and the lava round it. Either way the glass is whole again. */
   setTrampoline(on: boolean): void {
-    this.trampoline.group.visible = on;
+    this.trampoline.group.visible = this.lava.group.visible = on;
+    this.room.setLava(on);
     this.room.setBroken(false);
     this.cracks.reset();
   }
@@ -224,6 +234,9 @@ export class Stage {
     const { room } = this;
     room.raised = world.springy && Math.abs(b.x) < MAT.x && b.z < MAT.mid + MAT.z ? MAT.stand : 0;
     room.under = !world.lost;
+    this.lava.update(dt);
+    this.ball.group.visible = !world.burning || b.y > ROOM.floor - BALL_R * 1.1;
+    if (!this.ball.group.visible) this.fire.goal = 0;
     room.update(b, this.lined, dt);
     this.trampoline.update(b, world.sunk, dt);
     this.cracks.update(dt, world.field);
@@ -234,6 +247,8 @@ export class Stage {
     this.shakeVel.addScaledVector(this.shake, -420 * dt).multiplyScalar(Math.exp(-dt * 17));
     this.shake.addScaledVector(this.shakeVel, dt);
     this.placeCamera();
+    // The ball goes under, but its flames stay on top of the lava.
+    if (world.burning) b.y = Math.max(b.y, ROOM.floor + BALL_R * 0.3);
     this.fire.update(b, world.field, this.camera, dt);
     this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
     this.renderer.render(this.scene, this.camera);

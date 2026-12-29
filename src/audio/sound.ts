@@ -4,9 +4,11 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'],
+  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'],
 };
 type Clip = keyof typeof FILES;
+/** The bubbling repeats after this many seconds. */
+const SIMMER = 9;
 /** What the ball struck. */
 export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board';
 
@@ -60,7 +62,7 @@ export class Sound {
     this.fx.connect(limiter);
     for (const [name, files] of Object.entries(FILES) as [Clip, string[]][]) {
       Promise.all(files.map(async (f) => ctx.decodeAudioData(await (await fetch(`./sounds/${f}.mp3`)).arrayBuffer())))
-        .then((buffers) => { this.clips[name] = buffers; })
+        .then((buffers) => { this.clips[name] = buffers; if (name === 'simmer' && this.wantSimmer) this.simmer(true); })
         .catch(() => { /* play on without this clip */ });
     }
   }
@@ -150,6 +152,28 @@ export class Sound {
   /** The ball lands on the trampoline. */
   mat(speed: number): void { if (this.ready('mat', 0.1)) { const k = Math.min(1, speed / 11); this.clip('mat', 0.2 + 0.6 * k, { rate: 0.9 + 0.2 * k }); } }
   crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
+  /** The ball goes into the lava. */
+  lava(): void { if (this.ready('lava', 0.5)) { this.clip('lava', 1); this.clip('ignite', 0.8); } }
+  /** Lava bubbling quietly for as long as it is there. */
+  simmer(on: boolean): void {
+    this.simmering?.stop();
+    this.simmering = null;
+    this.wantSimmer = on;
+    const { ctx } = this, buffer = this.clips.simmer?.[0];
+    if (!on || !ctx || !buffer) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buffer;
+    s.loop = true;
+    s.loopStart = 0.15;
+    s.loopEnd = 0.15 + SIMMER;
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 1);
+    s.connect(g).connect(this.fx);
+    s.start(0, 0.15);
+    this.simmering = s;
+  }
+  private simmering: AudioBufferSourceNode | null = null;
+  private wantSimmer = false;
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }

@@ -2,9 +2,9 @@ import type { Basket } from './shot.ts';
 import { Session, type Award } from './rules.ts';
 
 /** The glass breaks at this many cracks. */
-export const PANES = 4;
+export const PANES = 3;
 /** Hits at this speed crack the glass. */
-export const STRONG = 3;
+export const STRONG = 2;
 /** One blow often strikes twice, round a corner say. That is still one crack. */
 const PAUSE = 0.5;
 

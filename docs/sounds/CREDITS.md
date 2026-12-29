@@ -12,6 +12,8 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `crack-1` | A car windscreen cracking: Sanderboah, https://freesound.org/s/806423/ |
 | `crack-2` | Glass cracking: 13FPanska_Cerny_Jan, https://freesound.org/s/379008/ |
 | `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |
+| `simmer` | A hot, bubbling mud pool in New Zealand: Breviceps, https://freesound.org/s/456806/ |
+| `lava` | Water hissing in a hot pan: burriss, https://freesound.org/s/45579/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
 
 Net and ticks: Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.

@@ -41,7 +41,7 @@ export interface Save extends Outfit {
   coached: boolean;
   /** Has seen how these modes work. */
   powerSeen: boolean;
-  glassGuide: boolean;
+  lavaGuide: boolean;
 }
 
 const FRESH: Save = {
@@ -54,7 +54,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, glassGuide: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, lavaGuide: false,
 };
 
 export interface Achievement {

@@ -97,17 +97,17 @@ const matSpeed = () => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROO
 const MAT_GRIP = 4;
 /** A ball whose middle is this far outside the frame still lands on it. */
 const MAT_EDGE = 0.1;
-/** Game help, not physics: with the glass whole, a ball on the court beside it hops back on in this time. */
-const HOP = { rise: 0.6, time: 0.44 };
 /**
- * Game help, not physics: with the glass gone, a ball coming off the hoop falls faster than a hand can
- * answer. So it is drawn over the trampoline (1/s2) and slowed (1/s), and a tilt can do the rest.
+ * Game help, not physics: a ball coming off the hoop falls faster than a hand can answer. So it is
+ * drawn a little over the trampoline (1/s2) and slowed (1/s), and a tilt has to do the rest.
  */
-export const CATCH = { pull: 16, slow: 3.5 };
-/** A ball that fell off is drawn away from the trampoline, so that it leaves the court. */
-const AWAY = 7;
+export const CATCH = { pull: 6, slow: 1.5 };
+/** Without glass to bounce back from it has to be a little stronger. */
+export const CATCH_OPEN = { pull: 10, slow: 2.5 };
 /** Speed at which the frame knocks it outwards. */
-const KNOCK = 2.4;
+const KNOCK = 1.6;
+/** Lava is thick: how fast it stops the ball (1/s), and the speed at which the ball goes under. */
+const LAVA = { thick: 9, sink: 0.34 };
 
 /**
  * One rigid ball in a rounded room with a hoop. Impulse-based contacts with
@@ -162,11 +162,13 @@ export class World {
   sunk = 0;
   /** The trampoline has stopped working, so a ball on it comes to rest. */
   quiet = false;
-  /** The glass is gone at the front, the sides and the top. Then a ball can fall off, and is `lost`. */
+  /** The glass is gone at the front, the sides and the top. */
   open = false;
+  /** The ball missed the trampoline, and then the lava has it. */
   lost = false;
+  burning = false;
   onLost: (() => void) | null = null;
-  private hopping = false;
+  onLava: (() => void) | null = null;
   private push = 1;
 
   private readonly n = new Vector3();
@@ -202,7 +204,7 @@ export class World {
   setMat(on: boolean): void {
     const move = on || this.springy;
     this.springy = on;
-    this.quiet = this.open = this.lost = this.hopping = false;
+    this.quiet = this.open = this.lost = this.burning = false;
     this.sunk = 0;
     const { pos } = this;
     if (move) {
@@ -296,9 +298,10 @@ export class World {
         spin.set(vel.z < 0 ? BACKSPIN : -BACKSPIN, 0, 0);
       }
     }
-    if (this.open && !this.lost && !this.shot && !this.launching && this.sunk === 0) {
-      vel.x -= (pos.x * CATCH.pull + vel.x * CATCH.slow) * STEP;
-      vel.z -= ((pos.z - MAT.home) * CATCH.pull * (pos.z > MAT.home ? 1 : 0) + vel.z * CATCH.slow) * STEP;
+    if (this.springy && !this.lost && !this.shot && !this.launching && this.sunk === 0) {
+      const { pull, slow } = this.open ? CATCH_OPEN : CATCH;
+      vel.x -= (pos.x * pull + vel.x * slow) * STEP;
+      vel.z -= (Math.max(0, pos.z - MAT.home) * pull + vel.z * slow) * STEP;
     }
     vel.multiplyScalar(1 - AIR_DRAG * vel.length() * STEP).clampLength(0, MAX_SPEED);
     spin.multiplyScalar(1 - SPIN_DRAG * STEP);
@@ -391,17 +394,13 @@ export class World {
   private hitFloor(): boolean {
     const pen = ROOM.floor + BALL_R - this.pos.y;
     if (this.springy) {
-      const { pos, vel } = this;
+      const { pos } = this;
       const top = ROOM.floor + MAT.stand;
       const outX = Math.abs(pos.x) - MAT.x, outZ = pos.z - MAT.mid - MAT.z;
-      if (!this.lost && outX < MAT_EDGE && outZ < MAT_EDGE && pos.y > top - 0.15) { this.hopping = false; return this.sinkIn(top + BALL_R - pos.y); }
+      if (!this.lost && outX < MAT_EDGE && outZ < MAT_EDGE && pos.y > top - 0.15) return this.sinkIn(top + BALL_R - pos.y);
       this.sunk = 0;
-      if (this.open && !this.lost && pos.y < top + BALL_R * 0.8) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
-      if (this.lost) this.leave(outX > outZ);
-      else if (this.hopping) return false;
-      else if (pen > 0) return this.hopBack(pen);
-      if (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z) return false; // past the edge of the court
-      if (pen > 0 && pen < BALL_R && vel.y < 0) this.resolve('shell', this.n.set(0, 1, 0), pen);
+      if (!this.lost && pos.y < top + BALL_R * 0.8) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
+      if (this.lost) this.fall(pen, outX > outZ);
       return false;
     }
     if (pen <= 0) return false;
@@ -410,28 +409,23 @@ export class World {
     return true;
   }
 
-  /** Off the edge: out at the side or the front, whichever is nearer. */
-  private leave(sideways: boolean): void {
+  /** Off the frame, at the side or the front, whichever is nearer, and into the lava. */
+  private fall(pen: number, sideways: boolean): void {
     if (this.pushed === this.time) return;
     this.pushed = this.time;
     const { pos, vel } = this;
-    const out = sideways ? Math.sign(pos.x) || 1 : 1;
     const clear = sideways ? Math.abs(pos.x) - MAT.x : pos.z - MAT.mid - MAT.z;
-    const speed = (sideways ? vel.x * out : vel.z) + AWAY * STEP;
-    const next = clear < BALL_R && pos.y > ROOM.floor ? Math.max(speed, KNOCK) : speed;
-    if (sideways) vel.x = next * out; else vel.z = next;
-  }
-
-  /** From the court back onto the trampoline. */
-  private hopBack(pen: number): boolean {
-    const { vel, pos } = this;
-    pos.y += pen;
-    const speed = Math.max(0.5, -vel.y);
-    this.shot = false;
-    this.grounded = this.hopping = true;
-    this.onImpact?.({ surface: 'shell', speed, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor, pos.z) });
-    vel.set((pos.x * 0.35 - pos.x) / HOP.time, Math.sqrt(2 * GRAVITY * HOP.rise), (MAT.home - pos.z) / HOP.time);
-    return false;
+    if (clear < BALL_R) {
+      const out = sideways ? Math.sign(pos.x) || 1 : 1;
+      if (sideways) vel.x = Math.max(vel.x * out, KNOCK) * out; else vel.z = Math.max(vel.z, KNOCK);
+    }
+    if (pen <= 0 || (!this.burning && (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z))) return;
+    if (!this.burning) { this.burning = true; this.onLava?.(); }
+    const k = Math.min(1, LAVA.thick * STEP);
+    vel.x -= vel.x * k;
+    vel.z -= vel.z * k;
+    vel.y += (-LAVA.sink - vel.y) * Math.min(1, k * 2.5) + GRAVITY * STEP; // it all but floats
+    this.spin.multiplyScalar(1 - k * 0.5);
   }
 
   private sinkIn(depth: number): boolean {
