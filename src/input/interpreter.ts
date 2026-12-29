@@ -7,6 +7,8 @@ const SCALE = GRAVITY / EARTH;
 const RAD = Math.PI / 180;
 /** Rough distance from the wrist to the middle of the phone, in metres. */
 const WRIST = 0.13;
+/** Share of a forward or back lean that acts on a shot in the air. */
+const SHOT_LEAN = 0.4;
 
 /** Where gravity points, in toy space, when the phone is held in its neutral pose. */
 export const NEUTRAL_DOWN = new Vector3(0, -Math.cos(NEUTRAL_LEAN), Math.sin(NEUTRAL_LEAN));
@@ -183,11 +185,11 @@ export class MotionInterpreter {
       if (tipped < -8) this.quietUntil = Math.max(this.quietUntil, t + 0.15);
       else if (t >= this.quietUntil) this.returnUntil = -1;
     }
-    if (t < this.quietUntil || t < this.shakeUntil || away < 110 || tipped > -3) { this.fastest = 0; return; }
+    if (t < this.quietUntil || t < this.shakeUntil || away < 80 || tipped > -3) { this.fastest = 0; return; }
     if (this.fastest === 0 || Math.abs(this.vSide) > Math.abs(this.throwSide)) this.throwSide = this.vSide;
     this.fastest = Math.max(this.fastest, away);
     this.holdUntil = t + 0.12; // freeze the aim while the wrist is moving
-    if (this.fastest < 200 / this.sensitivity || tipped > -12 || away > this.fastest * 0.88) return;
+    if (this.fastest < 135 / this.sensitivity || tipped > -8 || away > this.fastest * 0.88) return;
     if (this.recentReversals(t, 0.5) >= 2) return;
     this.returnUntil = t + 1.4;
     const speed = this.fastest * RAD * WRIST;
@@ -269,18 +271,19 @@ export class MotionInterpreter {
         this.tmp.copy(NEUTRAL_DOWN).applyQuaternion(this.q);
       }
     }
-    // Hands drift in pitch without noticing, and a ball resting under the hoop has
-    // no clean shot, so small pitch errors count for less than sideways lean.
-    const pitch = this.tmp.z - NEUTRAL_DOWN.z;
-    const soft = pitch * (0.2 + 0.8 * Math.min(1, Math.abs(pitch) / 0.8));
-    this.tmp.z = NEUTRAL_DOWN.z + soft;
-    this.tmp.normalize().multiplyScalar(GRAVITY);
+    this.tmp.multiplyScalar(GRAVITY);
     this.fast.lerp(this.tmp, 1 - Math.exp(-dt / 0.035));
     const holding = t < this.holdUntil;
-    // A hard flick often twists the wrist too. While the shot is in the air that twist
-    // only nudges the ball; it does not throw it into the wall.
+    // A ball in the air is a projectile: gravity as it was at the release, nothing else.
+    // Where the hand goes afterwards cannot drag it into a wall.
     const flying = t < this.flightUntil;
-    if (!holding && !flying) this.aim.lerp(this.fast, 1 - Math.exp(-dt / 0.12));
-    return out.copy(holding || flying ? this.aim : this.fast).lerp(this.fast, flying && !holding ? 0.15 : 0).add(this.inertial);
+    if (!holding && !flying) {
+      // Rolling feels the full tilt. A shot feels less of a forward or back lean, because
+      // the full amount would bend its arc into the rim or the glass.
+      this.tmp.copy(this.fast).setZ(this.fast.z * SHOT_LEAN).setLength(GRAVITY);
+      this.aim.lerp(this.tmp, 1 - Math.exp(-dt / 0.12));
+    }
+    if (flying) return out.copy(this.aim);
+    return out.copy(holding ? this.aim : this.fast).add(this.inertial);
   }
 }

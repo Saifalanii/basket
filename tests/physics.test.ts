@@ -95,3 +95,15 @@ test('the board bounces the ball inside its curved outline and lets it past outs
   assert.ok(throwAt(0.5, 0.85), 'shoulder');
   assert.ok(!throwAt(0.76, 1.16), 'past the shoulder, where a square corner would have been');
 });
+
+test('a rolling ball speeds up like a real hollow one: three fifths of the slope\'s pull', () => {
+  const w = new World();
+  w.pos.set(0, ROOM.floor + BALL_R, ROOM.homeZ);
+  for (let i = 0; i < 60; i++) w.step();
+  w.field.set(3, -GRAVITY, 0);
+  w.vel.set(0, 0, 0);
+  w.spin.set(0, 0, 0);
+  for (let i = 0; i < 12; i++) w.step(); // 0.05 s, before drag matters
+  const share = w.vel.x / 0.05 / 3;
+  assert.ok(Math.abs(share - 0.6) < 0.05, `share ${share}`);
+});

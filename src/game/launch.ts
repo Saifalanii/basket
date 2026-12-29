@@ -30,8 +30,13 @@ export function flickVelocity(
   const rise = Math.max(0.12, IDEAL_APEX - pos.y);
   const vyIdeal = Math.sqrt(2 * g * rise);
   const flight = vyIdeal / g + Math.sqrt((2 * Math.max(0.05, IDEAL_APEX - RIM.y)) / g);
-  const vz = (RIM.z - pos.z - 0.5 * field.z * flight * flight) / flight;
+  // Lean is allowed for over the time this shot really takes: up to its own peak and
+  // back down to the rim. A weak shot still falls short in depth.
+  const vy = vyIdeal * power;
+  const drop = (vy * vy) / (2 * g) - (RIM.y - pos.y);
+  const real = drop > 0 ? vy / g + Math.sqrt((2 * drop) / g) : flight;
+  const vz = ((RIM.z - pos.z) / flight) * Math.min(1, 0.5 + 0.5 * power) - 0.5 * field.z * real;
   const vx = (RIM.x - pos.x - 0.5 * field.x * flight * flight) / flight;
 
-  return new Vector3(vx * h.side + side * 2.2, vyIdeal * power, vz * Math.min(1, 0.5 + 0.5 * power));
+  return new Vector3(vx * h.side + side * 2.2, vy, vz);
 }

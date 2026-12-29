@@ -17,7 +17,7 @@ export const ROOM = {
    * radius would, so a level phone brings it back to the middle.
    */
   home: 2.78,
-  homeZ: -0.2,
+  homeZ: -0.4,
 };
 /** Distance from the middle to a side wall at depth z. */
 export const sideAt = (z: number): number => 1 - ROOM.flare * Math.min(0, z);
@@ -57,5 +57,5 @@ export const NET_LENGTH = 0.42;
 export const GRAVITY = 16;
 export const PHYSICS_DT = 1 / 240;
 
-/** Forward lean of the ideal playing pose: gravity's angle from straight down. */
-export const NEUTRAL_LEAN = 0.05;
+/** Lean of the resting pose. Zero, so tilting either way pulls the ball equally hard. */
+export const NEUTRAL_LEAN = 0;

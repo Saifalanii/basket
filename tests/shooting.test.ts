@@ -17,7 +17,7 @@ function shot(strength: number, roll = 0, pitch = 0, help: AimHelp = 'medium', s
     .applyAxisAngle(new Vector3(0, 0, 1), roll).applyAxisAngle(new Vector3(1, 0, 0), pitch);
   for (let i = 0; i < 240 * 2.5; i++) w.step();
   t.launched();
-  w.launch(flickVelocity(w.pos, w.field, strength, side, help));
+  w.launch((from) => flickVelocity(from, w.field, strength, side, help));
   for (let i = 0; i < 240 * 7 && !result; i++) w.step();
   return result;
 }
@@ -30,11 +30,32 @@ test('a nominal flick is a swish; weak ones fall short and wild ones hit the cei
 });
 
 test('lining the ball up matters, and aim help changes how much', () => {
-  const rolls = [-0.2, -0.12, -0.07, 0, 0.07, 0.12, 0.2];
-  const count = (h: AimHelp) => rolls.filter((r) => made(shot(1, r, 0, h))).length;
-  const [low, medium, high] = [count('low'), count('medium'), count('high')];
-  assert.ok(low < medium && medium <= high, `${low} ${medium} ${high}`);
-  assert.ok(low >= 1 && low <= 4);
+  const rate = (h: AimHelp) => {
+    let seed = 7, n = 0;
+    const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32 - 0.5; };
+    for (let i = 0; i < 120; i++) if (made(shot(1 + r() * 0.5, r() * 0.3, r() * 0.15, h, r() * 0.2))) n++;
+    return n / 120;
+  };
+  const [low, medium, high] = [rate('low'), rate('medium'), rate('high')];
+  assert.ok(low + 0.05 < medium && medium + 0.05 < high, `${low} ${medium} ${high}`);
+  assert.ok(low > 0.05 && low < 0.5 && high < 0.95, `${low} ${medium} ${high}`);
+});
+
+test('a good flick scores from any depth, also from under the hoop', () => {
+  for (let z = -0.22; z > -1.88; z -= 0.1) for (const lean of [0, -1.5]) {
+    const w = new World();
+    let result = '', highest = -9;
+    const t = new ShotTracker({ attempt() {}, basket: (b) => { result ||= b.kind; }, miss: () => { result ||= 'miss'; } });
+    w.onImpact = (h) => t.impact(h);
+    w.onStep = (x, d) => { t.step(x, d); highest = Math.max(highest, x.pos.y); };
+    w.field.set(0, -GRAVITY, lean);
+    w.pos.z = z;
+    t.launched();
+    w.launch((from) => flickVelocity(from, w.field, 1, 0, 'medium'));
+    for (let i = 0; i < 240 * 5 && !result; i++) w.step();
+    assert.ok(made(result), `from ${z.toFixed(2)} leaning ${lean}: ${result}`);
+    assert.ok(highest > RIM.y + 0.8, `from ${z.toFixed(2)} it only rose to ${highest}`);
+  }
 });
 
 test('scattered shots produce every kind of outcome', () => {

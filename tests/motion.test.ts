@@ -108,8 +108,9 @@ test('normal drift in how the phone is pitched does not ruin a shot', () => {
     w.onStep = (x, d) => t.step(x, d);
     w.field.copy(p.field);
     for (let i = 0; i < 600; i++) w.step();
+    w.field.copy(p.m.aim); // what the game applies while a shot is in the air
     t.launched();
-    w.launch(flickVelocity(w.pos, p.m.aim, 1, 0, 'medium'));
+    w.launch((from) => flickVelocity(from, p.m.aim, 1, 0, 'medium'));
     for (let i = 0; i < 1500 && !kind; i++) w.step();
     assert.notEqual(kind, 'miss', `drift ${drift}`);
   }
@@ -239,4 +240,27 @@ test('a whole run of shots counts every one, with imperfect sensors', () => {
     assert.equal(wrist(true, run(there(-45, 0.17, 0.05, 0.3)), still, 60, 50, span, bias).shots.length, 10, `throws ${every} ${bias}`);
     assert.equal(wrist(true, () => 0, (t) => [0, lifts(t)], 60, 50, span, bias).shots.length, 10, `lifts ${every} ${bias}`);
   }
+});
+
+test('tilting away and tilting back pull the ball equally hard, by the real slope', () => {
+  for (const tilt of [3, 8, 15, 30]) {
+    const z = [-tilt, tilt].map((d) => {
+      const p = new Phone(true);
+      for (let i = 0; i < 120; i++) p.sample(new Vector3(), 0, 50 + d * Math.min(1, i / 40));
+      return p.field.z;
+    });
+    const slope = GRAVITY * Math.sin((tilt * Math.PI) / 180);
+    assert.ok(Math.abs(z[0] + slope) < 0.05 && Math.abs(z[1] - slope) < 0.05, `${tilt}: ${z}`);
+  }
+});
+
+test('gentle throws count, and the shot flies on even if the hand stays tipped', () => {
+  for (const [size, out] of [[-18, 0.18], [-25, 0.26], [-35, 0.32]]) {
+    assert.equal(wrist(true, there(size, out, 0.1, 0.35), () => [0, 0]).shots.length, 1, `${size} in ${out}`);
+  }
+  const p = new Phone(true);
+  p.rest(1);
+  p.stroke(0.9);
+  for (let i = 0; i < 40; i++) p.sample(new Vector3(0, 4, 0), 0, 15);
+  assert.ok(Math.abs(p.field.z) < 0.5, `pulled by ${p.field.z}`);
 });

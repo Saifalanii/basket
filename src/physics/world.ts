@@ -35,6 +35,10 @@ const REST_SPEED = 0.4;
 const ROLL_DRAG = 2.4;
 const AIR_DRAG = 0.05;
 const SPIN_DRAG = 0.25;
+/** A ball deeper than this is under the hoop, where going up only meets the rim. */
+const CLEAR_Z = -0.62;
+/** Speed at which a flick brings such a ball out first. */
+const SCOOP = 7;
 
 /**
  * One rigid ball in a rounded room with a hoop. Impulse-based contacts with
@@ -65,6 +69,7 @@ export class World {
   readonly prevRot = new Quaternion();
 
   private accumulator = 0;
+  private scoop: ((from: Vector3) => Vector3) | null = null;
   private thrust: { target: Vector3; left: number } | null = null;
 
   private readonly n = new Vector3();
@@ -78,11 +83,18 @@ export class World {
    * Push the ball towards a velocity over a few hundredths of a second, as the
    * wall of a flicked toy would. A force, not a teleport: contacts still apply.
    */
-  launch(velocity: Vector3, duration = 0.06): void {
+  launch(velocity: Vector3 | ((from: Vector3) => Vector3), duration = 0.06): void {
+    if (typeof velocity === 'function') {
+      // Tipping the phone away throws its contents towards the glass (inertia acts
+      // against the phone's own acceleration), so a ball under the hoop comes out first.
+      if (this.pos.z < CLEAR_Z && this.pos.y < ROOM.floor + 1) { this.scoop = velocity; this.thrust = null; return; }
+      velocity = velocity(this.pos);
+    }
+    this.scoop = null;
     this.thrust = { target: velocity.clone().clampLength(0, MAX_SPEED), left: duration };
   }
 
-  get launching(): boolean { return this.thrust !== null; }
+  get launching(): boolean { return this.thrust !== null || this.scoop !== null; }
 
   /** Add momentum directly (shakes). */
   kick(dv: Vector3): void { this.vel.add(dv).clampLength(0, MAX_SPEED); }
@@ -103,6 +115,11 @@ export class World {
     this.prevRot.copy(this.rot);
 
     vel.addScaledVector(this.field, STEP);
+    if (this.scoop) {
+      vel.z += (SCOOP - vel.z) * Math.min(1, STEP / 0.03);
+      vel.x *= 1 - STEP / 0.05;
+      if (pos.z >= CLEAR_Z) this.launch(this.scoop(pos));
+    }
     if (this.thrust) {
       const th = this.thrust;
       const share = Math.min(1, STEP / Math.max(th.left, STEP));

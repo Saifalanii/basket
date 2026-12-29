@@ -76,7 +76,8 @@ function shoot(strength: number, side: number, aim: Vector3): void {
     return;
   }
   tracker.launched();
-  world.launch(flickVelocity(world.pos, aim, strength, side, settings().aimHelp));
+  const field = aim.clone();
+  world.launch((from) => flickVelocity(from, field, strength, side, settings().aimHelp));
 }
 
 world.onImpact = (hit) => {
@@ -313,7 +314,7 @@ function tick(real: number): number {
     if (demoIn <= 0 && world.pos.y < ROOM.floor + 0.6) {
       demoIn = 3.4 + Math.random() * 1.6;
       tracker.launched();
-      world.launch(flickVelocity(world.pos, world.field, 0.75 + Math.random() * 0.5, 0, 'high'));
+      world.launch((from) => flickVelocity(from, world.field, 0.75 + Math.random() * 0.5, 0, 'high'));
     }
   }
 
