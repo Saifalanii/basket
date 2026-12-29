@@ -26,9 +26,15 @@ const SLIDE = 3;
 const SIDEWAYS = 4;
 /** Below this rate (degrees/s) a throw is so weak that it has to be a clean one. */
 const WEAK = 200;
+/** Above this rate a throw counts even if it stops short of where the wind-up began. */
+const SNAP = 250;
 const WEAK_SIDEWAYS = 1.3;
 /** Share of a forward or back lean that acts on a shot in the air. */
 const SHOT_LEAN = 0.4;
+/** The most of it, so a flick from a phone lying flat still flies like one from an upright phone. */
+const MAX_SHOT_LEAN = GRAVITY * 0.25;
+/** With gravity pulling down the screen less than this, the phone is lying back. */
+const UPRIGHT = GRAVITY * 0.8;
 /** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
 const HANDOVER = 0.1;
 
@@ -270,11 +276,12 @@ export class MotionInterpreter {
       if (tipped < -8) this.quietUntil = Math.max(this.quietUntil, t + 0.15);
       else if (t >= this.quietUntil) this.returnUntil = -1;
     }
-    if (t < this.quietUntil || t < this.shakeUntil || away < 80 || tipped > -3 || twisting) { this.fastest = 0; return; }
+    const snapped = Math.max(this.fastest, away) > SNAP;
+    if (t < this.quietUntil || t < this.shakeUntil || away < 80 || (tipped > -3 && !snapped) || twisting) { this.fastest = 0; return; }
     if (this.fastest === 0 || Math.abs(this.vSide) > Math.abs(this.throwSide)) this.throwSide = this.vSide;
     this.fastest = Math.max(this.fastest, away);
     this.holdUntil = t + 0.12; // freeze the aim while the wrist is moving
-    if (this.fastest < 135 / this.sensitivity || tipped > -8 || away > this.fastest * 0.88) return;
+    if (this.fastest < 135 / this.sensitivity || (tipped > -8 && !snapped) || away > this.fastest * 0.88) return;
     if (this.recentReversals(t, 0.5) >= 2) return;
     const speed = this.fastest * RAD * WRIST;
     this.returnUntil = t + 1.4;
@@ -397,11 +404,14 @@ export class MotionInterpreter {
     if (!holding && !flying) {
       // Rolling feels the full tilt. A shot feels less of a forward or back lean, because
       // the full amount would bend its arc into the rim or the glass.
-      this.tmp.copy(this.fast).setZ(this.fast.z * SHOT_LEAN).setLength(GRAVITY);
+      const z = Math.max(-MAX_SHOT_LEAN, Math.min(MAX_SHOT_LEAN, this.fast.z * SHOT_LEAN));
+      this.tmp.set(this.fast.x, Math.min(this.fast.y, -UPRIGHT), z).setLength(GRAVITY);
       this.aim.lerp(this.tmp, 1 - Math.exp(-dt / 0.12));
     }
     if (flying || (holding && this.grip < 1)) return out.copy(this.aim);
-    out.copy(holding ? this.aim : this.fast).add(this.inertial);
+    // Lying back, the ball rests on the glass, and freezing the aim would drop it off.
+    const frozen = holding ? Math.max(0, Math.min(1, (-this.fast.y - UPRIGHT / 2) / (UPRIGHT / 2))) : 0;
+    out.lerpVectors(this.fast, this.aim, frozen).add(this.inertial);
     if (this.grip >= 1) return out;
     this.grip = Math.min(1, this.grip + dt / HANDOVER);
     return out.lerpVectors(this.aim, out, this.grip);

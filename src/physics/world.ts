@@ -110,6 +110,8 @@ export class World {
   /** How far the hoop is bent on its hinge: down in front (pitch), down at the right (roll), in radians. */
   readonly rim = { pitch: 0, roll: 0, pitchV: 0, rollV: 0 };
 
+  /** How steadily the ball lies against a wall or the glass, 0 to 1. A bounce barely counts. */
+  private leaning = 0;
   /** A shot is on its way and has touched nothing yet: it flies by gravity alone. */
   private shot = false;
   /** How much of the extra pull of a tilt acts, 0 to 1. */
@@ -143,6 +145,9 @@ export class World {
   }
 
   get launching(): boolean { return this.thrust !== null || this.scoop !== null; }
+
+  /** Rolling on a wall or the glass, so it can be shot from there. */
+  get supported(): boolean { return this.leaning > 0.5; }
 
   /** Add momentum directly. */
   kick(dv: Vector3): void { this.vel.add(dv).clampLength(0, MAX_SPEED); }
@@ -223,6 +228,7 @@ export class World {
     rim.roll += rim.rollV * STEP;
 
     this.grounded = false;
+    let against = 0;
     // A few passes so a ball wedged between two surfaces resolves cleanly.
     for (let i = 0; i < 3; i++) {
       const a = this.hitBoard();
@@ -230,8 +236,11 @@ export class World {
       const c = this.hitRim();
       const d = this.hitRoom();
       const f = this.hitFloor();
+      if (d) against = 1;
       if (!(a || b || c || d || f)) break;
     }
+
+    this.leaning += (against - this.leaning) * (STEP / 0.05);
 
     if (this.grounded) {
       const pull = ((ROLL_PULL * Math.max(0, -this.field.y)) / ROOM.home) * STEP;

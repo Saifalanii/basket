@@ -80,7 +80,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   if (flickSamples || (state !== 'play' && state !== 'menu')) return;
   if (state === 'play' && (!session || session.over || session.overtime || session.shotsLeft === 0)) return;
   sound.launch(strength);
-  if (world.pos.y > ROOM.floor + 1) {
+  if (world.pos.y > ROOM.floor + 1 && !world.supported) {
     // Already in the air: the stroke jostles the ball but is not a new shot.
     world.kick(new Vector3(side * 1.1, 1.4 * Math.min(1.5, strength), 0));
     return;
@@ -133,7 +133,7 @@ const motion = new MotionInput({
     habit = { flickSpeed, flickSlant, flickShots };
     shoot(strength, side, motion.interpreter.aim);
     // Learn from real shots only, after they are away.
-    if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); applySettings(); }
+    if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); progress.save(); applySettings(); }
   },
   shake(direction, energy, first) {
     recorder.event(now(), 'shake', energy);

@@ -423,3 +423,19 @@ test('the ball stays behind when the phone slides away under it', () => {
   assert.ok(far < -0.4, `only ${far}`);
   assert.equal(p.flicks.length, 0);
 });
+
+test('a flick from a phone lying flat flies under upright gravity', () => {
+  const p = new Phone(true);
+  for (let i = 0; i < 90; i++) p.sample(new Vector3(), 0, 50, 0);
+  p.m.calibrate();
+  for (let i = 0; i < 90; i++) p.sample(new Vector3(), 0, 150, 5);
+  assert.ok(p.field.z > 15, `lying back, the ball is on the glass: ${p.field.z}`);
+  (p.m as unknown as { fire(t: number, v: number, s: number): void }).fire(p.t, 1, 0);
+  p.sample(new Vector3(), 0, 60, 0);
+  assert.ok(p.field.y < -16 && p.field.z < 5.5, `${p.field.toArray()}`);
+});
+
+test('a hard snap counts even when it stops short of where the wind-up began', () => {
+  const back = (t: number) => 50 * ease((t - 0.3) / 0.6) - 45 * ease((t - 0.95) / 0.16);
+  assert.equal(wrist(true, back, () => [0, 0]).shots.length, 1);
+});
