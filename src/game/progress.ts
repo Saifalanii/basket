@@ -76,7 +76,7 @@ export interface BallDesign {
 }
 
 export const BALLS: BallDesign[] = [
-  { id: 'classic', name: 'Classic', pattern: 0, a: '#cf4a10', b: '#cf4a10', seam: '#17110e', gloss: 0.12, metal: 0, needs: null },
+  { id: 'classic', name: 'Classic', pattern: 0, a: '#ff7a1c', b: '#ff7a1c', seam: '#4a1a3a', gloss: 0.12, metal: 0, needs: null },
   { id: 'street', name: 'Blacktop', pattern: 0, a: '#24262a', b: '#24262a', seam: '#d8a13c', gloss: 0.3, metal: 0, needs: 'first' },
   { id: 'tricolour', name: 'Seventy-Six', pattern: 1, a: '#c2272d', b: '#24479c', seam: '#efe9dc', gloss: 0.25, metal: 0, needs: 'five' },
   { id: 'varsity', name: 'Varsity', pattern: 2, a: '#7a2b22', b: '#ead9b8', seam: '#241511', gloss: 0.15, metal: 0, needs: 'net' },
@@ -89,7 +89,7 @@ export const BALLS: BallDesign[] = [
 export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null }
 
 export const HOOPS: HoopDesign[] = [
-  { id: 'orange', name: 'Rim orange', colour: '#e8481a', metal: 0, needs: null },
+  { id: 'orange', name: 'Rim orange', colour: '#ff5a1f', metal: 0, needs: null },
   { id: 'red', name: 'Pillar red', colour: '#b81420', metal: 0, needs: 'fortune' },
   { id: 'white', name: 'Enamel', colour: '#eeeae0', metal: 0, needs: 'rim' },
   { id: 'yellow', name: 'Signal yellow', colour: '#f2b50f', metal: 0, needs: 'buzzer' },

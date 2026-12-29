@@ -3,10 +3,10 @@ import {
 } from 'three';
 
 /**
- * The photo studio the toy sits in: softboxes and bounce cards as a function of
- * direction. The same lights feed the glass reflections and the environment map.
+ * Softboxes and bounce cards as a function of direction. Baked into the faint
+ * environment map that metal balls and hoops reflect.
  */
-export const STUDIO_GLSL = /* glsl */ `
+const STUDIO_GLSL = /* glsl */ `
 float studioPanel(vec3 d, vec3 c, vec3 u, vec3 v, vec2 hs, float f) {
   float z = dot(d, c);
   if (z <= 0.02) return 0.0;
@@ -15,7 +15,7 @@ float studioPanel(vec3 d, vec3 c, vec3 u, vec3 v, vec2 hs, float f) {
   return 1.0 - smoothstep(-f, f, sd);
 }
 vec3 studio(vec3 d, float f) {
-  vec3 wall = mix(vec3(0.10, 0.17, 0.17), vec3(0.27, 0.38, 0.37), smoothstep(-0.7, 0.9, d.y));
+  vec3 wall = mix(vec3(0.42, 0.34, 0.55), vec3(0.80, 0.72, 0.95), smoothstep(-0.7, 0.9, d.y));
   wall *= 0.75 + 0.25 * d.z;
   // Key: a big softbox, high on the left, in front.
   vec3 c = normalize(vec3(-0.80, 0.66, 0.30));
@@ -34,7 +34,7 @@ vec3 studio(vec3 d, float f) {
   c = vec3(0.0, 1.0, 0.0);
   col += vec3(1.0, 0.98, 0.95) * 2.6 * studioPanel(d, c, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), vec2(0.62, 0.16), f * 2.2);
   // Warm bounce from the floor.
-  col += vec3(0.30, 0.26, 0.21) * smoothstep(-0.2, -1.0, d.y);
+  col += vec3(0.6, 0.3, 0.1) * smoothstep(-0.2, -1.0, d.y);
   return col;
 }
 `;

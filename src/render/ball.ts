@@ -110,10 +110,10 @@ vec3 albedo(vec3 p) {
   }
   // Handling marks and slightly uneven dye.
   float wear = fbm(p * 3.1 + 11.0);
-  col *= 0.86 + 0.28 * wear;
-  col = mix(col, col * 0.72, smoothstep(0.58, 0.75, fbm(p * 9.0 + 2.0)) * 0.35);
+  col *= 0.93 + 0.14 * wear;
+  col = mix(col, col * 0.72, smoothstep(0.58, 0.75, fbm(p * 9.0 + 2.0)) * 0.12);
   float d = inverseSF(p, 5200.0).y;
-  col *= mix(0.70, 1.08, 1.0 - smoothstep(0.006, 0.026, d));
+  col *= mix(0.86, 1.05, 1.0 - smoothstep(0.006, 0.026, d));
   return mix(uSeam, col, smoothstep(0.017, 0.024, seamDistance(p)));
 }
 
@@ -137,8 +137,6 @@ const TEX_W = 2048;
 export class BallView {
   readonly group = new Group();
   readonly material = new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap });
-  /** Average colour, for reflections in the glass and for the dust. */
-  readonly tint = new Color();
 
   private readonly mesh: Mesh;
   private readonly albedo = this.target(true);
@@ -166,6 +164,7 @@ export class BallView {
     });
     this.material.map = this.albedo.texture;
     this.material.normalMap = this.normals.texture;
+    this.material.normalScale.set(0.35, 0.35);
     this.mesh = new Mesh(new SphereGeometry(BALL_R, 64, 40), this.material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.group.add(this.mesh);
@@ -183,9 +182,7 @@ export class BallView {
     const u = this.baker.uniforms;
     u.uA.value.set(d.a); u.uB.value.set(d.b); u.uSeam.value.set(d.seam);
     u.uPattern.value = d.pattern;
-    this.tint.set(d.a);
-    if (d.pattern === 3) this.tint.set(d.b);
-    this.material.roughness = 0.74 - d.gloss * 0.5;
+    this.material.roughness = d.metal ? 0.36 : 0.92 - d.gloss * 0.3;
     this.material.metalness = d.metal;
     const scene = new Scene();
     const quad = new Mesh(new PlaneGeometry(2, 2), this.baker);
@@ -206,7 +203,7 @@ export class BallView {
   hit(normal: Vector3, speed: number): void {
     if (speed < 0.6) return;
     this.normal.copy(normal);
-    this.squashVel = -Math.min(9, speed * 1.9);
+    this.squashVel = -Math.min(9, speed * 1.05);
   }
 
   update(position: Vector3, rotation: Quaternion, dt: number): void {

@@ -98,7 +98,7 @@ export class UI {
       : best ? `${this.mode === 'endless' ? 'Best streak' : 'Best'} ${best}` : '';
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
-      h('div', { cls: 'foot' },
+      h('div', { cls: 'foot panel' },
         h('div', { cls: 'tabs', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id,
           onclick: () => { act.tap(); this.mode = m.id; this.renderMenu(); },
@@ -132,11 +132,14 @@ export class UI {
     return d;
   }
 
+  /** Height of the panel at the bottom of the current screen, in pixels. */
+  panel(): number { return this.root.querySelector<HTMLElement>('.screen.on .panel')?.offsetHeight ?? 0; }
+
   closeSheets(): void { this.root.querySelectorAll('dialog').forEach((d) => d.close()); }
 
   controlChoice(then: () => void): void {
     const note = h('p', { role: 'status' });
-    const d = this.sheet('Your phone is the toy', [
+    const d = this.sheet('Tilt and flick to play', [
       h('p', {}, 'Pocket Hoops reads the motion sensors so that tilting rolls the ball and a flick of the wrist shoots it. Your phone will ask permission. Nothing is recorded or sent anywhere.'),
       note,
       h('div', { cls: 'stack' },
@@ -147,7 +150,7 @@ export class UI {
           b.disabled = true;
           const problem = await pending;
           b.disabled = false;
-          if (problem) { note.textContent = problem; note.style.cssText = 'color:#ffc7a8;margin-top:12px'; return; }
+          if (problem) { note.textContent = problem; note.style.cssText = 'color:#ffd23e;margin-top:12px'; return; }
           d.close(); then();
         } }, 'Use motion'),
         h('button', { cls: 'secondary', id: 'use-touch', onclick: () => { this.act.tap(); this.act.chooseTouch(); d.close(); then(); } }, 'Play with touch instead')),
@@ -254,12 +257,12 @@ export class UI {
       } }, 'Reset progress');
 
       body.replaceChildren(...[
-        row('Controls', motion ? 'Tilt to roll, flick up to shoot, shake to rattle' : 'Drag to lean the toy, swipe up to shoot',
+        row('Controls', motion ? 'Tilt to roll, flick up to shoot, shake to rattle' : 'Drag to lean the room, swipe up to shoot',
           pick([['motion', 'Motion'], ['touch', 'Touch']], s.control, (v) => {
             if (v === 'touch') { act.chooseTouch(); draw(); }
             else void act.chooseMotion().then((problem) => {
               draw();
-              if (problem) body.prepend(h('p', { role: 'status', style: 'color:#ffc7a8' }, problem));
+              if (problem) body.prepend(h('p', { role: 'status', style: 'color:#ffd23e' }, problem));
             });
           })),
         ...(motion ? [
@@ -278,7 +281,7 @@ export class UI {
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
-        row('Room ambience', '', slider('ambience', 0, 1, 'Room ambience')),
+        row('Crowd', '', slider('ambience', 0, 1, 'Crowd')),
         h('div', { cls: 'stack' }, reset),
       ]);
     };
@@ -372,11 +375,11 @@ export class UI {
   }
 
   award(a: Award): void {
-    const name = a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the glass', lucky: 'Lucky bounce' }[a.kind];
-    const extra = [`+${a.points}`];
-    if (a.bonusSeconds) extra.push(`+${a.bonusSeconds} second`);
+    const name = a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
+    const extra: string[] = [];
+    if (a.bonusSeconds) extra.push(`${a.bonusSeconds} extra second`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
-    this.say(name, extra.join(', '), 1500, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
+    this.say(`${name} +${a.points}`, extra.join(', '), 1500, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
   }
 
   miss(near: boolean, hint: string | null): void {
@@ -397,9 +400,11 @@ export class UI {
     const next = c && s.won ? CHALLENGES[CHALLENGES.indexOf(c) + 1] : null;
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
-    this.screens.results.replaceChildren(h('div', { cls: 'foot' },
+    this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
-      total, versus,
+      total,
+      h('div', { cls: 'foot panel' },
+      versus,
       h('div', { cls: 'facts' },
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),

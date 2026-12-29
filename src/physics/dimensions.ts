@@ -1,33 +1,54 @@
 /**
- * The toy's geometry, in units of the chamber's inner radius.
- * +y is up, +z points out of the screen towards the player.
+ * The toy's geometry. One unit is half the screen's width, so x = -1 and x = 1 are
+ * the edges of the phone. +y is up, +z points out of the screen, and z = 0 is the glass.
  * Shared by the physics and the renderer so what you see is what you hit.
  */
-export const CHAMBER_R = 1;
-export const SHELL_R = 1.055;
-
-export const BALL_R = 0.12;
-
-export const RIM = { x: 0, y: 0.02, z: -0.48 };
-export const RIM_R = 0.21;
-export const RIM_TUBE = 0.013;
-
-export const BOARD = {
-  center: { x: 0, y: 0.2, z: -0.7525 },
-  half: { x: 0.29, y: 0.195, z: 0.0175 },
+export const ROOM = {
+  top: 2.17,
+  /** Lowest point of the floor. Set from the screen's shape; everything else stays put. */
+  floor: -2.17,
+  depth: 2.12,
+  /** Radius of the soft corners between walls. */
+  corner: 0.45,
+  /** The floor is a shallow bowl, so a level phone brings the ball back to the middle. */
+  bowl: 3,
+  bowlZ: -0.2,
 };
+export function setAspect(heightOverWidth: number): void {
+  ROOM.floor = ROOM.top - 2 * Math.max(1.55, Math.min(2.3, heightOverWidth));
+}
+
+export const BALL_R = 0.22;
+/** How far in front of the glass plane nothing may go. */
+export const FRONT_Z = 0;
+
+export const RIM = { x: 0, y: 0.12, z: -1.43 };
+export const RIM_R = 0.4;
+export const RIM_TUBE = 0.045;
+
+/** A fan-shaped backboard: domed top, straight sides, tapered bottom. */
+export const BOARD = { x: 0, z: -1.96, halfDepth: 0.045 };
+/** Its convex outline seen from the front, anticlockwise, in world x and y. */
+export const BOARD_OUTLINE: readonly (readonly [number, number])[] = [
+  [-0.24, -0.15], [0.24, -0.15], [0.68, 0.03], [0.72, 0.1],
+  ...Array.from({ length: 25 }, (_, i): [number, number] => {
+    const a = (i / 24) * Math.PI;
+    return [0.72 * Math.cos(a), 0.5 + 0.55 * Math.sin(a)];
+  }),
+  [-0.72, 0.1], [-0.68, 0.03],
+];
 /** The bracket joining rim to board. */
 export const NECK = {
-  center: { x: 0, y: 0.014, z: -0.71 },
-  half: { x: 0.05, y: 0.014, z: 0.03 },
+  center: { x: 0, y: 0.12, z: -1.88 },
+  half: { x: 0.09, y: 0.04, z: 0.06 },
 };
 
-export const NET_ROWS = 7;
-export const NET_COLS = 12;
-export const NET_LENGTH = 0.25;
+export const NET_ROWS = 6;
+export const NET_COLS = 8;
+export const NET_LENGTH = 0.42;
 
-export const GRAVITY = 9;
+export const GRAVITY = 16;
 export const PHYSICS_DT = 1 / 240;
 
 /** Forward lean of the ideal playing pose: gravity's angle from straight down. */
-export const NEUTRAL_LEAN = 0.08;
+export const NEUTRAL_LEAN = 0.05;

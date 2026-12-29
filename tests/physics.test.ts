@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, CHAMBER_R, GRAVITY, RIM, RIM_R, RIM_TUBE } from '../src/physics/dimensions.ts';
+import { BALL_R, GRAVITY, RIM, RIM_R, RIM_TUBE, ROOM } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -20,20 +20,20 @@ test('the ball stays inside, outside the rim, finite and continuous under violen
     if (i % 400 === 0) w.kick(new Vector3(r() - 0.5, r(), r() - 0.5).multiplyScalar(14));
     w.step();
     assert.ok(Number.isFinite(w.pos.x + w.pos.y + w.pos.z + w.spin.length()));
-    worstShell = Math.max(worstShell, w.pos.length() - (CHAMBER_R - BALL_R));
+    worstShell = Math.max(worstShell, Math.abs(w.pos.x) - (1 - BALL_R), w.pos.y - (ROOM.top - BALL_R), ROOM.floor + BALL_R - w.pos.y, w.pos.z + BALL_R, BALL_R - ROOM.depth - w.pos.z);
     const radial = Math.hypot(w.pos.x - RIM.x, w.pos.z - RIM.z) - RIM_R;
     worstRim = Math.max(worstRim, BALL_R + RIM_TUBE - Math.hypot(radial, w.pos.y - RIM.y));
     worstJump = Math.max(worstJump, w.pos.distanceTo(last));
     last.copy(w.pos);
   }
-  assert.ok(worstShell < 1e-6, `escaped the shell by ${worstShell}`);
+  assert.ok(worstShell < 1e-6, `escaped the room by ${worstShell}`);
   assert.ok(worstRim < 0.02, `sank ${worstRim} into the rim`);
   assert.ok(worstJump < 0.075, `jumped ${worstJump} in one step`);
 });
 
 test('contacts and rolling never create energy', () => {
   const w = new World();
-  w.pos.set(0.5, 0.3, 0.3);
+  w.pos.set(0.5, 0.3, -0.5);
   const energy = () => 0.5 * w.vel.lengthSq() + (0.5 * 2 / 3) * BALL_R ** 2 * w.spin.lengthSq() + GRAVITY * w.pos.y;
   let e = energy();
   for (let i = 0; i < 240 * 8; i++) {
@@ -50,7 +50,7 @@ test('a tilted toy makes the ball roll, without slipping, to the low side', () =
   run(w, 0.15);
   assert.ok(w.vel.x > 0.1);
   assert.ok(Math.abs(w.spin.z) > 0.5, 'rolling turns the ball');
-  const n = w.pos.clone().normalize().negate();
+  const n = new Vector3(0, ROOM.floor + ROOM.bowl, ROOM.bowlZ).sub(w.pos).normalize();
   const slip = new Vector3().crossVectors(w.spin, n.clone().multiplyScalar(-BALL_R)).add(w.vel);
   slip.addScaledVector(n, -slip.dot(n));
   assert.ok(slip.length() < 0.05, `slip ${slip.length()}`);
@@ -63,12 +63,30 @@ test('the net bulges as the ball passes and then recovers', () => {
   const w = new World();
   run(w, 1);
   const rest = w.net.energy;
-  w.pos.set(RIM.x, RIM.y + 0.4, RIM.z);
-  w.vel.set(0, -1, 0);
+  w.pos.set(RIM.x, RIM.y + 0.6, RIM.z);
+  w.vel.set(0, -2, 0);
   let peak = 0, through = false;
-  for (let i = 0; i < 240; i++) { w.step(); peak = Math.max(peak, w.net.energy); through ||= w.pos.y < RIM.y - 0.4; }
+  for (let i = 0; i < 240; i++) { w.step(); peak = Math.max(peak, w.net.energy); through ||= w.pos.y < RIM.y - 0.7; }
   assert.ok(peak > rest * 3 + 0.003, `peak ${peak}, rest ${rest}`);
   assert.ok(through, 'the ball leaves through the net');
   run(w, 3);
   assert.ok(Math.abs(w.net.energy - rest) < 0.004);
+});
+
+test('the board bounces the ball inside its curved outline and lets it past outside', () => {
+  const throwAt = (x: number, y: number) => {
+    const w = new World();
+    let hit = false;
+    w.onImpact = (h) => { hit ||= h.surface === 'board'; };
+    w.field.set(0, 0, 0);
+    w.pos.set(x, y, -1.2);
+    w.vel.set(0, 0, -3);
+    run(w, 0.3);
+    return hit;
+  };
+  assert.ok(throwAt(0, 0.8), 'middle');
+  assert.ok(throwAt(0, 1.2), 'the ball overlaps the top of the dome');
+  assert.ok(!throwAt(0, 1.4), 'above the dome');
+  assert.ok(throwAt(0.5, 0.85), 'shoulder');
+  assert.ok(!throwAt(0.76, 1.16), 'past the shoulder, where a square corner would have been');
 });

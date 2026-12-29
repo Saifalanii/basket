@@ -1,7 +1,7 @@
 # Pocket Hoops
 
-A miniature basketball toy in a glass sphere, for iPhone. Tilt to roll the ball, flick your wrist up to shoot.
-Three.js, TypeScript and Vite. No backend, no accounts, no downloaded assets: textures and sound are generated in code.
+A pocket basketball court behind an iPhone's screen: the edges of the phone are the walls. Tilt to roll the ball, flick your wrist up to shoot.
+Three.js, TypeScript and Vite. No backend, no accounts. Textures are drawn in code; the sounds are CC0 files ([credits](public/sounds/CREDITS.md)).
 
 ## Play it on an iPhone
 
@@ -29,11 +29,12 @@ On a computer: drag or use the arrow keys to lean, swipe up or hold and release 
 
 | Where | What |
 | --- | --- |
-| `src/physics` | One rigid ball at a fixed 240 Hz: impulse contacts with friction and spin against the shell, a torus rim and the board, plus a two-way coupled cord net |
+| `src/physics` | One rigid ball at a fixed 240 Hz: impulse contacts with friction and spin against the room, a torus rim and the board, plus a two-way coupled cord net |
 | `src/input` | `interpreter.ts` turns sensor samples into gravity, inertial force, flicks and shakes; `touch.ts` is the openly separate fallback |
 | `src/game` | Launch aiming, shot detection, mode rules, achievements and saves |
-| `src/render` | Studio lighting, baked ball skins, and a glass shell traced in the final pass (two refractions, Fresnel, critical angle) |
-| `src/audio` | Synthesised impacts, net, rolling and ambience |
+| `src/render` | The room, court, hoop, ball skins and confetti, seen through a camera built so the front of the room always matches the screen |
+| `src/audio` | Plays the clips in `public/sounds`; the force of a hit sets loudness and brightness |
 
 A flick sets the ball's launch velocity with some help towards the hoop (Settings, Aim help). After that nothing steers it.
+The ring on the floor shows what the ball is above, and the rim turns yellow while the ball is lined up over the hoop.
 Geometry lives in `src/physics/dimensions.ts` and is shared by the physics and the renderer. Retune it with `npm test`, since the hoop's position decides whether a shot can clear the rim.

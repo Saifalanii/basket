@@ -1,9 +1,10 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, CHAMBER_R, GRAVITY, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE,
+  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
+/** 'shell' is any wall, the ceiling or the floor. */
 export type Surface = 'shell' | 'rim' | 'board';
 
 export interface Impact {
@@ -24,24 +25,24 @@ const MATERIALS: Record<Surface, Material> = {
 };
 
 const STEP = PHYSICS_DT;
-const MAX_SPEED = 8.5;
+const MAX_SPEED = 13;
 /** Thin-walled sphere: I = 2/3 m r². */
 const INERTIA = (2 / 3) * BALL_R * BALL_R;
 /** Fraction of slip removed by a sticking contact = 1 / (1 + m r² / I). */
 const STICK = 1 / 2.5;
 /** Below this closing speed a contact is treated as resting, with no bounce. */
-const REST_SPEED = 0.22;
+const REST_SPEED = 0.4;
 const ROLL_DRAG = 2.4;
 const AIR_DRAG = 0.05;
 const SPIN_DRAG = 0.25;
 
 /**
- * One rigid ball in a spherical chamber with a hoop. Impulse-based contacts with
+ * One rigid ball in a rounded room with a hoop. Impulse-based contacts with
  * Coulomb friction, integrated at a fixed 240 Hz. Everything the ball does comes
  * from gravity, the inertial force of the moving phone, and these contacts.
  */
 export class World {
-  readonly pos = new Vector3(0, -(CHAMBER_R - BALL_R), 0);
+  readonly pos = new Vector3(0, ROOM.floor + BALL_R, ROOM.bowlZ);
   readonly vel = new Vector3();
   /** Angular velocity, rad/s. */
   readonly spin = new Vector3();
@@ -117,11 +118,12 @@ export class World {
     this.grounded = false;
     // A few passes so a ball wedged between two surfaces resolves cleanly.
     for (let i = 0; i < 3; i++) {
-      const a = this.hitBox(BOARD, 'board');
-      const b = this.hitBox(NECK, 'rim');
+      const a = this.hitBoard();
+      const b = this.hitNeck();
       const c = this.hitRim();
-      const d = this.hitShell();
-      if (!(a || b || c || d)) break;
+      const d = this.hitRoom();
+      const f = this.hitFloor();
+      if (!(a || b || c || d || f)) break;
     }
 
     if (this.grounded) {
@@ -146,12 +148,33 @@ export class World {
     this.onStep?.(this, STEP);
   }
 
-  private hitShell(): boolean {
-    const limit = CHAMBER_R - BALL_R;
-    const d = this.pos.length();
-    if (d <= limit) return false;
-    this.n.copy(this.pos).multiplyScalar(-1 / d);
-    this.resolve('shell', this.n, d - limit);
+  /** Side walls, ceiling and back, joined by soft corners, plus the flat glass in front. */
+  private hitRoom(): boolean {
+    let hit = false;
+    const front = FRONT_Z - BALL_R;
+    if (this.pos.z > front) {
+      this.resolve('shell', this.n.set(0, 0, -1), this.pos.z - front);
+      hit = true;
+    }
+    const c = ROOM.corner;
+    const { x, y, z } = this.pos;
+    const qx = Math.max(-1 + c, Math.min(1 - c, x));
+    const qy = Math.min(ROOM.top - c, y);
+    const qz = Math.max(-ROOM.depth + c, z);
+    this.n.set(qx - x, qy - y, qz - z);
+    const d = this.n.length();
+    if (d <= c - BALL_R) return hit;
+    this.resolve('shell', this.n.divideScalar(d), d - (c - BALL_R));
+    return true;
+  }
+
+  private hitFloor(): boolean {
+    const cy = ROOM.floor + ROOM.bowl;
+    if (this.pos.y > cy) return false;
+    this.n.set(-this.pos.x, cy - this.pos.y, ROOM.bowlZ - this.pos.z);
+    const d = this.n.length();
+    if (d <= ROOM.bowl - BALL_R) return false;
+    this.resolve('shell', this.n.divideScalar(d), d - (ROOM.bowl - BALL_R));
     this.grounded = true;
     return true;
   }
@@ -172,11 +195,35 @@ export class World {
     return true;
   }
 
-  private hitBox(box: typeof BOARD, surface: Surface): boolean {
-    const { center: c, half: h } = box;
-    const qx = c.x + Math.max(-h.x, Math.min(h.x, this.pos.x - c.x));
-    const qy = c.y + Math.max(-h.y, Math.min(h.y, this.pos.y - c.y));
-    const qz = c.z + Math.max(-h.z, Math.min(h.z, this.pos.z - c.z));
+  private hitNeck(): boolean {
+    const { center: c, half: h } = NECK;
+    const near = (v: number, m: number, w: number) => Math.max(m - w, Math.min(m + w, v));
+    return this.hitSolid(near(this.pos.x, c.x, h.x), near(this.pos.y, c.y, h.y), near(this.pos.z, c.z, h.z), 'rim');
+  }
+
+  /** The board is a flat convex shape, so its nearest point is found in the outline first. */
+  private hitBoard(): boolean {
+    const { x, y, z } = this.pos;
+    if (z > BOARD.z + BOARD.halfDepth + BALL_R) return false;
+    let qx = x, qy = y, best = Infinity, inside = true;
+    for (let i = 0; i < BOARD_OUTLINE.length; i++) {
+      const [ax, ay] = BOARD_OUTLINE[i];
+      const [bx, by] = BOARD_OUTLINE[(i + 1) % BOARD_OUTLINE.length];
+      const ex = bx - ax, ey = by - ay;
+      if (ex * (y - ay) - ey * (x - ax) >= 0) continue; // on the inner side of this edge
+      inside = false;
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
+      const px = ax + ex * t, py = ay + ey * t;
+      const d = (x - px) ** 2 + (y - py) ** 2;
+      if (d < best) { best = d; qx = px; qy = py; }
+    }
+    if (inside) { qx = x; qy = y; }
+    const qz = Math.max(BOARD.z - BOARD.halfDepth, Math.min(BOARD.z + BOARD.halfDepth, z));
+    return this.hitSolid(qx, qy, qz, 'board');
+  }
+
+  /** Contact with the nearest point of a solid. */
+  private hitSolid(qx: number, qy: number, qz: number, surface: Surface): boolean {
     this.n.set(this.pos.x - qx, this.pos.y - qy, this.pos.z - qz);
     const d = this.n.length();
     if (d >= BALL_R || d < 1e-6) return false;
@@ -192,7 +239,7 @@ export class World {
     const vn = vel.dot(n);
     if (vn >= 0) return;
     const closing = -vn;
-    const e = closing < REST_SPEED ? 0 : mat.restitution * Math.min(1, 0.55 + closing * 0.3);
+    const e = closing < REST_SPEED ? 0 : mat.restitution * Math.min(1, 0.6 + closing * 0.14);
     const jn = (1 + e) * closing;
     vel.addScaledVector(n, jn);
 

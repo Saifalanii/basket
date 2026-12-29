@@ -3,8 +3,8 @@ import { BALL_R, GRAVITY, NET_COLS, NET_LENGTH, NET_ROWS, PHYSICS_DT, RIM, RIM_R
 const COUNT = NET_ROWS * NET_COLS;
 const TAU = Math.PI * 2;
 /** Coupling mass of one knot relative to the ball. */
-const KNOT_MASS = 0.0019;
-const CORD = 0.007;
+const KNOT_MASS = 0.0026;
+const CORD = 0.017;
 
 export interface NetBall {
   px: number; py: number; pz: number;
@@ -31,7 +31,7 @@ export class Net {
   constructor() {
     for (let j = 0; j < NET_ROWS; j++) {
       const t = j / (NET_ROWS - 1);
-      const radius = (RIM_R - RIM_TUBE) * (1 - t) + 0.113 * t - 0.025 * Math.sin(Math.PI * t);
+      const radius = (RIM_R - RIM_TUBE) * (1 - t) + 0.2 * t - 0.03 * Math.sin(Math.PI * t);
       for (let i = 0; i < NET_COLS; i++) {
         const a = ((i + (j % 2) * 0.5) / NET_COLS) * TAU;
         const k = (j * NET_COLS + i) * 3;
@@ -110,7 +110,7 @@ export class Net {
     const ex = ball.px - RIM.x;
     const ey = ball.py - (RIM.y - NET_LENGTH / 2);
     const ez = ball.pz - RIM.z;
-    if (ex * ex + ey * ey + ez * ez > 0.6 * 0.6) return;
+    if (ex * ex + ey * ey + ez * ez > 1.1 * 1.1) return;
 
     let rx = 0, ry = 0, rz = 0;
     for (let k = NET_COLS * 3; k < COUNT * 3; k += 3) {
@@ -132,9 +132,9 @@ export class Net {
     let ix = rx * m, iy = ry * m, iz = rz * m;
     const mag = Math.hypot(ix, iy, iz);
     const speed = Math.hypot(ball.vx, ball.vy, ball.vz);
-    const limit = Math.min(0.09, speed * 0.05);
+    const limit = Math.min(0.16, speed * 0.05);
     if (mag > limit) { const s = limit / mag; ix *= s; iy *= s; iz *= s; }
-    if (ball.vy < 0 && ball.vy > -0.7) iy = Math.min(iy, 0);
+    if (ball.vy < 0 && ball.vy > -1.2) iy = Math.min(iy, 0);
     ball.vx += ix; ball.vy += iy; ball.vz += iz;
   }
 }

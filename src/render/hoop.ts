@@ -1,12 +1,12 @@
 import {
-  CapsuleGeometry, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
-  MeshPhysicalMaterial, MeshStandardMaterial, Path, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector3,
+  BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
+  MeshStandardMaterial, Path, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import type { HoopDesign } from '../game/progress.ts';
-import { BOARD, CHAMBER_R, NECK, NET_COLS, RIM, RIM_R, RIM_TUBE } from '../physics/dimensions.ts';
+import { BOARD, BOARD_OUTLINE, NECK, RIM, RIM_R, RIM_TUBE } from '../physics/dimensions.ts';
 import type { Net } from '../physics/net.ts';
 
-const CORD_R = 0.0052;
+const CORD_R = 0.017;
 
 function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): T {
   path.moveTo(-w + r, -h);
@@ -19,9 +19,7 @@ function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): 
 
 export class HoopView {
   readonly group = new Group();
-  private readonly paint = new MeshPhysicalMaterial({ roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.25 });
-  /** Board markings: the rim's colour, unless that would vanish on white. */
-  private readonly print = new MeshStandardMaterial({ roughness: 0.4 });
+  private readonly paint = new MeshStandardMaterial({ roughness: 0.9 });
   private readonly cords: InstancedMesh;
   private readonly knots: InstancedMesh;
   private readonly net: Net;
@@ -35,68 +33,44 @@ export class HoopView {
 
   constructor(net: Net) {
     this.net = net;
-    const { half, center } = BOARD;
+    const face = BOARD.z + BOARD.halfDepth;
+    const slab = (shape: Shape, depth: number, bevel: number) => new ExtrudeGeometry(shape, {
+      depth: depth - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 6, curveSegments: 16,
+    }).translate(0, 0, bevel);
 
-    // Board: moulded white plate with a rounded, bevelled edge.
-    const bevel = 0.008;
-    const plate = new ExtrudeGeometry(roundedRect(new Shape(), half.x - bevel, half.y - bevel, 0.045), {
-      depth: half.z * 2 - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 12,
-    });
-    plate.translate(center.x, center.y, center.z - half.z + bevel);
-    const white = new MeshPhysicalMaterial({ color: '#efece4', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 });
-    const board = new Mesh(plate, white);
+    const bevel = 0.024;
+    const middle = 0.45;
+    const inset = 1 - bevel / 0.6;
+    const outline = new Shape(BOARD_OUTLINE.map(([x, y]) => new Vector2(x * inset, middle + (y - middle) * inset)));
+    const board = new Mesh(slab(outline, BOARD.halfDepth * 2, bevel), new MeshStandardMaterial({ color: '#fffaf5', roughness: 0.95 }));
+    board.position.set(BOARD.x, 0, BOARD.z - BOARD.halfDepth);
 
-    const frame = (w: number, h: number, t: number, r: number, y: number) => {
-      const shape = roundedRect(new Shape(), w, h, r);
-      shape.holes.push(roundedRect(new Path(), w - t, h - t, Math.max(0.002, r - t)));
-      const g = new ExtrudeGeometry(shape, { depth: 0.0022, bevelEnabled: false, curveSegments: 10 });
-      g.translate(center.x, y, center.z + half.z);
-      return new Mesh(g, this.print);
-    };
-    const border = frame(half.x - 0.016, half.y - 0.016, 0.015, 0.032, center.y);
-    const target = frame(0.105, 0.078, 0.0135, 0.008, RIM.y + 0.13);
+    // A thin square-cornered frame, half the board's width, standing just behind the rim.
+    const frame = roundedRect(new Shape(), 0.37, 0.3, 0.02);
+    frame.holes.push(roundedRect(new Path(), 0.333, 0.263, 0.006));
+    const target = new Mesh(slab(frame, 0.01, 0.003), new MeshStandardMaterial({ color: '#ff2f92', roughness: 0.95 }));
+    target.position.set(BOARD.x, RIM.y + 0.3, face);
 
-    // Mount: a stem from the board to a pad bonded to the inside of the shell.
-    const steel = new MeshStandardMaterial({ color: '#c3c8c6', metalness: 1, roughness: 0.32 });
-    const stemY = center.y - 0.02;
-    const wallZ = -Math.sqrt(CHAMBER_R ** 2 - stemY ** 2);
-    const stemLen = center.z - half.z - wallZ;
-    const stem = new Mesh(new CylinderGeometry(0.034, 0.042, stemLen, 28), steel);
-    stem.rotation.x = Math.PI / 2;
-    stem.position.set(0, stemY, wallZ + stemLen / 2);
-    const pad = new Mesh(new CylinderGeometry(0.1, 0.115, 0.022, 40), white);
-    pad.position.set(0, stemY, wallZ + 0.014);
-    pad.rotation.x = Math.PI / 2 - Math.asin(stemY);
+    const plate = new Mesh(slab(roundedRect(new Shape(), 0.13, 0.12, 0.03), 0.03, 0.008), this.paint);
+    plate.position.set(BOARD.x, RIM.y - 0.07, face);
 
-    // Rim, neck and net loops flex together.
-    const rim = new Mesh(new TorusGeometry(RIM_R, RIM_TUBE, 18, 96), this.paint);
+    const block = new Mesh(new BoxGeometry(0.3, 0.3, 0.2), new MeshStandardMaterial({ color: '#5a17c4', roughness: 1 }));
+    block.position.set(BOARD.x, middle, BOARD.z - BOARD.halfDepth - 0.09);
+
+    // Rim, neck and net flex together.
+    const rim = new Mesh(new TorusGeometry(RIM_R, RIM_TUBE, 22, 72), this.paint);
     rim.rotation.x = Math.PI / 2;
     rim.position.set(RIM.x, RIM.y, RIM.z);
-    const neckLen = NECK.half.z * 2 + 0.018;
-    const neckShape = roundedRect(new Shape(), NECK.half.x, NECK.half.y, 0.01);
-    const neck = new Mesh(new ExtrudeGeometry(neckShape, { depth: neckLen, bevelEnabled: false }), this.paint);
+    const neck = new Mesh(slab(roundedRect(new Shape(), NECK.half.x - 0.01, NECK.half.y - 0.01, 0.028), NECK.half.z * 2 + 0.04, 0.01), this.paint);
     neck.position.set(NECK.center.x, NECK.center.y, NECK.center.z - NECK.half.z);
-    const plateBack = new Mesh(
-      new ExtrudeGeometry(roundedRect(new Shape(), 0.062, 0.04, 0.012), { depth: 0.01, bevelEnabled: false }), this.paint,
-    );
-    plateBack.position.set(0, RIM.y - 0.012, center.z + half.z);
-    const hinge = new Vector3(0, RIM.y, center.z + half.z);
+    const hinge = new Vector3(0, RIM.y, face);
     this.pivot.position.copy(hinge);
-    for (const part of [rim, neck, plateBack]) { part.position.sub(hinge); this.pivot.add(part); }
+    for (const part of [rim, neck]) { part.position.sub(hinge); this.pivot.add(part); }
 
-    const hook = new TorusGeometry(0.0125, 0.0036, 8, 14);
-    for (let i = 0; i < NET_COLS; i++) {
-      const a = (i / NET_COLS) * Math.PI * 2;
-      const m = new Mesh(hook, this.paint);
-      m.position.set(RIM.x + Math.cos(a) * (RIM_R - 0.005), RIM.y - RIM_TUBE - 0.004, RIM.z + Math.sin(a) * (RIM_R - 0.005)).sub(hinge);
-      m.rotation.y = -a;
-      this.pivot.add(m);
-    }
-
-    const cotton = new MeshStandardMaterial({ color: '#f6f1e4', roughness: 0.85 });
+    const cotton = new MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
     const linkCount = net.links.length / 2;
-    this.cords = new InstancedMesh(new CapsuleGeometry(CORD_R, 1, 2, 6), cotton, linkCount);
-    this.knots = new InstancedMesh(new SphereGeometry(CORD_R * 1.75, 8, 6), cotton, net.pos.length / 3);
+    this.cords = new InstancedMesh(new CylinderGeometry(CORD_R, CORD_R, 1, 8, 1, true), cotton, linkCount);
+    this.knots = new InstancedMesh(new SphereGeometry(CORD_R * 1.12, 10, 8), cotton, net.pos.length / 3);
     for (const m of [this.cords, this.knots]) {
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.frustumCulled = false;
@@ -104,29 +78,29 @@ export class HoopView {
       this.pivot.add(m);
     }
 
-    this.group.add(board, border, target, stem, pad, this.pivot);
+    this.group.add(block, board, target, plate, this.pivot);
     this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
-    border.castShadow = target.castShadow = false;
+    target.castShadow = false;
   }
 
   setDesign(d: HoopDesign): void {
     this.base.set(d.colour);
     this.paint.color.copy(this.base);
-    this.print.color.set(d.id === 'white' ? '#8fa39e' : d.colour);
     this.paint.metalness = d.metal;
-    this.paint.roughness = d.metal ? 0.24 : 0.34;
+    this.paint.roughness = d.metal ? 0.42 : 0.9;
   }
 
   hit(point: Vector3, speed: number): void {
-    const k = Math.min(1, speed / 4);
-    this.flex.pitchV += ((point.z - NECK.center.z) / 0.4) * k * 2.6;
-    this.flex.rollV += ((point.x - RIM.x) / 0.21) * k * 2.2;
+    const k = Math.min(1, speed / 8);
+    this.flex.pitchV += ((point.z - NECK.center.z) / 0.8) * k * 2.6;
+    this.flex.rollV += ((point.x - RIM.x) / RIM_R) * k * 2.2;
     this.glow = Math.max(this.glow, k * 0.35);
   }
 
   scored(perfect: boolean): void { this.glow = perfect ? 1 : 0.6; }
 
-  update(dt: number): void {
+  /** `lined` is 0-1: the ball is straight above the hoop. */
+  update(dt: number, lined: number): void {
     const f = this.flex;
     const steps = Math.max(1, Math.ceil(dt / 0.004));
     const h = dt / steps;
@@ -136,7 +110,9 @@ export class HoopView {
     }
     this.pivot.rotation.set(f.pitch, 0, -f.roll);
     this.glow *= Math.exp(-dt * 3.4);
-    this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.9);
+    this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.7);
+    this.paint.color.copy(this.base).lerp(LIT, lined);
+    this.paint.emissive.lerp(LIT, lined * 0.55);
     this.drawNet();
   }
 
@@ -157,6 +133,7 @@ export class HoopView {
   }
 }
 
+const LIT = new Color('#ffe600');
 const A = new Vector3();
 const B = new Vector3();
 const D = new Vector3();

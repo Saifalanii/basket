@@ -10,7 +10,7 @@ const HELP: Record<AimHelp, { side: number; power: number }> = {
 };
 
 /** Height of the ball's centre at the top of an ideal arc. */
-const IDEAL_APEX = 0.64;
+const IDEAL_APEX = RIM.y + 1.45;
 
 /**
  * Turn a flick into a launch velocity. Strength 1 is the player's own nominal
@@ -22,10 +22,10 @@ export function flickVelocity(
   pos: Vector3, field: Vector3, strength: number, side: number, help: AimHelp,
 ): Vector3 {
   const h = HELP[help];
-  const g = Math.max(4, -field.y);
+  const g = Math.max(7, -field.y);
   let power = Math.pow(Math.max(0.15, strength * 0.85), 0.38);
-  if (power > 1) power = 1 + (power - 1) * 0.6; // the ceiling is close; be kinder above than below
-  power = Math.min(1.32, 1 + (power - 1) * (1 - h.power));
+  if (power > 1) power = 1 + (power - 1) * 1.2; // too hard meets the ceiling and drops short
+  power = Math.min(1.4, 1 + (power - 1) * (1 - h.power));
 
   const rise = Math.max(0.12, IDEAL_APEX - pos.y);
   const vyIdeal = Math.sqrt(2 * g * rise);
@@ -33,5 +33,5 @@ export function flickVelocity(
   const vz = (RIM.z - pos.z - 0.5 * field.z * flight * flight) / flight;
   const vx = (RIM.x - pos.x - 0.5 * field.x * flight * flight) / flight;
 
-  return new Vector3(vx * h.side + side * 1.1, vyIdeal * power, vz * (0.5 + 0.5 * power));
+  return new Vector3(vx * h.side + side * 2.2, vyIdeal * power, vz * Math.min(1, 0.5 + 0.5 * power));
 }

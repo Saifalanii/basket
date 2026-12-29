@@ -54,8 +54,8 @@ test('a ball pushed up through the net does not score', () => {
   let baskets = 0;
   const t = new ShotTracker({ attempt() {}, basket: () => { baskets++; }, miss() {} });
   w.onStep = (x, d) => t.step(x, d);
-  w.pos.set(RIM.x, RIM.y - 0.35, RIM.z);
-  w.vel.set(0, 3.2, 0);
+  w.pos.set(RIM.x, RIM.y - 0.9, RIM.z);
+  w.vel.set(0, 9.5, 0);
   let above = false;
   for (let i = 0; i < 480; i++) { w.step(); above ||= w.pos.y > RIM.y + 0.02; }
   assert.ok(above, 'the test ball did rise through the hoop');

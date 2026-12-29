@@ -1,10 +1,10 @@
 {
   "name": "Pocket Hoops",
   "short_name": "Pocket Hoops",
-  "description": "A miniature basketball toy in a glass sphere. Tilt, flick, swish.",
+  "description": "A pocket basketball court behind your phone's screen. Tilt, flick, swish.",
   "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone", "orientation": "portrait",
-  "background_color": "#4d7674", "theme_color": "#3f6967",
+  "background_color": "#6418de", "theme_color": "#6418de",
   "categories": ["games"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

@@ -8,7 +8,7 @@ export interface Basket {
   kind: ShotKind;
   rimHits: number;
   boardHits: number;
-  /** Touched the upper shell on the way. */
+  /** Touched the ceiling on the way. */
   ceiling: boolean;
   /** Launched by a flick rather than a shake or a roll. */
   flicked: boolean;
@@ -79,7 +79,7 @@ export class ShotTracker {
     if (!this.active) return;
     if (hit.surface === 'rim') this.rimHits++;
     else if (hit.surface === 'board') this.boardHits++;
-    else if (hit.point.y > 0.45) this.ceiling = true;
+    else if (hit.normal.y < -0.6) this.ceiling = true;
   }
 
   step(world: World, dt: number): void {
@@ -96,7 +96,7 @@ export class ShotTracker {
 
     if (above && !wasAbove && inside) this.invalid = true; // came up through the net
     if (this.invalid && !inside && above) this.invalid = false;
-    if (this.invalid && pos.y < RIM.y - 0.45) this.invalid = false;
+    if (this.invalid && pos.y < RIM.y - 0.8) this.invalid = false;
 
     if (this.active) {
       this.age += dt;
@@ -114,8 +114,8 @@ export class ShotTracker {
           if (radial < RIM_R * 1.15) this.finishBasket();
         }
       } else if (
-        (world.grounded && pos.y < -0.35 && this.age > 0.3 && vel.y < 0.8)
-        || (!above && pos.y < -0.45 && vel.y < 0 && this.age > 0.3)
+        (world.grounded && pos.y < RIM.y - 0.8 && this.age > 0.3 && vel.y < 1.4)
+        || (!above && pos.y < RIM.y - 1 && vel.y < 0 && this.age > 0.3)
         || this.age > 6
       ) this.finishMiss();
     }
@@ -125,7 +125,7 @@ export class ShotTracker {
   private finishBasket(): void {
     this.active = false;
     const kind: ShotKind =
-      this.rimHits >= 3 || (this.ceiling && this.rimHits + this.boardHits > 0) ? 'lucky'
+      this.rimHits >= 4 || (this.ceiling && this.rimHits + this.boardHits > 0) ? 'lucky'
         : this.boardHits > 0 ? 'bank'
           : this.rimHits > 0 ? 'rim' : 'swish';
     this.events.basket({
@@ -136,7 +136,7 @@ export class ShotTracker {
   private finishMiss(): void {
     this.active = false;
     let hint: Miss['hint'] = null;
-    if (this.apex < RIM.y + 0.22) hint = 'soft';
+    if (this.apex < RIM.y + 0.4) hint = 'soft';
     else if (this.ceiling) hint = 'hot';
     else if (this.crossed) {
       const { x, z } = this.crossing;

@@ -192,7 +192,7 @@ export class MotionInterpreter {
     // Hands drift in pitch without noticing, and a ball resting under the hoop has
     // no clean shot, so small pitch errors count for less than sideways lean.
     const pitch = this.tmp.z - NEUTRAL_DOWN.z;
-    const soft = pitch * (0.4 + 0.6 * Math.min(1, Math.abs(pitch) / 0.8));
+    const soft = pitch * (0.2 + 0.8 * Math.min(1, Math.abs(pitch) / 0.8));
     this.tmp.z = NEUTRAL_DOWN.z + soft;
     this.tmp.normalize().multiplyScalar(GRAVITY);
     this.fast.lerp(this.tmp, 1 - Math.exp(-dt / 0.035));
