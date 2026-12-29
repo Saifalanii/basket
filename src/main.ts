@@ -275,8 +275,16 @@ const neutral = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
 let clock = 0;
 
 function readInput(dt: number): void {
+  world.turning = 0;
   if (state === 'ready') { world.field.lerp(neutral, 1 - Math.exp(-dt * 8)); motion.sample(dt, scratch); return; }
-  if (state === 'play' || (usingMotion && state === 'menu')) { motion.sample(dt, world.field); return; }
+  if (state === 'play' || (usingMotion && state === 'menu')) {
+    motion.sample(dt, world.field);
+    const { turn, twist, turning } = motion.interpreter;
+    world.turn.copy(turn);
+    world.twist.copy(twist);
+    world.turning = turning;
+    return;
+  }
   // On the menu and results the room rocks gently and the ball shoots itself.
   scratch.copy(neutral);
   scratch.x += Math.sin(clock * 0.55) * 0.55;

@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { GRAVITY, NEUTRAL_LEAN } from '../physics/dimensions.ts';
 
 const EARTH = 9.81;
@@ -7,6 +7,11 @@ const SCALE = GRAVITY / EARTH;
 const RAD = Math.PI / 180;
 /** Rough distance from the wrist to the middle of the phone, in metres. */
 const WRIST = 0.13;
+/** Fastest turning (rad/s) and change of turning (rad/s²) believed; more is a glitch. */
+const MAX_TURN = 20;
+const MAX_TWIST = 300;
+/** Turning this many times more sideways than away from you is a twist, not a throw. */
+const SIDEWAYS = 4;
 /** Share of a forward or back lean that acts on a shot in the air. */
 const SHOT_LEAN = 0.4;
 /** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
@@ -58,6 +63,15 @@ export class MotionInterpreter {
   readonly aim = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
   /** Toy-space inertial field. */
   readonly inertial = new Vector3();
+  /** How fast the phone turns (rad/s) and how fast that changes, about the screen's own axes. */
+  readonly turn = new Vector3();
+  readonly twist = new Vector3();
+  /** How much of the turning the ball may feel now, 0 to 1. */
+  turning = 0;
+  private readonly pose = new Quaternion();
+  private readonly lastPose = new Quaternion();
+  private poseAge = -1;
+  private posed = false;
 
   /** Gravity averaged over the last moments, so levelling ignores a shaky hand. */
   private readonly steady = new Vector3().copy(this.gravity);
@@ -97,11 +111,14 @@ export class MotionInterpreter {
   private lastPeakAt = -1;
   private reversals: number[] = [];
   private shakeUntil = -1;
+  private shot = false;
+  private loose = false;
   private stillSince = 0;
   private wasShaking = false;
 
   private readonly a = new Vector3();
   private readonly q = new Quaternion();
+  private readonly euler = new Euler();
   private readonly tmp = new Vector3();
   private readonly axis = new Vector3();
   private events: InterpreterEvents;
@@ -122,8 +139,10 @@ export class MotionInterpreter {
     this.returnUntil = -1;
   }
 
-  orientation(beta: number, gamma: number): void {
+  orientation(beta: number, gamma: number, alpha = 0): void {
     gravityFromOrientation(beta, gamma, this.gravity);
+    this.pose.setFromEuler(this.euler.set(beta * RAD, gamma * RAD, alpha * RAD, 'ZXY'));
+    this.posed = true;
     this.hasOrientation = true;
     if (!this.settled) { this.steady.copy(this.gravity); this.settled = true; }
   }
@@ -165,15 +184,38 @@ export class MotionInterpreter {
     if (this.wasShaking && !shaking) { this.reversals.length = 0; this.lastPeakAt = -1; }
     this.wasShaking = shaking;
     this.trackPitch(dt);
+    this.trackTurn(dt);
     this.detectThrow(t);
     this.detectFlick(t, dt, mag, turnRate);
 
+    // A shot's own movement, and a shake (which throws the ball itself), are not counted here.
+    this.shot = t < this.quietUntil || this.fastest > 0;
+    this.loose = !this.shot && !shaking;
     // The chamber accelerates by a, so its contents feel -a.
-    if (t < this.quietUntil || this.fastest > 0 || mag < 0.5) this.inertial.set(0, 0, 0);
+    if (this.shot || mag < 0.5) this.inertial.set(0, 0, 0);
     else {
       this.inertial.copy(this.a).applyQuaternion(this.toToy)
         .multiplyScalar(-SCALE * 0.8 * this.sensitivity).clampLength(0, t < this.shakeUntil ? 50 : 30);
     }
+  }
+
+  /** Turning, from how the pose changed since the last reading. */
+  private trackTurn(dt: number): void {
+    if (this.poseAge >= 0) this.poseAge += dt;
+    if (!this.posed) return;
+    this.posed = false;
+    const since = this.poseAge;
+    this.q.copy(this.lastPose).invert().multiply(this.pose);
+    this.lastPose.copy(this.pose);
+    this.poseAge = 0;
+    if (since <= 0 || since > 0.1) { this.turn.set(0, 0, 0); this.twist.set(0, 0, 0); return; }
+    const s = (this.q.w < 0 ? -2 : 2) / since;
+    this.tmp.set(this.q.x, this.q.y, this.q.z).multiplyScalar(s);
+    if (this.tmp.length() > MAX_TURN * 1.5) return; // the compass jumped, not the phone
+    this.axis.copy(this.turn);
+    this.turn.lerp(this.tmp, 1 - Math.exp(-since / 0.02)).clampLength(0, MAX_TURN);
+    this.axis.subVectors(this.turn, this.axis).divideScalar(since);
+    this.twist.lerp(this.axis, 1 - Math.exp(-since / 0.02)).clampLength(0, MAX_TWIST);
   }
 
   private trackPitch(dt: number): void {
@@ -195,12 +237,15 @@ export class MotionInterpreter {
   private detectThrow(t: number): void {
     const away = -this.pitchRate;
     const tipped = this.tipped();
+    // Twisting the phone sideways also changes its pitch, but it is not a throw. A throw with
+    // a crooked wrist is, so only turning that is mostly sideways is left out.
+    const twisting = Math.hypot(this.turn.y, this.turn.z) > SIDEWAYS * Math.abs(this.turn.x);
     if (t < this.returnUntil) {
       // The hand is coming back: nothing it does is a shot.
       if (tipped < -8) this.quietUntil = Math.max(this.quietUntil, t + 0.15);
       else if (t >= this.quietUntil) this.returnUntil = -1;
     }
-    if (t < this.quietUntil || t < this.shakeUntil || away < 80 || tipped > -3) { this.fastest = 0; return; }
+    if (t < this.quietUntil || t < this.shakeUntil || away < 80 || tipped > -3 || twisting) { this.fastest = 0; return; }
     if (this.fastest === 0 || Math.abs(this.vSide) > Math.abs(this.throwSide)) this.throwSide = this.vSide;
     this.fastest = Math.max(this.fastest, away);
     this.holdUntil = t + 0.12; // freeze the aim while the wrist is moving
@@ -283,6 +328,9 @@ export class MotionInterpreter {
     this.events.shake(dir, Math.min(1, (hardest * this.sensitivity) / 32), !already);
   }
 
+  /** Readings have stopped: forget the movement, keep the tilt. */
+  still(): void { for (const v of [this.inertial, this.turn, this.twist]) v.set(0, 0, 0); }
+
   /** The ball has struck something, so its flight is over and the phone moves it again. */
   touched(): void { this.flightUntil = -1; }
 
@@ -303,6 +351,7 @@ export class MotionInterpreter {
     // A ball in the air is a projectile: gravity as it was at the release, nothing else.
     // Where the hand goes afterwards cannot drag it into a wall.
     const flying = t < this.flightUntil;
+    this.turning = this.loose && !flying ? this.grip : 0;
     if (!holding && !flying) {
       // Rolling feels the full tilt. A shot feels less of a forward or back lean, because
       // the full amount would bend its arc into the rim or the glass.

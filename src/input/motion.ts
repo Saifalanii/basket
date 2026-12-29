@@ -61,13 +61,13 @@ export class MotionInput {
   }
 
   sample(dt: number, out: Vector3): Vector3 {
-    if (now() - this.lastSample > 0.25) this.interpreter.inertial.set(0, 0, 0);
+    if (now() - this.lastSample > 0.25) this.interpreter.still();
     return this.interpreter.sample(now(), dt, out);
   }
 
   private onOrientation = (e: DeviceOrientationEvent): void => {
     if (e.beta === null || e.gamma === null) return;
-    this.interpreter.orientation(e.beta, e.gamma);
+    this.interpreter.orientation(e.beta, e.gamma, e.alpha ?? 0);
   };
 
   private onMotion = (e: DeviceMotionEvent): void => {

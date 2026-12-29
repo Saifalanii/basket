@@ -58,6 +58,12 @@ export const NET_LENGTH = 0.42;
 export const METRES = 0.12 / BALL_R;
 /** Real gravity at that scale. */
 export const GRAVITY = 9.81 / METRES;
+/**
+ * Turning the phone flings the ball by its distance from the phone's middle. That distance
+ * is the real one, half a screen's width (0.035 m) a unit, so the fling keeps its true
+ * share of gravity.
+ */
+export const TURN_SCALE = 0.035 / METRES;
 export const PHYSICS_DT = 1 / 240;
 
 /** Lean of the resting pose. Zero, so tilting either way pulls the ball equally hard. */

@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt,
+  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -46,6 +46,10 @@ const SETTLE_SPEED = 0.8;
 /** Air drag per unit of speed squared: half density x Cd 0.54 x area / mass, for a 0.62 kg ball. */
 export const AIR_DRAG = ((0.5 * 1.2 * 0.54 * Math.PI * 0.12 ** 2) / 0.62) * METRES;
 const SPIN_DRAG = 0.25;
+/** Strongest fling from turning the phone; about twice gravity. */
+const MAX_SWING = 36;
+/** Game help, not physics: at its true strength the fling is too faint to see. */
+const TURN_GAIN = 3;
 /** Two turns a second. Players do add backspin; the amount is an estimate. */
 const BACKSPIN = 4 * Math.PI;
 /** A ball deeper than this is under the hoop, where going up only meets the rim. */
@@ -68,6 +72,10 @@ export class World {
 
   /** Acceleration field inside the chamber: gravity plus inertial force. */
   readonly field = new Vector3(0, -GRAVITY, 0);
+  /** How fast the toy turns (rad/s), how fast that changes, and the share of it felt. */
+  readonly turn = new Vector3();
+  readonly twist = new Vector3();
+  turning = 0;
 
   onImpact: ((impact: Impact) => void) | null = null;
   onStep: ((world: World, dt: number) => void) | null = null;
@@ -136,12 +144,21 @@ export class World {
     return this.accumulator / STEP;
   }
 
+  /** What a ball in a turning box feels: thrown outwards, and left behind as the turning changes. */
+  private swing(): void {
+    const { turn, tmp, arm } = this;
+    arm.crossVectors(turn, this.pos);
+    tmp.crossVectors(turn, arm).add(arm.crossVectors(this.twist, this.pos));
+    this.vel.addScaledVector(tmp.multiplyScalar(-this.turning * TURN_SCALE * TURN_GAIN).clampLength(0, MAX_SWING), STEP);
+  }
+
   step(): void {
     const { pos, vel, spin } = this;
     this.prevPos.copy(pos);
     this.prevRot.copy(this.rot);
 
     vel.addScaledVector(this.field, STEP);
+    if (this.turning > 0) this.swing();
     if (this.scoop) {
       vel.z += (SCOOP - vel.z) * Math.min(1, STEP / 0.03);
       vel.x *= 1 - STEP / 0.05;

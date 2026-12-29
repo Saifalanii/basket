@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { gravityFromOrientation, MotionInterpreter, NEUTRAL_DOWN } from '../src/input/interpreter.ts';
 import { learnFlick } from '../src/input/learner.ts';
 import { flickVelocity } from '../src/game/launch.ts';
@@ -311,4 +311,47 @@ test('after a shot the phone has the ball back at the first hit, smoothly', () =
     assert.ok(jump < 2.2, `hit ${hit}: jumped by ${jump}`);
     if (hit < 1) assert.ok(back > 0 && back < Math.max(hit, 0.4) + 0.15, `hit ${hit}: back after ${back}`);
   }
+});
+
+/** A phone turned about its own axes, `turned(t)` in degrees, pivoting at the wrist. */
+function twisted(turned: (t: number) => [number, number, number], x = 0, seconds = 0.6) {
+  const w = new World(), rad = Math.PI / 180;
+  let flicks = 0;
+  const m = new MotionInterpreter({ flick: () => { flicks++; }, shake: () => assert.fail('shake') });
+  const held = new Quaternion().setFromEuler(new Euler(50 * rad, 0, 0.7, 'ZXY'));
+  const pose = (t: number) => {
+    const [a, b, c] = turned(t - 2);
+    return held.clone().multiply(new Quaternion().setFromEuler(new Euler(a * rad, b * rad, c * rad)));
+  };
+  const at = (t: number) => new Vector3(0, 0.1, 0).applyQuaternion(pose(t));
+  let edge = Math.abs(x);
+  for (let i = 0; i < (2 + seconds) * 60; i++) {
+    const t = i / 60, e = 0.002, back = pose(t).invert(), k = new Euler().setFromQuaternion(pose(t), 'ZXY');
+    const a = at(t + e).add(at(t - e)).addScaledVector(at(t), -2).divideScalar(e * e);
+    const read = (v: Vector3) => { v.applyQuaternion(back); return { x: -v.x, y: -v.y, z: -v.z }; };
+    m.orientation(k.x / rad, k.y / rad, k.z / rad);
+    if (i === 20) m.calibrate();
+    m.motion(t, 1 / 60, read(a.clone()), read(a.clone().add(new Vector3(0, 0, 9.81))), 0, true);
+    m.sample(t, 1 / 60, w.field);
+    w.turn.copy(m.turn); w.twist.copy(m.twist); w.turning = m.turning;
+    if (i === 118) { w.pos.x = x; w.vel.set(0, 0, 0); w.spin.set(0, 0, 0); }
+    for (let j = 0; j < 4; j++) w.step();
+    if (i > 118) edge = Math.max(edge, Math.abs(w.pos.x));
+  }
+  return { flicks, edge };
+}
+
+test('a twist throws the ball outwards and is no shot, while a crooked throw still is', () => {
+  const quick = (size: number) => there(size, 0.12, 0, 0.12);
+  for (const side of [1, -1]) {
+    for (const size of [30, 50, 80]) assert.equal(twisted((t) => [0, 0, side * quick(size)(t)]).flicks, 0, `twist ${size}`);
+    for (const size of [0, 20, 40, 60]) for (const axis of [1, 2]) {
+      const f = there(1, 0.18, 0.05, 0.3);
+      assert.equal(twisted((t) => [-45 * f(t), axis === 1 ? side * size * f(t) : 0, axis === 2 ? side * size * f(t) : 0], 0, 1).flicks, 1, `throw with twist ${size}`);
+    }
+    // The same either way round: the ball beside the wall it swings towards goes out to it.
+    const flung = twisted((t) => [0, side * quick(60)(t), 0], side * 0.5).edge;
+    assert.ok(flung > 0.65, `flung only to ${flung}`);
+  }
+  assert.ok(twisted((t) => [0, 0, 15 * ease(t / 0.6)], 0, 0.6).edge < 0.4, 'lining up is not disturbed');
 });
