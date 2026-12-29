@@ -19,7 +19,9 @@ body { position: fixed; left: 0; right: 0; top: 0; font: 500 17px/1.4 var(--text
 #toy { position: absolute; top: 0; height: 100%; display: block; touch-action: none; }
 #ui { position: absolute; top: 0; bottom: 0; pointer-events: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
-button:focus-visible, input:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
+/* iPhones ring the first button of every sheet, so the ring waits for a real keyboard. */
+:focus { outline: none; }
+.keys button:focus-visible, .keys input:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
 h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; letter-spacing: -.005em; }
 .num { font-variant-numeric: tabular-nums; }
 

@@ -107,6 +107,8 @@ export class UI {
       this.callEl, this.countEl, this.recEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
+    document.addEventListener('keydown', () => document.documentElement.classList.add('keys'));
+    document.addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'), true);
     this.renderMenu();
   }
 
