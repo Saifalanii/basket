@@ -217,3 +217,9 @@ test('XP: rounds move the rank, old baskets count, and a reset starts over', () 
   idle.finish();
   assert.equal(p.record(idle).xp, 0, 'nothing for a round without a basket');
 });
+
+test('the menu opens on the mode last chosen', () => {
+  const store = memory('{"mode":"precision"}');
+  assert.equal(new Progress(store).data.mode, 'precision');
+  assert.equal(new Progress(memory('{}')).data.mode, 'classic');
+});

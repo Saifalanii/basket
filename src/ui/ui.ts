@@ -49,6 +49,8 @@ export interface Actions {
   /** Choose something from the locker. */
   wear(kind: Kind, id: string): void;
   locker(open: boolean): void;
+  /** The menu has turned to this mode. */
+  showcase(mode: ModeId): void;
   portraits(): Record<string, string>;
   /** Show things without choosing them, with the ball on fire or not. */
   tryOn(some: Partial<Outfit>, burning: boolean): void;
@@ -113,6 +115,14 @@ const SLIDE = '<rect x="13" y="9" width="22" height="16" rx="5" fill="#fff"/><pa
 const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><path d="M13 24L24 13M13 33L33 13" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const LAVA = '<path d="M3 45V33q5-4 10 0t11 0 11 0 10 0v12z" fill="#ff5a12"/><path d="M3 45v-6q5-3 10 0t11 0 11 0 10 0v6z" fill="#ffd23e"/><path d="M24 5c1 7 9 10 9 18a9 9 0 0 1-18 0c0-4 2-6 4-9 1 3 2 4 3 4 2-4 1-8 2-13z" fill="#ff5a12"/><path d="M24 17c1 3 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#ffd23e"/>';
+/** What the save remembers of each mode's guide. */
+const SEEN = { power: 'powerSeen', glass: 'lavaGuide', endless: 'endlessGuide' } as const;
+const ICONS = {
+  shirt: '<path d="M9 3l3 2.400L15 3l6 3.400-2.200 4.400L17 10v11H7V10l-1.800.8L3 6.400z"/>',
+  cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
+  bars: '<rect x="3.500" y="12" width="4.600" height="9" rx="1.200"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.200"/><rect x="15.900" y="8" width="4.600" height="13" rx="1.200"/>',
+  sliders: '<path d="M4 6h8.200a3 3 0 0 1 5.600 0H20v2.600h-2.200a3 3 0 0 1-5.600 0H4zM4 15.400h2.200a3 3 0 0 1 5.600 0H20V18h-8.200a3 3 0 0 1-5.600 0H4z"/>',
+};
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
@@ -121,7 +131,8 @@ export class UI {
   private readonly root: HTMLElement;
   private readonly progress: Progress;
   private readonly act: Actions;
-  mode: ModeId = 'classic';
+  mode: ModeId;
+  private readonly titleEl = h('div', { role: 'status' });
 
   private readonly scoreEl = h('b', {}, '0');
   private readonly scoreText = h('small');
@@ -142,6 +153,7 @@ export class UI {
     this.root = root;
     this.progress = progress;
     this.act = act;
+    this.mode = MODES.find((m) => m.id === progress.data.mode)?.id ?? 'classic';
     for (const id of ['menu', 'hud', 'results']) {
       this.screens[id] = h('section', { cls: 'screen', id });
       root.append(this.screens[id]);
@@ -161,6 +173,7 @@ export class UI {
       this.callEl, this.recEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
+    this.swiping(this.screens.menu);
     document.addEventListener('keydown', () => document.documentElement.classList.add('keys'));
     document.addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'), true);
     this.renderMenu();
@@ -182,29 +195,70 @@ export class UI {
     const best = progress.bestFor(this.mode);
     const tag = this.mode === 'challenge' ? `${progress.data.challenges.length} of ${CHALLENGES.length} done`
       : !best ? '' : this.mode === 'power' ? `Best ${best} round${best === 1 ? '' : 's'}` : `Best ${best}`;
+    const at = MODES.indexOf(mode);
+    const guide = { power: () => this.howPower(), glass: () => this.howGlass(), endless: () => this.howEndless() }[this.mode as string];
+    const step = (by: number, points: string) => {
+      const to = MODES[(at + by + MODES.length) % MODES.length];
+      const b = h('button', { cls: 'step', 'aria-label': `${by < 0 ? 'Previous' : 'Next'}: ${to.name}`, onclick: () => this.turn(by) });
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${points}"/></svg>`;
+      return b;
+    };
+    const link = (name: string, icon: string, open: () => void) => {
+      const b = h('button', { onclick: () => { act.tap(); open(); } }, name);
+      b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
+      return b;
+    };
+    this.titleEl.replaceChildren(h('h2', {}, mode.name), h('p', {}, mode.line));
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
       this.versionEl,
       h('div', { cls: 'foot panel' },
-        h('div', { cls: 'tabs', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
-          'aria-pressed': m.id === this.mode, 'data-mode': m.id,
-          onclick: () => { act.tap(); this.mode = m.id; this.renderMenu(); },
-        }, m.name))),
-        h('div', { cls: 'modeline' }, h('span', {}, mode.line,
-          (this.mode === 'power' || this.mode === 'glass') && h('button', { id: 'how', onclick: () => { act.tap(); if (this.mode === 'glass') this.howGlass(); else this.howPower(); } }, 'How it works')), h('span', {}, tag)),
+        h('div', { cls: 'pages', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
+          'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
+        }, h('i')))),
+        h('div', { cls: 'chooser' }, step(-1, 'M15 4l-8 8 8 8'), this.titleEl, step(1, 'M9 4l8 8-8 8')),
+        h('div', { cls: 'modeline' }, tag ? h('b', {}, tag) : null,
+          guide ? h('button', { id: 'how', onclick: () => { act.tap(); guide(); } }, 'How it works') : null),
         h('button', { cls: 'primary', id: 'play', onclick: () => {
           act.tap();
+          const { data } = progress;
           if (this.mode === 'challenge') this.challenges();
-          else if (this.mode === 'power' && !progress.data.powerSeen) this.howPower();
-          else if (this.mode === 'glass' && !progress.data.lavaGuide) this.howGlass();
-          else if (this.mode === 'endless' && !progress.data.endlessGuide) this.howEndless(); else act.play(this.mode);
+          else if (guide && !data[SEEN[this.mode as keyof typeof SEEN]]) guide();
+          else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
-          h('button', { onclick: () => { act.tap(); this.locker(); } }, 'Locker'),
-          h('button', { onclick: () => { act.tap(); this.awards(); } }, 'Awards'),
-          h('button', { onclick: () => { act.tap(); this.stats(); } }, 'Stats'),
-          h('button', { onclick: () => { act.tap(); this.settings(); } }, 'Settings'))),
+          link('Locker', ICONS.shirt, () => this.locker()), link('Awards', ICONS.cup, () => this.awards()),
+          link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()))),
     );
+  }
+
+  /** Go to another mode, this many further on. The court behind changes with it. */
+  private turn(by: number): void {
+    if (!by) return;
+    this.act.tap();
+    this.mode = MODES[(MODES.findIndex((m) => m.id === this.mode) + by + MODES.length) % MODES.length].id;
+    this.renderMenu();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.titleEl.animate([{ opacity: 0, transform: `translateX(${Math.sign(by) * 44}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    this.act.showcase(this.mode);
+  }
+
+  /** Swiping anywhere on the menu turns to the next mode, and does not count as a tap on what is under the finger. */
+  private swiping(menu: HTMLElement): void {
+    let from: { x: number; y: number } | null = null;
+    let swiped = 0;
+    menu.addEventListener('pointerdown', (e) => { from = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+    menu.addEventListener('pointercancel', () => { from = null; });
+    menu.addEventListener('pointerup', (e) => {
+      if (!from) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      from = null;
+      if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      swiped = e.timeStamp;
+      this.turn(dx < 0 ? 1 : -1);
+    });
+    menu.addEventListener('click', (e) => { if (swiped && e.timeStamp - swiped < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
 
   // ---- sheets ----------------------------------------------------------
@@ -495,7 +549,7 @@ export class UI {
       }),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: `start-${mode}`, onclick: () => {
         this.act.tap();
-        this.progress.data[({ power: 'powerSeen', glass: 'lavaGuide', endless: 'endlessGuide' } as const)[mode]] = true;
+        this.progress.data[SEEN[mode]] = true;
         this.progress.save();
         d.close();
         this.act.play(mode);

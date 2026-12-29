@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
 import { flameAt, flameOf, FLAMES } from './game/ranks.ts';
+import { BOARDS } from './render/themes.ts';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
@@ -43,6 +44,8 @@ let startIn = 0;
 let timeScale = 1;
 let slowHold = 0;
 let demoIn = 1.6;
+/** On the menu, seconds until a ball lost in the lava is back. */
+let backIn = 1.4;
 let netHeard = false;
 let resumeTo: State = 'play';
 let flickSamples: { values: number[]; onCount: (n: number) => void } | null = null;
@@ -137,6 +140,7 @@ world.onLost = () => {
 };
 world.onLava = () => {
   stage.burn(world.pos);
+  if (state === 'menu') return;
   sound.lava();
   if (state === 'play') ui.burned();
 };
@@ -255,23 +259,39 @@ function sizeHoop(radius: number): void {
   stage.hoop.fit();
 }
 
-function floorFor(mode: ModeId | null): void {
+/** Get the court ready for a mode, or for none. */
+function courtFor(mode: ModeId | null): void {
   shattered = false;
   world.setMat(mode === 'glass');
   world.centreHoop();
   stage.setRail(mode === 'endless');
   stage.setTrampoline(world.springy);
   stage.setFlame(flameOf(progress.data.flame));
+}
+
+function floorFor(mode: ModeId | null): void {
+  courtFor(mode);
+  stage.setBoard(progress.data.board);
   sound.simmer(world.springy);
+}
+
+/** The court behind the menu shows what the chosen mode is about. */
+function showcase(mode: ModeId | null): void {
+  courtFor(mode);
+  tracker.reset();
+  if (mode === 'endless') world.slideHoop(0.3, 4);
+  stage.fire.goal = mode === 'power' ? 0.8 : 0;
+  // A challenge shows a board still to be won.
+  const prize = mode === 'challenge' && BOARDS.find((b) => b.win && !progress.data.challenges.includes(b.win));
+  stage.setBoard(prize ? prize.id : progress.data.board);
+  demoIn = Math.min(demoIn, 0.9);
 }
 
 function goMenu(): void {
   sizeHoop(USUAL_RIM_R);
-  world.centreHoop();
-  stage.setRail(false);
   floorFor(null);
-  stage.fire.goal = 0;
   state = 'menu';
+  showcase(ui.mode);
   session = null;
   timeScale = 1;
   demoIn = 1.6;
@@ -403,14 +423,21 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   portraits: () => stage.portraits(),
   tryOn: (some, burning) => { stage.dress({ ...progress.data, ...some }); stage.fire.goal = burning ? 1 : 0; },
   locker(open) {
-    if (!open) { stage.dress(progress.data); stage.fire.goal = 0; }
+    if (!open) stage.dress(progress.data);
+    showcase(open ? null : ui.mode);
     document.getElementById('menu')!.classList.toggle('on', !open);
     stage.cover(open ? canvas.clientHeight * 0.56 : ui.panel(), false, open);
+  },
+  showcase(mode) {
+    progress.data.mode = mode;
+    progress.save();
+    showcase(mode);
+    stage.cover(ui.panel());
   },
   resetProgress() {
     progress.reset();
     stage.dress(progress.data);
-    if (state === 'menu') ui.show('menu');
+    if (state === 'menu') { ui.show('menu'); showcase(ui.mode); }
   },
 });
 
@@ -476,12 +503,15 @@ function tick(real: number): number {
 
   if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass')) {
     demoIn -= real;
-    if (demoIn <= 0 && world.pos.y < ROOM.floor + 0.6) {
+    // A ball on the trampoline is never at rest.
+    if (demoIn <= 0 && (world.springy ? !world.lost && world.pos.y < RIM.y - 0.45 : world.pos.y < ROOM.floor + 0.6)) {
       demoIn = 3.4 + Math.random() * 1.6;
       tracker.launched();
-      world.launch((from, moving) => flickVelocity(from, world.field, 0.75 + Math.random() * 0.5, 0, 'high', moving));
+      world.launch((from, moving) => flickVelocity(from, world.field, state === 'menu' && ui.mode === 'precision' ? 1 : 0.75 + Math.random() * 0.5, 0, 'high', moving));
     }
   }
+
+  if (state === 'menu' && world.lost && (backIn -= real) <= 0) { backIn = 1.4; showcase(ui.mode); }
 
   const dt = real * timeScale;
   if (state === 'play' && session && endingIn < 0) {
@@ -543,6 +573,7 @@ stage.dress(progress.data);
 ui.show('menu');
 resize();
 world.pos.set(0, ROOM.floor + 0.6, ROOM.homeZ);
+showcase(ui.mode);
 void document.fonts?.ready.then(resize);
 world.field.copy(neutral);
 requestAnimationFrame(frame);

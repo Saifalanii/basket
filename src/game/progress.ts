@@ -39,6 +39,8 @@ export interface Save extends Outfit {
   achievements: Record<string, number>;
   challenges: string[];
   coached: boolean;
+  /** The mode last chosen on the menu. */
+  mode: string;
   /** Has seen how these modes work. */
   powerSeen: boolean;
   lavaGuide: boolean;
@@ -57,7 +59,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, powerSeen: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerSeen: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {

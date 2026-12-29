@@ -109,8 +109,12 @@ export class Stage {
     this.setHoop(o.hoop);
     this.setTheme(o.theme, o.floor);
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
-    const board = BOARDS.find((b) => b.id === o.board) ?? BOARDS[0];
     this.setFlame(flameOf(o.flame));
+    this.setBoard(o.board);
+  }
+
+  setBoard(id: string): void {
+    const board = BOARDS.find((b) => b.id === id) ?? BOARDS[0];
     this.hoop.setBoard(board);
     this.room.setBoard(board);
   }

@@ -42,14 +42,25 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #menu .version { text-align: center; font-size: 14px; line-height: 1.3; margin-top: 8px; color: #ffffffd9; }
 #menu .version button { min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--deep); color: var(--pop); font-size: 16px; font-weight: 700; pointer-events: auto; }
 #menu .foot { margin-top: auto; }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -6px; }
-.tabs button { min-height: 44px; padding: 0 5px; font: 700 25px/1 var(--big); white-space: nowrap; color: #ffffffa6; transition: color .2s; position: relative; }
-.tabs button[aria-pressed=true] { color: #fff; }
-.tabs button[aria-pressed=true]::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--pink); }
-.modeline { display: flex; justify-content: space-between; gap: 16px; min-height: 46px; margin: 4px 0 10px; font-size: 15.5px; line-height: 1.35; color: #ffffffe6; }
-.modeline span:last-child { flex: none; font-weight: 700; }
-.links { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
-.links button { min-height: 46px; font-size: 15px; font-weight: 650; color: #ffffffe6; }
+#menu.on, #menu button { touch-action: none; }
+#menu.on { pointer-events: auto; }
+#menu .panel { padding-top: 6px; }
+.pages { display: flex; justify-content: center; }
+.pages button { min-width: 22px; height: 36px; padding: 0 5px; display: grid; place-items: center; }
+.pages i { width: 8px; height: 8px; border-radius: 4px; background: #ffffff59; transition: width .25s, background .25s; }
+.pages button[aria-pressed=true] i { width: 24px; background: #fff; }
+.chooser { display: grid; grid-template-columns: 48px 1fr 48px; align-items: start; overflow: hidden; margin: 0 -6px; }
+.chooser h2 { font-size: 48px; line-height: 48px; text-align: center; white-space: nowrap; font-weight: 900; }
+.chooser p { margin: 4px -48px 0; text-align: center; font-size: 16px; line-height: 1.35; color: #ffffffe6; }
+.step { width: 48px; height: 48px; border-radius: 50%; background: #ffffff21; display: grid; place-items: center; position: relative; z-index: 1; }
+.step:active { background: #ffffff3a; }
+.step svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.modeline { display: flex; justify-content: center; align-items: center; gap: 18px; height: 44px; margin-bottom: 4px; font-size: 15.5px; }
+.modeline b { font-weight: 750; color: var(--pop); }
+.modeline button { min-height: 44px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #ffffff80; }
+.links { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
+.links button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 54px; font-size: 13.5px; font-weight: 650; color: #ffffffe6; }
+.links svg { width: 26px; height: 26px; fill: currentColor; }
 
 /* Heads-up display */
 #hud { transition-duration: .2s; }
@@ -188,7 +199,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .begin p span { padding: 5px 14px; border-radius: 14px; background: var(--deep); box-decoration-break: clone; -webkit-box-decoration-break: clone; text-shadow: none; line-height: 1.5; }
 .upnext { margin-top: 12px; text-align: center; font-weight: 700; }
 dialog .upnext { color: var(--paper); }
-.modeline #how { display: block; min-height: 30px; font-weight: 700; color: var(--pop); }
 
 .panes { display: flex; gap: 4px; margin-bottom: 4px; } .panes svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #0f1018); }
 .lives { gap: 2px; } .lives svg { width: 24px; height: 24px; }
@@ -202,7 +212,8 @@ dialog .upnext { color: var(--paper); }
 .short #results .total { font-size: 76px; }
 .short .begin b { font-size: 50px; }
 .short .begin p { font-size: 18px; }
-.short .modeline { min-height: 40px; margin-bottom: 4px; }
+.short .modeline { height: 36px; margin-bottom: 2px; }
+.short .links { margin-top: 10px; }
 .short .won { max-height: 64px; }
 .short .facts { margin: 0 0 10px; }
 .short .rank { margin-bottom: 10px; }
