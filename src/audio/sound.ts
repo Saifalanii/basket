@@ -2,7 +2,7 @@ import type { ShotKind } from '../game/shot.ts';
 
 const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1', 'board-2'],
-  net: ['net-1', 'net-2'], tick: ['tick'], applause: ['applause'], crowd: ['crowd'],
+  net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
 };
 type Clip = keyof typeof FILES;
@@ -14,10 +14,8 @@ const CLIMB = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
 export class Sound {
   private ctx: AudioContext | null = null;
   private fx!: GainNode;
-  private air!: GainNode;
   private readonly clips: Partial<Record<Clip, AudioBuffer[]>> = {};
   private effects = 0.8;
-  private ambience = 0.4;
   private last: Record<string, number> = {};
   private turn = 0;
 
@@ -33,12 +31,10 @@ export class Sound {
   suspend(): void { void this.ctx?.suspend().catch(() => {}); }
   resume(): void { void this.ctx?.resume().catch(() => {}); }
 
-  setVolumes(effects: number, ambience: number): void {
+  setVolumes(effects: number): void {
     this.effects = effects;
-    this.ambience = ambience;
     if (!this.ctx) return;
     this.fx.gain.setTargetAtTime(effects, this.ctx.currentTime, 0.05);
-    this.air.gain.setTargetAtTime(ambience, this.ctx.currentTime, 0.2);
   }
 
   /** Which clips have finished loading. */
@@ -52,27 +48,11 @@ export class Sound {
     this.fx = ctx.createGain();
     this.fx.gain.value = this.effects;
     this.fx.connect(limiter);
-    this.air = ctx.createGain();
-    this.air.gain.value = this.ambience;
-    this.air.connect(limiter);
     for (const [name, files] of Object.entries(FILES) as [Clip, string[]][]) {
       Promise.all(files.map(async (f) => ctx.decodeAudioData(await (await fetch(`./sounds/${f}.mp3`)).arrayBuffer())))
-        .then((buffers) => { this.clips[name] = buffers; if (name === 'crowd') this.murmur(buffers[0]); })
+        .then((buffers) => { this.clips[name] = buffers; })
         .catch(() => { /* play on without this clip */ });
     }
-  }
-
-  /** A quiet crowd behind everything. */
-  private murmur(buffer: AudioBuffer): void {
-    const s = this.ctx!.createBufferSource();
-    s.buffer = buffer;
-    s.loop = true;
-    s.loopStart = 0.06; // step over the silence an MP3 carries at each end
-    s.loopEnd = 0.06 + 10.5; // the recording repeats exactly every 10.5 s
-    const g = this.ctx!.createGain();
-    g.gain.value = 0.3;
-    s.connect(g).connect(this.air);
-    s.start();
   }
 
   /** Stop near-identical contacts from machine-gunning. */
@@ -127,10 +107,11 @@ export class Sound {
     if (this.ready('net', 0.25)) this.clip('net', Math.min(1, 0.55 + speed / 14));
   }
 
+  /** People clap for every basket, louder and longer for good ones and long runs. */
   basket(kind: ShotKind, streak: number): void {
     if (!this.ready('basket', 0.1)) return;
-    const loud = kind === 'swish' || kind === 'lucky' ? 0.34 : 0.2;
-    this.clip('applause', Math.min(0.7, loud + streak * 0.04), { delay: 0.12, seconds: Math.min(2.4, 0.9 + streak * 0.2) });
+    const fine = kind === 'swish' || kind === 'lucky';
+    this.clip('clapping', Math.min(1, (fine ? 0.65 : 0.5) + streak * 0.05), { delay: 0.15, seconds: Math.min(3.2, (fine ? 2 : 1.5) + streak * 0.2) });
   }
 
   private note(midi: number, level: number, delay = 0): void {
@@ -160,7 +141,7 @@ export class Sound {
   }
 
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
-  achievement(): void { if (this.ready('achievement', 0.5)) this.clip('applause', 0.8); }
+  achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1 }); }
   end(): void { if (this.ready('end', 0.5)) { this.clip('board', 0.7); this.clip('board', 0.6, { rate: 0.8, delay: 0.17 }); } }

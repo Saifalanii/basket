@@ -4,7 +4,7 @@ import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 const KEY = 'pocket-hoops:v1';
 
 export interface Settings {
-  control: 'unset' | 'motion' | 'touch';
+  control: 'unset' | 'motion';
   tilt: number;
   sensitivity: number;
   flickSpeed: number | null;
@@ -13,7 +13,6 @@ export interface Settings {
   autoLevel: boolean;
   aimHelp: AimHelp;
   effects: number;
-  ambience: number;
   slowMotion: boolean;
 }
 
@@ -37,7 +36,7 @@ export interface Save {
 const FRESH: Save = {
   settings: {
     control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, autoLevel: true,
-    aimHelp: 'medium', effects: 0.8, ambience: 0.4, slowMotion: true,
+    aimHelp: 'medium', effects: 0.8, slowMotion: true,
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
@@ -121,6 +120,7 @@ export class Progress {
     let stored: unknown = null;
     try { stored = JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { /* corrupt or blocked: start fresh */ }
     this.data = merge(FRESH, stored);
+    if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
   }
 
   save(): void {

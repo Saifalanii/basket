@@ -44,11 +44,4 @@ export class Viewport {
     this.app.style.transform = this.turn === -1 ? `translateY(${w}px) rotate(-90deg)` : this.turn === 1 ? `translateX(${h}px) rotate(90deg)` : '';
     this.changed();
   }
-
-  /** A point on the page, as the turned game sees it. */
-  point(e: { clientX: number; clientY: number }): { x: number; y: number } {
-    if (this.turn === -1) return { x: -e.clientY, y: e.clientX };
-    if (this.turn === 1) return { x: e.clientY, y: -e.clientX };
-    return { x: e.clientX, y: e.clientY };
-  }
 }

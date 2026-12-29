@@ -29,7 +29,6 @@ export interface Actions {
   finish(): void;
   menu(): void;
   chooseMotion(): Promise<string | null>;
-  chooseTouch(): void;
   level(): void;
   measureFlick(onCount: (n: number) => void): () => void;
   settingsChanged(): void;
@@ -64,8 +63,6 @@ export class UI {
   private readonly rightNum = h('div', { cls: 'num' });
   private readonly rightText = h('p');
   private readonly countEl = h('div', { cls: 'count', style: 'opacity:0' });
-  private readonly chargeBar = h('i');
-  private readonly chargeEl = h('div', { cls: 'charge' }, this.chargeBar);
   private shown = { score: -1, left: '', right: '' };
 
   constructor(root: HTMLElement, progress: Progress, act: Actions) {
@@ -79,7 +76,7 @@ export class UI {
     this.screens.hud.append(
       h('button', { cls: 'pause', 'aria-label': 'Pause', onclick: () => { act.tap(); act.pause(); } }, h('i')),
       h('div', { cls: 'score num' }, this.scoreEl),
-      this.callEl, this.countEl, this.chargeEl,
+      this.callEl, this.countEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
     this.renderMenu();
@@ -157,8 +154,7 @@ export class UI {
           b.disabled = false;
           if (problem) { note.textContent = problem; note.style.cssText = 'color:#ffd23e;margin-top:12px'; return; }
           d.close(); then();
-        } }, 'Use motion'),
-        h('button', { cls: 'secondary', id: 'use-touch', onclick: () => { this.act.tap(); this.act.chooseTouch(); d.close(); then(); } }, 'Play with touch instead')),
+        } }, 'Turn on motion')),
     ], { close: 'Back', id: 'controls' });
   }
 
@@ -247,7 +243,7 @@ export class UI {
       const s = progress.data.settings;
       const set = () => { progress.save(); act.settingsChanged(); };
       const row = (name: string, hint: string, control: Node) => h('div', { cls: 'row' }, h('div', {}, name, hint ? h('p', {}, hint) : null), control);
-      const slider = (key: 'tilt' | 'sensitivity' | 'effects' | 'ambience', min: number, max: number, label: string) => {
+      const slider = (key: 'tilt' | 'sensitivity' | 'effects', min: number, max: number, label: string) => {
         const i = h('input', { type: 'range', min, max, step: 0.05, value: s[key], 'aria-label': label });
         i.addEventListener('input', () => { s[key] = +i.value; set(); });
         return i;
@@ -260,7 +256,6 @@ export class UI {
       };
       const pick = (options: [string, string][], current: string, choose: (v: string) => void) => h('div', { cls: 'pick' },
         ...options.map(([v, label]) => h('button', { 'aria-pressed': v === current, onclick: () => { act.tap(); choose(v); } }, label)));
-      const motion = s.control === 'motion';
 
       let sure = false;
       const reset = h('button', { cls: 'secondary', onclick: () => {
@@ -269,32 +264,27 @@ export class UI {
         act.resetProgress(); reset.textContent = 'Progress erased'; sure = false;
       } }, 'Reset progress');
 
+      /** These read the sensors, which iOS only starts from inside a tap. */
+      const sensing = (then: () => void) => void act.chooseMotion().then((problem) => {
+        if (problem) body.prepend(h('p', { role: 'status', style: 'color:#ffd23e' }, problem)); else then();
+      });
+
       body.replaceChildren(...[
-        row('Controls', motion ? 'Tilt to roll, flick up to shoot, shake to rattle' : 'Drag to lean the room, swipe up to shoot',
-          pick([['motion', 'Motion'], ['touch', 'Touch']], s.control, (v) => {
-            if (v === 'touch') { act.chooseTouch(); draw(); }
-            else void act.chooseMotion().then((problem) => {
-              draw();
-              if (problem) body.prepend(h('p', { role: 'status', style: 'color:#ffd23e' }, problem));
-            });
-          })),
-        ...(motion ? [
-          row('Level', 'Hold the phone how you like to play, then tap', h('button', { cls: 'secondary', onclick: (e: Event) => {
-            act.level(); (e.currentTarget as HTMLElement).textContent = 'Set';
-          } }, 'Set level')),
-          row('Level each round', 'Uses your pose at the end of the countdown', toggle('autoLevel', 'Level each round')),
-          row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
-            act.tap(); this.measure(draw);
-          } }, 'Relearn')),
-          row('Tilt response', '', slider('tilt', 0.5, 1.8, 'Tilt response')),
-          row('Flick response', '', slider('sensitivity', 0.6, 1.6, 'Flick response')),
-        ] : []),
+        row('Level', 'Hold the phone how you like to play, then tap', h('button', { cls: 'secondary', onclick: (e: Event) => {
+          const b = e.currentTarget as HTMLElement;
+          sensing(() => { act.level(); b.textContent = 'Set'; });
+        } }, 'Set level')),
+        row('Level each round', 'Uses your pose at the end of the countdown', toggle('autoLevel', 'Level each round')),
+        row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
+          act.tap(); sensing(() => this.measure(draw));
+        } }, 'Relearn')),
+        row('Tilt response', '', slider('tilt', 0.5, 1.8, 'Tilt response')),
+        row('Flick response', '', slider('sensitivity', 0.6, 1.6, 'Flick response')),
         row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.aimHelp, (v) => {
           s.aimHelp = v as AimHelp; set(); draw();
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
-        row('Crowd', '', slider('ambience', 0, 1, 'Crowd')),
         h('div', { cls: 'stack' }, reset),
       ]);
     };
@@ -361,11 +351,6 @@ export class UI {
       this.rightNum.textContent = right;
       this.rightText.textContent = rightText;
     }
-  }
-
-  charge(v: number): void {
-    this.chargeEl.style.opacity = v > 0 ? '1' : '0';
-    this.chargeBar.style.transform = `scaleX(${v})`;
   }
 
   countdown(n: number | null, line = ''): void {

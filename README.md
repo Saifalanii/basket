@@ -5,10 +5,10 @@ Three.js, TypeScript and Vite. No backend, no accounts. Textures are drawn in co
 
 ## Play it on an iPhone
 
-Safari only gives a page the motion sensors over **https**, so opening a local `http://` address on the phone plays in touch mode.
+Safari only gives a page the motion sensors over **https**, and the game is played only by tilting and flicking, so a local `http://` address will not work on the phone.
 
 1. Host it. For GitHub Pages: run `npm run pages`, commit `docs`, and set Settings, Pages to deploy this branch from `/docs`. Any static https host also works (`npm run build`, output `dist`; `netlify.toml` is included).
-2. Open the address in Safari, tap **Play**, then **Use motion** and allow access.
+2. Open the address in Safari, tap **Play**, then **Turn on motion** and allow access.
 3. For full screen and offline play: Share, then **Add to Home Screen**.
 
 Portrait lock is optional: the game stays put when the phone turns. Web Audio follows the ring/silent switch, so turn silent mode off to hear the game.
@@ -22,7 +22,7 @@ npm test          # physics, shooting, motion, rules
 npm run build     # type-check, bundle, write the offline service worker
 ```
 
-On a computer: drag or use the arrow keys to lean, swipe up or hold and release Space to shoot.
+A computer has no motion sensors, so there the game only shows itself off. With `?debug`, `hoops.shoot(strength, side, hoops.world.field)` takes a shot during a round.
 `?debug` exposes `window.hoops`; `?dpr=1` fixes the render scale and turns off adaptive resolution.
 
 ## How it works
@@ -30,7 +30,7 @@ On a computer: drag or use the arrow keys to lean, swipe up or hold and release 
 | Where | What |
 | --- | --- |
 | `src/physics` | One rigid ball at a fixed 240 Hz: impulse contacts with friction and spin against the room, a torus rim and the board, plus a two-way coupled cord net |
-| `src/input` | `interpreter.ts` turns sensor samples into gravity, inertial force, flicks and shakes; `touch.ts` is the openly separate fallback |
+| `src/input` | `interpreter.ts` turns sensor samples into gravity, inertial force, flicks and shakes; `learner.ts` learns the player's usual flick |
 | `src/game` | Launch aiming, shot detection, mode rules, achievements and saves |
 | `src/render` | The room, court, hoop, ball skins and confetti, seen through a camera built so the front of the room always matches the screen |
 | `src/audio` | Plays the clips in `public/sounds`; the force of a hit sets loudness and brightness |

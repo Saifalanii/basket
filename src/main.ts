@@ -6,7 +6,6 @@ import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick } from './input/learner.ts';
 import { MotionInput } from './input/motion.ts';
-import { TouchInput } from './input/touch.ts';
 import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
 import { World } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -122,31 +121,24 @@ const motion = new MotionInput({
     world.kick(dv);
   },
 });
-const touch = new TouchInput(canvas, (e) => viewport.point(e));
-touch.onFlick = (strength, side) => shoot(strength, side, touch.aim);
-
-function setControl(kind: 'motion' | 'touch'): void {
-  usingMotion = kind === 'motion';
-  touch.enabled = !usingMotion;
-  if (!usingMotion) motion.disable();
-  settings().control = kind;
-  progress.save();
-}
 
 const PROBLEMS: Record<string, string> = {
-  denied: 'Motion access was declined. To change that, close this tab, reopen the game and choose Use motion again. If iPhone does not ask, clear this site in Settings, Safari, Advanced, Website Data.',
-  unsupported: 'This browser has no motion sensors to read. Touch controls work here.',
-  insecure: 'Motion sensors only work over a secure https address. Touch controls work here.',
-  embedded: 'This preview runs inside another page, which blocks the motion sensors. Touch controls work here; open the game at its own address for motion.',
-  silent: 'No sensor readings arrived, so this device probably has none. Touch controls work here.',
+  denied: 'Motion access was declined, and the game needs it. Close the game fully, open it again, tap Play and choose Allow. If iPhone does not ask, clear this site in Settings, Safari, Advanced, Website Data.',
+  unsupported: 'This device has no motion sensors. Open the game on an iPhone to play.',
+  insecure: 'Motion sensors only work over a secure https address.',
+  embedded: 'This preview runs inside another page, which blocks the motion sensors. Open the game at its own address to play.',
+  silent: 'No motion readings arrived, so this device probably has no sensors. Open the game on an iPhone to play.',
 };
 
 async function chooseMotion(): Promise<string | null> {
   sound.unlock();
   const status = await motion.enable(); // requests permission synchronously, inside the tap
-  if (status === 'active') { setControl('motion'); motion.interpreter.calibrate(); return null; }
-  if (usingMotion) setControl('touch');
-  return PROBLEMS[status];
+  usingMotion = status === 'active';
+  if (!usingMotion) return PROBLEMS[status];
+  settings().control = 'motion';
+  progress.save();
+  motion.interpreter.calibrate();
+  return null;
 }
 
 function applySettings(): void {
@@ -156,7 +148,7 @@ function applySettings(): void {
   m.sensitivity = s.sensitivity;
   m.nominalFlick = s.flickSpeed ?? DEFAULT_FLICK;
   m.usualSlant = s.flickSlant;
-  sound.setVolumes(s.effects, s.ambience);
+  sound.setVolumes(s.effects);
 }
 
 // ---- flow ----------------------------------------------------------------
@@ -176,10 +168,8 @@ function goMenu(): void {
 function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
   sound.unlock();
   const begin = () => startRound(mode, challenge);
-  const control = settings().control;
-  if (control === 'touch') { setControl('touch'); begin(); }
-  else if (control === 'motion' && motion.status === 'active') begin();
-  else if (control === 'motion') {
+  if (motion.status === 'active') begin();
+  else if (settings().control === 'motion') {
     // Permission lasts for one page load on iOS; ask again within this tap.
     void chooseMotion().then((problem) => { if (problem) ui.controlChoice(begin); else begin(); });
   } else ui.controlChoice(begin);
@@ -231,7 +221,6 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   finish() { if (session) { session.finish(); endRound(); } },
   menu: goMenu,
   chooseMotion,
-  chooseTouch() { setControl('touch'); },
   level() { motion.interpreter.calibrate(); sound.tick(true); },
   measureFlick(onCount) {
     flickSamples = { values: [], onCount };
@@ -261,11 +250,8 @@ const neutral = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
 let clock = 0;
 
 function readInput(dt: number): void {
-  if (state === 'ready') { world.field.lerp(neutral, 1 - Math.exp(-dt * 8)); if (usingMotion) motion.sample(dt, scratch); return; }
-  if (state === 'play' || (usingMotion && state === 'menu')) {
-    if (usingMotion) motion.sample(dt, world.field); else touch.sample(dt, world.field);
-    return;
-  }
+  if (state === 'ready') { world.field.lerp(neutral, 1 - Math.exp(-dt * 8)); motion.sample(dt, scratch); return; }
+  if (state === 'play' || (usingMotion && state === 'menu')) { motion.sample(dt, world.field); return; }
   // On the menu and results the room rocks gently and the ball shoots itself.
   scratch.copy(neutral);
   scratch.x += Math.sin(clock * 0.55) * 0.55;
@@ -293,24 +279,22 @@ function tick(real: number): number {
 
   if (state === 'ready') {
     countdown -= real;
-    const coach = progress.data.coached ? '' : usingMotion
-      ? 'Tilt to line the ball up. Flick your wrist up to shoot.'
-      : 'Drag to line the ball up. Swipe up to shoot.';
+    const coach = progress.data.coached ? '' : 'Tilt to line the ball up. Flick your wrist up to shoot.';
     const step = progress.data.coached ? 0.7 : 2;
     const n = Math.ceil(countdown / step);
     if (n !== countShown && n > 0) {
       countShown = n;
       sound.tick(false);
       const line = session?.challenge ? session.challenge.goal : coach;
-      ui.countdown(n, line || (usingMotion && settings().autoLevel ? 'Hold it how you like to play' : ''));
+      ui.countdown(n, line || (settings().autoLevel ? 'Hold it how you like to play' : ''));
     }
     if (countdown <= 0) {
-      if (usingMotion && settings().autoLevel) motion.interpreter.calibrate();
+      if (settings().autoLevel) motion.interpreter.calibrate();
       ui.countdown(null);
       sound.tick(true);
       tracker.reset();
       state = 'play';
-      if (!progress.data.coached) ui.hint(usingMotion ? 'Flick up to shoot' : 'Swipe up to shoot');
+      if (!progress.data.coached) ui.hint('Flick up to shoot');
     }
   }
 
@@ -341,7 +325,6 @@ function tick(real: number): number {
 
   if (state === 'play' && session) {
     ui.updateHud(session, false);
-    ui.charge(touch.charge);
     if (session.over && endingIn < 0) endingIn = 1;
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; endRound(); } }
   }
@@ -383,7 +366,6 @@ canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const viewport = new Viewport(document.getElementById('app')!, resize);
 applySettings();
-touch.enabled = settings().control === 'touch';
 const owned = progress.data;
 stage.setBall(owned.ball);
 stage.setHoop(owned.hoop);
@@ -398,5 +380,5 @@ if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in nav
   window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 if (query.has('debug')) {
-  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, touch, tracker, progress, ui, tick, state: () => state, session: () => session } });
+  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, shoot, tracker, progress, ui, tick, state: () => state, session: () => session } });
 }
