@@ -3,9 +3,9 @@ import type { Session } from './rules.ts';
 type Counts = Record<'swish' | 'rim' | 'bank' | 'lucky', number>;
 
 /** What a basket is worth, and each step of the round's longest streak. */
-const WORTH: Counts = { swish: 15, lucky: 15, bank: 12, rim: 10 };
-const STREAK_STEP = 5;
-const CHALLENGE_WON = 40;
+const WORTH: Counts = { swish: 5, lucky: 5, bank: 4, rim: 3 };
+const STREAK_STEP = 1;
+const CHALLENGE_WON = 15;
 
 /** The flame for each rank, from its edge to its heart. The last one stays for every rank after it. */
 export interface Flame { name: string; edge: string; body: string; heart: string }

@@ -75,7 +75,7 @@ test('progress is stored, survives reload, and achievements unlock once', () => 
   const s = new Session('classic');
   for (let i = 0; i < 5; i++) make(s, 'rim');
   const r = p.record(s);
-  assert.deepEqual(r.unlocked.map((a) => a.id), ['first', 'hat', 'five']);
+  assert.deepEqual(r.unlocked.map((a) => a.id), ['first', 'hat']);
   assert.ok(r.isBest);
   const again = new Progress(store);
   assert.equal(again.data.best.classic, s.score);
@@ -99,10 +99,17 @@ test('every unlock is tied to a real achievement', () => {
 });
 
 test('awards added later count what an older save already did', () => {
-  const p = new Progress(memory('{"totals":{"rounds":4,"baskets":30,"bestStreak":2},"achievements":{"first":1}}'));
+  const p = new Progress(memory('{"totals":{"rounds":12,"baskets":160,"bestStreak":2},"achievements":{"first":1}}'));
   assert.equal(p.data.theme, 'purple');
   const open = THEMES.filter((t) => p.unlocked(t)).map((t) => t.id);
   assert.deepEqual(open, ['purple', 'teal', 'blue', 'red']);
+});
+
+test('what was earned under easier goals, and the rank, are kept', () => {
+  const store = memory('{"xp":1000,"totals":{"rounds":4,"baskets":30,"bestStreak":3},"achievements":{"first":1,"warm":1,"handful":1,"hat":1}}');
+  const p = new Progress(store);
+  assert.equal(p.standing.rank, rankAt(1000));
+  assert.deepEqual(THEMES.filter((t) => p.unlocked(t)).map((t) => t.id), ['purple', 'teal', 'blue', 'red', 'green']);
 });
 
 test('a flick learned under the old reading is forgotten once, then kept', () => {
@@ -139,14 +146,14 @@ test('XP: rounds move the rank, old baskets count, and a reset starts over', () 
 
   const store = memory('{"totals":{"swish":20,"rim":10}}');
   const p = new Progress(store);
-  assert.equal(p.data.xp, 400);
+  assert.equal(p.data.xp, 20 * 5 + 10 * 3);
   const s = new Session('endless');
   for (let i = 0; i < 3; i++) { s.attempt(); s.basket({ kind: 'swish', flicked: true, boardHits: 0 } as never); }
   s.finish();
   const r = p.record(s);
-  assert.equal(r.xp, 3 * 15 + 2 * 5);
+  assert.equal(r.xp, 3 * 5 + 2);
   assert.equal(r.before.xp + r.xp, r.after.xp);
-  assert.equal(new Progress(store).data.xp, 455, 'old baskets are only counted once');
+  assert.equal(new Progress(store).data.xp, 147, 'old baskets are only counted once');
   p.reset();
   assert.equal(new Progress(store).standing.rank, 1);
 
