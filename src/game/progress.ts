@@ -33,14 +33,15 @@ export type Outfit = Record<Kind, string>;
 export interface Save extends Outfit {
   settings: Settings;
   totals: Totals;
-  best: Record<'classic' | 'power' | 'endless' | 'precision', number>;
+  best: Record<'classic' | 'power' | 'glass' | 'endless' | 'precision', number>;
   /** Null in a save from before there were ranks. */
   xp: number | null;
   achievements: Record<string, number>;
   challenges: string[];
   coached: boolean;
-  /** Has seen how Power Play works. */
+  /** Has seen how these modes work. */
   powerSeen: boolean;
+  glassSeen: boolean;
 }
 
 const FRESH: Save = {
@@ -52,8 +53,8 @@ const FRESH: Save = {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
-  best: { classic: 0, power: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false,
+  best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, glassSeen: false,
 };
 
 export interface Achievement {

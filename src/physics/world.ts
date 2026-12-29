@@ -85,6 +85,18 @@ const CLEAR_Z = -0.62;
 const SCOOP = 7;
 
 /**
+ * The trampoline: the ball sinks in and is thrown back. How fast it answers (rad/s), and the share
+ * that is left after one bounce of any speed beyond the one it settles to.
+ */
+const MAT_RATE = 30;
+const MAT_KEEPS = 0.45;
+/** The dent slopes towards the middle, so a ball off centre is sent back that way (1/s2), and the mat holds on to it a little (1/s). */
+const MAT_HOME = 14;
+/** The speed that takes the ball to just under the net, whatever the height of the screen. */
+const matSpeed = () => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROOM.floor - BALL_R));
+const MAT_GRIP = 4;
+
+/**
  * One rigid ball in a rounded room with a hoop. Impulse-based contacts with
  * Coulomb friction, integrated at a fixed 240 Hz. Everything the ball does comes
  * from gravity, the inertial force of the moving phone, and these contacts.
@@ -132,6 +144,11 @@ export class World {
   private scoop: ((from: Vector3, moving: Vector3) => Vector3) | null = null;
   private thrust: { target: Vector3; left: number } | null = null;
 
+  /** The floor is a trampoline, and how deep the ball is in it. */
+  springy = false;
+  sunk = 0;
+  private push = 1;
+
   private readonly n = new Vector3();
   private readonly t = new Vector3();
   private readonly arm = new Vector3();
@@ -147,7 +164,7 @@ export class World {
     if (typeof velocity === 'function') {
       // Tipping the phone away throws its contents towards the glass (inertia acts
       // against the phone's own acceleration), so a ball under the hoop comes out first.
-      if (this.pos.z < CLEAR_Z && this.pos.y < ROOM.floor + 1) { this.scoop = velocity; this.thrust = null; return; }
+      if (this.pos.z < CLEAR_Z && (this.springy || this.pos.y < ROOM.floor + 1)) { this.scoop = velocity; this.thrust = null; return; }
       velocity = velocity(this.pos, this.vel);
     }
     this.scoop = null;
@@ -204,8 +221,9 @@ export class World {
 
     vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
-    // Only below the hoop, so that a ball on the rim is left to real forces.
-    if (this.shot || pos.y > RIM.y - BALL_R) this.steer = 0;
+    // Only below the hoop, so that a ball on the rim is left to real forces, and never on a
+    // trampoline, where the ball is in the air all the time and would be thrown about.
+    if (this.shot || this.springy || pos.y > RIM.y - BALL_R) this.steer = 0;
     else {
       this.steer = Math.min(1, this.steer + STEP / 0.1);
       // Each way by itself, or a phone leaning back would make a slight sideways tilt race too.
@@ -314,11 +332,32 @@ export class World {
 
   private hitFloor(): boolean {
     const pen = ROOM.floor + BALL_R - this.pos.y;
+    if (this.springy) return this.sinkIn(pen);
     if (pen <= 0) return false;
     this.resolve('shell', this.n.set(0, 1, 0), pen);
     this.grounded = true;
     return true;
   }
+
+  private sinkIn(depth: number): boolean {
+    const { vel, pos } = this;
+    if (depth <= 0) { this.sunk = 0; return false; }
+    if (this.sunk === 0) {
+      const closing = Math.max(0.5, -vel.y);
+      this.push = (matSpeed() + (closing - matSpeed()) * MAT_KEEPS) / closing;
+      if (!this.launching) this.shot = false;
+      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor, pos.z) });
+    }
+    this.sunk = depth;
+    // Called up to three times a step, but the mat only pushes once.
+    if (this.pushed === this.time) return false;
+    this.pushed = this.time;
+    vel.y += (MAT_RATE ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
+    vel.x += (-pos.x * MAT_HOME * 0.5 - vel.x * MAT_GRIP) * STEP;
+    vel.z += ((ROOM.homeZ - pos.z) * MAT_HOME - vel.z * MAT_GRIP) * STEP;
+    return false;
+  }
+  private pushed = -1;
 
   private hitRim(): boolean {
     // Closest point on the rim's centre circle, then a sphere–tube test.

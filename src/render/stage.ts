@@ -12,6 +12,8 @@ import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
 import { RoomView } from './room.ts';
 import { FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
+import { CracksView } from './cracks.ts';
+import { STAND, TrampolineView } from './trampoline.ts';
 import { createStudioEnvironment } from './studio.ts';
 
 const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear' };
@@ -29,6 +31,8 @@ export class Stage {
   readonly room = new RoomView();
   readonly confetti = new Confetti();
   readonly fire = new FireView();
+  readonly cracks = new CracksView();
+  private readonly trampoline = new TrampolineView();
   private readonly world: World;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -80,7 +84,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.trampoline.group, this.cracks.group);
     this.ball.material.emissiveIntensity = 0;
     this.dress(PLAIN);
     this.setRank(1);
@@ -101,6 +105,20 @@ export class Stage {
   }
   private setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
 
+  /** Set up, or take down, the trampoline. Either way the glass is whole again. */
+  setTrampoline(on: boolean): void {
+    this.room.raised = on ? STAND : 0;
+    this.trampoline.group.visible = on;
+    this.room.setBroken(false);
+    this.cracks.reset();
+  }
+
+  smash(point: Vector3): void {
+    this.cracks.smash(point);
+    this.room.setBroken(true);
+    this.shakeVel.y -= 3;
+  }
+
   /** The flame takes its colour from the player's rank, and lights the ball with it. */
   setRank(rank: number): void {
     const flame = flameAt(rank);
@@ -114,6 +132,7 @@ export class Stage {
     if (`${t.id} ${floor.id}` === this.theme) return;
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
+    this.trampoline.setColour(t.button);
     paintPage(t);
   }
   private theme = '';
@@ -192,7 +211,7 @@ export class Stage {
     const ease = 1 - Math.exp(-dt * 7);
     this.lift += (this.liftGoal - this.lift) * ease;
     this.slide += (this.slideGoal - this.slide) * ease;
-    ROOM.floor = this.base + this.lift;
+    ROOM.floor = this.base + this.lift + this.room.raised;
 
     this.ballPos.lerpVectors(world.prevPos, world.pos, alpha);
     this.ballRot.slerpQuaternions(world.prevRot, world.rot, alpha);
@@ -204,6 +223,8 @@ export class Stage {
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
     this.hoop.update(dt, this.lined, world.rim);
     this.room.update(b, this.lined, dt);
+    this.trampoline.update(b, world.sunk, dt);
+    this.cracks.update(dt, world.field);
     this.confetti.update(dt, world.field);
 
     this.tilt.x += (world.field.x / GRAVITY - this.tilt.x) * ease;

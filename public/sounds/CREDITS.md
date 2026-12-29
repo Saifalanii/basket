@@ -9,6 +9,10 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `glass-1..2` | A ball on a window: nome_diva, https://freesound.org/s/585100/, with a little of a knuckle on a glass door: arseniiv, https://freesound.org/s/614846/ |
 | `board-1` | A basketball hitting a backboard: PerMagnusLindborg, https://freesound.org/s/324247/ |
 | `horn` | The horn at a basketball game: True_Killian, https://freesound.org/s/845746/ |
+| `crack-1` | A car windscreen cracking: Sanderboah, https://freesound.org/s/806423/ |
+| `crack-2` | Glass cracking: 13FPanska_Cerny_Jan, https://freesound.org/s/379008/ |
+| `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |
+| `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
 
 Net and ticks: Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.

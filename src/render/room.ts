@@ -165,6 +165,10 @@ void main() {
 export class RoomView {
   readonly group = new Group();
   private readonly floor = new Group();
+  /** The glass itself, which can be gone. */
+  private readonly panes: Mesh[] = [];
+  /** How far something stands up from the court, for the ball to land on. */
+  raised = 0;
   /** Sits on the court straight under the ball. */
   private readonly marker = new Group();
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
@@ -178,6 +182,8 @@ export class RoomView {
     uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
+
+  setBroken(broken: boolean): void { for (const p of this.panes) p.visible = !broken; }
 
   setGlass(g: Glass): void {
     this.glass.uDyed.value = g.tint ? 1 : 0;
@@ -251,12 +257,12 @@ export class RoomView {
         defines: side === FrontSide ? { OUTSIDE: '' } : {},
         uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT,
       }));
-      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
+      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m); this.panes.push(m);
     }
     const front = new Mesh(new PlaneGeometry(2 * 0.985, H + 0.5), new ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true, uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: FRONT_FRAGMENT,
     }));
-    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front);
+    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front); this.panes.push(front);
     return g;
   }
 
@@ -336,9 +342,9 @@ export class RoomView {
 
   update(ball: Vector3, lined: number, dt: number): void {
     this.track(ball, dt);
-    this.floor.position.y = this.glass.uFloor.value = ROOM.floor;
+    this.floor.position.y = this.glass.uFloor.value = ROOM.floor - this.raised;
     this.glass.uBall.value.set(ball.x, ball.y, ball.z, BALL_R);
-    this.marker.position.set(ball.x, 0.012, ball.z);
+    this.marker.position.set(ball.x, this.raised + 0.012, ball.z);
     const high = Math.max(0, Math.min(1, (ball.y - ROOM.floor - BALL_R) / 1.2));
     this.ring.material.opacity = 0.25 + 0.7 * high;
     this.ring.material.color.set('#ffffff').lerp(LIT, lined);

@@ -1,10 +1,11 @@
 import type { Basket, Miss, ShotKind } from './shot.ts';
 
-export type ModeId = 'classic' | 'power' | 'endless' | 'precision' | 'challenge';
+export type ModeId = 'classic' | 'power' | 'glass' | 'endless' | 'precision' | 'challenge';
 
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
   { id: 'power', name: 'Power Play', line: 'Beat the clock, buy power-ups.' },
+  { id: 'glass', name: 'Glass House', line: 'Hit the glass too hard and it breaks.' },
   { id: 'endless', name: 'Endless', line: 'No clock. How long a streak can you build?' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'Eight set pieces, each with one goal.' },
@@ -44,6 +45,8 @@ export interface Award {
   buzzer: boolean;
   /** Power Play only. */
   coins: number;
+  /** Glass House: this swish mended a crack. */
+  mended?: boolean;
 }
 
 export const SWISH_SECONDS = 1;

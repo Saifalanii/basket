@@ -42,8 +42,8 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #menu .version { text-align: center; font-size: 14px; line-height: 1.3; margin-top: 8px; color: #ffffffd9; }
 #menu .version button { min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--deep); color: var(--pop); font-size: 16px; font-weight: 700; pointer-events: auto; }
 #menu .foot { margin-top: auto; }
-.tabs { display: flex; justify-content: space-between; margin: 0 -6px; }
-.tabs button { min-height: 46px; padding: 0 5px; font: 700 min(23px, calc(var(--w) * .057))/1 var(--big); white-space: nowrap; color: #ffffffa6; transition: color .2s; position: relative; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -6px; }
+.tabs button { min-height: 44px; padding: 0 5px; font: 700 25px/1 var(--big); white-space: nowrap; color: #ffffffa6; transition: color .2s; position: relative; }
 .tabs button[aria-pressed=true] { color: #fff; }
 .tabs button[aria-pressed=true]::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--pink); }
 .modeline { display: flex; justify-content: space-between; gap: 16px; min-height: 46px; margin: 4px 0 10px; font-size: 15.5px; line-height: 1.35; color: #ffffffe6; }
@@ -171,6 +171,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .upnext { margin-top: 12px; text-align: center; font-weight: 700; }
 dialog .upnext { color: var(--paper); }
 .modeline #how { display: block; min-height: 30px; font-weight: 700; color: var(--pop); }
+
+.panes { display: flex; gap: 4px; margin-bottom: 4px; } .panes svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #0f1018); }
 
 /* Small phones */
 .short .score.run { font-size: 84px; } .short .score small { font-size: 21px; }

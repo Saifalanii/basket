@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
+import { GlassSession } from './game/glass.ts';
 import { PowerSession } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
@@ -10,7 +11,7 @@ import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
 import { BIG_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
-import { World } from './physics/world.ts';
+import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
 import { Sound, struck } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
@@ -68,6 +69,7 @@ const tracker = new ShotTracker({
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
     if (lit) sound.ignite();
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
+    if (award.mended) stage.cracks.mend();
     ui.award(award, lit);
     if (timeScale < 0.8) slowHold = 0.22;
   },
@@ -85,7 +87,9 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   if (flickSamples || (state !== 'play' && state !== 'menu')) return;
   if (state === 'play' && (!session || session.over || session.resting || session.overtime || session.shotsLeft === 0)) return;
   sound.launch(strength);
-  if (world.pos.y > ROOM.floor + 1 && !world.supported) {
+  // On the trampoline the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
+  const away = world.springy ? (tracker.active && tracker.flicked) || world.pos.y > RIM.y - 0.45 : world.pos.y > ROOM.floor + 1 && !world.supported;
+  if (away) {
     // Already in the air: the stroke jostles the ball but is not a new shot.
     world.kick(new Vector3(side * 1.1, 1.4 * Math.min(1.5, strength), 0));
     return;
@@ -101,8 +105,26 @@ world.onImpact = (hit) => {
   tracker.impact(hit);
   if (hit.speed > 1) recorder.event(now(), 'hit', struck(hit.surface, hit.normal), hit.speed);
   stage.impact(hit.surface, hit.normal, hit.speed);
-  if (state !== 'menu') sound.impact(struck(hit.surface, hit.normal), hit.speed, hit.point.x);
+  if (state === 'menu') return;
+  const what = struck(hit.surface, hit.normal);
+  if (what === 'floor' && world.springy) sound.mat(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
+  if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
 };
+/** Glass House: a hit that the glass may not stand. */
+function strain(run: GlassSession, hit: Impact): void {
+  const result = run.hit(hit.speed);
+  if (!result) return;
+  if (result === 'smash') {
+    stage.smash(hit.point);
+    sound.smash();
+    slowHold = 0.35;
+    ui.smashed();
+  } else {
+    stage.cracks.add(hit.point, hit.normal);
+    sound.crack(run.cracks);
+    ui.cracked(run);
+  }
+}
 world.onStep = (w, dt) => {
   tracker.step(w, dt);
   if (!netHeard && tracker.inHoop && w.net.touching >= 4) {
@@ -217,8 +239,14 @@ function sizeHoop(radius: number): void {
   stage.hoop.fit();
 }
 
+function floorFor(mode: ModeId | null): void {
+  world.springy = mode === 'glass';
+  stage.setTrampoline(world.springy);
+}
+
 function goMenu(): void {
   sizeHoop(USUAL_RIM_R);
+  floorFor(null);
   stage.fire.goal = 0;
   state = 'menu';
   session = null;
@@ -242,9 +270,10 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
-  session = mode === 'power' ? new PowerSession() : new Session(mode, challenge);
+  session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new GlassSession() : new Session(mode, challenge);
   stage.fire.goal = 0;
   sizeHoop(USUAL_RIM_R);
+  floorFor(mode);
   getReady();
   ui.resetHud();
   ui.updateHud(session, true);
@@ -279,6 +308,7 @@ function openShop(run: PowerSession): void {
 function endRound(): void {
   if (!session) return;
   sizeHoop(USUAL_RIM_R);
+  world.springy = false; // the results panel lifts the floor, so let the ball rest
   honk();
   state = 'results';
   stage.fire.goal = 0;
@@ -403,7 +433,8 @@ function tick(real: number): number {
       countShown = n;
       sound.tick(false);
       const line = session?.challenge ? session.challenge.goal
-        : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds` : coach;
+        : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds`
+          : session?.mode === 'glass' ? 'Score, but go easy on the glass' : coach;
       ui.countdown(n, line);
     }
     if (countdown <= 0) {
@@ -424,7 +455,7 @@ function tick(real: number): number {
     timeScale += (target - timeScale) * (1 - Math.exp(-real * (target < timeScale ? 20 : 7)));
   } else timeScale = 1;
 
-  if ((state === 'menu' && !usingMotion) || state === 'results') {
+  if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass')) {
     demoIn -= real;
     if (demoIn <= 0 && world.pos.y < ROOM.floor + 0.6) {
       demoIn = 3.4 + Math.random() * 1.6;
@@ -437,7 +468,8 @@ function tick(real: number): number {
   if (state === 'play' && session && endingIn < 0) {
     const before = session.timeLeft;
     session.tick(dt);
-    if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
+    if (session.mode === 'glass') { /* the smash is heard first, and the horn as the results come */ }
+    else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
   const alpha = world.advance(dt);
@@ -447,7 +479,7 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if ((session.over || session.resting) && endingIn < 0) endingIn = 1;
+    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.7 : 1;
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
   }
   return alpha;

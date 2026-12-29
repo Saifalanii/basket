@@ -4,6 +4,7 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
+  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'],
 };
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
@@ -146,6 +147,10 @@ export class Sound {
     if (swish) this.note(CLIMB[i] + 12, level * 0.5, (run + 1) * 0.065);
   }
 
+  /** The ball lands on the trampoline. */
+  mat(speed: number): void { if (this.ready('mat', 0.1)) { const k = Math.min(1, speed / 11); this.clip('mat', 0.2 + 0.6 * k, { rate: 0.9 + 0.2 * k }); } }
+  crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
+  smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
