@@ -3,7 +3,7 @@ import { type BufferGeometry,
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
-import type { Floor, Glass, Theme } from './themes.ts';
+import type { Board, Floor, Glass, Theme } from './themes.ts';
 import { BALL_R, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -49,7 +49,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = norma
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin, uDye; uniform vec4 uBall; uniform float uFloor, uDyed; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed; uniform sampler2D uWall, uCourt;
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
 float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
@@ -65,7 +65,7 @@ vec3 inside(vec3 p, vec3 r) {
     c = texture2D(uWall, vec2(h.x / 2.11 + 0.5, (h.y - LOW) / (HIGH - LOW))).rgb;
     vec2 b = vec2(abs(h.x), h.y); // the backboard
     float edge = b.y > 0.5 ? length(vec2(b.x / 0.72, (b.y - 0.5) / 0.55)) - 1.0 : max(b.x - 0.72 + max(0.0, 0.1 - b.y) * 1.9, -0.15 - b.y);
-    c = mix(vec3(0.86, 0.83, 0.84), c, smoothstep(-0.01, 0.01, edge));
+    c = mix(uBoard, c, smoothstep(-0.01, 0.01, edge));
   }
   if (r.y < -1e-3) {
     float t = (uFloor - p.y) / r.y;
@@ -190,7 +190,7 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
-    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') },
+    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
 
@@ -349,6 +349,10 @@ export class RoomView {
   private touching = false;
 
   /** The ball's main colour, for its mirror image. */
+  setBoard(b: Board): void {
+    // Lit like the board itself. A glass one hardly shows.
+    this.glass.uBoard.value.set(b.colour).multiplyScalar(b.finish === 'glass' ? 0.35 : 0.86);
+  }
   setBall(colour: string): void { this.glass.uSkin.value.set(colour); }
 
   update(ball: Vector3, lined: number, dt: number): void {

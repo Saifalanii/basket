@@ -27,7 +27,7 @@ export interface Totals {
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
-export type Kind = 'theme' | 'floor' | 'glass' | 'ball' | 'hoop';
+export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop';
 export type Outfit = Record<Kind, string>;
 
 export interface Save extends Outfit {
@@ -54,7 +54,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, lavaGuide: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, lavaGuide: false,
 };
 
 export interface Achievement {
@@ -82,7 +82,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'buzzer', name: 'Buzzer Beater', how: 'Score 5 times after the clock hits zero', goal: 5, progress: (s) => s.totals.buzzers },
   { id: 'ten', name: 'Perfect Ten', how: 'Hit all 10 shots in Precision', goal: 10, progress: (s) => s.totals.precisionHits },
   { id: 'silk', name: 'Silk', how: 'Score 10 swishes in one round', goal: 10, progress: (s) => s.totals.swishRound },
-  { id: 'setpieces', name: 'Set Pieces', how: 'Complete every challenge', goal: CHALLENGES.length, progress: (s) => s.challenges.length },
+  { id: 'setpieces', name: 'Set Pieces', how: 'Complete 8 challenges', goal: 8, progress: (s) => s.challenges.length },
+  { id: 'slam', name: 'Grand Slam', how: 'Complete every challenge', goal: CHALLENGES.length, progress: (s) => s.challenges.length },
   { id: 'unstoppable', name: 'Unstoppable', how: 'Reach a streak of 20', goal: 20, progress: (s) => s.totals.bestStreak },
   { id: 'power3', name: 'Plugged In', how: 'Win 3 rounds in one Power Play run', goal: 3, progress: (s) => s.best.power },
   { id: 'power5', name: 'High Voltage', how: 'Win 5 rounds in one Power Play run', goal: 5, progress: (s) => s.best.power },
@@ -145,6 +146,8 @@ const FLICK_READING = 2;
 export interface Outcome {
   previousBest: number; isBest: boolean; unlocked: Achievement[];
   xp: number; before: Standing; after: Standing;
+  /** A challenge completed for the first time. */
+  firstWin: boolean;
 }
 
 export class Progress {
@@ -174,7 +177,8 @@ export class Progress {
     this.save();
   }
 
-  unlocked(item: { needs: string | null; rank?: number }): boolean {
+  unlocked(item: { needs: string | null; rank?: number; win?: string }): boolean {
+    if (item.win) return this.data.challenges.includes(item.win);
     if (item.rank) return this.standing.rank >= item.rank;
     return item.needs === null || item.needs in this.data.achievements;
   }
@@ -208,7 +212,8 @@ export class Progress {
     // A Power Play run is many rounds long, so it cannot count as one.
     if (s.mode !== 'power') totals.swishRound = Math.max(totals.swishRound, s.tally.swish);
     if (s.mode === 'precision') totals.precisionHits = Math.max(totals.precisionHits, s.tally.baskets);
-    if (s.won && s.challenge && !challenges.includes(s.challenge.id)) challenges.push(s.challenge.id);
+    const firstWin = s.won && s.challenge !== null && !challenges.includes(s.challenge.id);
+    if (firstWin) challenges.push(s.challenge!.id);
 
     let previousBest = 0;
     let isBest = false;
@@ -218,6 +223,6 @@ export class Progress {
     }
     const unlocked = this.earn();
     this.save();
-    return { previousBest, isBest, unlocked, xp, before, after: this.standing };
+    return { previousBest, isBest, unlocked, firstWin, xp, before, after: this.standing };
   }
 }

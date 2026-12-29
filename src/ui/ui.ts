@@ -5,7 +5,7 @@ import {
   ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Outfit, type Progress,
 } from '../game/progress.ts';
 import { FLAMES, flameAt, type Flame, type Standing } from '../game/ranks.ts';
-import { FLOORS, GLASSES, THEMES, type Floor, type Glass, type Theme } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
 import { GlassSession, PANES } from '../game/glass.ts';
 import { MORE_SECONDS, POWERS, PowerSession, ROUND_SECONDS, targetOf, type PowerId } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
@@ -54,14 +54,23 @@ export interface Actions {
   resetProgress(): void;
 }
 
-type Ware = (BallDesign | HoopDesign | Theme | Floor | Glass) & { rank?: number };
-const WARES: [string, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['ball', BALLS], ['hoop', HOOPS]];
+type Ware = (BallDesign | HoopDesign | Theme | Floor | Glass | Board) & { rank?: number; win?: string };
+const WARES: [string, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS]];
 const called = (kind: string, it: Ware) => `the ${it.name} ${kind}`;
 /** What a rank brings, its fire first. */
 const giftsOf = (rank: number): string[] => [
   ...(rank > 1 && rank <= FLAMES.length ? [`${FLAMES[rank - 1].name} fire`] : []),
   ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it) => called(kind, it))),
 ];
+
+const boardColours = (b: Board) => `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
+/** What a challenge brings, or that it is done. */
+const prizeOf = (c: Challenge, done: boolean): Node | null => {
+  const board = BOARDS.find((b) => b.win === c.id);
+  if (!board) return done ? h('span', { cls: 'done' }, 'Done') : null;
+  return h('div', { cls: 'swatches board prize', 'aria-label': `Wins the ${board.name} board` },
+    h('i', { cls: board.finish ?? '', style: boardColours(board) }), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : board.name));
+};
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const seconds = (t: number) => {
@@ -237,7 +246,7 @@ export class UI {
     const done = this.progress.data.challenges;
     const d = this.sheet('Challenges', CHALLENGES.map((c) => h('button', { cls: 'row', 'data-challenge': c.id, onclick: () => {
       this.act.tap(); d.close(); this.act.play('challenge', c);
-    } }, h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), h('span', { cls: 'done' }, done.includes(c.id) ? 'Done' : ''))), { close: 'Back' });
+    } }, h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), prizeOf(c, done.includes(c.id)))), { close: 'Back' });
   }
 
   private awards(): void {
@@ -275,6 +284,8 @@ export class UI {
   private howToEarn(it: Ware): string {
     const { data, standing } = this.progress;
     if (it.rank) return `Reach rank ${it.rank} to earn it. You are at rank ${standing.rank}.`;
+    const c = CHALLENGES.find((x) => x.id === it.win);
+    if (c) return `Win the challenge “${c.name}” to earn it.`;
     const a = ACHIEVEMENTS.find((x) => x.id === it.needs)!;
     return `${a.how} to earn it${a.goal > 1 ? ` (${Math.min(a.goal, a.progress(data))} of ${a.goal})` : ''}.`;
   }
@@ -313,7 +324,7 @@ export class UI {
     const note = h('p', { role: 'status', cls: 'note' }, 'Tap any one to try it on.');
     const grids = h('div');
     const trying: Partial<Outfit> = {};
-    const picture = (kind: Kind, it: Ware): string => 'pattern' in it ? `background-image:url(${pictures[it.id]})`
+    const picture = (kind: Kind, it: Ware): string => kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${pictures[it.id]})`
       : 'colour' in it ? `--c:${it.colour}`
         : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
           : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : this.floorSwatch(it as Floor);
@@ -321,7 +332,7 @@ export class UI {
       const { data } = progress;
       const grid = (title: string, items: Ware[], kind: Kind) => [h('h3', {}, title), h('div', { cls: `swatches ${kind}` }, ...items.map((it) => {
         const open = progress.unlocked(it);
-        const icon = h('i', { style: picture(kind, it) });
+        const icon = h('i', { cls: 'finish' in it ? it.finish : '', style: picture(kind, it) });
         if (!open) icon.insertAdjacentHTML('beforeend', LOCK);
         return h('button', {
           'aria-pressed': it.id === data[kind], 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-trying': it.id === trying[kind],
@@ -335,7 +346,7 @@ export class UI {
             draw();
           } }, icon, it.name);
       }))];
-      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Balls', BALLS, 'ball'), ...grid('Hoops', HOOPS, 'hoop'));
+      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Hoops', HOOPS, 'hoop'));
     };
     body.append(grids);
     draw();
@@ -595,12 +606,25 @@ export class UI {
   award(a: Award, lit: boolean): void {
     const name = a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
     const extra: string[] = [];
-    if (a.bonusSeconds) extra.push(`${a.bonusSeconds} extra second`);
+    if (a.bonusSeconds) this.addTime(a.bonusSeconds);
     if (a.mended) extra.push('One crack mended');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.mended ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
+  }
+
+  /** The clock runs on, so a second more is easy to miss: show it landing there. */
+  private addTime(n: number): void {
+    const plus = h('b', { cls: 'plus', 'aria-label': `${n} second more` }, `+${n} sec`);
+    this.leftNum.parentElement!.append(plus);
+    plus.animate([
+      { opacity: 0, transform: 'translateY(14px) scale(.6)', easing: 'cubic-bezier(.2,1.5,.4,1)' },
+      { opacity: 1, transform: 'none', offset: 0.18 },
+      { opacity: 1, transform: 'none', offset: 0.75, easing: 'ease-in' },
+      { opacity: 0, transform: 'translateY(30px) scale(.7)' },
+    ], { duration: 1500 }).onfinish = () => plus.remove();
+    this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
@@ -633,6 +657,7 @@ export class UI {
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
     const promoted = r.after.rank > r.before.rank;
+    const board = (r.firstWin && BOARDS.find((b) => b.win === c?.id)) || null;
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
@@ -643,7 +668,8 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      (promoted || r.unlocked.length > 0) && h('div', { cls: 'won' },
+      (promoted || board || r.unlocked.length > 0) && h('div', { cls: 'won' },
+        board && h('div', { cls: 'up' }, h('b', {}, `${board.name} board`), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${gifts.join(' and ')}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),

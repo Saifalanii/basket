@@ -8,7 +8,7 @@ export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'glass', name: 'Glass House', line: 'The floor is lava. Stay on the trampoline.' },
   { id: 'endless', name: 'Endless', line: 'No clock. How long a streak can you build?' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
-  { id: 'challenge', name: 'Challenge', line: 'Eight set pieces, each with one goal.' },
+  { id: 'challenge', name: 'Challenge', line: 'One goal each. New ones win a backboard.' },
 ];
 
 export interface Tally {
@@ -35,6 +35,16 @@ export const CHALLENGES: Challenge[] = [
   { id: 'back-to-back', name: 'Back to back', goal: 'Three swishes in a row', target: 3, seconds: 90, measure: (s) => s.swishRun },
   { id: 'rush-hour', name: 'Rush hour', goal: 'Eight baskets in 30 seconds', target: 8, seconds: 30, measure: (s) => s.tally.baskets },
   { id: 'no-mistakes', name: 'No mistakes', goal: 'Ten shots, ten baskets', target: 10, shots: 10, measure: (s) => s.tally.baskets },
+  // Each of these wins a backboard: see BOARDS in render/themes.ts.
+  { id: 'rattle', name: 'Rattle it in', goal: 'Score 5 off the rim in one minute', target: 5, seconds: 60, measure: (s) => s.tally.rim },
+  { id: 'one-of-each', name: 'One of each', goal: 'A swish, one off the rim and one off the board', target: 3, seconds: 90,
+    measure: (s) => Math.min(1, s.tally.swish) + Math.min(1, s.tally.rim) + Math.min(1, s.tally.bank + s.boardLucky) },
+  { id: 'last-second', name: 'Last second', goal: 'Shoot before time runs out, score after it', target: 1, seconds: 12, measure: (s) => s.buzzerBeaters },
+  { id: 'quick-start', name: 'Quick start', goal: 'Score your first 3 shots', target: 3, shots: 3, measure: (s) => s.tally.baskets },
+  { id: 'big-score', name: 'Big score', goal: 'Score 30 points in 45 seconds', target: 30, seconds: 45, measure: (s) => s.score },
+  { id: 'silky', name: 'Silky', goal: 'Three swishes in ten shots', target: 3, shots: 10, measure: (s) => s.tally.swish },
+  { id: 'carpenter', name: 'Carpenter', goal: 'Score 3 shots off the backboard in two minutes', target: 3, seconds: 120, measure: (s) => s.tally.bank + s.boardLucky },
+  { id: 'ten-straight', name: 'Ten straight', goal: 'Ten baskets in a row', target: 10, seconds: 150, measure: (s) => s.streak },
 ];
 
 export interface Award {

@@ -12,12 +12,12 @@ import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
 import { LavaView } from './lava.ts';
 import { RoomView } from './room.ts';
-import { FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
+import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import { CracksView } from './cracks.ts';
 import { TrampolineView } from './trampoline.ts';
 import { createStudioEnvironment } from './studio.ts';
 
-const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear' };
+const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white' };
 const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 const STEP_BACK = 0.33;
@@ -99,6 +99,9 @@ export class Stage {
     this.setHoop(o.hoop);
     this.setTheme(o.theme, o.floor);
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
+    const board = BOARDS.find((b) => b.id === o.board) ?? BOARDS[0];
+    this.hoop.setBoard(board);
+    this.room.setBoard(board);
   }
 
   private setBall(id: string): void {

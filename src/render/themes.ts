@@ -49,6 +49,24 @@ export const GLASSES: Glass[] = [
   { id: 'green', name: 'Green', needs: 'power5', tint: '#1fdc6a' },
 ];
 
+/** `win` is the challenge that brings it. `frame` is the shooter's square. */
+export interface Board {
+  id: string; name: string; needs: string | null; rank?: number; win?: string;
+  colour: string; frame: string; finish?: 'wood' | 'glass';
+}
+export const BOARDS: Board[] = [
+  { id: 'white', name: 'White', needs: null, colour: '#fffaf5', frame: '#ff2f92' },
+  { id: 'blue', name: 'Blue', needs: null, win: 'rattle', colour: '#2673f0', frame: '#ffffff' },
+  { id: 'green', name: 'Green', needs: null, win: 'one-of-each', colour: '#17a566', frame: '#ffffff' },
+  { id: 'purple', name: 'Purple', needs: null, win: 'last-second', colour: '#6a2bd9', frame: '#ffd23e' },
+  { id: 'red', name: 'Red', needs: null, win: 'quick-start', colour: '#dc2833', frame: '#ffffff' },
+  { id: 'yellow', name: 'Yellow', needs: null, win: 'big-score', colour: '#ffc21f', frame: '#1f2026' },
+  { id: 'pink', name: 'Pink', needs: null, win: 'silky', colour: '#ff62a8', frame: '#ffffff' },
+  { id: 'wood', name: 'Plywood', needs: null, win: 'carpenter', colour: '#d3a266', frame: '#ffffff', finish: 'wood' },
+  { id: 'black', name: 'Black', needs: null, win: 'ten-straight', colour: '#22232a', frame: '#ff7a1c' },
+  { id: 'glass', name: 'Real glass', needs: 'slam', colour: '#d5efee', frame: '#ffffff', finish: 'glass' },
+];
+
 /** Colour the page around the canvas to match. */
 export function paintPage(t: Theme): void {
   const s = document.documentElement.style;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
 import { flameAt, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
@@ -58,14 +58,44 @@ test('Precision ends after ten shots; Endless only when told', () => {
 });
 
 test('every challenge can be won and lost', () => {
+  const kinds: Record<string, ShotKind[]> = { 'off-the-glass': ['bank'], carpenter: ['bank'], rattle: ['rim'], 'one-of-each': ['swish', 'rim', 'bank'] };
   for (const c of CHALLENGES) {
     const w = new Session('challenge', c);
-    for (let i = 0; i < 12 && !w.over; i++) make(w, c.id === 'off-the-glass' ? 'bank' : 'swish');
+    if (c.id === 'last-second') {
+      make(w);
+      assert.ok(!w.over, 'a basket before the end is not enough');
+      w.attempt();
+      w.tick(c.seconds!);
+      w.basket({ kind: 'rim', rimHits: 1, boardHits: 0, ceiling: false, flicked: true });
+    } else for (let i = 0; i < 12 && !w.over; i++) make(w, (kinds[c.id] ?? ['swish'])[i % (kinds[c.id]?.length ?? 1)]);
     assert.ok(w.won, `${c.id} winnable`);
     const l = new Session('challenge', c);
     for (let i = 0; i < 200 && !l.over; i++) { miss(l); l.tick(1); }
     assert.ok(l.over && !l.won, `${c.id} losable`);
   }
+});
+
+test('each new challenge wins one backboard, once', () => {
+  const wins = BOARDS.filter((b) => b.win);
+  assert.equal(new Set(wins.map((b) => b.win)).size, wins.length);
+  for (const b of wins) assert.ok(CHALLENGES.some((c) => c.id === b.win), b.id);
+  const p = new Progress(memory('{"challenges":["warm-up"]}'));
+  assert.equal(p.data.board, 'white');
+  const red = BOARDS.find((b) => b.id === 'red')!;
+  assert.equal(p.unlocked(red), false);
+  const go = () => { const s = new Session('challenge', CHALLENGES.find((c) => c.id === red.win)!); for (let i = 0; i < 3; i++) make(s, 'rim'); return p.record(s); };
+  assert.equal(go().firstWin, true);
+  assert.equal(p.unlocked(red), true);
+  assert.equal(go().firstWin, false);
+});
+
+test('eight challenges are enough for Set Pieces; Grand Slam takes them all', () => {
+  const p = new Progress(memory(JSON.stringify({ challenges: CHALLENGES.slice(0, 8).map((c) => c.id) })));
+  p.record(new Session('classic'));
+  assert.ok('setpieces' in p.data.achievements && !('slam' in p.data.achievements));
+  p.data.challenges = CHALLENGES.map((c) => c.id);
+  p.record(new Session('classic'));
+  assert.ok(p.unlocked(BOARDS.find((b) => b.id === 'glass')!));
 });
 
 test('progress is stored, survives reload, and achievements unlock once', () => {
@@ -95,7 +125,7 @@ test('corrupt or partial saves fall back safely', () => {
 
 test('every unlock is tied to a real achievement', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
 });
 
 test('ranks open floors, glass and balls, one thing each', () => {

@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { HoopDesign } from '../game/progress.ts';
 import { BOARD, BOARD_OUTLINE, NECK, RIM, RIM_R, RIM_TUBE } from '../physics/dimensions.ts';
+import type { Board } from './themes.ts';
 import type { Net } from '../physics/net.ts';
 
 const CORD_R = 0.0155;
@@ -37,6 +38,41 @@ function rope(): { map: CanvasTexture; bumpMap: CanvasTexture } {
     bumpMap: paint((h, f) => { const v = 225 * h + 30 * f; return [v, v, v]; }, false),
   };
 }
+
+/** The face of a sheet of plywood: long, wavering grain with a few darker streaks and knots. */
+function plywood(): CanvasTexture {
+  const w = 512, h = 512;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d')!;
+  let seed = 23;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#d9ab70';
+  x.fillRect(0, 0, w, h);
+  const knots = [[130, 150], [390, 330], [250, 440]];
+  for (let i = 0; i < 230; i++) {
+    const y0 = rnd() * h, phase = rnd() * 6, dark = rnd();
+    x.strokeStyle = dark < 0.2 ? `rgba(120,70,28,${0.18 + rnd() * 0.2})` : dark < 0.6 ? `rgba(168,112,58,${0.2 + rnd() * 0.2})` : `rgba(246,214,160,${0.15 + rnd() * 0.25})`;
+    x.lineWidth = 0.6 + rnd() * 2.6;
+    x.beginPath();
+    for (let px = 0; px <= w; px += 8) {
+      let y = y0 + 7 * Math.sin(px / 95 + y0 / 60) + 1.5 * Math.sin(px / 23 + phase);
+      for (const [kx, ky] of knots) { const d = y - ky; y += Math.sign(d || 1) * 15 * Math.exp(-(((px - kx) / 38) ** 2) - (d / 26) ** 2); }
+      x.lineTo(px, y);
+    }
+    x.stroke();
+  }
+  for (const [kx, ky] of knots) {
+    for (let r = 11; r > 0; r -= 2.5) { x.fillStyle = r > 8 ? '#a8713d' : r > 4 ? '#8a5529' : '#5f3717'; x.beginPath(); x.ellipse(kx, ky, r * 1.3, r, 0.2, 0, 7); x.fill(); }
+  }
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(1 / 1.6, 1 / 1.6); // the board's own coordinates are lengths, not shares
+  t.offset.set(0.5, 0.2);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
 /** Strands seen round the rope, and full turns of the twist along one link of the net. */
 const STRANDS = 3;
 const TWISTS = 1.6;
@@ -53,6 +89,14 @@ function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): 
 export class HoopView {
   readonly group = new Group();
   private readonly paint = new MeshStandardMaterial({ roughness: 0.9 });
+  private readonly boardPaint = new MeshStandardMaterial({ roughness: 0.95 });
+  private readonly framePaint = new MeshStandardMaterial({ roughness: 0.95 });
+  private readonly blockPaint = new MeshStandardMaterial({ color: '#5a17c4', roughness: 1 });
+  private readonly board: Mesh;
+  private readonly block: Mesh;
+  /** The metal edge that holds a glass board. */
+  private readonly edge: Mesh;
+  private readonly grain = plywood();
   private readonly ring = new Mesh<TorusGeometry>(undefined, this.paint);
   private readonly cords: InstancedMesh;
   private readonly knots: InstancedMesh;
@@ -74,19 +118,26 @@ export class HoopView {
     const middle = 0.45;
     const inset = 1 - bevel / 0.6;
     const outline = new Shape(BOARD_OUTLINE.map(([x, y]) => new Vector2(x * inset, middle + (y - middle) * inset)));
-    const board = new Mesh(slab(outline, BOARD.halfDepth * 2, bevel), new MeshStandardMaterial({ color: '#fffaf5', roughness: 0.95 }));
+    const board = new Mesh(slab(outline, BOARD.halfDepth * 2, bevel), this.boardPaint);
+    this.board = board;
     board.position.set(BOARD.x, 0, BOARD.z - BOARD.halfDepth);
+
+    const band = new Shape(outline.getPoints());
+    band.holes.push(new Path(BOARD_OUTLINE.map(([x, y]) => new Vector2(x * 0.925, middle + (y - middle) * 0.925))));
+    this.edge = new Mesh(slab(band, BOARD.halfDepth * 2 + 0.012, 0.012), new MeshStandardMaterial({ color: '#f4f4f6', roughness: 0.5 }));
+    this.edge.position.copy(board.position);
 
     // A thin square-cornered frame, half the board's width, standing just behind the rim.
     const frame = roundedRect(new Shape(), 0.37, 0.3, 0.02);
     frame.holes.push(roundedRect(new Path(), 0.333, 0.263, 0.006));
-    const target = new Mesh(slab(frame, 0.01, 0.003), new MeshStandardMaterial({ color: '#ff2f92', roughness: 0.95 }));
+    const target = new Mesh(slab(frame, 0.01, 0.003), this.framePaint);
     target.position.set(BOARD.x, RIM.y + 0.3, face);
 
     const plate = new Mesh(slab(roundedRect(new Shape(), 0.13, 0.12, 0.03), 0.03, 0.008), this.paint);
     plate.position.set(BOARD.x, RIM.y - 0.07, face);
 
-    const block = new Mesh(new BoxGeometry(0.3, 0.3, 0.2), new MeshStandardMaterial({ color: '#5a17c4', roughness: 1 }));
+    const block = new Mesh(new BoxGeometry(0.3, 0.3, 0.2), this.blockPaint);
+    this.block = block;
     block.position.set(BOARD.x, middle, BOARD.z - BOARD.halfDepth - 0.09);
 
     // Rim, neck and net flex together.
@@ -111,7 +162,7 @@ export class HoopView {
       this.pivot.add(m);
     }
 
-    this.group.add(block, board, target, plate, this.pivot);
+    this.group.add(block, board, this.edge, target, plate, this.pivot);
     this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
     target.castShadow = false;
   }
@@ -121,6 +172,22 @@ export class HoopView {
     this.ring.geometry.dispose();
     this.ring.geometry = new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
     this.ring.position.set(RIM.x, RIM.y, RIM.z).sub(this.pivot.position);
+  }
+
+  setBoard(b: Board): void {
+    const { boardPaint: p } = this;
+    const glass = b.finish === 'glass', wood = b.finish === 'wood';
+    p.color.set(wood ? '#ffffff' : b.colour);
+    p.map = wood ? this.grain : null;
+    p.roughness = glass ? 0.08 : wood ? 0.7 : 0.95;
+    p.transparent = glass;
+    p.opacity = glass ? 0.22 : 1;
+    p.depthWrite = !glass;
+    p.needsUpdate = true;
+    this.framePaint.color.set(b.frame);
+    this.edge.visible = glass;
+    this.board.castShadow = !glass;
+    this.block.visible = !glass;
   }
 
   setDesign(d: HoopDesign): void {
