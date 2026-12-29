@@ -7,7 +7,7 @@ Three.js, TypeScript and Vite. No backend, no accounts, no downloaded assets: te
 
 Safari only gives a page the motion sensors over **https**, so opening a local `http://` address on the phone plays in touch mode.
 
-1. Deploy the repository to any static https host. `netlify.toml` is set up for Netlify; the build is `npm run build` and the output is `dist`.
+1. Host it. For GitHub Pages: run `npm run pages`, commit `docs`, and set Settings, Pages to deploy this branch from `/docs`. Any static https host also works (`npm run build`, output `dist`; `netlify.toml` is included).
 2. Open the address in Safari, tap **Play**, then **Use motion** and allow access.
 3. For full screen and offline play: Share, then **Add to Home Screen**.
 
