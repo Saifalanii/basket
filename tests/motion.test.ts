@@ -369,54 +369,30 @@ test('a twist throws the ball outwards and is no shot, while a crooked throw sti
   assert.ok(twisted((t) => [0, 0, 15 * ease(t / 0.6)], 0, 0.6).edge < 0.4, 'lining up is not disturbed');
 });
 
-test('shots teach the game how the phone is held, but not a lean that is meant', () => {
-  const leanAfter = (gamma: number, shots: number, learns = true) => {
-    const p = new Phone(true);
-    p.m.learnsHold = learns;
-    const hold = (s: number) => { for (let i = 0; i < s * HZ; i++) p.sample(new Vector3(), 50, gamma); };
-    hold(1);
-    for (let i = 0; i < shots; i++) {
-      p.stroke(0.9, 0, gamma);
-      hold(1.5);
-    }
-    assert.equal(p.flicks.length, shots);
-    return Math.asin(p.field.x / p.field.length()) * 57.3;
-  };
-  for (const side of [1, -1]) {
-    assert.ok(Math.abs(leanAfter(side * 12, 0)) > 6);
-    assert.ok(Math.abs(leanAfter(side * 12, 4)) < 1, `${leanAfter(side * 12, 4)}`);
-    assert.ok(Math.abs(leanAfter(side * 12, 4, false)) > 6, 'can be turned off');
-    assert.ok(Math.abs(leanAfter(side * 30, 4)) > 15, 'a big lean stays');
-  }
-});
-
-test('one odd shot does not upset a level that is already learnt', () => {
-  const m = new MotionInterpreter({ flick() {}, shake() {} });
-  let t = 0;
-  const hold = (gamma: number, seconds: number) => {
-    for (let i = 0; i < seconds * 60; i++) {
-      t += 1 / 60;
-      m.orientation(65, gamma);
-      m.motion(t, 1 / 60, { x: 0, y: 0, z: 0 }, null, false);
-    }
-  };
-  const shot = (gamma: number) => {
-    hold(gamma, 0.3);
-    (m as unknown as { fire(t: number, v: number, s: number): void }).fire(t, 1, 0);
-    hold(gamma, 1.3);
-  };
-  const lean = (gamma: number) => {
-    hold(gamma, 0.3);
+test('a hand that thinks it is level moves nothing sideways, and a real lean still counts', () => {
+  const lean = (gamma: number, setup?: (m: MotionInterpreter) => void) => {
+    const m = new MotionInterpreter({ flick() {}, shake() {} });
     const f = new Vector3();
-    for (let i = 0; i < 30; i++) m.sample(t, 1 / 60, f);
-    return (Math.atan2(f.x, -f.y) * 180) / Math.PI;
+    for (let i = 0; i < 60; i++) { m.orientation(65, 0); m.sample(i / 60, 1 / 60, f); }
+    m.calibrate();
+    setup?.(m);
+    for (let i = 60; i < 120; i++) { m.orientation(65, gamma); m.sample(i / 60, 1 / 60, f); }
+    return Math.asin(f.x / f.length()) * 57.3;
   };
-  hold(0, 1);
-  m.calibrate();
-  shot(-14);
-  assert.ok(Math.abs(lean(-14)) < 1.2, `learnt from the first shot: ${lean(-14)}`);
-  shot(8);
-  assert.ok(Math.abs(lean(-14)) < 5, `still mostly there: ${lean(-14)}`);
+  const real = (gamma: number) => Math.asin(Math.cos(65 / 57.3) * Math.sin(gamma / 57.3)) * 57.3;
+  for (const side of [1, -1]) {
+    assert.equal(Math.abs(lean(side * 6)), 0, `${real(6)} degrees`);
+    let last = 0;
+    for (let g = 8; g <= 60; g += 2) { const now = lean(side * g) * side; assert.ok(now > last, `grows at ${g}`); last = now; }
+    assert.ok(Math.abs(lean(side * 40) - real(side * 40)) < 0.3, 'a big one counts in full');
+  }
+  // Levelling by itself, the game is not fooled by a hand slightly askew; the button takes any pose.
+  const askew = (byItself: boolean, gamma: number) => lean(0, (m) => {
+    for (let i = 0; i < 60; i++) { m.orientation(65, gamma); m.motion(1 + i / 60, 1 / 60, { x: 0, y: 0, z: 0 }, null, false); }
+    m.calibrate(byItself);
+  });
+  assert.equal(askew(true, 14), 0);
+  assert.ok(Math.abs(askew(true, 40)) > 10 && Math.abs(askew(false, 14)) > 1);
 });
 
 test('the ball stays behind when the phone slides away under it', () => {

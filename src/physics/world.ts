@@ -260,7 +260,10 @@ export class World {
 
     if (this.grounded) {
       const pull = ((ROLL_PULL * Math.max(0, -this.field.y)) / ROOM.home) * STEP;
-      vel.x -= pos.x * pull;
+      // Sideways it only holds back a ball rolling down a tilt, so a tilt sets how far it goes.
+      // It never moves one by itself: with the phone level the ball stays where it is.
+      const down = this.field.x * (1 + (ROLL_PULL - 1) * this.steer * Math.min(1, Math.abs(this.field.x) / FULL_TILT)) * STEP;
+      if (pos.x * down > 0) vel.x -= Math.sign(down) * Math.min(Math.abs(down), Math.abs(pos.x) * pull);
       vel.z -= (pos.z - ROOM.homeZ) * pull;
       const speed = vel.length();
       const resist = (ROLL_RESIST * Math.max(0, -this.field.y)) / Math.max(speed, 0.05);

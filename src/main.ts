@@ -196,7 +196,6 @@ async function chooseMotion(): Promise<string | null> {
 function applySettings(): void {
   const s = settings();
   const m = motion.interpreter;
-  m.learnsHold = settings().autoLevel;
   m.tiltGain = s.tilt;
   m.sensitivity = s.sensitivity;
   m.nominalFlick = s.flickSpeed ?? DEFAULT_FLICK;
@@ -370,7 +369,7 @@ function tick(real: number): number {
       ui.countdown(n, line);
     }
     if (countdown <= 0) {
-      if (settings().autoLevel) motion.interpreter.calibrate();
+      if (settings().autoLevel) motion.interpreter.calibrate(true);
       ui.countdown(null);
       sound.tick(true);
       tracker.reset();

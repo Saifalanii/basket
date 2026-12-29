@@ -10,10 +10,6 @@ const WRIST = 0.13;
 /** Fastest turning (rad/s) and change of turning (rad/s²) believed; more is a glitch. */
 const MAX_TURN = 20;
 const MAX_TWIST = 300;
-/** A lean beyond this (radians) is meant. */
-const MAX_HOLD = 0.21;
-/** Turning slower than this (rad/s) is a hand at rest. */
-const CALM = 0.7;
 /**
  * How much more than its share of gravity a slide of the phone moves the ball. The ball should
  * all but stay where it is while the phone moves under it; the bare forces hardly show, because
@@ -41,6 +37,15 @@ const SHOT_LEAN = 0.4;
 const MAX_SHOT_LEAN = GRAVITY * 0.03;
 /** With gravity pulling down the screen less than this, the phone is lying back. */
 const UPRIGHT = GRAVITY * 0.8;
+/**
+ * A sideways lean below the first (degrees) is a hand that thinks it is level, and does nothing;
+ * from the second on it counts in full. In recorded play the wrist rests 2 to 5 degrees to one
+ * side after most flicks, without the player knowing.
+ */
+const LEVEL = 3;
+const LEANING = 10;
+/** Levelling by itself, the game believes true level sideways unless the phone is held more askew than this. */
+const ASKEW = 7;
 /** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
 const HANDOVER = 0.1;
 
@@ -80,8 +85,6 @@ export class MotionInterpreter {
   /** Player's nominal flick speed in m/s, divided by the sensitivity setting. */
   nominalFlick = DEFAULT_FLICK;
   sensitivity = 1;
-  /** Whether shots in the air teach it how the player naturally holds the phone. */
-  learnsHold = true;
   /** The player's usual sideways slant, taken off every stroke. */
   usualSlant = 0;
 
@@ -106,8 +109,6 @@ export class MotionInterpreter {
   private settled = false;
   private readonly toToy = new Quaternion();
   private flightUntil = -1;
-  /** Shots since the phone was last levelled. */
-  private held = 0;
   /** How far the phone has the ball again after a shot, 0 to 1. */
   private grip = 1;
   private readonly fast = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
@@ -153,14 +154,18 @@ export class MotionInterpreter {
     this.calibrate();
   }
 
-  /** Make the current pose neutral: however you hold the phone now is "level". */
-  calibrate(): void {
-    this.toToy.setFromUnitVectors(this.tmp.copy(this.steady).normalize(), NEUTRAL_DOWN);
+  /**
+   * Make the current pose neutral: however you hold the phone now is "level". When the game does
+   * it by itself, a hand a little off to one side is not taken for level.
+   */
+  calibrate(byItself = false): void {
+    this.tmp.copy(this.steady).normalize();
+    if (byItself && Math.abs(this.tmp.x) < Math.sin(ASKEW * RAD)) this.tmp.setX(0).normalize();
+    this.toToy.setFromUnitVectors(this.tmp, NEUTRAL_DOWN);
     this.fast.copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
     this.aim.copy(this.fast);
     this.vSide = 0;
     this.restPitch = this.pitch;
-    this.held = 0;
     this.fastest = 0;
     this.returnUntil = -1;
   }
@@ -213,7 +218,6 @@ export class MotionInterpreter {
     this.trackTurn(dt);
     this.trackPush(dt, mag);
     this.detectThrow(t);
-    if (this.learnsHold && t < this.flightUntil && t > this.quietUntil - 0.2) this.learnHold(dt);
 
     // A shot's own movement, and a shake (which throws the ball itself), are not counted here.
     this.shot = t < this.quietUntil || this.fastest > 0;
@@ -286,25 +290,12 @@ export class MotionInterpreter {
     this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
   }
 
-  /**
-   * While a shot is in the air the phone cannot steer it, so a calm hand is just resting. Any
-   * sideways lean it has then is how the player holds the phone after a flick, which is
-   * what the ball will feel when it comes down. The first shot sets it; later ones average.
-   */
-  private learnHold(dt: number): void {
-    this.tmp.copy(this.gravity).applyQuaternion(this.toToy);
-    const lean = Math.atan2(this.tmp.x, Math.hypot(this.tmp.y, this.tmp.z));
-    if (this.turn.length() > CALM || Math.abs(lean) > MAX_HOLD) return; // moving, or leaning on purpose
-    this.toToy.premultiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), -lean * (1 - Math.exp(-dt / (this.held > 1 ? 1.5 : 0.2)))));
-  }
-
   private fire(t: number, speed: number, slant: number): void {
     const lean = slant - this.usualSlant;
     const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
     this.quietUntil = t + 0.42;
     this.holdUntil = t + 0.4;
     this.flightUntil = t + 1.2;
-    this.held++;
     this.grip = 0;
     this.vSide = this.fastest = 0;
     this.events.flick(
@@ -373,6 +364,13 @@ export class MotionInterpreter {
         this.q.setFromAxisAngle(this.axis, Math.min(Math.PI, angle * this.tiltGain));
         this.tmp.copy(NEUTRAL_DOWN).applyQuaternion(this.q);
       }
+    }
+    const { x, y, z } = this.tmp, off = Math.abs(x);
+    if (off < Math.sin(LEANING * RAD)) {
+      const k = Math.max(0, (Math.asin(off) / RAD - LEVEL) / (LEANING - LEVEL));
+      const kept = x * k * k * (3 - 2 * k), rest = Math.hypot(y, z);
+      const grow = Math.sqrt(1 - kept * kept) / rest;
+      this.tmp.set(kept, y * grow, z * grow);
     }
     this.tmp.multiplyScalar(GRAVITY);
     this.fast.lerp(this.tmp, 1 - Math.exp(-dt / 0.035));

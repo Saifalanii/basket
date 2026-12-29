@@ -248,13 +248,21 @@ test('a slight tilt rolls the ball gently, and a big one makes it race', () => {
   assert.ok(fastest(30) > 3, `30 degrees ${fastest(30)}`);
 });
 
-test('with the phone held still, a rolling ball comes home without swinging to and fro', () => {
+test('on a level phone the ball stays where it lies sideways, and comes forward to be shot', () => {
   const w = new World();
   run(w, 0.8);
-  w.pos.set(0.7, w.pos.y, -1.6);
+  w.pos.set(0.6, w.pos.y, -1.6);
   w.vel.set(0, 0, 0);
-  let least = 1;
-  for (let i = 0; i < 240 * 2; i++) { w.step(); least = Math.min(least, w.pos.x); }
-  assert.ok(least > -0.2, `swung back to ${least}`);
-  assert.ok(Math.hypot(w.pos.x, w.pos.z + 0.4) < 0.15 && w.vel.length() < 0.3, `after 2 s at ${w.pos.toArray()}`);
+  run(w, 2);
+  assert.ok(Math.abs(w.pos.x - 0.6) < 0.02, `moved sideways to ${w.pos.x}`);
+  assert.ok(Math.abs(w.pos.z + 0.4) < 0.15 && w.vel.length() < 0.3, `after 2 s at ${w.pos.toArray()}`);
+
+  // A steady tilt rolls it some way and holds it there; easing the tilt never rolls it back up.
+  const tilt = (deg: number) => w.field.set(GRAVITY * Math.sin(deg / 57.3), -GRAVITY * Math.cos(deg / 57.3), 0);
+  w.pos.x = 0; w.vel.set(0, 0, 0);
+  tilt(9); run(w, 2.5);
+  const there = w.pos.x;
+  assert.ok(there > 0.15 && there < 0.7 && w.vel.length() < 0.1, `9 degrees: ${there}`);
+  tilt(3); run(w, 2);
+  assert.ok(Math.abs(w.pos.x - there) < 0.03, `rolled back from ${there} to ${w.pos.x}`);
 });
