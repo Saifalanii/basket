@@ -86,7 +86,6 @@ export class MotionInput {
     const r = e.rotationRate;
     const { x, y, z } = acc ?? NONE, g = withGravity ?? NONE;
     this.onReading?.(t, 1, [x, y, z, g.x, g.y, g.z, r?.alpha ?? null, r?.beta ?? null, r?.gamma ?? null]);
-    const turn = r ? Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0) : 0;
-    this.interpreter.motion(t, dt, acc, withGravity, turn, this.inverted);
+    this.interpreter.motion(t, dt, acc, withGravity, this.inverted);
   };
 }

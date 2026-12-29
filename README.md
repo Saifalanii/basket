@@ -35,6 +35,6 @@ A computer has no motion sensors, so there the game only shows itself off. With 
 | `src/render` | The glass case, half court, colour themes, hoop, ball skins and confetti, seen through a camera built so the front of the case always matches the screen |
 | `src/audio` | Plays the clips in `public/sounds`; the force of a hit sets loudness and brightness |
 
-A flick sets the ball's launch velocity with some help towards the hoop (Settings, Aim help). A ball under the hoop is brought out first. Shaking throws the ball about; it never counts as a shot or a miss. After that nothing steers it.
+A flick sets the ball's launch velocity with some help towards the hoop (Settings, Aim help). A ball under the hoop is brought out first. Only a quick snap of the wrist away from you is a flick: raising, sliding or tilting the phone just moves the ball. Shaking throws the ball about; it never counts as a shot or a miss. After that nothing steers it.
 The ring on the floor shows what the ball is above, and the rim turns yellow while the ball is lined up over the hoop.
 Geometry lives in `src/physics/dimensions.ts` and is shared by the physics and the renderer. Retune it with `npm test`, since the hoop's position decides whether a shot can clear the rim.
