@@ -298,7 +298,7 @@ export class UI {
 
   private measure(done: () => void): void {
     const dots = [0, 1, 2].map(() => h('i'));
-    const text = h('p', { style: 'text-align:center' }, 'Flick the phone up three times, the way you would like to shoot. Pause between each.');
+    const text = h('p', { style: 'text-align:center' }, 'Flick at the hoop three times, the way you like to shoot. Pause between each.');
     const stop = this.act.measureFlick((n) => {
       dots.forEach((d, i) => d.classList.toggle('on', i < n));
       if (n >= 3) { text.textContent = 'Got it. That is now a perfect-power shot.'; setTimeout(() => d.close(), 1100); }

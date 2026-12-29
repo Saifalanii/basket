@@ -103,3 +103,14 @@ test('awards added later count what an older save already did', () => {
   const open = THEMES.filter((t) => p.unlocked(t)).map((t) => t.id);
   assert.deepEqual(open, ['purple', 'teal', 'blue', 'red']);
 });
+
+test('a flick learned under the old reading is forgotten once, then kept', () => {
+  const store = memory('{"settings":{"flickSpeed":1.9,"flickSlant":0.4,"flickShots":30,"sensitivity":1.2}}');
+  const p = new Progress(store);
+  assert.equal(p.data.settings.flickSpeed, null);
+  assert.equal(p.data.settings.flickSlant, 0);
+  assert.equal(p.data.settings.sensitivity, 1.2);
+  p.data.settings.flickSpeed = 1.1;
+  p.save();
+  assert.equal(new Progress(store).data.settings.flickSpeed, 1.1);
+});

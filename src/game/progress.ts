@@ -10,6 +10,8 @@ export interface Settings {
   flickSpeed: number | null;
   flickSlant: number;
   flickShots: number;
+  /** Which way of reading flicks the three values above were learned with. */
+  flickReading: number;
   autoLevel: boolean;
   aimHelp: AimHelp;
   effects: number;
@@ -36,7 +38,7 @@ export interface Save {
 
 const FRESH: Save = {
   settings: {
-    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, autoLevel: true,
+    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
     aimHelp: 'medium', effects: 0.8, slowMotion: true,
   },
   totals: {
@@ -118,6 +120,9 @@ function merge<T>(base: T, stored: unknown): T {
   return out as T;
 }
 
+/** Raise when flicks are measured differently, so old habits are learned afresh. */
+const FLICK_READING = 2;
+
 export class Progress {
   data: Save;
   private storage: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -128,6 +133,8 @@ export class Progress {
     try { stored = JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { /* corrupt or blocked: start fresh */ }
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
+    const s = this.data.settings;
+    if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
   }
 

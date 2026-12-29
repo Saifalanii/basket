@@ -118,7 +118,8 @@ test('normal drift in how the phone is pitched does not ruin a shot', () => {
 test('works however the phone is held, including lying back', () => {
   for (const beta of [5, 30, 85, 120, 160]) {
     const p = new Phone(true);
-    p.beta = beta;
+    const from = p.beta;
+    for (let i = 1; i <= 60; i++) p.sample(new Vector3(), 0, (p.beta = from + ((beta - from) * i) / 60));
     p.rest(0.5);
     p.m.calibrate();
     p.rest(0.3);
@@ -158,5 +159,84 @@ test('the game learns a player\'s own flick within a few shots', () => {
     assert.equal(p.flicks.length, 12);
     assert.ok(Math.abs(last.strength - 1) < 0.15, `strength ${last.strength}`);
     assert.equal(last.side, 0);
+  }
+});
+
+/** A phone turning about the wrist, with every reading worked out from the movement. */
+function wrist(ios: boolean, pitch: (t: number) => number, move: (t: number) => [number, number], hz = 60, rest = 50, seconds = 3, bias = 0) {
+  const shots: { t: number; strength: number; side: number }[] = [];
+  let t = 0, shove = 0;
+  const m = new MotionInterpreter({ flick: (strength, side) => shots.push({ t: t - 1, strength, side }), shake: () => assert.fail('shake') });
+  const at = (s: number) => {
+    const b = ((rest + pitch(s - 1)) * Math.PI) / 180, [x, y] = move(s - 1);
+    return new Vector3(x, y + Math.sin(b) * 0.14, -Math.cos(b) * 0.14);
+  };
+  const field = new Vector3(), e = 0.002, k = ios ? -1 : 1;
+  for (let i = 0; i < seconds * hz; i++) {
+    t = i / hz;
+    const beta = rest + pitch(t - 1), b = (beta * Math.PI) / 180;
+    const a = at(t + e).add(at(t - e)).addScaledVector(at(t), -2).divideScalar(e * e);
+    if (bias) a.add(new Vector3(Math.sin(i * 1.3), Math.sin(i * 2.1), Math.cos(i * 1.7)).multiplyScalar(0.3)).addScalar(bias);
+    const read = (v: Vector3) => ({ x: v.x * k, y: (v.y * Math.sin(b) - v.z * Math.cos(b)) * k, z: (v.y * Math.cos(b) + v.z * Math.sin(b)) * k });
+    m.orientation(beta, 0);
+    if (i === Math.round(hz / 3)) m.calibrate();
+    m.motion(t, 1 / hz, read(a), read(a.clone().add(new Vector3(0, 9.81, 0))), Math.abs(pitch(t - 1 + e) - pitch(t - 1 - e)) / (2 * e), ios);
+    m.sample(t, 1 / hz, field);
+    if (t > 0.95) shove += Math.max(0, field.y) / hz;
+  }
+  return { shots, shove };
+}
+const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (10 - 15 * x + 6 * x * x));
+const there = (size: number, out: number, hold: number, back: number) => (t: number) => size * (ease(t / out) - ease((t - out - hold) / back));
+
+for (const ios of [true, false]) for (const hz of [60, 100]) {
+  const name = `${ios ? 'iOS' : 'W3C'} at ${hz} Hz`;
+  const still = (): [number, number] => [0, 0];
+  test(`${name}: a throw at the hoop shoots on the way out, never on the way back`, () => {
+    for (const rest of [30, 50, 75]) for (const size of [-28, -45, -70]) for (const back of [0.14, 0.22, 0.4]) for (const hold of [0, 0.05, 0.3]) {
+      const label = `rest ${rest} size ${size} back ${back} hold ${hold}`;
+      const { shots, shove } = wrist(ios, there(size, 0.18, hold, back), still, hz, rest);
+      assert.equal(shots.length, 1, label);
+      assert.ok(shots[0].t < 0.18, `${label} at ${shots[0].t}`);
+      assert.ok(shove < 0.45, `${label}: the ball jumped before the shot (${shove})`);
+    }
+    const both = wrist(ios, there(-45, 0.2, 0.05, 0.3), (t) => [0, there(0.1, 0.2, 0.05, 0.3)(t)], hz);
+    assert.equal(both.shots.length, 1, 'arm lifting as well');
+    assert.ok(both.shots[0].t < 0.2);
+  });
+  test(`${name}: harder throws are stronger, and go the way they are thrown`, () => {
+    const s = (size: number, x = 0) => wrist(ios, there(size, 0.18, 0.05, 0.25), (t) => [there(x, 0.18, 0.05, 0.25)(t), 0], hz).shots[0];
+    assert.ok(s(-70).strength > s(-35).strength * 1.5, `${s(-70).strength} ${s(-35).strength}`);
+    assert.ok(s(-45, 0.08).side > 0.05, `right ${s(-45, 0.08).side}`);
+    assert.ok(s(-45, -0.08).side < -0.05, `left ${s(-45, -0.08).side}`);
+    assert.equal(s(-45).side, 0);
+  });
+  test(`${name}: dips, slow tilts and curling the phone back do not throw`, () => {
+    assert.equal(wrist(ios, () => 0, (t) => [0, there(-0.12, 0.22, 0.05, 0.25)(t)], hz).shots.length, 0, 'down and back up');
+    for (const [down, back] of [[0.18, 0.18], [0.3, 0.3], [0.2, 0.4]]) for (const hold of [0, 0.15]) {
+      assert.equal(wrist(ios, () => 0, (t) => [0, there(-0.12, down, hold, back)(t)], hz).shots.length, 0, `dip ${down} ${hold} ${back}`);
+    }
+    const windUp = wrist(ios, () => 0, (t) => [0, there(-0.03, 0.15, 0, 0.15)(t) + there(0.13, 0.2, 0.1, 0.4)(t - 0.15)], hz).shots;
+    assert.equal(windUp.length, 1, 'a small dip before a lift is still a lift');
+    assert.equal(wrist(ios, there(-35, 0.8, 0.1, 0.8), still, hz).shots.length, 0, 'slow tilt');
+    const lift = wrist(ios, there(30, 0.2, 0.1, 0.25), (t) => [0, there(0.12, 0.2, 0.1, 0.4)(t)], hz).shots;
+    assert.equal(lift.length, 1, 'a lift with a curl is one shot');
+    assert.ok(lift[0].t < 0.2);
+  });
+}
+
+test('two throws in a row are two shots, with nothing between', () => {
+  const one = there(-45, 0.16, 0.05, 0.3);
+  assert.equal(wrist(true, (t) => one(t) + one(t - 0.9), () => [0, 0]).shots.length, 2);
+});
+
+test('a whole run of shots counts every one, with imperfect sensors', () => {
+  const still = (): [number, number] => [0, 0];
+  for (const bias of [-0.08, 0.08]) for (const every of [0.9, 1.3, 2]) {
+    const run = (f: (t: number) => number) => (t: number) => { let s = 0; for (let i = 0; i < 10; i++) s += f(t - i * every); return s; };
+    const span = 3 + 10 * every;
+    const lifts = run(there(0.12, 0.2, 0.05, 0.4));
+    assert.equal(wrist(true, run(there(-45, 0.17, 0.05, 0.3)), still, 60, 50, span, bias).shots.length, 10, `throws ${every} ${bias}`);
+    assert.equal(wrist(true, () => 0, (t) => [0, lifts(t)], 60, 50, span, bias).shots.length, 10, `lifts ${every} ${bias}`);
   }
 });

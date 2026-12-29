@@ -281,7 +281,7 @@ function tick(real: number): number {
 
   if (state === 'ready') {
     countdown -= real;
-    const coach = progress.data.coached ? '' : 'Tilt to line the ball up. Flick your wrist up to shoot.';
+    const coach = progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.';
     const step = progress.data.coached ? 0.7 : 2;
     const n = Math.ceil(countdown / step);
     if (n !== countShown && n > 0) {
@@ -296,7 +296,7 @@ function tick(real: number): number {
       sound.tick(true);
       tracker.reset();
       state = 'play';
-      if (!progress.data.coached) ui.hint('Flick up to shoot');
+      if (!progress.data.coached) ui.hint('Flick at the hoop to shoot');
     }
   }
 

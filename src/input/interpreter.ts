@@ -5,6 +5,8 @@ const EARTH = 9.81;
 /** World units of field per m/s² of real acceleration. */
 const SCALE = GRAVITY / EARTH;
 const RAD = Math.PI / 180;
+/** Rough distance from the wrist to the middle of the phone, in metres. */
+const WRIST = 0.13;
 
 /** Where gravity points, in toy space, when the phone is held in its neutral pose. */
 export const NEUTRAL_DOWN = new Vector3(0, -Math.cos(NEUTRAL_LEAN), Math.sin(NEUTRAL_LEAN));
@@ -30,7 +32,9 @@ export function gravityFromOrientation(beta: number, gamma: number, out: Vector3
  *
  * - Orientation (sensor-fused, steady) gives gravity.
  * - Linear acceleration gives the inertial force of the moving toy.
- * - A flick is the moment an upward stroke starts to brake: exactly when a real
+ * - A throw tips the top of the phone away, towards the hoop. It counts when the
+ *   wrist is at its fastest, and the hand coming back never counts.
+ * - A lift is also a flick: the moment an upward stroke starts to brake: exactly when a real
  *   ball would leave the floor. Its strength is the stroke's speed.
  * - A shake is several hard reversals in quick succession.
  */
@@ -63,6 +67,22 @@ export class MotionInterpreter {
 
   private vUp = 0;
   private vSide = 0;
+  /** How far the phone has risen lately. Negative while a dip is being undone. */
+  private rise = 0;
+  /** Upward speed that forgets slowly, for working out the rise. */
+  private vRise = 0;
+  /** How deep the last dip went. */
+  private dip = 0;
+  /** Pitch in degrees now, at rest, and its rate; tipping the top away is negative. */
+  private pitch = 45;
+  private restPitch = 45;
+  private pitchRate = 0;
+  private fastest = 0;
+  /** Sideways speed at the heart of the throw, before braking eats it. */
+  private throwSide = 0;
+  private hasPitch = false;
+  /** Until when the hand may still be coming back from a throw. */
+  private returnUntil = -1;
   private quietUntil = 0;
   private holdUntil = 0;
   private lastPeak = new Vector3();
@@ -86,7 +106,10 @@ export class MotionInterpreter {
     this.toToy.setFromUnitVectors(this.tmp.copy(this.steady).normalize(), NEUTRAL_DOWN);
     this.fast.copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
     this.aim.copy(this.fast);
-    this.vUp = this.vSide = 0;
+    this.vUp = this.vSide = this.vRise = this.rise = 0;
+    this.restPitch = this.pitch;
+    this.fastest = 0;
+    this.returnUntil = -1;
   }
 
   orientation(beta: number, gamma: number): void {
@@ -124,14 +147,63 @@ export class MotionInterpreter {
     const mag = this.a.length();
 
     this.detectShake(t, mag);
+    this.trackPitch(dt);
+    this.detectThrow(t);
     this.detectFlick(t, dt, mag, turnRate);
 
     // The chamber accelerates by a, so its contents feel -a.
-    if (t < this.quietUntil || mag < 0.5) this.inertial.set(0, 0, 0);
+    if (t < this.quietUntil || this.fastest > 0 || mag < 0.5) this.inertial.set(0, 0, 0);
     else {
       this.inertial.copy(this.a).applyQuaternion(this.toToy)
         .multiplyScalar(-SCALE * 0.8 * this.sensitivity).clampLength(0, 30);
     }
+  }
+
+  private trackPitch(dt: number): void {
+    const { y, z } = this.gravity;
+    if (y * y + z * z < 0.2) { this.pitchRate = 0; return; } // on its side: pitch means nothing
+    const now = Math.atan2(-y, -z) / RAD;
+    if (!this.hasPitch) { this.pitch = this.restPitch = now; this.hasPitch = true; }
+    const turned = ((now - this.pitch + 540) % 360) - 180;
+    this.pitch = now;
+    // No wrist turns this far between two readings: the phone was picked up or readings paused.
+    if (Math.abs(turned) > 40) { this.restPitch = now; this.pitchRate = 0; return; }
+    this.pitchRate += (turned / Math.max(dt, 0.004) - this.pitchRate) * (1 - Math.exp(-dt / 0.02));
+    if (Math.abs(this.pitchRate) < 60) this.restPitch += this.tipped() * (1 - Math.exp(-dt / 0.35));
+  }
+
+  /** Degrees from the resting pitch; negative when the top is tipped away. */
+  private tipped(): number { return ((this.pitch - this.restPitch + 540) % 360) - 180; }
+
+  private detectThrow(t: number): void {
+    const away = -this.pitchRate;
+    const tipped = this.tipped();
+    if (t < this.returnUntil) {
+      // The hand is coming back: nothing it does is a shot.
+      if (tipped < -8) this.quietUntil = Math.max(this.quietUntil, t + 0.15);
+      else if (t >= this.quietUntil) this.returnUntil = -1;
+    }
+    if (t < this.quietUntil || t < this.shakeUntil || away < 110 || tipped > -3) { this.fastest = 0; return; }
+    if (this.fastest === 0 || Math.abs(this.vSide) > Math.abs(this.throwSide)) this.throwSide = this.vSide;
+    this.fastest = Math.max(this.fastest, away);
+    this.holdUntil = t + 0.12; // freeze the aim while the wrist is moving
+    if (this.fastest < 200 / this.sensitivity || tipped > -12 || away > this.fastest * 0.88) return;
+    if (this.recentReversals(t, 0.5) >= 2) return;
+    this.returnUntil = t + 1.4;
+    const speed = this.fastest * RAD * WRIST;
+    this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
+  }
+
+  private fire(t: number, speed: number, slant: number): void {
+    const lean = slant - this.usualSlant;
+    const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
+    this.quietUntil = t + 0.42;
+    this.holdUntil = t + 0.4;
+    this.flightUntil = t + 1.2;
+    this.vUp = this.vSide = this.vRise = this.rise = this.fastest = 0;
+    this.events.flick(
+      (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed, slant,
+    );
   }
 
   private detectFlick(t: number, dt: number, mag: number, turnRate: number): void {
@@ -141,23 +213,20 @@ export class MotionInterpreter {
     this.vUp = this.vUp * leak + (Math.abs(aUp) > 0.4 ? aUp * dt : 0);
     this.vSide = this.vSide * leak + (Math.abs(side) > 0.4 ? side * dt : 0);
 
+    const quiet = t < this.quietUntil;
+    this.vRise = quiet ? 0 : (this.vRise + aUp * dt) * Math.exp(-dt / 2);
+    this.rise = quiet ? 0 : (this.rise + this.vRise * dt) * Math.exp(-dt / 1.2);
+    this.dip = quiet ? 0 : Math.max(-this.rise, this.dip * Math.exp(-dt / 1.2));
+
     if (this.vUp > 0.12) this.holdUntil = t + 0.12; // freeze the aim while a stroke is under way
     if (t < this.quietUntil || t < this.shakeUntil) return;
 
     // A wrist flick turns the phone as well as lifting it; credit the rotation.
     const speed = this.vUp + Math.min(0.25, Math.max(0, turnRate - 60) * 0.0006);
     const needed = 0.3 / this.sensitivity;
-    if (this.vUp > needed && aUp < -0.6 && mag > 1 && this.recentReversals(t, 0.5) < 2) {
-      const slant = this.vSide / Math.max(0.3, this.vUp);
-      const lean = slant - this.usualSlant;
-      const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
-      this.quietUntil = t + 0.42;
-      this.holdUntil = t + 0.4;
-      this.flightUntil = t + 1.2;
-      this.vUp = this.vSide = 0;
-      this.events.flick(
-        (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed, slant,
-      );
+    // Coming back up from a dip is not a lift, so the phone has to rise past where it was.
+    if (this.vUp > needed && this.rise > Math.max(0.006, this.dip * 0.6) && aUp < -0.6 && mag > 1 && this.recentReversals(t, 0.5) < 2) {
+      this.fire(t, speed, this.vSide / Math.max(0.3, this.vUp));
     }
   }
 
