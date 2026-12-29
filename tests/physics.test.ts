@@ -32,6 +32,10 @@ test('the ball stays inside, outside the rim, finite and continuous under violen
 });
 
 test('contacts and rolling never create energy', () => {
+  // The pull towards the middle does work by design, so contacts are checked without it.
+  const room = ROOM as { home: number };
+  const home = room.home;
+  room.home = Infinity;
   const w = new World();
   w.pos.set(0.5, 0.3, -0.5);
   const energy = () => 0.5 * w.vel.lengthSq() + (0.5 * 2 / 3) * BALL_R ** 2 * w.spin.lengthSq() + GRAVITY * w.pos.y;
@@ -42,6 +46,7 @@ test('contacts and rolling never create energy', () => {
     assert.ok(now < e + 0.03, `energy rose by ${now - e} at step ${i}`);
     e = Math.min(e, now);
   }
+  room.home = home;
 });
 
 test('a tilted toy makes the ball roll, without slipping, to the low side', () => {
@@ -50,7 +55,7 @@ test('a tilted toy makes the ball roll, without slipping, to the low side', () =
   run(w, 0.15);
   assert.ok(w.vel.x > 0.1);
   assert.ok(Math.abs(w.spin.z) > 0.5, 'rolling turns the ball');
-  const n = new Vector3(0, ROOM.floor + ROOM.bowl, ROOM.bowlZ).sub(w.pos).normalize();
+  const n = new Vector3(0, 1, 0);
   const slip = new Vector3().crossVectors(w.spin, n.clone().multiplyScalar(-BALL_R)).add(w.vel);
   slip.addScaledVector(n, -slip.dot(n));
   assert.ok(slip.length() < 0.05, `slip ${slip.length()}`);

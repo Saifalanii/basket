@@ -11,10 +11,13 @@ export const ROOM = {
   /** How much each side wall opens out per unit of depth, so the far end is not cramped. */
   flare: 0.12,
   /** Radius of the soft corners between walls. */
-  corner: 0.34,
-  /** The floor is a shallow bowl, so a level phone brings the ball back to the middle. */
-  bowl: 3,
-  bowlZ: -0.2,
+  corner: 0.26,
+  /**
+   * The floor is flat. A ball on it is drawn gently home, as strongly as a bowl of this
+   * radius would, so a level phone brings it back to the middle.
+   */
+  home: 2.78,
+  homeZ: -0.2,
 };
 /** Distance from the middle to a side wall at depth z. */
 export const sideAt = (z: number): number => 1 - ROOM.flare * Math.min(0, z);

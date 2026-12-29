@@ -42,7 +42,7 @@ const SPIN_DRAG = 0.25;
  * from gravity, the inertial force of the moving phone, and these contacts.
  */
 export class World {
-  readonly pos = new Vector3(0, ROOM.floor + BALL_R, ROOM.bowlZ);
+  readonly pos = new Vector3(0, ROOM.floor + BALL_R, ROOM.homeZ);
   readonly vel = new Vector3();
   /** Angular velocity, rad/s. */
   readonly spin = new Vector3();
@@ -127,6 +127,9 @@ export class World {
     }
 
     if (this.grounded) {
+      const pull = (Math.max(0, -this.field.y) / ROOM.home) * STEP;
+      vel.x -= pos.x * pull;
+      vel.z -= (pos.z - ROOM.homeZ) * pull;
       const drag = 1 - ROLL_DRAG * STEP;
       vel.multiplyScalar(drag);
       spin.multiplyScalar(drag);
@@ -172,12 +175,9 @@ export class World {
   }
 
   private hitFloor(): boolean {
-    const cy = ROOM.floor + ROOM.bowl;
-    if (this.pos.y > cy) return false;
-    this.n.set(-this.pos.x, cy - this.pos.y, ROOM.bowlZ - this.pos.z);
-    const d = this.n.length();
-    if (d <= ROOM.bowl - BALL_R) return false;
-    this.resolve('shell', this.n.divideScalar(d), d - (ROOM.bowl - BALL_R));
+    const pen = ROOM.floor + BALL_R - this.pos.y;
+    if (pen <= 0) return false;
+    this.resolve('shell', this.n.set(0, 1, 0), pen);
     this.grounded = true;
     return true;
   }

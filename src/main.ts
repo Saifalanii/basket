@@ -371,7 +371,7 @@ stage.setBall(owned.ball);
 stage.setHoop(owned.hoop);
 ui.show('menu');
 resize();
-world.pos.set(0, ROOM.floor + 0.6, ROOM.bowlZ);
+world.pos.set(0, ROOM.floor + 0.6, ROOM.homeZ);
 void document.fonts?.ready.then(resize);
 world.field.copy(neutral);
 requestAnimationFrame(frame);

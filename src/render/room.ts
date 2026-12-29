@@ -1,6 +1,6 @@
 import {
   BackSide, BufferGeometry, CanvasTexture, CircleGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3,
+  MeshLambertMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, type Vector3,
 } from 'three';
 import { BALL_R, RIM, RIM_R, ROOM, sideAt } from '../physics/dimensions.ts';
 
@@ -15,8 +15,6 @@ function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void
 }
 
 const LOW = -2.6;
-/** Height of the floor's surface above its lowest point. */
-const bowl = (x: number, z: number) => ROOM.bowl - Math.sqrt(Math.max(0.01, ROOM.bowl ** 2 - x * x - (z - ROOM.bowlZ) ** 2));
 
 /**
  * The room behind the screen: purple walls that curve into each other, and an orange
@@ -35,12 +33,14 @@ export class RoomView {
     this.floor.add(this.court());
     this.ring = new Mesh(new RingGeometry(BALL_R * 0.98, BALL_R * 1.2, 48), new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
     this.spot = new Mesh(new CircleGeometry(BALL_R * 0.98, 40), new MeshBasicMaterial({ color: '#7a2200', transparent: true, depthWrite: false }));
+    this.marker.rotation.x = -Math.PI / 2;
     this.marker.add(this.ring, this.spot);
     this.floor.add(this.marker);
   }
 
   private walls(): Mesh {
-    const c = ROOM.corner;
+    // Tighter than the ball ever reaches into a corner, so the floor reads as a floor.
+    const c = 0.09;
     const arc = 14;
     const v: number[] = [];
     const uv: number[] = [];
@@ -103,10 +103,7 @@ export class RoomView {
 
   private court(): Mesh {
     const w = 2.7, d = ROOM.depth + 0.25;
-    const g = new PlaneGeometry(w, d, 48, 48).rotateX(-Math.PI / 2).translate(0, 0, -ROOM.depth / 2 + 0.02);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, bowl(p.getX(i), p.getZ(i)));
-    g.computeVertexNormals();
+    const g = new PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0, -ROOM.depth / 2 + 0.02);
     const map = paint(1024, 1024, (x) => {
       const X = (wx: number) => (wx / w + 0.5) * 1024;
       const Z = (wz: number) => ((wz + ROOM.depth / 2 - 0.02) / d + 0.5) * 1024;
@@ -114,6 +111,10 @@ export class RoomView {
         x.beginPath(); x.ellipse(X(cx), Z(cz), (r / w) * 1024, (r / d) * 1024, 0, 0, 7);
       };
       x.fillStyle = '#ff8a22'; x.fillRect(0, 0, 1024, 1024);
+      // The lane runs from the back wall to a free-throw line, as on a real court.
+      const lane = RIM_R + 0.3, line = -0.78;
+      x.fillStyle = '#ff7a1f'; x.strokeStyle = '#ffd9a0'; x.lineWidth = 15;
+      x.beginPath(); x.rect(X(-lane), -20, X(lane) - X(-lane), Z(line) + 20); x.fill(); x.stroke();
       // The painted circle lies straight under the hoop, to compare with the ball's own ring.
       x.fillStyle = '#ff6a1a'; oval(RIM.x, RIM.z, RIM_R + 0.14); x.fill();
       x.strokeStyle = '#ffd9a0'; x.lineWidth = 17; oval(RIM.x, RIM.z, RIM_R + 0.14); x.stroke();
@@ -125,18 +126,11 @@ export class RoomView {
 
   update(ball: Vector3, lined: number): void {
     this.floor.position.y = ROOM.floor;
-    const { x, z } = ball;
-    const y = bowl(x, z);
-    this.marker.position.set(x, y, z);
-    N.set(-x, ROOM.bowl - y, ROOM.bowlZ - z).normalize();
-    this.marker.quaternion.setFromUnitVectors(Z, N);
-    this.marker.position.addScaledVector(N, 0.012);
-    const high = Math.max(0, Math.min(1, (ball.y - ROOM.floor - y - BALL_R) / 1.2));
+    this.marker.position.set(ball.x, 0.012, ball.z);
+    const high = Math.max(0, Math.min(1, (ball.y - ROOM.floor - BALL_R) / 1.2));
     this.ring.material.opacity = 0.25 + 0.7 * high;
     this.ring.material.color.set('#ffffff').lerp(LIT, lined);
     this.spot.material.opacity = 0.5 - 0.32 * high;
   }
 }
-const N = new Vector3();
-const Z = new Vector3(0, 0, 1);
 const LIT = new Color('#ffe600');
