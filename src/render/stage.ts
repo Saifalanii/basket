@@ -2,7 +2,7 @@ import {
   AmbientLight, Color, DirectionalLight, Euler, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
-import { BALLS, HOOPS } from '../game/progress.ts';
+import { BALLS, HOOPS, type Outfit } from '../game/progress.ts';
 import { flameAt } from '../game/ranks.ts';
 import { BALL_R, GRAVITY, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
@@ -11,9 +11,10 @@ import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
 import { RoomView } from './room.ts';
-import { THEMES, paintPage } from './themes.ts';
+import { FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import { createStudioEnvironment } from './studio.ts';
 
+const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear' };
 const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 
@@ -81,18 +82,24 @@ export class Stage {
     this.hoop = new HoopView(world.net);
     this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers);
     this.ball.material.emissiveIntensity = 0;
-    this.setBall('classic');
-    this.setHoop('orange');
-    this.setTheme('purple');
+    this.dress(PLAIN);
     this.setRank(1);
   }
 
-  setBall(id: string): void {
+  /** Put on everything the player has chosen. */
+  dress(o: Outfit): void {
+    this.setBall(o.ball);
+    this.setHoop(o.hoop);
+    this.setTheme(o.theme, o.floor);
+    this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
+  }
+
+  private setBall(id: string): void {
     const design = BALLS.find((b) => b.id === id) ?? BALLS[0];
     this.ball.setDesign(design);
     this.room.setBall(design.a);
   }
-  setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
+  private setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
 
   /** The flame takes its colour from the player's rank, and lights the ball with it. */
   setRank(rank: number): void {
@@ -101,11 +108,12 @@ export class Stage {
     this.ball.material.emissive.set(flame.body);
   }
 
-  setTheme(id: string): void {
+  private setTheme(id: string, floorId: string): void {
     const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
-    if (t.id === this.theme) return;
-    this.theme = t.id;
-    this.room.setTheme(t);
+    const floor = FLOORS.find((x) => x.id === floorId) ?? FLOORS[0];
+    if (`${t.id} ${floor.id}` === this.theme) return;
+    this.theme = `${t.id} ${floor.id}`;
+    this.room.setTheme(t, floor);
     paintPage(t);
   }
   private theme = '';

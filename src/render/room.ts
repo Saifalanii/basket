@@ -3,7 +3,8 @@ import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
-import type { Theme } from './themes.ts';
+import { drawScene, SCENE_SIZE } from './scenes.ts';
+import type { Floor, Glass, Theme } from './themes.ts';
 import { BALL_R, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -49,7 +50,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = norma
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin; uniform vec4 uBall; uniform float uFloor; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye; uniform vec4 uBall; uniform float uFloor, uDyed; uniform sampler2D uWall, uCourt;
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
 float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
@@ -62,7 +63,7 @@ vec3 inside(vec3 p, vec3 r) {
   vec3 c = outside(r) * 0.5; float far = 1e3;
   if (r.z < -1e-3) {
     far = (-D - p.z) / r.z; vec3 h = p + r * far;
-    c = texture2D(uWall, vec2(0.5, (h.y - LOW) / (HIGH - LOW))).rgb;
+    c = texture2D(uWall, vec2(h.x / 2.11 + 0.5, (h.y - LOW) / (HIGH - LOW))).rgb;
     vec2 b = vec2(abs(h.x), h.y); // the backboard
     float edge = b.y > 0.5 ? length(vec2(b.x / 0.72, (b.y - 0.5) / 0.55)) - 1.0 : max(b.x - 0.72 + max(0.0, 0.1 - b.y) * 1.9, -0.15 - b.y);
     c = mix(vec3(0.86, 0.83, 0.84), c, smoothstep(-0.01, 0.01, edge));
@@ -94,6 +95,7 @@ void main() {
   float f = min(0.34, 1.3 * one / (1.0 + one)); // less than real: the sides are to look like panes, not mirrors
   vec3 light = inside(vP, r) * mix(vec3(1.0), TINT, 0.12);
 #endif
+  light = mix(light, light * uDye * 1.5, 0.75 * uDyed);
   // Looking into the thickness of the bend: a bright line, then the dark rim.
   float rim = 1.0 - cosine;
   float bright = smoothstep(0.80, 0.86, rim) * (1.0 - smoothstep(0.88, 0.93, rim));
@@ -109,8 +111,11 @@ void main() {
 #else
   float a = f;
 #endif
-  vec3 add = light * f;
-  add = mix(add, mix(TINT, vec3(1.0), 0.45), bright * 0.7); a = mix(a, 1.0, bright * 0.7);
+  vec3 add = light * f, edge = mix(mix(TINT, vec3(1.0), 0.45), uDye * 1.1, uDyed);
+#ifndef OUTSIDE
+  add += uDye * 0.2 * uDyed; // coloured glass, seen at a slant
+#endif
+  add = mix(add, edge, bright * 0.7); a = mix(a, 1.0, bright * 0.7);
   add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
   a = clamp(max(a, max(add.r, max(add.g, add.b))), 0.0, 1.0); // a lamp hides what is behind it
   vec3 c = add / max(a, 1e-3);
@@ -129,7 +134,7 @@ const TRACK_LIFE = 1.1;
  */
 const FRONT_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec4 uBall; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
+uniform vec4 uBall; uniform vec3 uDye; uniform float uDyed; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
 float band(float x, float c, float w) { return smoothstep(c - w, c - w + 0.03, x) * (1.0 - smoothstep(c + w - 0.03, c + w, x)); }
 void main() {
   vec2 p = vP.xy;
@@ -151,7 +156,7 @@ void main() {
     mist = max(mist, mix(s.z, t.z, k) * (1.0 - smoothstep(0.03, 0.10, length(a - l * k))));
   }
   float white = (light + 0.20 * mist) * inside;
-  gl_FragColor = vec4(vec3(white), clamp(white + shade * inside, 0.0, 1.0));
+  gl_FragColor = vec4(white * mix(vec3(1.0), uDye * 1.3, 0.7 * uDyed), clamp(white + shade * inside, 0.0, 1.0));
 }`;
 
 /**
@@ -171,12 +176,17 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
-    uLine: { value: new Color() }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') },
+    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
 
-  /** Repaint everything for a theme. */
-  setTheme(t: Theme): void {
+  setGlass(g: Glass): void {
+    this.glass.uDyed.value = g.tint ? 1 : 0;
+    if (g.tint) this.glass.uDye.value.set(g.tint);
+  }
+
+  /** Repaint everything for a theme and a floor. */
+  setTheme(t: Theme, floor: Floor): void {
     const shades = (c: readonly string[], from: number, to: number) => paint(64, 1024, (x) => {
       const f = x.createLinearGradient(0, from, 0, to);
       c.forEach((v, i) => f.addColorStop(i / (c.length - 1), v));
@@ -184,8 +194,8 @@ export class RoomView {
     });
     const put = (m: MeshBasicMaterial | MeshLambertMaterial, map: CanvasTexture) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
     put(this.out.material, shades(t.out, 300, 760));
-    put(this.back.material, shades(t.wall, 0, 900));
-    put(this.floorMesh.material, this.markings(t.ground, t.zone, t.wood));
+    put(this.back.material, t.scene ? paint(SCENE_SIZE.w, SCENE_SIZE.h, (x) => drawScene(t.scene!, x)) : shades(t.wall, 0, 900));
+    put(this.floorMesh.material, floor.ground ? this.markings(floor.ground, floor.zone ?? t.zone, floor.wood) : this.markings(t.ground, t.zone, t.wood));
     this.glass.uLine.value.set(t.line);
     this.glass.uWall.value = this.back.material.map;
     this.glass.uCourt.value = this.floorMesh.material.map;

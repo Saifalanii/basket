@@ -334,21 +334,17 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     return () => { flickSamples = null; };
   },
   settingsChanged: applySettings,
-  previewBall(id) { progress.data.ball = id; progress.save(); stage.setBall(id); },
-  previewHoop(id) { progress.data.hoop = id; progress.save(); stage.setHoop(id); },
+  wear(kind, id) { progress.data[kind] = id; progress.save(); stage.dress(progress.data); },
   portraits: () => stage.portraits(),
-  previewTheme(id) { progress.data.theme = id; progress.save(); stage.setTheme(id); },
-  tryOn(ball, hoop, theme) { stage.setBall(ball); stage.setHoop(hoop); stage.setTheme(theme); },
+  tryOn: (some) => stage.dress({ ...progress.data, ...some }),
   locker(open) {
-    if (!open) { stage.setBall(progress.data.ball); stage.setHoop(progress.data.hoop); stage.setTheme(progress.data.theme); }
+    if (!open) stage.dress(progress.data);
     document.getElementById('menu')!.classList.toggle('on', !open);
     stage.cover(open ? canvas.clientHeight * 0.56 : ui.panel(), false, open);
   },
   resetProgress() {
     progress.reset();
-    stage.setBall(progress.data.ball);
-    stage.setHoop(progress.data.hoop);
-    stage.setTheme(progress.data.theme);
+    stage.dress(progress.data);
     stage.setRank(progress.standing.rank);
     if (state === 'menu') ui.show('menu');
   },
@@ -492,10 +488,7 @@ canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const viewport = new Viewport(document.getElementById('app')!, resize);
 applySettings();
-const owned = progress.data;
-stage.setBall(owned.ball);
-stage.setHoop(owned.hoop);
-stage.setTheme(owned.theme);
+stage.dress(progress.data);
 stage.setRank(progress.standing.rank);
 ui.show('menu');
 resize();

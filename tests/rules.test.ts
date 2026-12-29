@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { THEMES } from '../src/render/themes.ts';
+import { FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
 import { flameAt, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
@@ -95,7 +95,26 @@ test('corrupt or partial saves fall back safely', () => {
 
 test('every unlock is tied to a real achievement', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-  for (const it of [...BALLS, ...HOOPS, ...THEMES]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+});
+
+test('ranks open floors, glass and backgrounds, one thing each', () => {
+  const gifts = [...THEMES, ...FLOORS, ...GLASSES].filter((x) => x.rank);
+  assert.equal(new Set(gifts.map((g) => g.rank)).size, gifts.length);
+  for (const g of gifts) {
+    const p = new Progress(null);
+    p.data.xp = startOf(g.rank!) - 1;
+    assert.equal(p.unlocked(g), false, g.name);
+    p.data.xp++;
+    assert.equal(p.unlocked(g), true, g.name);
+  }
+});
+
+test('a save from before floors and glass keeps its theme and gets the plain ones', () => {
+  const p = new Progress(memory('{"theme":"blue","best":{"power":5}}'));
+  assert.deepEqual([p.data.theme, p.data.floor, p.data.glass], ['blue', 'match', 'clear']);
+  assert.ok(p.unlocked(FLOORS.find((f) => f.id === 'painted')!) && p.unlocked(GLASSES.find((f) => f.id === 'green')!));
+  assert.equal(p.unlocked(THEMES.find((t) => t.id === 'neon')!), false);
 });
 
 test('awards added later count what an older save already did', () => {

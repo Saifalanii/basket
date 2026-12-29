@@ -25,7 +25,11 @@ export interface Totals {
   buzzers: number; bestStreak: number; swishRound: number; precisionHits: number;
 }
 
-export interface Save {
+/** What the player has on: an id for each kind of thing in the locker. */
+export type Kind = 'theme' | 'floor' | 'glass' | 'ball' | 'hoop';
+export type Outfit = Record<Kind, string>;
+
+export interface Save extends Outfit {
   settings: Settings;
   totals: Totals;
   best: Record<'classic' | 'power' | 'endless' | 'precision', number>;
@@ -33,9 +37,6 @@ export interface Save {
   xp: number | null;
   achievements: Record<string, number>;
   challenges: string[];
-  theme: string;
-  ball: string;
-  hoop: string;
   coached: boolean;
   /** Has seen how Power Play works. */
   powerSeen: boolean;
@@ -51,7 +52,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false,
 };
 
 export interface Achievement {
@@ -81,6 +82,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'silk', name: 'Silk', how: 'Score 10 swishes in one round', goal: 10, progress: (s) => s.totals.swishRound },
   { id: 'setpieces', name: 'Set Pieces', how: 'Complete every challenge', goal: CHALLENGES.length, progress: (s) => s.challenges.length },
   { id: 'unstoppable', name: 'Unstoppable', how: 'Reach a streak of 20', goal: 20, progress: (s) => s.totals.bestStreak },
+  { id: 'power3', name: 'Plugged In', how: 'Win 3 rounds in one Power Play run', goal: 3, progress: (s) => s.best.power },
+  { id: 'power5', name: 'High Voltage', how: 'Win 5 rounds in one Power Play run', goal: 5, progress: (s) => s.best.power },
+  { id: 'power8', name: 'Full Power', how: 'Win 8 rounds in one Power Play run', goal: 8, progress: (s) => s.best.power },
   { id: 'regular', name: 'Regular', how: 'Score 1,000 baskets', goal: 1000, progress: (s) => s.totals.baskets },
 ];
 
@@ -159,7 +163,8 @@ export class Progress {
     this.save();
   }
 
-  unlocked(item: { needs: string | null }): boolean {
+  unlocked(item: { needs: string | null; rank?: number }): boolean {
+    if (item.rank) return this.standing.rank >= item.rank;
     return item.needs === null || item.needs in this.data.achievements;
   }
 

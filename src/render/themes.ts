@@ -1,6 +1,12 @@
+import type { SceneId } from './scenes.ts';
+
 /** Colours for the case, the court and the screens around them. */
 export interface Theme {
   id: string; name: string; needs: string | null;
+  /** The rank that brings it, instead of an award. */
+  rank?: number;
+  /** A picture on the back panel in place of plain colour. `wall` is then what the glass and page take from it. */
+  scene?: SceneId;
   /** The studio outside the glass, top to bottom. */
   out: [string, string, string];
   /** The back panel behind the hoop, top to bottom. */
@@ -30,6 +36,31 @@ export const THEMES: Theme[] = [
     ground: '#3b3040', zone: '#2f8fe0', line: '#9a6500', panel: '#6b4300', shade: '#a86800', button: '#ff2f92', edge: '#b3125f' },
   { id: 'black', name: 'Black', needs: 'double', out: ['#4a4d5a', '#62667a', '#80859a'], wall: ['#23252e', '#30333f', '#414555'],
     ground: '#15161c', zone: '#ff2f92', line: '#0c0d12', panel: '#1b1d25', shade: '#0b0c10', button: '#ff2f92', edge: '#b3125f' },
+  { id: 'sunset', name: 'Sunset', needs: null, rank: 5, scene: 'sunset', out: ['#8a3f9c', '#e0667a', '#ffb072'], wall: ['#5a2a9c', '#d04a80', '#ffab55'],
+    ground: '#d99a63', zone: '#8a2a86', wood: true, line: '#4a1050', panel: '#561463', shade: '#5a1a70', button: '#ff5a3c', edge: '#b02a18' },
+  { id: 'city', name: 'City night', needs: null, rank: 10, scene: 'city', out: ['#2b3a90', '#5a55b8', '#b080c0'], wall: ['#0c1440', '#23348c', '#6b55c0'],
+    ground: '#262b52', zone: '#ffc93a', line: '#0a1038', panel: '#141c56', shade: '#0b1240', button: '#ff7a1c', edge: '#b04a08' },
+  { id: 'space', name: 'Space', needs: null, rank: 15, scene: 'space', out: ['#2a1560', '#4a2494', '#7a48c0'], wall: ['#0d0726', '#1d0f4a', '#33166e'],
+    ground: '#1b1238', zone: '#7b4dff', line: '#0c0622', panel: '#221050', shade: '#120830', button: '#12b5d8', edge: '#0a7690' },
+  { id: 'neon', name: 'Neon arcade', needs: 'power8', scene: 'neon', out: ['#3a2560', '#5a3490', '#8a4ab8'], wall: ['#1d1430', '#2c1f48', '#3a2860'],
+    ground: '#1a1426', zone: '#ff2fa0', line: '#120c20', panel: '#2a1746', shade: '#170e28', button: '#ff2fa0', edge: '#a8146a' },
+];
+
+/** Floors and glass go with any theme. */
+export interface Floor { id: string; name: string; needs: string | null; rank?: number; ground: string | null; zone?: string; wood?: boolean }
+export const FLOORS: Floor[] = [
+  { id: 'match', name: 'As theme', needs: null, ground: null },
+  { id: 'walnut', name: 'Walnut', needs: null, rank: 3, ground: '#70432a', wood: true },
+  { id: 'maple', name: 'Maple', needs: null, rank: 7, ground: '#ecd2a4', wood: true },
+  { id: 'painted', name: 'Painted red', needs: 'power3', ground: '#d3323a', zone: '#8c1420' },
+];
+export interface Glass { id: string; name: string; needs: string | null; rank?: number; tint: string | null }
+export const GLASSES: Glass[] = [
+  { id: 'clear', name: 'Clear', needs: null, tint: null },
+  { id: 'blue', name: 'Blue', needs: null, rank: 4, tint: '#2f8dff' },
+  { id: 'pink', name: 'Pink', needs: null, rank: 8, tint: '#ff4fa8' },
+  { id: 'gold', name: 'Gold', needs: null, rank: 12, tint: '#ffb81f' },
+  { id: 'green', name: 'Green', needs: 'power5', tint: '#1fdc6a' },
 ];
 
 /** Colour the page around the canvas to match. */
