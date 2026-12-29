@@ -260,6 +260,9 @@ export class UI {
     d.style.maxHeight = '56dvh';
   }
 
+  /** The tuning settings stay out of sight until the version line in Settings is tapped five times. */
+  private tuning = false;
+
   settings(onclose?: () => void): void {
     const { act, progress } = this;
     const body = h('div');
@@ -298,25 +301,36 @@ export class UI {
         act.tap(); act.record(); record.textContent = 'Now play';
       } }, waiting ? 'Now play' : 'Record');
 
-      body.replaceChildren(...[
-        row('Level', 'Also on screen while you play', h('button', { cls: 'secondary', onclick: (e: Event) => {
-          const b = e.currentTarget as HTMLElement;
-          sensing(() => { act.level(); b.textContent = 'Set'; });
-        } }, 'Set level')),
+      let taps = 0;
+      const version = h('p', { cls: 'build', onclick: () => {
+        if (++taps < 5) return;
+        this.tuning = !this.tuning; act.tap(); draw();
+      } }, `Version ${__APP_VERSION__}`);
+      const hidden = !this.tuning ? [] : [
+        h('h3', {}, 'Tuning'),
         row('Level each round', 'Uses your pose after the countdown, then your shots', toggle('autoLevel', 'Level each round')),
         row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
           act.tap(); sensing(() => this.measure(draw));
         } }, 'Relearn')),
         row('Tilt response', '', slider('tilt', 0.5, 1.8, 'Tilt response')),
         row('Flick response', '', slider('sensitivity', 0.6, 1.6, 'Flick response')),
+        row('Record my play', 'Saves 30 seconds of phone movement and the ball\u2019s path. Nothing is sent until you share it.', record),
+        ...(act.recorded() === 'full' ? [h('div', { cls: 'stack' }, this.sendButton('secondary'))] : []),
+      ];
+
+      body.replaceChildren(...[
+        row('Level', 'Also on screen while you play', h('button', { cls: 'secondary', onclick: (e: Event) => {
+          const b = e.currentTarget as HTMLElement;
+          sensing(() => { act.level(); b.textContent = 'Set'; });
+        } }, 'Set level')),
         row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.aimHelp, (v) => {
           s.aimHelp = v as AimHelp; set(); draw();
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
-        row('Record my play', 'Saves 30 seconds of phone movement and the ball\u2019s path. Nothing is sent until you share it.', record),
-        ...(act.recorded() === 'full' ? [h('div', { cls: 'stack' }, this.sendButton('secondary'))] : []),
+        ...hidden,
         h('div', { cls: 'stack' }, reset),
+        version,
       ]);
     };
     draw();

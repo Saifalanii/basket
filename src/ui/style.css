@@ -114,7 +114,7 @@ button.row { width: 100%; text-align: left; } button.row b { display: block; fon
 .done { color: var(--pop); font-weight: 700; white-space: nowrap; }
 .pick { display: flex; background: #0003; border-radius: 13px; padding: 3px; }
 .pick button { min-height: 40px; padding: 0 13px; border-radius: 10px; font-size: 15px; font-weight: 650; color: var(--dim); }
-.pick button[aria-pressed=true] { background: var(--paper); color: var(--ink); }
+.pick button[aria-pressed=true] { background: var(--paper); color: var(--deep); }
 .switch { width: 56px; height: 34px; border-radius: 17px; background: #ffffff2b; position: relative; flex: none; transition: background .2s; }
 .switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); transition: transform .2s; }
 .switch[aria-checked=true] { background: var(--pink); } .switch[aria-checked=true]::after { transform: translateX(22px); }
@@ -147,3 +147,4 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .short .facts { margin: 0 0 10px; }
 .short #results h2 { font-size: 26px; }
 @media (prefers-reduced-motion: reduce) { .screen, dialog[open], .won div { transition-duration: .01s; animation-duration: .01s; } }
+dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size: 14px; color: #ffffffb3; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
