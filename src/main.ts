@@ -179,7 +179,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   tracker.reset();
   state = 'ready';
   endingIn = -1;
-  countdown = progress.data.coached ? 2.1 : 4.2;
+  countdown = progress.data.coached ? 2.1 : 6;
   countShown = 0;
   timeScale = 1;
   ui.resetHud();
@@ -280,7 +280,7 @@ function tick(real: number): number {
     const coach = progress.data.coached ? '' : usingMotion
       ? 'Tilt to line the ball up. Flick your wrist up to shoot.'
       : 'Drag to line the ball up. Swipe up to shoot.';
-    const step = progress.data.coached ? 0.7 : 1.4;
+    const step = progress.data.coached ? 0.7 : 2;
     const n = Math.ceil(countdown / step);
     if (n !== countShown && n > 0) {
       countShown = n;

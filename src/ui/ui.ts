@@ -367,11 +367,11 @@ export class UI {
     this.callEl.replaceChildren(big, small ? h('small', {}, small) : '');
     this.callEl.getAnimations().forEach((a) => a.cancel());
     this.callEl.animate([
-      { opacity: 0, transform: `translateY(14px) scale(${strong ? 0.8 : 0.95})` },
-      { opacity: 1, transform: 'none', offset: 0.14, easing: 'linear' },
-      { opacity: 1, transform: 'none', offset: 0.72 },
+      { opacity: 0, transform: `translateY(14px) scale(${strong ? 0.8 : 0.95})`, easing: 'cubic-bezier(.2,1.5,.4,1)' },
+      { opacity: 1, transform: 'none', offset: 260 / ms },
+      { opacity: 1, transform: 'none', offset: 1 - 350 / ms },
       { opacity: 0, transform: 'translateY(-8px)' },
-    ], { duration: ms, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+    ], { duration: ms });
   }
 
   award(a: Award): void {
@@ -379,16 +379,16 @@ export class UI {
     const extra: string[] = [];
     if (a.bonusSeconds) extra.push(`${a.bonusSeconds} extra second`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
-    this.say(`${name} +${a.points}`, extra.join(', '), 1500, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
+    this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
   }
 
   miss(near: boolean, hint: string | null): void {
     const why = { soft: 'A touch soft', hot: 'Too much on it', left: 'Drifted left', right: 'Drifted right' }[hint ?? ''] ?? '';
-    if (near) this.say('So close', why, 1100, false);
-    else if (why) this.say(why, '', 1000, false);
+    if (near) this.say('So close', why, 2800, false);
+    else if (why) this.say(why, '', 2800, false);
   }
 
-  hint(text: string): void { this.say(text, '', 3200, false); }
+  hint(text: string): void { this.say(text, '', 5000, false); }
 
   // ---- results ---------------------------------------------------------
 

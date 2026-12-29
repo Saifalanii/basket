@@ -1,8 +1,8 @@
 // Cache-first for this build's files. A new build installs beside the old one and
 // takes over the next time the game is opened, never in the middle of a round.
 const PREFIX = 'pocket-hoops-';
-const CACHE = PREFIX + '4771765fc477';
-const FILES = ["./","assets/index-CYiM9KdR.js","assets/index-DeDxntr_.css","assets/sofia-sans-extra-condensed-latin-wght-normal-BaZmhfCQ.woff2","assets/sofia-sans-latin-wght-normal-BGkb8aGa.woff2","manifest.webmanifest","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","sounds/CREDITS.md","sounds/applause.mp3","sounds/board-1.mp3","sounds/board-2.mp3","sounds/bounce-1.mp3","sounds/bounce-2.mp3","sounds/bounce-3.mp3","sounds/crowd.mp3","sounds/net-1.mp3","sounds/net-2.mp3","sounds/rim-1.mp3","sounds/rim-2.mp3","sounds/rim-3.mp3","sounds/tick.mp3"];
+const CACHE = PREFIX + '60604b6df1d3';
+const FILES = ["./","assets/index-HNAI8wyZ.js","assets/index-DeDxntr_.css","assets/sofia-sans-extra-condensed-latin-wght-normal-BaZmhfCQ.woff2","assets/sofia-sans-latin-wght-normal-BGkb8aGa.woff2","manifest.webmanifest","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","sounds/CREDITS.md","sounds/applause.mp3","sounds/board-1.mp3","sounds/board-2.mp3","sounds/bounce-1.mp3","sounds/bounce-2.mp3","sounds/bounce-3.mp3","sounds/crowd.mp3","sounds/net-1.mp3","sounds/net-2.mp3","sounds/rim-1.mp3","sounds/rim-2.mp3","sounds/rim-3.mp3","sounds/tick.mp3"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
