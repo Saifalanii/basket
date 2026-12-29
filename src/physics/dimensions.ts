@@ -64,6 +64,12 @@ export const NET_ROWS = 6;
 export const NET_COLS = 8;
 export const NET_LENGTH = 0.42;
 
+/**
+ * The trampoline in Glass House: half its width and depth, its middle, and how high it stands over
+ * the court. It reaches back far enough that a ball can only miss it at the sides and in front.
+ */
+export const MAT = { x: 0.62, z: 0.84, mid: -0.96, stand: 0.3, home: -0.42 };
+
 /** Metres in one unit, from a size 7 basketball's 0.12 m radius. */
 export const METRES = 0.12 / BALL_R;
 /** Real gravity at that scale. */

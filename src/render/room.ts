@@ -167,8 +167,9 @@ export class RoomView {
   private readonly floor = new Group();
   /** The glass itself, which can be gone. */
   private readonly panes: Mesh[] = [];
-  /** How far something stands up from the court, for the ball to land on. */
+  /** How high over the court the ball would land now, and whether there is anything under it at all. */
   raised = 0;
+  under = true;
   /** Sits on the court straight under the ball. */
   private readonly marker = new Group();
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
@@ -342,10 +343,11 @@ export class RoomView {
 
   update(ball: Vector3, lined: number, dt: number): void {
     this.track(ball, dt);
-    this.floor.position.y = this.glass.uFloor.value = ROOM.floor - this.raised;
+    this.floor.position.y = this.glass.uFloor.value = ROOM.floor;
+    this.marker.visible = this.under;
     this.glass.uBall.value.set(ball.x, ball.y, ball.z, BALL_R);
     this.marker.position.set(ball.x, this.raised + 0.012, ball.z);
-    const high = Math.max(0, Math.min(1, (ball.y - ROOM.floor - BALL_R) / 1.2));
+    const high = Math.max(0, Math.min(1, (ball.y - ROOM.floor - this.raised - BALL_R) / 1.2));
     this.ring.material.opacity = 0.25 + 0.7 * high;
     this.ring.material.color.set('#ffffff').lerp(LIT, lined);
     this.spot.material.opacity = 0.5 - 0.32 * high;

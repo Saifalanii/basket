@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GlassSession, PANES } from '../src/game/glass.ts';
+import { GlassSession, PANES, STRONG } from '../src/game/glass.ts';
 import { World } from '../src/physics/world.ts';
-import { RIM, ROOM } from '../src/physics/dimensions.ts';
+import { MAT, RIM, ROOM } from '../src/physics/dimensions.ts';
 
 const run = () => { const s = new GlassSession(); s.tick(2); return s; };
 const swish = (s: GlassSession) => { s.attempt(); return s.basket({ kind: 'swish', flicked: true } as never); };
 
 test('soft hits leave the glass whole and hard ones crack it', () => {
   const s = run();
-  assert.equal(s.hit(s.limit - 0.1), null);
-  assert.equal(s.hit(s.limit + 0.1), 'crack');
+  assert.equal(s.hit(STRONG - 0.1), null);
+  assert.equal(s.hit(STRONG + 0.1), 'crack');
   assert.equal(s.cracks, 1);
 });
 
@@ -22,13 +22,19 @@ test('one blow that strikes twice is one crack', () => {
   assert.equal(s.hit(8), 'crack');
 });
 
-test('the last crack breaks the glass and ends the game', () => {
+test('the last crack breaks the glass and the game goes on until the ball falls off', () => {
   const s = run();
-  for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); assert.equal(s.over, false); s.tick(1); }
+  for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); s.tick(1); }
   assert.equal(s.hit(8), 'smash');
-  assert.equal(s.over, true);
+  assert.equal(s.over, false);
   s.tick(1);
   assert.equal(s.hit(8), null);
+  const before = s.score;
+  assert.ok(!swish(s)?.mended, 'there is no glass left to mend');
+  assert.ok(s.score > before);
+  assert.equal(s.broken, true);
+  s.fell();
+  assert.equal(s.over, true);
 });
 
 test('a swish mends one crack, and there is nothing to mend on whole glass', () => {
@@ -39,23 +45,53 @@ test('a swish mends one crack, and there is nothing to mend on whole glass', () 
   assert.equal(s.cracks, 0);
 });
 
-test('there is no clock, and the glass weakens as points come in, to a limit', () => {
-  const s = run();
-  assert.equal(s.timeLeft, null);
-  const before = s.limit;
-  s.score = 20;
-  assert.ok(s.limit < before);
-  s.score = 9999;
-  assert.ok(s.limit >= 2);
+test('there is no clock', () => assert.equal(run().timeLeft, null));
+
+const beside = (open: boolean) => {
+  const w = new World();
+  w.setMat(true);
+  w.open = open;
+  w.pos.set(MAT.x + 0.2, ROOM.floor + 0.5, -0.8);
+  w.vel.x = 1;
+  let lost = 0;
+  w.onLost = () => { lost++; };
+  for (let i = 0; i < 240 * 3; i++) w.step();
+  return { w, lost };
+};
+
+test('beside the trampoline the glass saves the ball, which hops back on', () => {
+  const { w, lost } = beside(false);
+  assert.equal(lost, 0);
+  assert.ok(Math.abs(w.pos.x) < MAT.x && w.pos.y > ROOM.floor + MAT.stand);
+});
+
+test('without glass a ball beside the trampoline is lost once and drops out of the toy', () => {
+  const { w, lost } = beside(true);
+  assert.equal(lost, 1);
+  assert.ok(w.pos.y < ROOM.floor - 2);
+  w.setMat(true);
+  assert.ok(!w.lost && !w.open && w.pos.y > ROOM.floor);
+});
+
+test('the blow that breaks the glass does not carry the ball off', () => {
+  for (const [x, y, z, vx, vz] of [[-0.75, 0.3, -0.5, 6, 0], [0.7, 1.2, -0.3, -3, 5], [0, -0.8, -0.23, 1, -6]]) {
+    const w = new World();
+    w.setMat(true);
+    w.pos.set(x, y, z);
+    w.vel.set(vx, 1, vz);
+    w.shatter();
+    for (let i = 0; i < 240 * 5; i++) w.step();
+    assert.equal(w.lost, false);
+  }
 });
 
 test('on the trampoline the ball settles just under the net and never stops, on any phone', () => {
   const was = ROOM.floor;
-  for (const floor of [-1.87, -1.3]) for (const drop of [0.4, 1.4]) {
+  for (const floor of [-2.17, -1.6, -1.39]) for (const drop of [0.4, 1.4]) {
     ROOM.floor = floor;
     const w = new World();
-    w.springy = true;
-    w.pos.set(0.3, ROOM.floor + 0.35 + drop, -0.9);
+    w.setMat(true);
+    w.pos.set(0.3, ROOM.floor + MAT.stand + 0.35 + drop, -0.9);
     const tops: number[] = [];
     let up = false;
     w.onStep = () => { if (up && w.vel.y <= 0) tops.push(w.pos.y); up = w.vel.y > 0; };

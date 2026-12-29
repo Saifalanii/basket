@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { BALLS, HOOPS, type Outfit } from '../game/progress.ts';
 import { flameAt } from '../game/ranks.ts';
-import { BALL_R, GRAVITY, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
+import { BALL_R, GRAVITY, MAT, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
 import { Confetti } from './confetti.ts';
@@ -13,7 +13,7 @@ import { HoopView } from './hoop.ts';
 import { RoomView } from './room.ts';
 import { FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import { CracksView } from './cracks.ts';
-import { STAND, TrampolineView } from './trampoline.ts';
+import { TrampolineView } from './trampoline.ts';
 import { createStudioEnvironment } from './studio.ts';
 
 const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear' };
@@ -107,7 +107,6 @@ export class Stage {
 
   /** Set up, or take down, the trampoline. Either way the glass is whole again. */
   setTrampoline(on: boolean): void {
-    this.room.raised = on ? STAND : 0;
     this.trampoline.group.visible = on;
     this.room.setBroken(false);
     this.cracks.reset();
@@ -211,7 +210,7 @@ export class Stage {
     const ease = 1 - Math.exp(-dt * 7);
     this.lift += (this.liftGoal - this.lift) * ease;
     this.slide += (this.slideGoal - this.slide) * ease;
-    ROOM.floor = this.base + this.lift + this.room.raised;
+    ROOM.floor = this.base + this.lift;
 
     this.ballPos.lerpVectors(world.prevPos, world.pos, alpha);
     this.ballRot.slerpQuaternions(world.prevRot, world.rot, alpha);
@@ -222,7 +221,10 @@ export class Stage {
     const over = b.y > RIM.y + 0.05 && Math.hypot(b.x - RIM.x, b.z - RIM.z) < RIM_R - BALL_R * 0.35;
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
     this.hoop.update(dt, this.lined, world.rim);
-    this.room.update(b, this.lined, dt);
+    const { room } = this;
+    room.raised = world.springy && Math.abs(b.x) < MAT.x && b.z < MAT.mid + MAT.z ? MAT.stand : 0;
+    room.under = !world.lost;
+    room.update(b, this.lined, dt);
     this.trampoline.update(b, world.sunk, dt);
     this.cracks.update(dt, world.field);
     this.confetti.update(dt, world.field);

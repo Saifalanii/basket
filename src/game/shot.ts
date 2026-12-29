@@ -124,6 +124,7 @@ export class ShotTracker {
       } else if (
         (world.grounded && pos.y < RIM.y - 0.8 && this.age > 0.3 && vel.y < 1.4)
         || (!above && pos.y < RIM.y - 1 && vel.y < 0 && this.age > 0.3)
+        || (world.sunk > 0 && this.age > 0.3) // back on the trampoline
         || this.age > 6
       ) this.finishMiss();
     }

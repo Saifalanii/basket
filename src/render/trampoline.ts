@@ -1,15 +1,14 @@
 import {
   CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector3,
 } from 'three';
-import { BALL_R, ROOM } from '../physics/dimensions.ts';
+import { BALL_R, MAT, ROOM } from '../physics/dimensions.ts';
 
-/** How high it stands over the court. */
-export const STAND = 0.3;
-const HALF = { x: 0.95, z: 1.0 };
-const MID_Z = -1.07;
-const PAD = 0.13;
-const GAP = 0.075;
-const CELLS = 34;
+const STAND = MAT.stand;
+const HALF = MAT;
+const MID_Z = MAT.mid;
+const PAD = 0.1;
+const GAP = 0.06;
+const CELLS = 30;
 
 function rounded<T extends Path>(p: T, w: number, h: number, r: number): T {
   p.moveTo(-w + r, -h); p.lineTo(w - r, -h); p.quadraticCurveTo(w, -h, w, -h + r); p.lineTo(w, h - r); p.quadraticCurveTo(w, h, w - r, h);
@@ -31,8 +30,8 @@ export class TrampolineView {
   private flat = true;
 
   constructor() {
-    const frame = rounded(new Shape(), HALF.x, HALF.z, 0.24);
-    frame.holes.push(rounded(new Path(), HALF.x - PAD, HALF.z - PAD, 0.15));
+    const frame = rounded(new Shape(), HALF.x, HALF.z, 0.2);
+    frame.holes.push(rounded(new Path(), HALF.x - PAD, HALF.z - PAD, 0.12));
     const ring = new Mesh(new ExtrudeGeometry(frame, { depth: 0.035, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 4, curveSegments: 10 }).rotateX(-Math.PI / 2), this.pad);
     ring.position.y = -0.045;
 
@@ -41,8 +40,8 @@ export class TrampolineView {
 
     const steel = new MeshStandardMaterial({ color: '#c9ced8', roughness: 0.4, metalness: 0.7 });
     const along: [number, number, number][] = []; // where each spring sits, and which way it points
-    for (let i = 0; i < 15; i++) { const x = (i / 14 - 0.5) * 2 * (this.w - 0.05); along.push([x, this.d + GAP / 2, 0], [x, -this.d - GAP / 2, 0]); }
-    for (let i = 0; i < 16; i++) { const z = (i / 15 - 0.5) * 2 * (this.d - 0.05); along.push([this.w + GAP / 2, z, 1], [-this.w - GAP / 2, z, 1]); }
+    for (let i = 0; i < 11; i++) { const x = (i / 10 - 0.5) * 2 * (this.w - 0.05); along.push([x, this.d + GAP / 2, 0], [x, -this.d - GAP / 2, 0]); }
+    for (let i = 0; i < 15; i++) { const z = (i / 14 - 0.5) * 2 * (this.d - 0.05); along.push([this.w + GAP / 2, z, 1], [-this.w - GAP / 2, z, 1]); }
     const springs = new InstancedMesh(new CylinderGeometry(0.012, 0.012, GAP + 0.05, 6), steel, along.length);
     along.forEach(([x, z, side], i) => springs.setMatrixAt(i, new Matrix4().compose(
       new Vector3(x, -0.012, z), new Quaternion().setFromAxisAngle(side ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0), Math.PI / 2), new Vector3(1, 1, 1))));
@@ -62,7 +61,7 @@ export class TrampolineView {
   /** `sunk` is how deep the ball is in the mat now. */
   update(ball: Vector3, sunk: number, dt: number): void {
     if (!this.group.visible) return;
-    this.group.position.y = ROOM.floor;
+    this.group.position.y = ROOM.floor + STAND;
     if (sunk > 0) {
       this.speed = dt > 0 ? (sunk - this.dent) / dt : 0;
       this.dent = sunk;

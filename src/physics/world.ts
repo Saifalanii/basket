@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE,
+  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, MAT, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -93,8 +93,21 @@ const MAT_KEEPS = 0.45;
 /** The dent slopes towards the middle, so a ball off centre is sent back that way (1/s2), and the mat holds on to it a little (1/s). */
 const MAT_HOME = 14;
 /** The speed that takes the ball to just under the net, whatever the height of the screen. */
-const matSpeed = () => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROOM.floor - BALL_R));
+const matSpeed = () => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROOM.floor - MAT.stand - BALL_R));
 const MAT_GRIP = 4;
+/** A ball whose middle is this far outside the frame still lands on it. */
+const MAT_EDGE = 0.1;
+/** Game help, not physics: with the glass whole, a ball on the court beside it hops back on in this time. */
+const HOP = { rise: 0.6, time: 0.44 };
+/**
+ * Game help, not physics: with the glass gone, a ball coming off the hoop falls faster than a hand can
+ * answer. So it is drawn over the trampoline (1/s2) and slowed (1/s), and a tilt can do the rest.
+ */
+export const CATCH = { pull: 16, slow: 3.5 };
+/** A ball that fell off is drawn away from the trampoline, so that it leaves the court. */
+const AWAY = 7;
+/** Speed at which the frame knocks it outwards. */
+const KNOCK = 2.4;
 
 /**
  * One rigid ball in a rounded room with a hoop. Impulse-based contacts with
@@ -147,6 +160,13 @@ export class World {
   /** The floor is a trampoline, and how deep the ball is in it. */
   springy = false;
   sunk = 0;
+  /** The trampoline has stopped working, so a ball on it comes to rest. */
+  quiet = false;
+  /** The glass is gone at the front, the sides and the top. Then a ball can fall off, and is `lost`. */
+  open = false;
+  lost = false;
+  onLost: (() => void) | null = null;
+  private hopping = false;
   private push = 1;
 
   private readonly n = new Vector3();
@@ -177,6 +197,33 @@ export class World {
 
   /** Rolling on a wall or the glass, so it can be shot from there. */
   get supported(): boolean { return this.leaning > 0.5; }
+
+  /** Lay the trampoline out, or take it away, with the glass whole and the ball back in the toy. */
+  setMat(on: boolean): void {
+    const move = on || this.springy;
+    this.springy = on;
+    this.quiet = this.open = this.lost = this.hopping = false;
+    this.sunk = 0;
+    const { pos } = this;
+    if (move) {
+      pos.set(0, ROOM.floor + MAT.stand + BALL_R + 0.4, on ? MAT.home : ROOM.homeZ);
+      this.prevPos.copy(pos);
+      this.vel.set(0, 0, 0);
+      this.scoop = this.thrust = null;
+    }
+  }
+
+  /** The glass goes. The blow that did it would carry the ball out, so this once it comes down on the trampoline. */
+  shatter(): void {
+    this.open = true;
+    this.shot = false;
+    this.scoop = this.thrust = null;
+    const { pos, vel } = this;
+    const up = Math.max(1.5, Math.min(3, vel.y));
+    const drop = Math.max(0.1, pos.y - (ROOM.floor + MAT.stand + BALL_R));
+    const time = (up + Math.sqrt(up * up + 2 * GRAVITY * drop)) / GRAVITY;
+    vel.set(-pos.x / time, up, (MAT.home - pos.z) / time);
+  }
 
   /** Add momentum directly. */
   kick(dv: Vector3): void { this.vel.add(dv).clampLength(0, MAX_SPEED); }
@@ -218,6 +265,7 @@ export class World {
     const { pos, vel, spin } = this;
     this.prevPos.copy(pos);
     this.prevRot.copy(this.rot);
+    if (pos.y < ROOM.floor - 6) { vel.set(0, 0, 0); this.time += STEP; return; } // long gone
 
     vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
@@ -247,6 +295,10 @@ export class World {
         // Backspin rolls off the fingers: the top of the ball turns back towards the shooter.
         spin.set(vel.z < 0 ? BACKSPIN : -BACKSPIN, 0, 0);
       }
+    }
+    if (this.open && !this.lost && !this.shot && !this.launching && this.sunk === 0) {
+      vel.x -= (pos.x * CATCH.pull + vel.x * CATCH.slow) * STEP;
+      vel.z -= ((pos.z - MAT.home) * CATCH.pull * (pos.z > MAT.home ? 1 : 0) + vel.z * CATCH.slow) * STEP;
     }
     vel.multiplyScalar(1 - AIR_DRAG * vel.length() * STEP).clampLength(0, MAX_SPEED);
     spin.multiplyScalar(1 - SPIN_DRAG * STEP);
@@ -309,6 +361,12 @@ export class World {
 
   /** Side walls, ceiling and back, joined by soft corners, plus the flat glass in front. */
   private hitRoom(): boolean {
+    if (this.open) {
+      const back = -ROOM.depth + BALL_R - this.pos.z;
+      if (back <= 0 || Math.abs(this.pos.x) > sideAt(-ROOM.depth) || this.pos.y < ROOM.floor) return false;
+      this.resolve('shell', this.n.set(0, 0, 1), back);
+      return true;
+    }
     let hit = false;
     const front = FRONT_Z - BALL_R;
     if (this.pos.z > front) {
@@ -332,21 +390,64 @@ export class World {
 
   private hitFloor(): boolean {
     const pen = ROOM.floor + BALL_R - this.pos.y;
-    if (this.springy) return this.sinkIn(pen);
+    if (this.springy) {
+      const { pos, vel } = this;
+      const top = ROOM.floor + MAT.stand;
+      const outX = Math.abs(pos.x) - MAT.x, outZ = pos.z - MAT.mid - MAT.z;
+      if (!this.lost && outX < MAT_EDGE && outZ < MAT_EDGE && pos.y > top - 0.15) { this.hopping = false; return this.sinkIn(top + BALL_R - pos.y); }
+      this.sunk = 0;
+      if (this.open && !this.lost && pos.y < top + BALL_R * 0.8) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
+      if (this.lost) this.leave(outX > outZ);
+      else if (this.hopping) return false;
+      else if (pen > 0) return this.hopBack(pen);
+      if (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z) return false; // past the edge of the court
+      if (pen > 0 && pen < BALL_R && vel.y < 0) this.resolve('shell', this.n.set(0, 1, 0), pen);
+      return false;
+    }
     if (pen <= 0) return false;
     this.resolve('shell', this.n.set(0, 1, 0), pen);
     this.grounded = true;
     return true;
   }
 
+  /** Off the edge: out at the side or the front, whichever is nearer. */
+  private leave(sideways: boolean): void {
+    if (this.pushed === this.time) return;
+    this.pushed = this.time;
+    const { pos, vel } = this;
+    const out = sideways ? Math.sign(pos.x) || 1 : 1;
+    const clear = sideways ? Math.abs(pos.x) - MAT.x : pos.z - MAT.mid - MAT.z;
+    const speed = (sideways ? vel.x * out : vel.z) + AWAY * STEP;
+    const next = clear < BALL_R && pos.y > ROOM.floor ? Math.max(speed, KNOCK) : speed;
+    if (sideways) vel.x = next * out; else vel.z = next;
+  }
+
+  /** From the court back onto the trampoline. */
+  private hopBack(pen: number): boolean {
+    const { vel, pos } = this;
+    pos.y += pen;
+    const speed = Math.max(0.5, -vel.y);
+    this.shot = false;
+    this.grounded = this.hopping = true;
+    this.onImpact?.({ surface: 'shell', speed, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor, pos.z) });
+    vel.set((pos.x * 0.35 - pos.x) / HOP.time, Math.sqrt(2 * GRAVITY * HOP.rise), (MAT.home - pos.z) / HOP.time);
+    return false;
+  }
+
   private sinkIn(depth: number): boolean {
     const { vel, pos } = this;
     if (depth <= 0) { this.sunk = 0; return false; }
+    if (this.quiet) {
+      this.resolve('shell', this.n.set(0, 1, 0), depth);
+      vel.x -= (pos.x * 6 + vel.x * 3) * STEP;
+      vel.z -= ((pos.z - MAT.home) * 6 + vel.z * 3) * STEP;
+      return false;
+    }
     if (this.sunk === 0) {
       const closing = Math.max(0.5, -vel.y);
       this.push = (matSpeed() + (closing - matSpeed()) * MAT_KEEPS) / closing;
       if (!this.launching) this.shot = false;
-      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor, pos.z) });
+      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor + MAT.stand, pos.z) });
     }
     this.sunk = depth;
     // Called up to three times a step, but the mat only pushes once.
@@ -354,7 +455,7 @@ export class World {
     this.pushed = this.time;
     vel.y += (MAT_RATE ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
     vel.x += (-pos.x * MAT_HOME * 0.5 - vel.x * MAT_GRIP) * STEP;
-    vel.z += ((ROOM.homeZ - pos.z) * MAT_HOME - vel.z * MAT_GRIP) * STEP;
+    vel.z += ((MAT.home - pos.z) * MAT_HOME - vel.z * MAT_GRIP) * STEP;
     return false;
   }
   private pushed = -1;

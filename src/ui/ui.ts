@@ -98,6 +98,7 @@ const powerIcon = (id: PowerId): HTMLElement => {
 };
 const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><path d="M13 24L24 13M13 33L33 13" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
+const OFF = '<path d="M4 30h24M8 30v10M24 30v10" stroke="#ff2f92" stroke-width="5" stroke-linecap="round"/><path d="M15 17C24 4 36 8 38 21" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 6"/><circle cx="38" cy="32" r="7.5" fill="#ff7a1c"/>';
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
@@ -180,7 +181,7 @@ export class UI {
           act.tap();
           if (this.mode === 'challenge') this.challenges();
           else if (this.mode === 'power' && !progress.data.powerSeen) this.howPower();
-          else if (this.mode === 'glass' && !progress.data.glassSeen) this.howGlass(); else act.play(this.mode);
+          else if (this.mode === 'glass' && !progress.data.glassGuide) this.howGlass(); else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           h('button', { onclick: () => { act.tap(); this.locker(); } }, 'Locker'),
@@ -475,7 +476,7 @@ export class UI {
       }),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: `start-${mode}`, onclick: () => {
         this.act.tap();
-        this.progress.data[mode === 'power' ? 'powerSeen' : 'glassSeen'] = true;
+        this.progress.data[mode === 'power' ? 'powerSeen' : 'glassGuide'] = true;
         this.progress.save();
         d.close();
         this.act.play(mode);
@@ -494,8 +495,8 @@ export class UI {
   private howGlass(): void {
     this.guide('glass', [
       [BALL, 'The ball keeps bouncing', 'It is on a trampoline. Flick while the ball is low.'],
-      [svg(CRACKED), 'Hard hits crack the glass', `${PANES} cracks and it breaks. The glass gets weaker as you score.`],
-      [svg(WHOLE), 'A swish mends one crack', 'No clock. Score as much as you can.'],
+      [svg(CRACKED), 'Hard hits crack the glass', `${PANES} cracks and it breaks. A swish mends one.`],
+      [svg(OFF), 'Glass gone? Don’t fall off', 'Play on and tilt to keep the ball over the trampoline. If it falls off, you lose.'],
     ]);
   }
 
@@ -546,7 +547,8 @@ export class UI {
     }
     let left = '', leftText = '', hurry = false;
     const glass = s instanceof GlassSession ? s : null;
-    if (glass) { left = String(PANES - glass.cracks); leftText = glass.cracks === PANES - 1 ? 'hard hit left' : 'hard hits left'; hurry = glass.cracks === PANES - 1; }
+    if (glass?.broken) { left = '!'; leftText = 'don’t fall off'; hurry = true; }
+    else if (glass) { left = String(PANES - glass.cracks); leftText = glass.cracks === PANES - 1 ? 'hard hit left' : 'hard hits left'; hurry = glass.cracks === PANES - 1; }
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
     else { left = String(s.bestStreak); leftText = 'longest run'; }
@@ -555,7 +557,7 @@ export class UI {
       this.leftNum.textContent = left;
       this.leftText.textContent = leftText;
       this.leftNum.classList.toggle('hurry', hurry);
-      if (glass) this.leftNum.innerHTML = `<span class="panes" role="img" aria-label="${left}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
+      if (glass && !glass.broken) this.leftNum.innerHTML = `<span class="panes" role="img" aria-label="${left}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
     }
     let right: string, rightText: string;
     if (c) { right = `/ ${c.target}`; rightText = c.name; }
@@ -601,7 +603,8 @@ export class UI {
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
-  smashed(): void { this.say('Smashed', '', 1600, true); }
+  smashed(): void { this.say('Smashed', 'Now don’t fall off', 2200, true); }
+  fell(): void { this.say('Fell off', '', 1600, true); }
 
   spared(): void { this.helpEl.replaceChildren(); this.say('Second chance', 'That miss did not count. Streak kept', 2600, true); }
 

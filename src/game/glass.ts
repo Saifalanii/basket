@@ -3,16 +3,15 @@ import { Session, type Award } from './rules.ts';
 
 /** The glass breaks at this many cracks. */
 export const PANES = 4;
-/** Hits at this speed crack fresh glass. Each point scored weakens it, down to the least. */
-const STRONG = 4;
-const WEAKER = 0.04;
-const WEAKEST = 2;
+/** Hits at this speed crack the glass. */
+export const STRONG = 3;
 /** One blow often strikes twice, round a corner say. That is still one crack. */
 const PAUSE = 0.5;
 
 /**
- * Glass House: the ball never stops bouncing and there is no clock. Hard hits crack the glass,
- * a swish mends one crack, and the last crack brings it all down.
+ * Glass House: the ball never stops bouncing and there is no clock. Hard hits crack the glass and
+ * a swish mends one crack. The last crack brings it all down, and from then on the ball can fall
+ * off the trampoline, which ends the game.
  */
 export class GlassSession extends Session {
   cracks = 0;
@@ -20,21 +19,23 @@ export class GlassSession extends Session {
 
   constructor() { super('glass'); }
 
-  /** Speed at which a hit cracks the glass now. */
-  get limit(): number { return Math.max(WEAKEST, STRONG - this.score * WEAKER); }
+  /** The glass is gone. */
+  get broken(): boolean { return this.cracks >= PANES; }
 
   hit(speed: number): 'crack' | 'smash' | null {
-    if (this.over || speed < this.limit || this.elapsed - this.last < PAUSE) return null;
+    if (this.over || this.broken || speed < STRONG || this.elapsed - this.last < PAUSE) return null;
     this.last = this.elapsed;
     this.cracks++;
-    if (this.cracks < PANES) return 'crack';
-    this.over = true;
-    return 'smash';
+    return this.broken ? 'smash' : 'crack';
   }
 
+  /** The ball went over the edge. */
+  fell(): void { this.over = true; }
+
   override basket(b: Basket): Award | null {
+    const { broken } = this;
     const award = super.basket(b);
-    if (award && b.kind === 'swish' && this.cracks > 0) { this.cracks--; award.mended = true; }
+    if (award && b.kind === 'swish' && this.cracks > 0 && !broken) { this.cracks--; award.mended = true; }
     return award;
   }
 }

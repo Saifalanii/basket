@@ -107,7 +107,7 @@ world.onImpact = (hit) => {
   stage.impact(hit.surface, hit.normal, hit.speed);
   if (state === 'menu') return;
   const what = struck(hit.surface, hit.normal);
-  if (what === 'floor' && world.springy) sound.mat(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
+  if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.mat(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
   if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
 };
 /** Glass House: a hit that the glass may not stand. */
@@ -115,6 +115,7 @@ function strain(run: GlassSession, hit: Impact): void {
   const result = run.hit(hit.speed);
   if (!result) return;
   if (result === 'smash') {
+    shattered = true; // once this step is done, as the ball is in the middle of its bounce
     stage.smash(hit.point);
     sound.smash();
     slowHold = 0.35;
@@ -125,7 +126,14 @@ function strain(run: GlassSession, hit: Impact): void {
     ui.cracked(run);
   }
 }
+let shattered = false;
+world.onLost = () => {
+  if (state !== 'play' || !(session instanceof GlassSession)) return;
+  session.fell();
+  ui.fell();
+};
 world.onStep = (w, dt) => {
+  if (shattered) { shattered = false; w.shatter(); }
   tracker.step(w, dt);
   if (!netHeard && tracker.inHoop && w.net.touching >= 4) {
     netHeard = true;
@@ -240,7 +248,8 @@ function sizeHoop(radius: number): void {
 }
 
 function floorFor(mode: ModeId | null): void {
-  world.springy = mode === 'glass';
+  shattered = false;
+  world.setMat(mode === 'glass');
   stage.setTrampoline(world.springy);
 }
 
@@ -308,7 +317,7 @@ function openShop(run: PowerSession): void {
 function endRound(): void {
   if (!session) return;
   sizeHoop(USUAL_RIM_R);
-  world.springy = false; // the results panel lifts the floor, so let the ball rest
+  world.quiet = true; // the results panel lifts the floor, so let the ball rest
   honk();
   state = 'results';
   stage.fire.goal = 0;
@@ -434,7 +443,7 @@ function tick(real: number): number {
       sound.tick(false);
       const line = session?.challenge ? session.challenge.goal
         : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds`
-          : session?.mode === 'glass' ? 'Score, but go easy on the glass' : coach;
+          : session?.mode === 'glass' ? 'Score, and stay on the trampoline' : coach;
       ui.countdown(n, line);
     }
     if (countdown <= 0) {
@@ -468,7 +477,7 @@ function tick(real: number): number {
   if (state === 'play' && session && endingIn < 0) {
     const before = session.timeLeft;
     session.tick(dt);
-    if (session.mode === 'glass') { /* the smash is heard first, and the horn as the results come */ }
+    if (session.mode === 'glass') { /* the ball drops out of sight first, and the horn comes with the results */ }
     else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
@@ -479,7 +488,7 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.7 : 1;
+    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.2 : 1;
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
   }
   return alpha;
