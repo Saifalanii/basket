@@ -100,16 +100,18 @@ test('the board bounces the ball inside its curved outline and lets it past outs
 });
 
 test('a rolling ball speeds up like a hollow one, on a slope made steeper for the game', () => {
-  const w = new World();
-  w.pos.set(0, ROOM.floor + BALL_R, ROOM.homeZ);
-  for (let i = 0; i < 60; i++) w.step();
-  w.field.set(3, -GRAVITY, 0);
-  w.vel.set(0, 0, 0);
-  w.spin.set(0, 0, 0);
-  for (let i = 0; i < 12; i++) w.step(); // 0.05 s, before drag matters
-  const pull = w.vel.x / 0.05;
-  const expected = 0.6 * 3 * ROLL_PULL - 0.015 * GRAVITY; // less the rolling resistance
-  assert.ok(Math.abs(pull - expected) < 0.35, `${pull}, not ${expected}`);
+  for (const [slope, boost, lean] of [[7, ROLL_PULL, 0], [3, 1 + (ROLL_PULL - 1) / 2, 0], [3, 1 + (ROLL_PULL - 1) / 2, -5]]) {
+    const w = new World();
+    w.pos.set(0, ROOM.floor + BALL_R, ROOM.homeZ);
+    for (let i = 0; i < 60; i++) w.step();
+    w.field.set(slope, -GRAVITY, lean);
+    w.vel.set(0, 0, 0);
+    w.spin.set(0, 0, 0);
+    for (let i = 0; i < 4; i++) w.step(); // a moment, before drag matters
+    const pull = w.vel.x / (4 / 240);
+    const expected = 0.6 * slope * boost - (lean ? 0.007 : 0.015) * GRAVITY; // less the rolling resistance
+    assert.ok(Math.abs(pull - expected) < 0.4, `slope ${slope}, lean ${lean}: ${pull}, not ${expected}`);
+  }
 });
 
 test('a hard shake sends the ball flying but never out of the case', () => {
@@ -219,14 +221,31 @@ test('a ball that glances off the ring still drops out of the net almost straigh
 test('a tilt moves a bouncing ball as it moves a rolling one, but leaves a ball on the rim alone', () => {
   const pushed = (y: number) => {
     const w = new World();
-    w.field.set(3, -GRAVITY, 0);
+    w.field.set(6, -GRAVITY, 0);
     w.pos.set(0, y, -0.4);
     w.vel.set(0, 0, 0);
     run(w, 0.25);
-    return w.vel.x / (3 * 0.25);
+    return w.vel.x / (6 * 0.25);
   };
   assert.ok(pushed(-0.8) > 1.8, `below the hoop ${pushed(-0.8)}`);
   assert.ok(Math.abs(pushed(1.2) - 1) < 0.05, `above it ${pushed(1.2)}`);
+});
+
+test('a slight tilt rolls the ball gently, and a big one makes it race', () => {
+  const fastest = (degrees: number) => {
+    const w = new World(), a = (degrees * Math.PI) / 180;
+    run(w, 1);
+    let v = 0;
+    for (let i = 0; i < 240 * 2; i++) {
+      w.field.set(GRAVITY * Math.sin(a), -GRAVITY * Math.cos(a), 0);
+      w.step();
+      v = Math.max(v, w.vel.x);
+    }
+    return v;
+  };
+  assert.ok(fastest(5) > 0.05 && fastest(5) < 0.35, `5 degrees ${fastest(5)}`);
+  assert.ok(fastest(12) < 1.4, `12 degrees ${fastest(12)}`);
+  assert.ok(fastest(30) > 3, `30 degrees ${fastest(30)}`);
 });
 
 test('with the phone held still, a rolling ball comes home without swinging to and fro', () => {

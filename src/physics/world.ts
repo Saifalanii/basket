@@ -61,9 +61,11 @@ const SETTLE_SPEED = 0.9;
  * once yet comes to rest in the same places.
  */
 export const ROLL_PULL = 2.5;
-/** A pull along the floor below this is a hand that is not quite level, and is not boosted; above the second it is in full. */
-const UNMEANT = 0.2;
-const MEANT = 0.8;
+/**
+ * The pull along the floor (about 20 degrees of tilt) that gets all of that help. A smaller one
+ * gets its share, so a slight tilt rolls the ball gently and only a big one makes it race.
+ */
+const FULL_TILT = 6;
 /** Game help, not physics: with the phone held still the ball stops swinging to and fro at this rate (1/s). */
 const STILL_DRAG = 3;
 /** The phone counts as still once the pull has stayed within this for about half a second. */
@@ -206,11 +208,10 @@ export class World {
     if (this.shot || pos.y > RIM.y - BALL_R) this.steer = 0;
     else {
       this.steer = Math.min(1, this.steer + STEP / 0.1);
-      const slope = Math.hypot(this.field.x, this.field.z);
-      const meant = Math.max(0, Math.min(1, (slope - UNMEANT) / (MEANT - UNMEANT)));
-      const extra = (ROLL_PULL - 1) * this.steer * meant * STEP;
-      vel.x += this.field.x * extra;
-      vel.z += this.field.z * extra;
+      // Each way by itself, or a phone leaning back would make a slight sideways tilt race too.
+      const { x, z } = this.field, extra = (ROLL_PULL - 1) * this.steer * STEP;
+      vel.x += x * extra * Math.min(1, Math.abs(x) / FULL_TILT);
+      vel.z += z * extra * Math.min(1, Math.abs(z) / FULL_TILT);
     }
     if (this.scoop) {
       vel.z += (SCOOP - vel.z) * Math.min(1, STEP / 0.03);
