@@ -1,12 +1,45 @@
 import {
-  BoxGeometry, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
-  MeshStandardMaterial, Path, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3,
+  BoxGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
+  MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import type { HoopDesign } from '../game/progress.ts';
 import { BOARD, BOARD_OUTLINE, NECK, RIM, RIM_R, RIM_TUBE } from '../physics/dimensions.ts';
 import type { Net } from '../physics/net.ts';
 
-const CORD_R = 0.017;
+const CORD_R = 0.0155;
+
+/** Three strands of cotton twisted together: rounded, with dark creases between them and fine fibres along them. */
+function rope(): { map: CanvasTexture; bumpMap: CanvasTexture } {
+  const n = 128;
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const paint = (colour: (height: number, grain: number) => [number, number, number], srgb: boolean) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d')!;
+    const im = x.createImageData(n, n);
+    const fibre = Array.from({ length: n }, rnd);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const across = ((i + j) % (n / STRANDS)) / (n / STRANDS); // 0 to 1 over one strand
+      const [r, g, b] = colour(Math.sqrt(Math.max(0, 1 - (2 * across - 1) ** 2)), fibre[(i + j + Math.floor(rnd() * 2)) % n]);
+      im.data.set([r, g, b, 255], (j * n + i) * 4);
+    }
+    x.putImageData(im, 0, 0);
+    const t = new CanvasTexture(c);
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.repeat.set(1, TWISTS);
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = SRGBColorSpace;
+    return t;
+  };
+  return {
+    map: paint((h, f) => { const v = 0.7 + 0.3 * h ** 0.6 - 0.05 * f; return [255 * v, 253 * v, 249 * v]; }, true),
+    bumpMap: paint((h, f) => { const v = 225 * h + 30 * f; return [v, v, v]; }, false),
+  };
+}
+/** Strands seen round the rope, and full turns of the twist along one link of the net. */
+const STRANDS = 3;
+const TWISTS = 1.6;
 
 function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): T {
   path.moveTo(-w + r, -h);
@@ -67,10 +100,10 @@ export class HoopView {
     this.pivot.add(rim, neck);
     this.fit();
 
-    const cotton = new MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
+    const cotton = new MeshStandardMaterial({ ...rope(), bumpScale: 1.2, roughness: 1 });
     const linkCount = net.links.length / 2;
-    this.cords = new InstancedMesh(new CylinderGeometry(CORD_R, CORD_R, 1, 8, 1, true), cotton, linkCount);
-    this.knots = new InstancedMesh(new SphereGeometry(CORD_R * 1.12, 10, 8), cotton, net.pos.length / 3);
+    this.cords = new InstancedMesh(new CylinderGeometry(CORD_R, CORD_R, 1, 12, 1, true), cotton, linkCount);
+    this.knots = new InstancedMesh(new SphereGeometry(CORD_R * 1.3, 14, 10), cotton, net.pos.length / 3);
     for (const m of [this.cords, this.knots]) {
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.frustumCulled = false;

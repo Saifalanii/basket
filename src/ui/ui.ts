@@ -5,7 +5,6 @@ import {
   ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Outfit, type Progress,
 } from '../game/progress.ts';
 import { FLAMES, flameAt, type Flame, type Standing } from '../game/ranks.ts';
-import { scenePicture } from '../render/scenes.ts';
 import { FLOORS, GLASSES, THEMES, type Floor, type Glass, type Theme } from '../render/themes.ts';
 import { MORE_SECONDS, POWERS, PowerSession, ROUND_SECONDS, targetOf, type PowerId } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
@@ -61,7 +60,6 @@ const giftsOf = (rank: number): string[] => [
   ...(rank > 1 && rank <= FLAMES.length ? [`${FLAMES[rank - 1].name} fire`] : []),
   ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it) => called(kind, it))),
 ];
-const scenes: Record<string, string> = {};
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const seconds = (t: number) => {
@@ -309,7 +307,7 @@ export class UI {
     const trying: Partial<Outfit> = {};
     const picture = (kind: Kind, it: Ware): string => 'pattern' in it ? `background-image:url(${pictures[it.id]})`
       : 'colour' in it ? `--c:${it.colour}`
-        : 'wall' in it ? (it.scene ? `background-image:url(${scenes[it.scene] ??= scenePicture(it.scene)})` : `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`)
+        : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
           : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : this.floorSwatch(it as Floor);
     const draw = () => {
       const { data } = progress;

@@ -1,5 +1,6 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, roundXp, standing, type Standing } from './ranks.ts';
+import { THEMES } from '../render/themes.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
 const KEY = 'pocket-hoops:v1';
@@ -148,6 +149,7 @@ export class Progress {
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
+    if (!THEMES.some((t) => t.id === this.data.theme)) this.data.theme = FRESH.theme; // some have been taken out
     const s = this.data.settings;
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done

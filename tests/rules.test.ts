@@ -98,8 +98,8 @@ test('every unlock is tied to a real achievement', () => {
   for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
 });
 
-test('ranks open floors, glass and backgrounds, one thing each', () => {
-  const gifts = [...THEMES, ...FLOORS, ...GLASSES].filter((x) => x.rank);
+test('ranks open floors and glass, one thing each', () => {
+  const gifts = [...FLOORS, ...GLASSES].filter((x) => x.rank);
   assert.equal(new Set(gifts.map((g) => g.rank)).size, gifts.length);
   for (const g of gifts) {
     const p = new Progress(null);
@@ -114,7 +114,7 @@ test('a save from before floors and glass keeps its theme and gets the plain one
   const p = new Progress(memory('{"theme":"blue","best":{"power":5}}'));
   assert.deepEqual([p.data.theme, p.data.floor, p.data.glass], ['blue', 'match', 'clear']);
   assert.ok(p.unlocked(FLOORS.find((f) => f.id === 'painted')!) && p.unlocked(GLASSES.find((f) => f.id === 'green')!));
-  assert.equal(p.unlocked(THEMES.find((t) => t.id === 'neon')!), false);
+  assert.equal(new Progress(memory('{"theme":"sunset"}')).data.theme, 'purple', 'a theme that was taken out');
 });
 
 test('awards added later count what an older save already did', () => {

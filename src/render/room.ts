@@ -3,7 +3,6 @@ import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
-import { drawScene, SCENE_SIZE } from './scenes.ts';
 import type { Floor, Glass, Theme } from './themes.ts';
 import { BALL_R, ROOM, sideAt } from '../physics/dimensions.ts';
 
@@ -194,7 +193,7 @@ export class RoomView {
     });
     const put = (m: MeshBasicMaterial | MeshLambertMaterial, map: CanvasTexture) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
     put(this.out.material, shades(t.out, 300, 760));
-    put(this.back.material, t.scene ? paint(SCENE_SIZE.w, SCENE_SIZE.h, (x) => drawScene(t.scene!, x)) : shades(t.wall, 0, 900));
+    put(this.back.material, shades(t.wall, 0, 900));
     put(this.floorMesh.material, floor.ground ? this.markings(floor.ground, floor.zone ?? t.zone, floor.wood) : this.markings(t.ground, t.zone, t.wood));
     this.glass.uLine.value.set(t.line);
     this.glass.uWall.value = this.back.material.map;
