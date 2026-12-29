@@ -292,3 +292,23 @@ test('soon after any shake, a throw or a lift is one shot again', () => {
     assert.equal(shots, 1, `${lift ? 'lift' : 'throw'} ${gap}s after axis ${axis} at ${f}/s, ${cycles} cycles`);
   }
 });
+
+test('after a shot the phone has the ball back at the first hit, smoothly', () => {
+  for (const hit of [0.2, 0.5, 0.9, 9]) {
+    const p = new Phone(true);
+    p.rest(1);
+    p.stroke(0.9);
+    const from = p.t;
+    let last = p.field.clone(), jump = 0, back = -1;
+    for (let i = 0; i < 90; i++) {
+      if (p.t - from >= hit) p.m.touched();
+      p.sample(new Vector3(), 0, 50, 25 * Math.min(1, i / 8)); // leaning right all along
+      jump = Math.max(jump, p.field.distanceTo(last));
+      last = p.field.clone();
+      if (back < 0 && p.field.x > 4) back = p.t - from;
+      if (p.t - from < hit && p.t - from < 1) assert.ok(Math.abs(p.field.x) < 1, 'a ball in flight is left alone');
+    }
+    assert.ok(jump < 2.2, `hit ${hit}: jumped by ${jump}`);
+    if (hit < 1) assert.ok(back > 0 && back < Math.max(hit, 0.4) + 0.15, `hit ${hit}: back after ${back}`);
+  }
+});

@@ -89,6 +89,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
 }
 
 world.onImpact = (hit) => {
+  if (!world.launching) motion.interpreter.touched();
   tracker.impact(hit);
   stage.impact(hit.surface, hit.point, hit.normal, hit.speed);
   if (state !== 'menu') sound.impact(struck(hit.surface, hit.normal), hit.speed, hit.point.x);

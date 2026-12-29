@@ -9,6 +9,8 @@ const RAD = Math.PI / 180;
 const WRIST = 0.13;
 /** Share of a forward or back lean that acts on a shot in the air. */
 const SHOT_LEAN = 0.4;
+/** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
+const HANDOVER = 0.1;
 
 /** Where gravity points, in toy space, when the phone is held in its neutral pose. */
 export const NEUTRAL_DOWN = new Vector3(0, -Math.cos(NEUTRAL_LEAN), Math.sin(NEUTRAL_LEAN));
@@ -62,6 +64,8 @@ export class MotionInterpreter {
   private settled = false;
   private readonly toToy = new Quaternion();
   private flightUntil = -1;
+  /** How far the phone has the ball again after a shot, 0 to 1. */
+  private grip = 1;
   private readonly fast = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
   private hasOrientation = false;
   private hasMotion = false;
@@ -213,6 +217,7 @@ export class MotionInterpreter {
     this.quietUntil = t + 0.42;
     this.holdUntil = t + 0.4;
     this.flightUntil = t + 1.2;
+    this.grip = 0;
     this.vUp = this.vSide = this.vRise = this.rise = this.fastest = 0;
     this.events.flick(
       (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed, slant,
@@ -272,10 +277,14 @@ export class MotionInterpreter {
     // Anything the first jerk was taken for is over: the ball is loose now.
     this.quietUntil = this.holdUntil = 0;
     this.flightUntil = this.returnUntil = -1;
+    this.grip = 1;
     this.vUp = this.vSide = this.vRise = this.rise = this.dip = this.fastest = 0;
     const dir = this.tmp.copy(this.a).applyQuaternion(this.toToy).multiplyScalar(-1).normalize().clone();
     this.events.shake(dir, Math.min(1, (hardest * this.sensitivity) / 32), !already);
   }
+
+  /** The ball has struck something, so its flight is over and the phone moves it again. */
+  touched(): void { this.flightUntil = -1; }
 
   /** Force field for this frame, in toy space. */
   sample(t: number, dt: number, out: Vector3): Vector3 {
@@ -300,7 +309,10 @@ export class MotionInterpreter {
       this.tmp.copy(this.fast).setZ(this.fast.z * SHOT_LEAN).setLength(GRAVITY);
       this.aim.lerp(this.tmp, 1 - Math.exp(-dt / 0.12));
     }
-    if (flying) return out.copy(this.aim);
-    return out.copy(holding ? this.aim : this.fast).add(this.inertial);
+    if (flying || (holding && this.grip < 1)) return out.copy(this.aim);
+    out.copy(holding ? this.aim : this.fast).add(this.inertial);
+    if (this.grip >= 1) return out;
+    this.grip = Math.min(1, this.grip + dt / HANDOVER);
+    return out.lerpVectors(this.aim, out, this.grip);
   }
 }
