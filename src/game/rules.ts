@@ -6,7 +6,7 @@ export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
   { id: 'power', name: 'Power Play', line: 'Beat the clock, buy power-ups.' },
   { id: 'glass', name: 'Glass House', line: 'The floor is lava. Stay on the trampoline.' },
-  { id: 'endless', name: 'Endless', line: 'No clock. How long a streak can you build?' },
+  { id: 'endless', name: 'Endless', line: '5 lives, no clock, and a hoop that moves.' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'One goal each. New ones win a backboard.' },
 ];
@@ -57,6 +57,9 @@ export interface Award {
   coins: number;
   /** Glass House: this swish mended a crack. */
   mended?: boolean;
+  /** Endless: this basket won a life back, or made the hoop slide faster. */
+  life?: boolean;
+  faster?: number;
 }
 
 export const SWISH_SECONDS = 1;
@@ -151,7 +154,7 @@ export class Session {
     let bonusSeconds = 0;
     if (this.mode === 'precision') points = b.kind === 'swish' ? 3 : b.kind === 'bank' ? 2 : 1;
     else {
-      const base = b.kind === 'swish' ? 3 : b.kind === 'lucky' ? 3 : 2;
+      const base = b.kind === 'swish' ? 3 : 2;
       points = base + Math.min(3, Math.floor((this.streak - 1) / 3));
       if (this.mode === 'classic' && b.kind === 'swish' && !this.overtime) {
         bonusSeconds = SWISH_SECONDS;
@@ -190,7 +193,7 @@ export class Session {
   get accuracy(): number { return this.tally.attempts ? this.tally.baskets / this.tally.attempts : 0; }
 
   /** The number that personal bests are kept for. */
-  get result(): number { return this.mode === 'endless' ? this.bestStreak : this.score; }
+  get result(): number { return this.score; }
 }
 
 /** Heat at which the ball catches fire. */

@@ -6,6 +6,7 @@ import {
 } from '../game/progress.ts';
 import { FLAMES, flameAt, type Flame, type Standing } from '../game/ranks.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
+import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { GlassSession, PANES } from '../game/glass.ts';
 import { MORE_SECONDS, POWERS, PowerSession, ROUND_SECONDS, targetOf, type PowerId } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
@@ -106,6 +107,9 @@ const powerIcon = (id: PowerId): HTMLElement => {
   i.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${POWER_ICONS[id]}</svg>`;
   return i;
 };
+const heart = (fill: string) => `<path d="M24 42C10 32 5 25 5 17A10 10 0 0 1 24 12 10 10 0 0 1 43 17C43 25 38 32 24 42Z" fill="${fill}"/>`;
+const HEART = heart('#ff3d6e'), GONE = heart('#0f101866');
+const SLIDE = '<rect x="13" y="9" width="22" height="16" rx="5" fill="#fff"/><path d="M15 29h18" stroke="#ff5a1f" stroke-width="4" stroke-linecap="round"/><path d="M4 38h40M10 32l-6 6 6 6M38 32l6 6-6 6" stroke="#ffd23e" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><path d="M13 24L24 13M13 33L33 13" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const LAVA = '<path d="M3 45V33q5-4 10 0t11 0 11 0 10 0v12z" fill="#ff5a12"/><path d="M3 45v-6q5-3 10 0t11 0 11 0 10 0v6z" fill="#ffd23e"/><path d="M24 5c1 7 9 10 9 18a9 9 0 0 1-18 0c0-4 2-6 4-9 1 3 2 4 3 4 2-4 1-8 2-13z" fill="#ff5a12"/><path d="M24 17c1 3 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#ffd23e"/>';
@@ -177,7 +181,7 @@ export class UI {
     const mode = MODES.find((m) => m.id === this.mode)!;
     const best = progress.bestFor(this.mode);
     const tag = this.mode === 'challenge' ? `${progress.data.challenges.length} of ${CHALLENGES.length} done`
-      : !best ? '' : this.mode === 'power' ? `Best ${best} round${best === 1 ? '' : 's'}` : `${this.mode === 'endless' ? 'Best streak' : 'Best'} ${best}`;
+      : !best ? '' : this.mode === 'power' ? `Best ${best} round${best === 1 ? '' : 's'}` : `Best ${best}`;
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
       this.versionEl,
@@ -192,7 +196,8 @@ export class UI {
           act.tap();
           if (this.mode === 'challenge') this.challenges();
           else if (this.mode === 'power' && !progress.data.powerSeen) this.howPower();
-          else if (this.mode === 'glass' && !progress.data.lavaGuide) this.howGlass(); else act.play(this.mode);
+          else if (this.mode === 'glass' && !progress.data.lavaGuide) this.howGlass();
+          else if (this.mode === 'endless' && !progress.data.endlessGuide) this.howEndless(); else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           h('button', { onclick: () => { act.tap(); this.locker(); } }, 'Locker'),
@@ -311,7 +316,7 @@ export class UI {
       line('Baskets', `${t.baskets} of ${t.attempts}`),
       line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
       line('Longest streak', t.bestStreak),
-      line('Classic best', best.classic), line('Power Play rounds won', best.power), line('Glass House best', best.glass), line('Endless best streak', best.endless), line('Precision best', best.precision),
+      line('Classic best', best.classic), line('Power Play rounds won', best.power), line('Glass House best', best.glass), line('Endless best', best.endless), line('Precision best', best.precision),
       line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
     ]);
   }
@@ -472,7 +477,7 @@ export class UI {
     const d = this.sheet(recorded ? 'Recorded' : 'Paused', [h('div', { cls: 'stack', style: 'margin-top:4px' },
       recorded && this.sendButton('primary'),
       h('button', { cls: recorded ? 'secondary' : 'primary', id: 'resume', onclick: choose(this.act.resume) }, 'Resume'),
-      endless && h('button', { cls: 'secondary', id: 'finish', onclick: choose(this.act.finish) }, 'Finish and save streak'),
+      endless && h('button', { cls: 'secondary', id: 'finish', onclick: choose(this.act.finish) }, 'Finish and save score'),
       h('button', { cls: 'secondary', onclick: choose(this.act.restart) }, 'Restart'),
       h('button', { cls: 'secondary', onclick: () => { this.act.tap(); this.settings(); } }, 'Settings'),
       h('button', { cls: 'secondary', id: 'quit', onclick: choose(this.act.menu) }, 'Quit to menu'))],
@@ -481,7 +486,7 @@ export class UI {
   }
 
   /** A mode in three pictures, shown before the first go. */
-  private guide(mode: 'power' | 'glass', steps: [string, string, string][]): void {
+  private guide(mode: 'power' | 'glass' | 'endless', steps: [string, string, string][]): void {
     const d = this.sheet(MODES.find((m) => m.id === mode)!.name, [
       ...steps.map(([picture, title, line]) => {
         const i = h('i');
@@ -490,7 +495,7 @@ export class UI {
       }),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: `start-${mode}`, onclick: () => {
         this.act.tap();
-        this.progress.data[mode === 'power' ? 'powerSeen' : 'lavaGuide'] = true;
+        this.progress.data[({ power: 'powerSeen', glass: 'lavaGuide', endless: 'endlessGuide' } as const)[mode]] = true;
         this.progress.save();
         d.close();
         this.act.play(mode);
@@ -503,6 +508,14 @@ export class UI {
       [BALL, 'Bring the number to zero', 'The big number is the points you still need. You have 30 seconds.'],
       [COIN, 'Baskets earn coins', 'Between rounds, spend them on one power-up.'],
       [svg(POWER_ICONS.time), 'Every round needs more points', 'Run out of time and the game is over.'],
+    ]);
+  }
+
+  private howEndless(): void {
+    this.guide('endless', [
+      [svg(HEART), `You have ${LIVES} lives`, 'A miss costs one. There is no clock, so take your time.'],
+      [svg(SLIDE), 'The hoop starts to slide', `After ${FIRST_STEP} baskets it moves, and it keeps getting faster. Shoot at where it is going.`],
+      [BALL, 'A swish wins a life back', 'Nothing but net.'],
     ]);
   }
 
@@ -546,7 +559,7 @@ export class UI {
     this.scoreEl.style.opacity = hidden ? '0' : '1';
     const c = s.challenge;
     const run = s instanceof PowerSession ? s : null;
-    const headline = c ? c.measure(s) : run ? run.toGo : s.mode === 'endless' ? s.streak : s.score;
+    const headline = c ? c.measure(s) : run ? run.toGo : s.score;
     if (this.shown.score < 0) {
       this.scoreEl.parentElement!.classList.toggle('run', !!run);
       this.scoreText.textContent = run ? 'points to go' : '';
@@ -565,18 +578,19 @@ export class UI {
     else if (glass) { left = String(PANES - glass.cracks); leftText = glass.cracks === PANES - 1 ? 'hard hit left' : 'hard hits left'; hurry = glass.cracks === PANES - 1; }
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
+    else if (s instanceof EndlessSession) { left = String(s.lives); leftText = s.lives === 1 ? 'last life' : 'lives'; hurry = s.lives === 1; }
     else { left = String(s.bestStreak); leftText = 'longest run'; }
     if (left + leftText !== this.shown.left) {
       this.shown.left = left + leftText;
       this.leftNum.textContent = left;
       this.leftText.textContent = leftText;
       this.leftNum.classList.toggle('hurry', hurry);
+      if (s instanceof EndlessSession) this.leftNum.innerHTML = `<span class="panes lives" role="img" aria-label="${left}">${Array.from({ length: LIVES }, (_, i) => svg(i < s.lives ? HEART : GONE)).join('')}</span>`;
       if (glass && !glass.broken) this.leftNum.innerHTML = `<span class="panes" role="img" aria-label="${left}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
     }
     let right: string, rightText: string;
     if (c) { right = `/ ${c.target}`; rightText = c.name; }
     else if (run) { right = String(run.coins); rightText = 'coins'; }
-    else if (s.mode === 'endless') { right = s.tally.attempts ? pct(s.accuracy) : '–'; rightText = 'accuracy'; }
     else { right = String(s.streak); rightText = 'in a row'; }
     if (right + rightText !== this.shown.right) {
       this.shown.right = right + rightText;
@@ -608,9 +622,11 @@ export class UI {
     const extra: string[] = [];
     if (a.bonusSeconds) this.addTime(a.bonusSeconds);
     if (a.mended) extra.push('One crack mended');
+    if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
+    if (a.life) extra.push('One life back');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
-    if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.mended ? 1 : 0)].join(', '), 2200, true); return; }
+    if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.mended || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
   }
 
@@ -660,7 +676,7 @@ export class UI {
     const board = (r.firstWin && BOARDS.find((b) => b.win === c?.id)) || null;
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
     this.screens.results.replaceChildren(
-      h('h2', {}, c ? c.name : run ? 'Rounds won' : s.mode === 'endless' ? 'Longest streak' : MODES.find((m) => m.id === s.mode)!.name),
+      h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
       total,
       h('div', { cls: 'foot panel' },
       versus,

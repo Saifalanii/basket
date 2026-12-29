@@ -3,7 +3,7 @@ import type { Session } from './rules.ts';
 type Counts = Record<'swish' | 'rim' | 'bank' | 'lucky', number>;
 
 /** What a basket is worth, and each step of the round's longest streak. */
-const WORTH: Counts = { swish: 5, lucky: 5, bank: 4, rim: 3 };
+const WORTH: Counts = { swish: 5, lucky: 3, bank: 4, rim: 3 };
 const STREAK_STEP = 1;
 const CHALLENGE_WON = 15;
 

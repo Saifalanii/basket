@@ -171,7 +171,7 @@ export class HoopView {
   fit(): void {
     this.ring.geometry.dispose();
     this.ring.geometry = new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
-    this.ring.position.set(RIM.x, RIM.y, RIM.z).sub(this.pivot.position);
+    this.ring.position.set(0, RIM.y, RIM.z).sub(this.pivot.position);
   }
 
   setBoard(b: Board): void {
@@ -203,6 +203,7 @@ export class HoopView {
 
   /** `lined` is 0-1: the ball is straight above the hoop. `rim` is how the hoop is bent. */
   update(dt: number, lined: number, rim: { pitch: number; roll: number }): void {
+    this.group.position.x = RIM.x; // the net, too, is measured from there
     this.pivot.rotation.set(rim.pitch, 0, -rim.roll);
     this.glow *= Math.exp(-dt * 3.4);
     this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.7);

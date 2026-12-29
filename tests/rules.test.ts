@@ -43,7 +43,7 @@ test('Classic: a ball in the air at zero may still drop, and nothing after it', 
   assert.ok(t.over);
 });
 
-test('Precision ends after ten shots; Endless only when told', () => {
+test('Precision ends after ten shots', () => {
   const s = new Session('precision');
   for (let i = 0; i < 9; i++) make(s);
   assert.ok(!s.over);
@@ -51,10 +51,6 @@ test('Precision ends after ten shots; Endless only when told', () => {
   assert.ok(s.over);
   assert.equal(s.score, 27);
   assert.equal(s.accuracy, 0.9);
-  const e = new Session('endless');
-  for (let i = 0; i < 40; i++) { make(e); e.tick(5); }
-  assert.ok(!e.over);
-  assert.equal(e.result, 40);
 });
 
 test('every challenge can be won and lost', () => {

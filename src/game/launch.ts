@@ -39,6 +39,7 @@ const STILL = new Vector3();
  * and flies the arc that drops through the middle of the hoop. Harder goes higher and
  * deeper, softer falls short. Part of the sideways aim is help, because a phone's
  * sensors cannot resolve a flick finely enough alone. After launch it is all physics.
+ * The help knows where the hoop is, not where it will be: a sliding hoop is for the player to time.
  */
 export function flickVelocity(
   pos: Vector3, field: Vector3, strength: number, side: number, help: AimHelp | 'magnet', moving = STILL,

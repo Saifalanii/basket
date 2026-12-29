@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Color, DirectionalLight, Euler, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
+  AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
 import { BALLS, HOOPS, type Outfit } from '../game/progress.ts';
@@ -34,6 +34,7 @@ export class Stage {
   readonly confetti = new Confetti();
   readonly fire = new FireView();
   readonly cracks = new CracksView();
+  private readonly rail = new Group();
   private readonly trampoline = new TrampolineView();
   private readonly lava = new LavaView(this.room.ground);
   private readonly world: World;
@@ -89,6 +90,16 @@ export class Stage {
     this.hoop = new HoopView(world.net);
     this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.trampoline.group, this.cracks.group, this.lava.group);
     this.ball.material.emissiveIntensity = 0;
+    // Two bars across the back wall, hidden behind the board where it stands.
+    const steel = new MeshStandardMaterial({ color: '#d9dbe3', roughness: 0.45, metalness: 0.35 });
+    for (const y of [0.3, 0.62]) {
+      const bar = new Mesh(new BoxGeometry(2.12, 0.05, 0.05), steel);
+      bar.position.set(0, y, -ROOM.depth + 0.045);
+      bar.castShadow = bar.receiveShadow = true;
+      this.rail.add(bar);
+    }
+    this.rail.visible = false;
+    this.scene.add(this.rail);
     this.dress(PLAIN);
     this.setRank(1);
   }
@@ -117,6 +128,9 @@ export class Stage {
     this.fire.setFlame(flameAt(1));
     this.fire.goal = 1;
   }
+
+  /** The rail the hoop slides along. */
+  setRail(on: boolean): void { this.rail.visible = on; }
 
   /** Set up, or take down, the trampoline and the lava round it. Either way the glass is whole again. */
   setTrampoline(on: boolean): void {

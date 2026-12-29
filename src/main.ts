@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { EndlessSession } from './game/endless.ts';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
@@ -70,6 +71,8 @@ const tracker = new ShotTracker({
     if (lit) sound.ignite();
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
     if (award.mended) stage.cracks.mend();
+    if (award.life) sound.tick(true);
+    if (award.faster && session instanceof EndlessSession) world.slideHoop(...session.slide);
     ui.award(award, lit);
     if (timeScale < 0.8) slowHold = 0.22;
   },
@@ -254,6 +257,8 @@ function sizeHoop(radius: number): void {
 function floorFor(mode: ModeId | null): void {
   shattered = false;
   world.setMat(mode === 'glass');
+  world.centreHoop();
+  stage.setRail(mode === 'endless');
   stage.setTrampoline(world.springy);
   stage.setRank(progress.standing.rank);
   sound.simmer(world.springy);
@@ -261,6 +266,8 @@ function floorFor(mode: ModeId | null): void {
 
 function goMenu(): void {
   sizeHoop(USUAL_RIM_R);
+  world.centreHoop();
+  stage.setRail(false);
   floorFor(null);
   stage.fire.goal = 0;
   state = 'menu';
@@ -285,7 +292,7 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
-  session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new GlassSession() : new Session(mode, challenge);
+  session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new GlassSession() : mode === 'endless' ? new EndlessSession() : new Session(mode, challenge);
   stage.fire.goal = 0;
   sizeHoop(USUAL_RIM_R);
   floorFor(mode);
@@ -334,6 +341,7 @@ function openShop(run: PowerSession): void {
 function endRound(): void {
   if (!session) return;
   sizeHoop(USUAL_RIM_R);
+  world.slideHoop(0, 0);
   world.quiet = true; // the results panel lifts the floor, so let the ball rest
   honk();
   state = 'results';

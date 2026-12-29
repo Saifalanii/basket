@@ -16,6 +16,7 @@ export interface NetBall {
 /**
  * A diamond-weave cord net: Verlet particles, distance constraints, and a weak
  * shape memory so it springs back. The ball pushes the knots; the knots push back.
+ * All of it is measured from the middle of the hoop, which may be sliding.
  */
 export class Net {
   readonly pos = new Float32Array(COUNT * 3);
@@ -54,7 +55,7 @@ export class Net {
       for (let i = 0; i < NET_COLS; i++) {
         const a = ((i + (j % 2) * 0.5) / NET_COLS) * TAU;
         const k = (j * NET_COLS + i) * 3;
-        this.rest[k] = RIM.x + Math.cos(a) * radius;
+        this.rest[k] = Math.cos(a) * radius;
         this.rest[k + 1] = RIM.y - RIM_TUBE * 0.6 - t * NET_LENGTH;
         this.rest[k + 2] = RIM.z + Math.sin(a) * radius;
       }
@@ -116,7 +117,7 @@ export class Net {
     const { pos } = this;
     const reach = BALL_R + CORD;
     this.touching = this.grasp = 0;
-    const ex = ball.px - RIM.x;
+    const ex = ball.px;
     const ey = ball.py - (RIM.y - NET_LENGTH / 2);
     const ez = ball.pz - RIM.z;
     if (ex * ex + ey * ey + ez * ez > 1.1 * 1.1) return;

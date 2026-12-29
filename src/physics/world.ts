@@ -31,6 +31,8 @@ const MATERIALS: Record<Surface, Material> = {
 };
 
 const STEP = PHYSICS_DT;
+/** As far as the board can go to each side and still clear the walls. */
+export const MAX_REACH = 0.33;
 const MAX_SPEED = 14;
 /** Where the rim is hinged: the front face of the board. */
 const HINGE_Z = BOARD.z + BOARD.halfDepth;
@@ -144,6 +146,15 @@ export class World {
   /** How far the hoop is bent on its hinge: down in front (pitch), down at the right (roll), in radians. */
   readonly rim = { pitch: 0, roll: 0, pitchV: 0, rollV: 0 };
 
+  /** The hoop slides from side to side: how far each way, how fast (rad/s), and where in its swing it is. */
+  private reach = 0;
+  private reachGoal = 0;
+  private rate = 0;
+  private swingAt = 0;
+  /** How fast it slides now, and how fast that changes. */
+  private hoopV = 0;
+  private hoopA = 0;
+
   /** The pull of late, and how long it has hardly changed, 0 to 1. */
   private readonly lately = new Vector3();
   private still = 0;
@@ -199,6 +210,35 @@ export class World {
 
   /** Rolling on a wall or the glass, so it can be shot from there. */
   get supported(): boolean { return this.leaning > 0.5; }
+
+  /** Let the hoop slide `reach` to each side, once every `seconds`. Zero brings it back to the middle. */
+  slideHoop(reach: number, seconds: number): void {
+    this.reachGoal = Math.min(reach, MAX_REACH);
+    if (seconds > 0) this.rate = (2 * Math.PI) / seconds;
+  }
+
+  /** Put the hoop in the middle at once. */
+  centreHoop(): void { this.reach = this.reachGoal = this.swingAt = this.hoopV = this.hoopA = RIM.x = 0; }
+
+  private moveHoop(): void {
+    if (this.reach === 0 && this.reachGoal === 0) return;
+    this.reach += (this.reachGoal - this.reach) * (STEP / 1.2);
+    if (this.reachGoal === 0 && this.reach < 0.002) { this.centreHoop(); return; }
+    this.swingAt += this.rate * STEP;
+    const x = this.reach * Math.sin(this.swingAt), v = (x - RIM.x) / STEP;
+    this.hoopA = (v - this.hoopV) / STEP;
+    this.hoopV = v;
+    RIM.x = x;
+  }
+
+  /** Look at the ball from the hoop, which may be moving, so its parts can be treated as standing still. */
+  private fromHoop(look: () => boolean): boolean {
+    const { x } = RIM, v = this.hoopV;
+    this.pos.x -= x; this.vel.x -= v;
+    const hit = look();
+    this.pos.x += x; this.vel.x += v;
+    return hit;
+  }
 
   /** Lay the trampoline out, or take it away, with the glass whole and the ball back in the toy. */
   setMat(on: boolean): void {
@@ -313,17 +353,16 @@ export class World {
     rim.pitch += rim.pitchV * STEP;
     rim.roll += rim.rollV * STEP;
 
+    this.moveHoop();
     this.grounded = false;
     let against = 0;
     // A few passes so a ball wedged between two surfaces resolves cleanly.
     for (let i = 0; i < 3; i++) {
-      const a = this.hitBoard();
-      const b = this.hitNeck();
-      const c = this.hitRim();
+      const a = this.fromHoop(this.hitHoop);
       const d = this.hitRoom();
       const f = this.hitFloor();
       if (d) against = 1;
-      if (!(a || b || c || d || f)) break;
+      if (!(a || d || f)) break;
     }
 
     this.leaning += (against - this.leaning) * (STEP / 0.05);
@@ -347,11 +386,11 @@ export class World {
     this.rollSpeed = this.grounded ? vel.length() : 0;
 
     const nb = this.netBall;
-    nb.px = pos.x; nb.py = pos.y; nb.pz = pos.z;
-    nb.vx = vel.x; nb.vy = vel.y; nb.vz = vel.z;
-    this.net.step(this.field.x, this.field.y, this.field.z, nb);
+    nb.px = pos.x - RIM.x; nb.py = pos.y; nb.pz = pos.z;
+    nb.vx = vel.x - this.hoopV; nb.vy = vel.y; nb.vz = vel.z;
+    this.net.step(this.field.x - this.hoopA, this.field.y, this.field.z, nb);
     this.spin.multiplyScalar(1 - this.net.grasp);
-    vel.set(nb.vx, nb.vy, nb.vz);
+    vel.set(nb.vx + this.hoopV, nb.vy, nb.vz);
 
     const w = spin.length();
     if (w > 1e-5) {
@@ -454,13 +493,18 @@ export class World {
   }
   private pushed = -1;
 
+  private readonly hitHoop = (): boolean => {
+    const board = this.hitBoard(), neck = this.hitNeck(), rim = this.hitRim();
+    return board || neck || rim;
+  };
+
   private hitRim(): boolean {
     // Closest point on the rim's centre circle, then a sphere–tube test.
-    const dx = this.pos.x - RIM.x;
+    const dx = this.pos.x;
     const dz = this.pos.z - RIM.z;
     const radial = Math.hypot(dx, dz);
     if (radial < 1e-6) return false;
-    const cx = RIM.x + (dx / radial) * RIM_R;
+    const cx = (dx / radial) * RIM_R;
     const cz = RIM.z + (dz / radial) * RIM_R;
     const arm = cz - HINGE_Z;
     this.n.set(this.pos.x - cx, this.pos.y - RIM.y + this.rim.pitch * arm + this.rim.roll * cx, this.pos.z - cz);

@@ -42,6 +42,9 @@ export interface Save extends Outfit {
   /** Has seen how these modes work. */
   powerSeen: boolean;
   lavaGuide: boolean;
+  endlessGuide: boolean;
+  /** Endless is played with lives. Its best was a streak before, which does not compare. */
+  endlessLives: boolean;
 }
 
 const FRESH: Save = {
@@ -54,7 +57,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, lavaGuide: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -162,6 +165,7 @@ export class Progress {
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
     if (!THEMES.some((t) => t.id === this.data.theme)) this.data.theme = FRESH.theme; // some have been taken out
+    if (!this.data.endlessLives) { this.data.best.endless = 0; this.data.endlessLives = true; }
     const s = this.data.settings;
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done

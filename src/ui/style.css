@@ -189,6 +189,7 @@ dialog .upnext { color: var(--paper); }
 .modeline #how { display: block; min-height: 30px; font-weight: 700; color: var(--pop); }
 
 .panes { display: flex; gap: 4px; margin-bottom: 4px; } .panes svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #0f1018); }
+.lives { gap: 2px; } .lives svg { width: 24px; height: 24px; }
 
 /* Small phones */
 .short .score.run { font-size: 84px; } .short .score small { font-size: 21px; }
