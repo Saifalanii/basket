@@ -61,6 +61,13 @@ const SETTLE_SPEED = 0.9;
  * once yet comes to rest in the same places.
  */
 export const ROLL_PULL = 2.5;
+/** A pull along the floor below this is a hand that is not quite level, and is not boosted; above the second it is in full. */
+const UNMEANT = 0.2;
+const MEANT = 0.8;
+/** Game help, not physics: with the phone held still the ball stops swinging to and fro at this rate (1/s). */
+const STILL_DRAG = 3;
+/** The phone counts as still once the pull has stayed within this for about half a second. */
+const STILL_FIELD = 0.8;
 /** Air drag per unit of speed squared: half density x Cd 0.54 x area / mass, for a 0.62 kg ball. */
 export const AIR_DRAG = ((0.5 * 1.2 * 0.54 * Math.PI * 0.12 ** 2) / 0.62) * METRES;
 const SPIN_DRAG = 0.25;
@@ -110,6 +117,9 @@ export class World {
   /** How far the hoop is bent on its hinge: down in front (pitch), down at the right (roll), in radians. */
   readonly rim = { pitch: 0, roll: 0, pitchV: 0, rollV: 0 };
 
+  /** The pull of late, and how long it has hardly changed, 0 to 1. */
+  private readonly lately = new Vector3();
+  private still = 0;
   /** How steadily the ball lies against a wall or the glass, 0 to 1. A bounce barely counts. */
   private leaning = 0;
   /** A shot is on its way and has touched nothing yet: it flies by gravity alone. */
@@ -196,7 +206,9 @@ export class World {
     if (this.shot || pos.y > RIM.y - BALL_R) this.steer = 0;
     else {
       this.steer = Math.min(1, this.steer + STEP / 0.1);
-      const extra = (ROLL_PULL - 1) * this.steer * STEP;
+      const slope = Math.hypot(this.field.x, this.field.z);
+      const meant = Math.max(0, Math.min(1, (slope - UNMEANT) / (MEANT - UNMEANT)));
+      const extra = (ROLL_PULL - 1) * this.steer * meant * STEP;
       vel.x += this.field.x * extra;
       vel.z += this.field.z * extra;
     }
@@ -242,13 +254,16 @@ export class World {
 
     this.leaning += (against - this.leaning) * (STEP / 0.05);
 
+    this.lately.lerp(this.field, STEP / 0.25);
+    this.still = this.lately.distanceTo(this.field) > STILL_FIELD ? 0 : Math.min(1, this.still + STEP / 0.5);
+
     if (this.grounded) {
       const pull = ((ROLL_PULL * Math.max(0, -this.field.y)) / ROOM.home) * STEP;
       vel.x -= pos.x * pull;
       vel.z -= (pos.z - ROOM.homeZ) * pull;
       const speed = vel.length();
       const resist = (ROLL_RESIST * Math.max(0, -this.field.y)) / Math.max(speed, 0.05);
-      const drag = 1 - Math.min(0.5, (resist + SETTLE * Math.exp(-((speed / SETTLE_SPEED) ** 2))) * STEP);
+      const drag = 1 - Math.min(0.5, (resist + SETTLE * Math.exp(-((speed / SETTLE_SPEED) ** 2)) + STILL_DRAG * this.still ** 2) * STEP);
       vel.multiplyScalar(drag);
       spin.multiplyScalar(drag);
     }

@@ -228,3 +228,14 @@ test('a tilt moves a bouncing ball as it moves a rolling one, but leaves a ball 
   assert.ok(pushed(-0.8) > 1.8, `below the hoop ${pushed(-0.8)}`);
   assert.ok(Math.abs(pushed(1.2) - 1) < 0.05, `above it ${pushed(1.2)}`);
 });
+
+test('with the phone held still, a rolling ball comes home without swinging to and fro', () => {
+  const w = new World();
+  run(w, 0.8);
+  w.pos.set(0.7, w.pos.y, -1.6);
+  w.vel.set(0, 0, 0);
+  let least = 1;
+  for (let i = 0; i < 240 * 2; i++) { w.step(); least = Math.min(least, w.pos.x); }
+  assert.ok(least > -0.2, `swung back to ${least}`);
+  assert.ok(Math.hypot(w.pos.x, w.pos.z + 0.4) < 0.15 && w.vel.length() < 0.3, `after 2 s at ${w.pos.toArray()}`);
+});

@@ -143,7 +143,7 @@ export class Net {
     const across = ball.vx * ball.vx + ball.vz * ball.vz;
     const along = ix * ball.vx + iz * ball.vz;
     const inside = ball.py < RIM.y && ex * ex + ez * ez < RIM_R * RIM_R;
-    this.grasp = inside ? (Math.min(1, this.touching / NET_COLS) * PHYSICS_DT) / GRASP : 0;
+    this.grasp = inside ? (Math.min(1, this.touching / 4) * PHYSICS_DT) / GRASP : 0;
     const slow = Math.max(-1, (across > 1e-8 ? Math.min(0, along / across) : 0) - this.grasp);
     ball.vx += ball.vx * slow; ball.vy += iy; ball.vz += ball.vz * slow;
   }
