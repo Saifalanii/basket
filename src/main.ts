@@ -222,7 +222,13 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   finish() { if (session) { session.finish(); endRound(); } },
   menu: goMenu,
   chooseMotion,
-  level() { motion.interpreter.calibrate(); sound.tick(true); },
+  level() {
+    const { interpreter } = motion;
+    const aim = interpreter.aim.clone();
+    interpreter.calibrate();
+    if (world.pos.y > ROOM.floor + 0.6) interpreter.aim.copy(aim); // a shot in the air keeps its arc
+    sound.tick(true);
+  },
   measureFlick(onCount) {
     flickSamples = { values: [], onCount };
     return () => { flickSamples = null; };
@@ -289,7 +295,7 @@ function tick(real: number): number {
       countShown = n;
       sound.tick(false);
       const line = session?.challenge ? session.challenge.goal : coach;
-      ui.countdown(n, line || (settings().autoLevel ? 'Hold it how you like to play' : ''));
+      ui.countdown(n, line);
     }
     if (countdown <= 0) {
       if (settings().autoLevel) motion.interpreter.calibrate();

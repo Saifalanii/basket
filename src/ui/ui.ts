@@ -67,6 +67,8 @@ export class UI {
   private readonly countEl = h('div', { cls: 'count', style: 'opacity:0' });
   private shown = { score: -1, left: '', right: '' };
 
+  private levelled = 0;
+
   constructor(root: HTMLElement, progress: Progress, act: Actions) {
     this.root = root;
     this.progress = progress;
@@ -77,6 +79,13 @@ export class UI {
     }
     this.screens.hud.append(
       h('button', { cls: 'pause', 'aria-label': 'Pause', onclick: () => { act.tap(); act.pause(); } }, h('i')),
+      h('button', { cls: 'level', onclick: (e: Event) => {
+        const b = e.currentTarget as HTMLElement;
+        act.level();
+        b.textContent = 'Set';
+        clearTimeout(this.levelled);
+        this.levelled = window.setTimeout(() => { b.textContent = 'Level'; }, 900);
+      } }, 'Level'),
       h('div', { cls: 'score num' }, this.scoreEl),
       this.callEl, this.countEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
@@ -274,7 +283,7 @@ export class UI {
       });
 
       body.replaceChildren(...[
-        row('Level', 'Hold the phone how you like to play, then tap', h('button', { cls: 'secondary', onclick: (e: Event) => {
+        row('Level', 'Also on screen while you play', h('button', { cls: 'secondary', onclick: (e: Event) => {
           const b = e.currentTarget as HTMLElement;
           sensing(() => { act.level(); b.textContent = 'Set'; });
         } }, 'Set level')),
