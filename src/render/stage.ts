@@ -40,6 +40,8 @@ export class Stage {
   private slide = 0;
   private slideGoal = 0;
   private maxRatio: number;
+  /** The full resolution, or 0 once lowering it is known not to help. */
+  private sharpest: number;
   private ratio: number;
   private slowFrames = 0;
   private fastFrames = 0;
@@ -59,7 +61,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.maxRatio = fixedRatio ?? Math.min(2, window.devicePixelRatio || 1);
-    this.ratio = this.maxRatio;
+    this.ratio = this.sharpest = this.maxRatio;
 
     this.scene.background = new Color('#6418de');
     this.scene.environment = createStudioEnvironment(this.renderer);
@@ -216,7 +218,13 @@ export class Stage {
     if (frameSeconds > 0.2) return;
     this.slowFrames = frameSeconds > 1 / 48 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
     this.fastFrames = frameSeconds < 1 / 57 ? this.fastFrames + 1 : 0;
-    if (this.slowFrames > 45 && this.ratio > 1.25) {
+    if (this.slowFrames > 45 && this.ratio <= 1.25 && this.sharpest > 1.25) {
+      // Drawing less did not help, so the phone itself limits the rate (Low Power Mode does).
+      // There is nothing to gain, so be sharp again and stay so.
+      this.ratio = this.maxRatio = this.sharpest;
+      this.sharpest = 0;
+      this.resize(this.width, this.height);
+    } else if (this.slowFrames > 45 && this.ratio > 1.25 && this.sharpest) {
       this.ratio = Math.max(1.25, this.ratio - 0.25);
       this.slowFrames = 0;
       this.maxRatio = this.ratio + 0.25; // never climb back past the level that failed

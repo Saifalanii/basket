@@ -56,8 +56,9 @@ const ROLL_RESIST = 0.015;
 const SETTLE = 2.5;
 const SETTLE_SPEED = 0.9;
 /**
- * Game help, not physics: a slope pulls the ball this much harder than real, except during a shot or up at the hoop, and so does
- * the way home, so the ball answers the hand at once yet comes to rest in the same places.
+ * Game help, not physics: a slope pulls the ball this much harder than real, except
+ * during a shot or up at the hoop, and so does the way home, so the ball answers the hand at
+ * once yet comes to rest in the same places.
  */
 export const ROLL_PULL = 2.5;
 /** Air drag per unit of speed squared: half density x Cd 0.54 x area / mass, for a 0.62 kg ball. */
@@ -248,6 +249,7 @@ export class World {
     nb.px = pos.x; nb.py = pos.y; nb.pz = pos.z;
     nb.vx = vel.x; nb.vy = vel.y; nb.vz = vel.z;
     this.net.step(this.field.x, this.field.y, this.field.z, nb);
+    this.spin.multiplyScalar(1 - this.net.grasp);
     vel.set(nb.vx, nb.vy, nb.vz);
 
     const w = spin.length();

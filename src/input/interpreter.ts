@@ -12,6 +12,10 @@ const MAX_TURN = 20;
 const MAX_TWIST = 300;
 /** A lean beyond this (radians) is meant. */
 const MAX_HOLD = 0.21;
+/** Turning slower than this (rad/s) is a hand at rest. */
+const CALM = 0.7;
+/** A lift that goes this much sideways for its height is a shake, not a shot. */
+const MAX_SLANT = 0.7;
 /**
  * How much more than its share of gravity a slide of the phone moves the ball. The ball should
  * all but stay where it is while the phone moves under it; the bare forces hardly show, because
@@ -20,6 +24,9 @@ const MAX_HOLD = 0.21;
 const SLIDE = 3;
 /** Turning this many times more sideways than away from you is a twist, not a throw. */
 const SIDEWAYS = 4;
+/** Below this rate (degrees/s) a throw is so weak that it has to be a clean one. */
+const WEAK = 200;
+const WEAK_SIDEWAYS = 1.3;
 /** Share of a forward or back lean that acts on a shot in the air. */
 const SHOT_LEAN = 0.4;
 /** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
@@ -62,7 +69,7 @@ export class MotionInterpreter {
   /** Player's nominal flick speed in m/s, divided by the sensitivity setting. */
   nominalFlick = DEFAULT_FLICK;
   sensitivity = 1;
-  /** Whether shots teach it how the player naturally holds the phone. */
+  /** Whether shots in the air teach it how the player naturally holds the phone. */
   learnsHold = true;
   /** The player's usual sideways slant, taken off every stroke. */
   usualSlant = 0;
@@ -88,6 +95,8 @@ export class MotionInterpreter {
   private settled = false;
   private readonly toToy = new Quaternion();
   private flightUntil = -1;
+  /** Shots since the phone was last levelled. */
+  private held = 0;
   /** How far the phone has the ball again after a shot, 0 to 1. */
   private grip = 1;
   private readonly fast = new Vector3().copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
@@ -145,6 +154,7 @@ export class MotionInterpreter {
     this.aim.copy(this.fast);
     this.vUp = this.vSide = this.vRise = this.rise = 0;
     this.restPitch = this.pitch;
+    this.held = 0;
     this.fastest = 0;
     this.returnUntil = -1;
   }
@@ -197,6 +207,7 @@ export class MotionInterpreter {
     this.trackTurn(dt);
     this.detectThrow(t);
     this.detectFlick(t, dt, mag, turnRate);
+    if (this.learnsHold && t < this.flightUntil && t > this.quietUntil - 0.2) this.learnHold(dt);
 
     // A shot's own movement, and a shake (which throws the ball itself), are not counted here.
     this.shot = t < this.quietUntil || this.fastest > 0;
@@ -252,7 +263,8 @@ export class MotionInterpreter {
     const tipped = this.tipped();
     // Twisting the phone sideways also changes its pitch, but it is not a throw. A throw with
     // a crooked wrist is, so only turning that is mostly sideways is left out.
-    const twisting = Math.hypot(this.turn.y, this.turn.z) > SIDEWAYS * Math.abs(this.turn.x);
+    const limit = Math.max(this.fastest, away) < WEAK ? WEAK_SIDEWAYS : SIDEWAYS;
+    const twisting = Math.hypot(this.turn.y, this.turn.z) > limit * Math.abs(this.turn.x);
     if (t < this.returnUntil) {
       // The hand is coming back: nothing it does is a shot.
       if (tipped < -8) this.quietUntil = Math.max(this.quietUntil, t + 0.15);
@@ -264,28 +276,30 @@ export class MotionInterpreter {
     this.holdUntil = t + 0.12; // freeze the aim while the wrist is moving
     if (this.fastest < 135 / this.sensitivity || tipped > -8 || away > this.fastest * 0.88) return;
     if (this.recentReversals(t, 0.5) >= 2) return;
-    this.returnUntil = t + 1.4;
     const speed = this.fastest * RAD * WRIST;
+    this.returnUntil = t + 1.4;
     this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
   }
 
   /**
-   * A player lines up straight before shooting, so any sideways lean left at that moment is
-   * how they hold the phone. Take most of it off each time.
+   * While a shot is in the air the phone cannot steer it, so a calm hand is just resting. Any
+   * sideways lean it has then is how the player holds the phone after a flick, which is
+   * what the ball will feel when it comes down. The first shot sets it; later ones average.
    */
-  private learnHold(): void {
-    const lean = Math.atan2(this.aim.x, -this.aim.y);
-    if (Math.abs(lean) > MAX_HOLD) return; // leaning on purpose
-    this.toToy.premultiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), -lean * 0.75));
+  private learnHold(dt: number): void {
+    this.tmp.copy(this.gravity).applyQuaternion(this.toToy);
+    const lean = Math.atan2(this.tmp.x, Math.hypot(this.tmp.y, this.tmp.z));
+    if (this.turn.length() > CALM || Math.abs(lean) > MAX_HOLD) return; // moving, or leaning on purpose
+    this.toToy.premultiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), -lean * (1 - Math.exp(-dt / (this.held > 1 ? 1.5 : 0.2)))));
   }
 
   private fire(t: number, speed: number, slant: number): void {
-    if (this.learnsHold) this.learnHold();
     const lean = slant - this.usualSlant;
     const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
     this.quietUntil = t + 0.42;
     this.holdUntil = t + 0.4;
     this.flightUntil = t + 1.2;
+    this.held++;
     this.grip = 0;
     this.vUp = this.vSide = this.vRise = this.rise = this.fastest = 0;
     this.events.flick(
@@ -312,7 +326,8 @@ export class MotionInterpreter {
     const speed = this.vUp + Math.min(0.25, Math.max(0, turnRate - 60) * 0.0006);
     const needed = 0.3 / this.sensitivity;
     // Coming back up from a dip is not a lift, so the phone has to rise past where it was.
-    if (this.vUp > needed && this.rise > Math.max(0.006, this.dip * 0.6) && aUp < -0.6 && mag > 1 && this.recentReversals(t, 0.5) < 2) {
+    if (this.vUp > needed && this.rise > Math.max(0.006, this.dip * 0.6) && aUp < -0.6 && mag > 1
+      && Math.abs(this.vSide) < MAX_SLANT * Math.max(0.3, this.vUp) && this.recentReversals(t, 0.5) < 2) {
       this.fire(t, speed, this.vSide / Math.max(0.3, this.vUp));
     }
   }

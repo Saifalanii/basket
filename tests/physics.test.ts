@@ -204,6 +204,18 @@ test('the net does not throw the ball sideways', () => {
   }
 });
 
+test('a ball that glances off the ring still drops out of the net almost straight', () => {
+  for (const vx of [-1.4, -0.7, 0.7, 1.4]) {
+    const w = new World();
+    w.pos.set(0, RIM.y - 0.05, RIM.z);
+    w.vel.set(vx, -3.5, 0);
+    w.spin.set(0, 0, -vx * 5);
+    while (w.pos.y > RIM.y - 0.9) w.step();
+    assert.ok(w.spin.length() < 2.5, `spin ${w.spin.length()}`);
+    assert.ok(Math.abs(w.vel.x) < 0.35 * Math.abs(vx), `${vx}: left at ${w.vel.x}`);
+  }
+});
+
 test('a tilt moves a bouncing ball as it moves a rolling one, but leaves a ball on the rim alone', () => {
   const pushed = (y: number) => {
     const w = new World();

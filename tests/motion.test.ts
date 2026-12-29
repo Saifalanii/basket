@@ -379,6 +379,35 @@ test('shots teach the game how the phone is held, but not a lean that is meant',
   }
 });
 
+test('one odd shot does not upset a level that is already learnt', () => {
+  const m = new MotionInterpreter({ flick() {}, shake() {} });
+  let t = 0;
+  const hold = (gamma: number, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      t += 1 / 60;
+      m.orientation(65, gamma);
+      m.motion(t, 1 / 60, { x: 0, y: 0, z: 0 }, null, 0, false);
+    }
+  };
+  const shot = (gamma: number) => {
+    hold(gamma, 0.3);
+    (m as unknown as { fire(t: number, v: number, s: number): void }).fire(t, 1, 0);
+    hold(gamma, 1.3);
+  };
+  const lean = (gamma: number) => {
+    hold(gamma, 0.3);
+    const f = new Vector3();
+    for (let i = 0; i < 30; i++) m.sample(t, 1 / 60, f);
+    return (Math.atan2(f.x, -f.y) * 180) / Math.PI;
+  };
+  hold(0, 1);
+  m.calibrate();
+  shot(-14);
+  assert.ok(Math.abs(lean(-14)) < 1.2, `learnt from the first shot: ${lean(-14)}`);
+  shot(8);
+  assert.ok(Math.abs(lean(-14)) < 5, `still mostly there: ${lean(-14)}`);
+});
+
 test('the ball stays behind when the phone slides away under it', () => {
   const p = new Phone(true), w = new World();
   p.rest(1);

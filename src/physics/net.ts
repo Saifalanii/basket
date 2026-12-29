@@ -5,6 +5,8 @@ const TAU = Math.PI * 2;
 /** Coupling mass of one knot relative to the ball. */
 const KNOT_MASS = 0.0026;
 const CORD = 0.017;
+/** The net is narrower than the ball, so it closes round it and rubs off its sideways speed and spin in about this long (s). */
+const GRASP = 0.03;
 
 export interface NetBall {
   px: number; py: number; pz: number;
@@ -25,6 +27,8 @@ export class Net {
   private readonly lengths: Float32Array;
   /** Knots touched by the ball in the latest step. */
   touching = 0;
+  /** Share of the ball's spin rubbed off in the latest step. */
+  grasp = 0;
   /** Smoothed measure of how far the net is from rest, for audio and lighting. */
   energy = 0;
 
@@ -106,7 +110,7 @@ export class Net {
   private collide(ball: NetBall): void {
     const { pos } = this;
     const reach = BALL_R + CORD;
-    this.touching = 0;
+    this.touching = this.grasp = 0;
     const ex = ball.px - RIM.x;
     const ey = ball.py - (RIM.y - NET_LENGTH / 2);
     const ez = ball.pz - RIM.z;
@@ -138,7 +142,9 @@ export class Net {
     // Cords swing aside: they slow sideways movement, but do not throw the ball across.
     const across = ball.vx * ball.vx + ball.vz * ball.vz;
     const along = ix * ball.vx + iz * ball.vz;
-    const slow = across > 1e-8 && along < 0 ? Math.max(-1, along / across) : 0;
+    const inside = ball.py < RIM.y && ex * ex + ez * ez < RIM_R * RIM_R;
+    this.grasp = inside ? (Math.min(1, this.touching / NET_COLS) * PHYSICS_DT) / GRASP : 0;
+    const slow = Math.max(-1, (across > 1e-8 ? Math.min(0, along / across) : 0) - this.grasp);
     ball.vx += ball.vx * slow; ball.vy += iy; ball.vz += ball.vz * slow;
   }
 }
