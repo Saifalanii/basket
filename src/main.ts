@@ -5,7 +5,8 @@ import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
-import { MotionInput } from './input/motion.ts';
+import { MotionInput, now } from './input/motion.ts';
+import { Recorder } from './input/recorder.ts';
 import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
 import { World } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -45,6 +46,7 @@ let flickSamples: { values: number[]; onCount: (n: number) => void } | null = nu
 const tracker = new ShotTracker({
   attempt(flicked) { netHeard = false; if (flicked && state === 'play') session?.attempt(); },
   basket(b) {
+    recorder.event(now(), 'basket', b.kind);
     const big = b.kind === 'lucky';
     if (state !== 'play' || !session) { stage.scored(b.kind === 'swish', false); return; }
     if (!b.flicked) {
@@ -91,6 +93,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
 world.onImpact = (hit) => {
   if (!world.launching) motion.interpreter.touched();
   tracker.impact(hit);
+  if (hit.speed > 1) recorder.event(now(), 'hit', struck(hit.surface, hit.normal), hit.speed);
   stage.impact(hit.surface, hit.normal, hit.speed);
   if (state !== 'menu') sound.impact(struck(hit.surface, hit.normal), hit.speed, hit.point.x);
 };
@@ -107,8 +110,11 @@ world.onStep = (w, dt) => {
 /** What was known of the player's flick before the last one, in case it was a shake. */
 let habit: Habit | null = null;
 
+const recorder = new Recorder();
+
 const motion = new MotionInput({
   flick(strength, side, raw, slant) {
+    recorder.event(now(), 'flick', strength, side, raw, slant);
     if (flickSamples) {
       if (flickSamples.values.length >= 3) return;
       flickSamples.values.push(raw);
@@ -130,6 +136,7 @@ const motion = new MotionInput({
     if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); applySettings(); }
   },
   shake(direction, energy, first) {
+    recorder.event(now(), 'shake', energy);
     if (state !== 'play' && state !== 'menu') return;
     if (first && tracker.shaken() && state === 'play') {
       session?.takeBack();
@@ -138,6 +145,32 @@ const motion = new MotionInput({
     world.rattle(direction, energy);
   },
 });
+
+motion.onReading = (t, kind, values) => recorder.reading(t, kind, values);
+
+/** Hand the file to the player, who decides where it goes. Must run inside a tap. */
+async function sendRecording(): Promise<string> {
+  const file = recorder.toFile();
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return 'Shared'; } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'Not sent. Tap to try again';
+    }
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  return 'Saved to your files';
+}
+
+function startRecording(): void {
+  const { flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel } = settings();
+  recorder.begin(now(), {
+    flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel,
+    levelled: motion.interpreter.levelled, ball: world.pos.toArray(), floor: ROOM.floor,
+  });
+}
 
 const PROBLEMS: Record<string, string> = {
   denied: 'Motion access was declined, and the game needs it. Close the game fully, open it again, tap Play and choose Allow. If iPhone does not ask, clear this site in Settings, Safari, Advanced, Website Data.',
@@ -194,6 +227,7 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 }
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
+  if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
   session = new Session(mode, challenge);
   tracker.reset();
   stage.fire.goal = 0;
@@ -227,7 +261,7 @@ function pause(): void {
   if (state !== 'play' && state !== 'ready') return;
   resumeTo = state;
   state = 'paused';
-  ui.pauseSheet(session?.mode === 'endless');
+  ui.pauseSheet(session?.mode === 'endless', recorder.state === 'full');
 }
 
 const ui = new UI(document.getElementById('ui')!, progress, {
@@ -239,10 +273,14 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   finish() { if (session) { session.finish(); endRound(); } },
   menu: goMenu,
   chooseMotion,
+  record: () => recorder.arm(),
+  recorded: () => recorder.state,
+  sendRecording,
   level() {
     const { interpreter } = motion;
     const aim = interpreter.aim.clone();
     interpreter.calibrate();
+    recorder.event(now(), 'level');
     if (world.pos.y > ROOM.floor + 0.6) interpreter.aim.copy(aim); // a shot in the air keeps its arc
     sound.tick(true);
   },
@@ -358,7 +396,10 @@ function tick(real: number): number {
   const alpha = world.advance(dt);
 
   if (state === 'play' && session) {
+    if (recorder.state === 'armed') startRecording();
     ui.updateHud(session, false);
+    ui.recording(recorder.state === 'on' ? recorder.left : null);
+    if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
     if (session.over && endingIn < 0) endingIn = 1;
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; endRound(); } }
   }
@@ -415,5 +456,5 @@ if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in nav
   window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 if (query.has('debug')) {
-  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, shoot, tracker, progress, ui, tick, state: () => state, session: () => session } });
+  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, recorder, shoot, tracker, progress, ui, tick, state: () => state, session: () => session } });
 }

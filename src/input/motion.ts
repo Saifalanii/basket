@@ -5,12 +5,15 @@ export type MotionStatus = 'idle' | 'active' | 'denied' | 'unsupported' | 'insec
 
 type Permissioned = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
-const now = () => performance.now() / 1000;
+const NONE = { x: null, y: null, z: null };
+export const now = () => performance.now() / 1000;
 
 /** Browser side of motion control: permission, events, liveness. */
 export class MotionInput {
   readonly interpreter: MotionInterpreter;
   status: MotionStatus = 'idle';
+  /** Sees every sensor event as it came, before anything is done with it. */
+  onReading: ((t: number, kind: 0 | 1, values: (number | null)[]) => void) | null = null;
   private lastSample = 0;
   private inverted = /iP(hone|ad|od)/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -67,6 +70,7 @@ export class MotionInput {
 
   private onOrientation = (e: DeviceOrientationEvent): void => {
     if (e.beta === null || e.gamma === null) return;
+    this.onReading?.(now(), 0, [e.beta, e.gamma, e.alpha]);
     this.interpreter.orientation(e.beta, e.gamma, e.alpha ?? 0);
   };
 
@@ -80,6 +84,8 @@ export class MotionInput {
     const dt = this.lastSample ? Math.min(0.05, t - this.lastSample) : 1 / 60;
     this.lastSample = t;
     const r = e.rotationRate;
+    const { x, y, z } = acc ?? NONE, g = withGravity ?? NONE;
+    this.onReading?.(t, 1, [x, y, z, g.x, g.y, g.z, r?.alpha ?? null, r?.beta ?? null, r?.gamma ?? null]);
     const turn = r ? Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0) : 0;
     this.interpreter.motion(t, dt, acc, withGravity, turn, this.inverted);
   };

@@ -30,6 +30,11 @@ export interface Actions {
   finish(): void;
   menu(): void;
   chooseMotion(): Promise<string | null>;
+  /** Record the next half minute of play. */
+  record(): void;
+  recorded(): 'off' | 'armed' | 'on' | 'full';
+  /** Opens the share sheet; resolves to what happened. */
+  sendRecording(): Promise<string>;
   level(): void;
   measureFlick(onCount: (n: number) => void): () => void;
   settingsChanged(): void;
@@ -65,6 +70,7 @@ export class UI {
   private readonly rightNum = h('div', { cls: 'num' });
   private readonly rightText = h('p');
   private readonly countEl = h('div', { cls: 'count', style: 'opacity:0' });
+  private readonly recEl = h('div', { cls: 'rec num', role: 'status' });
   private shown = { score: -1, left: '', right: '' };
 
   private levelled = 0;
@@ -87,7 +93,7 @@ export class UI {
         this.levelled = window.setTimeout(() => { b.textContent = 'Level'; }, 900);
       } }, 'Level'),
       h('div', { cls: 'score num' }, this.scoreEl),
-      this.callEl, this.countEl,
+      this.callEl, this.countEl, this.recEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
     this.renderMenu();
@@ -282,6 +288,11 @@ export class UI {
         if (problem) body.prepend(h('p', { role: 'status', style: 'color:#ffd23e' }, problem)); else then();
       });
 
+      const waiting = act.recorded() === 'armed' || act.recorded() === 'on';
+      const record = h('button', { cls: 'secondary', id: 'record', onclick: () => {
+        act.tap(); act.record(); record.textContent = 'Now play';
+      } }, waiting ? 'Now play' : 'Record');
+
       body.replaceChildren(...[
         row('Level', 'Also on screen while you play', h('button', { cls: 'secondary', onclick: (e: Event) => {
           const b = e.currentTarget as HTMLElement;
@@ -298,11 +309,26 @@ export class UI {
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
+        row('Record my play', 'Saves 30 seconds of phone movement and the ball\u2019s path. Nothing is sent until you share it.', record),
+        ...(act.recorded() === 'full' ? [h('div', { cls: 'stack' }, this.sendButton('secondary'))] : []),
         h('div', { cls: 'stack' }, reset),
       ]);
     };
     draw();
     this.sheet('Settings', [body], { onclose });
+  }
+
+  private sendButton(cls: string): HTMLElement {
+    const b = h('button', { cls, id: 'send', onclick: () => {
+      this.act.tap();
+      void this.act.sendRecording().then((said) => { b.textContent = said; });
+    } }, 'Send recording');
+    return b;
+  }
+
+  recording(left: number | null): void {
+    const text = left === null ? '' : `Recording ${left}`;
+    if (this.recEl.textContent !== text) this.recEl.textContent = text;
   }
 
   private measure(done: () => void): void {
@@ -315,11 +341,12 @@ export class UI {
     const d = this.sheet('Your flick', [text, h('div', { cls: 'dots' }, ...dots)], { close: 'Cancel', onclose: () => { stop(); done(); } });
   }
 
-  pauseSheet(endless: boolean): void {
+  pauseSheet(endless: boolean, recorded = false): void {
     let next: () => void = this.act.resume;
     const choose = (fn: () => void) => () => { this.act.tap(); next = fn; d.close(); };
-    const d = this.sheet('Paused', [h('div', { cls: 'stack', style: 'margin-top:4px' },
-      h('button', { cls: 'primary', id: 'resume', onclick: choose(this.act.resume) }, 'Resume'),
+    const d = this.sheet(recorded ? 'Recorded' : 'Paused', [h('div', { cls: 'stack', style: 'margin-top:4px' },
+      recorded && this.sendButton('primary'),
+      h('button', { cls: recorded ? 'secondary' : 'primary', id: 'resume', onclick: choose(this.act.resume) }, 'Resume'),
       endless && h('button', { cls: 'secondary', id: 'finish', onclick: choose(this.act.finish) }, 'Finish and save streak'),
       h('button', { cls: 'secondary', onclick: choose(this.act.restart) }, 'Restart'),
       h('button', { cls: 'secondary', onclick: () => { this.act.tap(); this.settings(); } }, 'Settings'),

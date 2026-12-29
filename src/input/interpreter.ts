@@ -352,6 +352,9 @@ export class MotionInterpreter {
     this.events.shake(dir, Math.min(1, (hardest * this.sensitivity) / 32), !already);
   }
 
+  /** How the phone's axes are turned to make the player's hold "level". */
+  get levelled(): number[] { return this.toToy.toArray(); }
+
   /** Readings have stopped: forget the movement, keep the tilt. */
   still(): void { for (const v of [this.inertial, this.turn, this.twist]) v.set(0, 0, 0); }
 

@@ -51,6 +51,8 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #hud { transition-duration: .2s; }
 #hud .pause { position: absolute; left: 14px; top: calc(var(--top) + 2px); width: 48px; height: 48px; display: grid; place-items: center; filter: drop-shadow(0 3px 0 var(--shade)); }
 #hud .level { position: absolute; right: 14px; top: calc(var(--top) + 4px); width: 58px; height: 44px; border-radius: 14px; background: var(--deep); color: var(--paper); font: 800 21px/1 var(--big); }
+/* Under the Level button, clear of the score. */
+.rec { position: absolute; right: 14px; top: calc(var(--top) + 56px); font: 700 16px/1 var(--text); color: var(--pop); text-shadow: 0 2px 0 var(--shade); }
 #hud .level:active { transform: scale(.94); }
 #hud .pause i { width: 15px; height: 18px; border: solid var(--paper); border-width: 0 5px; }
 .score { font-size: clamp(120px, calc(var(--w) * .38), 168px); text-align: center; margin-top: 4px; font-weight: 900; text-shadow: 0 6px 0 var(--shade); }

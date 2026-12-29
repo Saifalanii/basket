@@ -1,8 +1,8 @@
 // Cache-first for this build's files. A new build installs beside the old one and
 // takes over the next time the game is opened, never in the middle of a round.
 const PREFIX = 'pocket-hoops-';
-const CACHE = PREFIX + '2d6c27aa20ca';
-const FILES = ["./","assets/index-Cpadx_Ma.js","assets/index-DQuWl4k4.css","assets/sofia-sans-extra-condensed-latin-wght-normal-BaZmhfCQ.woff2","assets/sofia-sans-latin-wght-normal-BGkb8aGa.woff2","manifest.webmanifest","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","sounds/CREDITS.md","sounds/board-1.mp3","sounds/bounce-1.mp3","sounds/bounce-2.mp3","sounds/bounce-3.mp3","sounds/chime-79.mp3","sounds/chime-84.mp3","sounds/chime-91.mp3","sounds/chime-96.mp3","sounds/clapping-1.mp3","sounds/clapping-2.mp3","sounds/end.mp3","sounds/glass-1.mp3","sounds/glass-2.mp3","sounds/ignite.mp3","sounds/net-1.mp3","sounds/net-2.mp3","sounds/rim-1.mp3","sounds/rim-2.mp3","sounds/rim-3.mp3","sounds/tick.mp3"];
+const CACHE = PREFIX + '1e7434cc19b3';
+const FILES = ["./","assets/index-DVFhBZcj.js","assets/index-CEMTiRrI.css","assets/sofia-sans-extra-condensed-latin-wght-normal-BaZmhfCQ.woff2","assets/sofia-sans-latin-wght-normal-BGkb8aGa.woff2","manifest.webmanifest","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","sounds/CREDITS.md","sounds/board-1.mp3","sounds/bounce-1.mp3","sounds/bounce-2.mp3","sounds/bounce-3.mp3","sounds/chime-79.mp3","sounds/chime-84.mp3","sounds/chime-91.mp3","sounds/chime-96.mp3","sounds/clapping-1.mp3","sounds/clapping-2.mp3","sounds/end.mp3","sounds/glass-1.mp3","sounds/glass-2.mp3","sounds/ignite.mp3","sounds/net-1.mp3","sounds/net-2.mp3","sounds/rim-1.mp3","sounds/rim-2.mp3","sounds/rim-3.mp3","sounds/tick.mp3"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
