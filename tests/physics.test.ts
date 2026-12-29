@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, GRAVITY, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
+import { BALL_R, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -104,8 +104,9 @@ test('a rolling ball speeds up like a real hollow one: three fifths of the slope
   w.vel.set(0, 0, 0);
   w.spin.set(0, 0, 0);
   for (let i = 0; i < 12; i++) w.step(); // 0.05 s, before drag matters
-  const share = w.vel.x / 0.05 / 3;
-  assert.ok(Math.abs(share - 0.6) < 0.05, `share ${share}`);
+  const pull = w.vel.x / 0.05;
+  const expected = 0.6 * 3 - 0.015 * GRAVITY; // less the rolling resistance
+  assert.ok(Math.abs(pull - expected) < 0.1, `${pull}, not ${expected}`);
 });
 
 test('a hard shake sends the ball flying but never out of the case', () => {
@@ -128,4 +129,35 @@ test('a hard shake sends the ball flying but never out of the case', () => {
   w.onStep = null;
   run(w, 6);
   assert.ok(w.vel.length() < 0.3, `still moving at ${w.vel.length()}`);
+});
+
+test('the ball bounces as the official rule asks, from 1.8 m and at the end too', () => {
+  const w = new World();
+  const floor = ROOM.floor + BALL_R;
+  const drop = Math.min(1.8 / METRES, ROOM.top - BALL_R - 0.05 - floor);
+  w.pos.set(0, floor + drop, ROOM.homeZ);
+  w.vel.set(0, 0, 0);
+  const tops: number[] = [];
+  let up = false;
+  for (let i = 0; i < 240 * 5; i++) {
+    w.step();
+    if (w.vel.y > 0) up = true;
+    else if (up) { tops.push(w.pos.y - floor); up = false; }
+  }
+  const share = [drop, ...tops].slice(0, 6).map((h, i) => tops[i] / h);
+  for (const x of share.slice(0, 4)) assert.ok(x > 0.53 && x < 0.605, `${share}`); // rule: 0.575-0.603, less air
+  assert.ok(w.vel.length() < 0.05, 'and then it rests');
+});
+
+test('a rolling ball rolls on: little is lost in half a second', () => {
+  const room = ROOM as { home: number };
+  const home = room.home;
+  room.home = Infinity;
+  const w = new World();
+  w.pos.set(-0.7, ROOM.floor + BALL_R, -1);
+  w.vel.set(2, 0, 0);
+  w.spin.set(0, 0, -2 / BALL_R);
+  for (let i = 0; i < 120; i++) w.step();
+  assert.ok(w.vel.x > 1.7, `${w.vel.x}`);
+  room.home = home;
 });

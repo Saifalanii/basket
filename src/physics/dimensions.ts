@@ -54,7 +54,10 @@ export const NET_ROWS = 6;
 export const NET_COLS = 8;
 export const NET_LENGTH = 0.42;
 
-export const GRAVITY = 16;
+/** Metres in one unit, from a size 7 basketball's 0.12 m radius. */
+export const METRES = 0.12 / BALL_R;
+/** Real gravity at that scale. */
+export const GRAVITY = 9.81 / METRES;
 export const PHYSICS_DT = 1 / 240;
 
 /** Lean of the resting pose. Zero, so tilting either way pulls the ball equally hard. */

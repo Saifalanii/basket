@@ -113,7 +113,7 @@ test('normal drift in how the phone is pitched does not ruin a shot', () => {
     for (let i = 0; i < 600; i++) w.step();
     w.field.copy(p.m.aim); // what the game applies while a shot is in the air
     t.launched();
-    w.launch((from) => flickVelocity(from, p.m.aim, 1, 0, 'medium'));
+    w.launch((from, moving) => flickVelocity(from, p.m.aim, 1, 0, 'medium', moving));
     for (let i = 0; i < 1500 && !kind; i++) w.step();
     assert.notEqual(kind, 'miss', `drift ${drift}`);
   }

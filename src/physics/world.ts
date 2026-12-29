@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt,
+  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -18,23 +18,36 @@ export interface Impact {
 
 interface Material { restitution: number; friction: number }
 
+/**
+ * Restitution: FIBA wants a ball dropped from 1800 mm to rebound to 1035-1085 mm, so it
+ * keeps 0.758-0.776 of its speed. Shot simulations use 0.75 for the board. Friction on
+ * the rim (0.5) and board (0.6) was measured by Okubo and Hubbard. A real rim gives a
+ * little, for which no figure was found: 0.7 is an estimate.
+ */
 const MATERIALS: Record<Surface, Material> = {
-  shell: { restitution: 0.62, friction: 0.55 },
-  rim: { restitution: 0.58, friction: 0.4 },
-  board: { restitution: 0.62, friction: 0.45 },
+  shell: { restitution: 0.767, friction: 0.55 },
+  rim: { restitution: 0.7, friction: 0.5 },
+  board: { restitution: 0.75, friction: 0.6 },
 };
 
 const STEP = PHYSICS_DT;
-const MAX_SPEED = 13;
+const MAX_SPEED = 14;
 /** Thin-walled sphere: I = 2/3 m r². */
 const INERTIA = (2 / 3) * BALL_R * BALL_R;
 /** Fraction of slip removed by a sticking contact = 1 / (1 + m r² / I). */
 const STICK = 1 / 2.5;
 /** Below this closing speed a contact is treated as resting, with no bounce. */
 const REST_SPEED = 0.4;
-const ROLL_DRAG = 2.4;
-const AIR_DRAG = 0.05;
+/** Rolling resistance as a share of the ball's weight; measured balls lie near 0.01-0.025. */
+const ROLL_RESIST = 0.015;
+/** Game help, not physics: a slow ball is calmed so it can be lined up. A fast one rolls free. */
+const SETTLE = 1;
+const SETTLE_SPEED = 0.8;
+/** Air drag per unit of speed squared: half density x Cd 0.54 x area / mass, for a 0.62 kg ball. */
+export const AIR_DRAG = ((0.5 * 1.2 * 0.54 * Math.PI * 0.12 ** 2) / 0.62) * METRES;
 const SPIN_DRAG = 0.25;
+/** Two turns a second. Players do add backspin; the amount is an estimate. */
+const BACKSPIN = 4 * Math.PI;
 /** A ball deeper than this is under the hoop, where going up only meets the rim. */
 const CLEAR_Z = -0.62;
 /** Speed at which a flick brings such a ball out first. */
@@ -69,7 +82,7 @@ export class World {
   readonly prevRot = new Quaternion();
 
   private accumulator = 0;
-  private scoop: ((from: Vector3) => Vector3) | null = null;
+  private scoop: ((from: Vector3, moving: Vector3) => Vector3) | null = null;
   private thrust: { target: Vector3; left: number } | null = null;
 
   private readonly n = new Vector3();
@@ -83,12 +96,12 @@ export class World {
    * Push the ball towards a velocity over a few hundredths of a second, as the
    * wall of a flicked toy would. A force, not a teleport: contacts still apply.
    */
-  launch(velocity: Vector3 | ((from: Vector3) => Vector3), duration = 0.06): void {
+  launch(velocity: Vector3 | ((from: Vector3, moving: Vector3) => Vector3), duration = 0.06): void {
     if (typeof velocity === 'function') {
       // Tipping the phone away throws its contents towards the glass (inertia acts
       // against the phone's own acceleration), so a ball under the hoop comes out first.
       if (this.pos.z < CLEAR_Z && this.pos.y < ROOM.floor + 1) { this.scoop = velocity; this.thrust = null; return; }
-      velocity = velocity(this.pos);
+      velocity = velocity(this.pos, this.vel);
     }
     this.scoop = null;
     this.thrust = { target: velocity.clone().clampLength(0, MAX_SPEED), left: duration };
@@ -132,7 +145,7 @@ export class World {
     if (this.scoop) {
       vel.z += (SCOOP - vel.z) * Math.min(1, STEP / 0.03);
       vel.x *= 1 - STEP / 0.05;
-      if (pos.z >= CLEAR_Z) this.launch(this.scoop(pos));
+      if (pos.z >= CLEAR_Z) this.launch(this.scoop(pos, vel));
     }
     if (this.thrust) {
       const th = this.thrust;
@@ -140,9 +153,13 @@ export class World {
       this.tmp.copy(th.target).sub(vel).multiplyScalar(share);
       vel.add(this.tmp);
       th.left -= STEP;
-      if (th.left <= 0) this.thrust = null;
+      if (th.left <= 0) {
+        this.thrust = null;
+        // Backspin rolls off the fingers: the top of the ball turns back towards the shooter.
+        spin.set(vel.z < 0 ? BACKSPIN : -BACKSPIN, 0, 0);
+      }
     }
-    vel.multiplyScalar(1 - AIR_DRAG * STEP).clampLength(0, MAX_SPEED);
+    vel.multiplyScalar(1 - AIR_DRAG * vel.length() * STEP).clampLength(0, MAX_SPEED);
     spin.multiplyScalar(1 - SPIN_DRAG * STEP);
     pos.addScaledVector(vel, STEP);
 
@@ -161,7 +178,9 @@ export class World {
       const pull = (Math.max(0, -this.field.y) / ROOM.home) * STEP;
       vel.x -= pos.x * pull;
       vel.z -= (pos.z - ROOM.homeZ) * pull;
-      const drag = 1 - ROLL_DRAG * STEP;
+      const speed = vel.length();
+      const resist = (ROLL_RESIST * Math.max(0, -this.field.y)) / Math.max(speed, 0.05);
+      const drag = 1 - Math.min(0.5, (resist + SETTLE * Math.exp(-((speed / SETTLE_SPEED) ** 2))) * STEP);
       vel.multiplyScalar(drag);
       spin.multiplyScalar(drag);
     }
@@ -273,7 +292,7 @@ export class World {
     const vn = vel.dot(n);
     if (vn >= 0) return;
     const closing = -vn;
-    const e = closing < REST_SPEED ? 0 : mat.restitution * Math.min(1, 0.6 + closing * 0.14);
+    const e = closing < REST_SPEED ? 0 : mat.restitution;
     const jn = (1 + e) * closing;
     vel.addScaledVector(n, jn);
 

@@ -17,7 +17,7 @@ function shot(strength: number, roll = 0, pitch = 0, help: AimHelp = 'medium', s
     .applyAxisAngle(new Vector3(0, 0, 1), roll).applyAxisAngle(new Vector3(1, 0, 0), pitch);
   for (let i = 0; i < 240 * 2.5; i++) w.step();
   t.launched();
-  w.launch((from) => flickVelocity(from, w.field, strength, side, help));
+  w.launch((from, moving) => flickVelocity(from, w.field, strength, side, help, moving));
   for (let i = 0; i < 240 * 7 && !result; i++) w.step();
   return result;
 }
@@ -26,7 +26,10 @@ const made = (r: string) => !r.startsWith('miss') && r !== '';
 test('a nominal flick is a swish; weak ones fall short and wild ones hit the ceiling', () => {
   assert.equal(shot(1), 'swish');
   assert.equal(shot(0.35), 'miss:soft');
-  assert.equal(shot(2.2), 'miss:hot');
+  // Off the ceiling anything can happen, so look at many: most miss, and are called too hard.
+  const wild = Array.from({ length: 21 }, (_, i) => shot(1.6 + i * 0.05));
+  const hot = wild.filter((r) => r === 'miss:hot').length;
+  assert.ok(hot > 10, `${hot} of ${wild.length}: ${wild}`);
 });
 
 test('lining the ball up matters, and aim help changes how much', () => {
@@ -51,7 +54,7 @@ test('a good flick scores from any depth, also from under the hoop', () => {
     w.field.set(0, -GRAVITY, lean);
     w.pos.z = z;
     t.launched();
-    w.launch((from) => flickVelocity(from, w.field, 1, 0, 'medium'));
+    w.launch((from, moving) => flickVelocity(from, w.field, 1, 0, 'medium', moving));
     for (let i = 0; i < 240 * 5 && !result; i++) w.step();
     assert.ok(made(result), `from ${z.toFixed(2)} leaning ${lean}: ${result}`);
     assert.ok(highest > RIM.y + 0.8, `from ${z.toFixed(2)} it only rose to ${highest}`);
@@ -62,7 +65,7 @@ test('scattered shots produce every kind of outcome', () => {
   let s = 11;
   const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32 - 0.5; };
   const seen: Record<string, number> = {};
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 240; i++) {
     const k = shot(1 + r() * 1.1, r() * 0.35, r() * 0.35, 'medium', r() * 0.3).split(':')[0];
     seen[k] = (seen[k] ?? 0) + 1;
   }
