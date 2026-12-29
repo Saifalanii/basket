@@ -1,9 +1,10 @@
 import type { Basket, Miss, ShotKind } from './shot.ts';
 
-export type ModeId = 'classic' | 'endless' | 'precision' | 'challenge';
+export type ModeId = 'classic' | 'power' | 'endless' | 'precision' | 'challenge';
 
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
+  { id: 'power', name: 'Power Play', line: 'Beat the target, buy a power-up, go again.' },
   { id: 'endless', name: 'Endless', line: 'No clock. How long a streak can you build?' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'Eight set pieces, each with one goal.' },
@@ -41,6 +42,8 @@ export interface Award {
   streak: number; heat: number;
   bonusSeconds: number;
   buzzer: boolean;
+  /** Power Play only. */
+  coins: number;
 }
 
 export const SWISH_SECONDS = 1;
@@ -66,7 +69,9 @@ export class Session {
   overtime = false;
   over = false;
   won = false;
-  private inFlight = false;
+  /** Between two rounds of Power Play: nothing counts. */
+  resting = false;
+  protected inFlight = false;
 
   constructor(mode: ModeId, challenge: Challenge | null = null) {
     this.mode = mode;
@@ -79,7 +84,7 @@ export class Session {
 
   /** `dt` is game time, so slow motion never costs the player seconds. */
   tick(dt: number): void {
-    if (this.over) return;
+    if (this.over || this.resting) return;
     this.elapsed += dt;
     if (this.timeLeft === null || this.overtime) return;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -91,7 +96,7 @@ export class Session {
 
   /** False when the shot may not count (no shots or time left). */
   attempt(): boolean {
-    if (this.over || this.overtime || this.shotsLeft === 0) return false;
+    if (this.over || this.resting || this.overtime || this.shotsLeft === 0) return false;
     this.tally.attempts++;
     this.inFlight = true;
     if (this.shotsLeft !== null) this.shotsLeft--;
@@ -112,7 +117,7 @@ export class Session {
    * it is never a shot, so it neither builds nor breaks a streak.
    */
   shakenIn(): number | null {
-    if (this.over || this.overtime) return null;
+    if (this.over || this.resting || this.overtime) return null;
     const points = this.mode === 'classic' ? 1 : 0;
     this.score += points;
     return points;
@@ -140,11 +145,12 @@ export class Session {
         this.timeLeft = Math.min(99, this.timeLeft! + bonusSeconds);
       }
     }
-    this.score += points;
+    const paid = this.pay(points);
+    this.score += paid.points;
     const buzzer = this.overtime;
     if (buzzer) this.buzzerBeaters++;
     this.settle();
-    return { points, kind: b.kind, streak: this.streak, heat: this.heat, bonusSeconds, buzzer };
+    return { ...paid, kind: b.kind, streak: this.streak, heat: this.heat, bonusSeconds, buzzer };
   }
 
   miss(_: Miss): void {
@@ -159,7 +165,10 @@ export class Session {
   /** Endless rounds end when the player says so. */
   finish(): void { this.over = true; }
 
-  private settle(): void {
+  /** What a basket brings in the end. */
+  protected pay(points: number): { points: number; coins: number } { return { points, coins: 0 }; }
+
+  protected settle(): void {
     if (this.challenge && this.challenge.measure(this) >= this.challenge.target) {
       this.won = this.over = true;
     } else if (this.overtime || this.shotsLeft === 0) this.over = true;

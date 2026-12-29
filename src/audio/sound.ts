@@ -1,7 +1,7 @@
 import type { ShotKind } from '../game/shot.ts';
 
 export const FILES = {
-  bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], end: ['end'],
+  bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
 };
@@ -150,6 +150,7 @@ export class Sound {
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1 }); }
-  end(): void { if (this.ready('end', 0.5)) { this.clip('end', 0.7); this.clip('end', 0.6, { rate: 0.8, delay: 0.17 }); } }
+/** The horn of a real match. A round won in Power Play only gets a short blast. */
+  horn(short = false): void { if (this.ready('horn', 0.5)) this.clip('horn', short ? 0.5 : 0.75, { rate: 1, seconds: short ? 0.9 : undefined }); }
   tap(): void { if (this.ready('tap', 0.04)) this.clip('tick', 0.35, { rate: 1.8 }); }
 }

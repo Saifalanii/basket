@@ -28,7 +28,7 @@ export interface ShotEvents {
   miss: (m: Miss) => void;
 }
 
-const HOOP_REACH = RIM_R + BALL_R;
+const hoopReach = () => RIM_R + BALL_R;
 
 /**
  * Watches the ball and decides what counts. It only observes: it never moves
@@ -152,6 +152,6 @@ export class ShotTracker {
       if (Math.abs(x) > RIM_R * 0.6 && Math.abs(x) > Math.abs(z)) hint = x < 0 ? 'left' : 'right';
       else if (z > RIM_R * 0.5) hint = 'soft';
     }
-    this.events.miss({ near: this.rimHits > 0 || this.closest < HOOP_REACH, hint });
+    this.events.miss({ near: this.rimHits > 0 || this.closest < hoopReach(), hint });
   }
 }

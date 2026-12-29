@@ -43,7 +43,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #menu .version button { min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--deep); color: var(--pop); font-size: 16px; font-weight: 700; pointer-events: auto; }
 #menu .foot { margin-top: auto; }
 .tabs { display: flex; justify-content: space-between; margin: 0 -6px; }
-.tabs button { min-height: 46px; padding: 0 6px; font: 700 25px/1 var(--big); color: #ffffffa6; transition: color .2s; position: relative; }
+.tabs button { min-height: 46px; padding: 0 5px; font: 700 min(23px, calc(var(--w) * .057))/1 var(--big); white-space: nowrap; color: #ffffffa6; transition: color .2s; position: relative; }
 .tabs button[aria-pressed=true] { color: #fff; }
 .tabs button[aria-pressed=true]::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--pink); }
 .modeline { display: flex; justify-content: space-between; gap: 16px; min-height: 46px; margin: 4px 0 10px; font-size: 15.5px; line-height: 1.35; color: #ffffffe6; }
@@ -148,6 +148,17 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .flames .flame { margin: 0 auto 6px; } .flames small { display: block; font-size: 12.5px; color: var(--dim); }
 .flames .flame svg + svg { position: absolute; right: -9px; bottom: -4px; width: 23px; height: 23px; padding: 3px; border-radius: 50%; background: var(--paper); color: var(--deep); }
 .flames .shut .flame svg:first-child { opacity: .55; }
+
+/* Power Play's shop */
+.coins { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 32px; color: var(--pop); }
+.coin { width: .8em; height: .8em; }
+.purse { display: flex; align-items: center; gap: 14px; min-height: 52px; margin-bottom: 8px; } .purse .coins { font-size: 54px; } .purse p { font-size: 15.5px; line-height: 1.25; }
+.ware { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; margin-bottom: 8px; padding: 10px 16px 10px 12px; border-radius: 20px; background: #ffffff17; text-align: left; }
+.ware:active { background: #ffffff2b; }
+.ware i { flex: none; width: 48px; } .ware svg { display: block; } .ware > div { flex: 1; min-width: 0; }
+.ware b { font: 800 27px/1 var(--big); } .ware p { font-size: 14.5px; line-height: 1.25; margin-top: 2px; }
+.ware:disabled { cursor: default; } .ware:disabled:not(.mine) > * { opacity: .45; }
+.ware.mine { background: var(--paper); color: var(--deep); } .ware.mine p, .ware.mine .done { color: var(--deep); }
 
 /* Small phones */
 .short .score { font-size: 104px; }

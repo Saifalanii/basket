@@ -8,8 +8,9 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `bounce-1..3` | A basketball on a gym floor: DigPro120, https://freesound.org/s/859910/ |
 | `glass-1..2` | A ball on a window: nome_diva, https://freesound.org/s/585100/, with a little of a knuckle on a glass door: arseniiv, https://freesound.org/s/614846/ |
 | `board-1` | A basketball hitting a backboard: PerMagnusLindborg, https://freesound.org/s/324247/ |
+| `horn` | The horn at a basketball game: True_Killian, https://freesound.org/s/845746/ |
 
-Net, ticks and end of round: Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
+Net and ticks: Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
 Combo chimes: a recorded glockenspiel from the Versilian Community Sample Library, collected
 from the npm package `@nice2dev/assets-audio`. The number in each name is its MIDI note.

@@ -39,8 +39,8 @@ const HINGE_Z = BOARD.z + BOARD.halfDepth;
  * chosen with the ring's size so that a softer rim does not make scoring easier.
  */
 const RIM_MASS = 20;
-const PITCH_INERTIA = RIM_MASS * (RIM.z - HINGE_Z) ** 2;
-const ROLL_INERTIA = RIM_MASS * RIM_R ** 2;
+const pitchInertia = () => RIM_MASS * (RIM.z - HINGE_Z) ** 2;
+const rollInertia = () => RIM_MASS * RIM_R ** 2;
 /** The rim's spring and its damping, per unit of inertia: about seven quick shakes a second. */
 const RIM_SPRING = 1900;
 const RIM_DAMPING = 13;
@@ -380,13 +380,13 @@ export class World {
   private hitGivingRim(n: Vector3, penetration: number, arm: number, side: number): void {
     const { rim, vel } = this;
     const sinking = rim.pitchV * arm + rim.rollV * side;
-    const give = n.y * n.y * (arm * arm / PITCH_INERTIA + side * side / ROLL_INERTIA);
+    const give = n.y * n.y * (arm * arm / pitchInertia() + side * side / rollInertia());
     // Seen from the ring, so that one contact rule serves both still and moving things.
     vel.y += sinking;
     const blow = this.resolve('rim', n, penetration, 1 / (1 + give));
     vel.y -= sinking;
-    rim.pitchV += (blow * n.y * arm) / PITCH_INERTIA;
-    rim.rollV += (blow * n.y * side) / ROLL_INERTIA;
+    rim.pitchV += (blow * n.y * arm) / pitchInertia();
+    rim.rollV += (blow * n.y * side) / rollInertia();
   }
 
   /** Returns the strength of the blow. `share` is below 1 when the thing struck gives way. */

@@ -2,20 +2,21 @@ import { Vector3 } from 'three';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
+import { PowerSession } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
-import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
+import { BIG_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
 import { World } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
 import { Sound, struck } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
 import { Viewport } from './ui/viewport.ts';
 
-type State = 'menu' | 'ready' | 'play' | 'paused' | 'results';
+type State = 'menu' | 'ready' | 'play' | 'paused' | 'shop' | 'results';
 
 const query = new URLSearchParams(location.search);
 const canvas = document.getElementById('toy') as HTMLCanvasElement;
@@ -33,6 +34,7 @@ let state: State = 'menu';
 let session: Session | null = null;
 let usingMotion = false;
 let endingIn = -1;
+let honked = false;
 let countdown = 0;
 let countShown = 0;
 let timeScale = 1;
@@ -79,7 +81,7 @@ const tracker = new ShotTracker({
 
 function shoot(strength: number, side: number, aim: Vector3): void {
   if (flickSamples || (state !== 'play' && state !== 'menu')) return;
-  if (state === 'play' && (!session || session.over || session.overtime || session.shotsLeft === 0)) return;
+  if (state === 'play' && (!session || session.over || session.resting || session.overtime || session.shotsLeft === 0)) return;
   sound.launch(strength);
   if (world.pos.y > ROOM.floor + 1 && !world.supported) {
     // Already in the air: the stroke jostles the ball but is not a new shot.
@@ -205,7 +207,15 @@ function applySettings(): void {
 
 // ---- flow ----------------------------------------------------------------
 
+function sizeHoop(radius: number): void {
+  if (radius === RIM_R) return;
+  setRim(radius);
+  world.net.hang();
+  stage.hoop.fit();
+}
+
 function goMenu(): void {
+  sizeHoop(USUAL_RIM_R);
   stage.fire.goal = 0;
   state = 'menu';
   session = null;
@@ -229,14 +239,10 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
-  session = new Session(mode, challenge);
-  tracker.reset();
+  session = mode === 'power' ? new PowerSession() : new Session(mode, challenge);
   stage.fire.goal = 0;
-  state = 'ready';
-  endingIn = -1;
-  countdown = progress.data.coached ? 2.1 : 6;
-  countShown = 0;
-  timeScale = 1;
+  sizeHoop(USUAL_RIM_R);
+  getReady();
   ui.resetHud();
   ui.updateHud(session, true);
   ui.show('hud');
@@ -244,8 +250,33 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   void holdScreen();
 }
 
+function getReady(): void {
+  tracker.reset();
+  state = 'ready';
+  endingIn = -1;
+  honked = false;
+  countdown = progress.data.coached ? 2.1 : 6;
+  countShown = 0;
+  timeScale = 1;
+}
+
+/** Between two rounds of Power Play. */
+function openShop(run: PowerSession): void {
+  state = 'shop';
+  ui.shop(run, () => {
+    run.next();
+    sizeHoop(run.active.has('rim') ? BIG_RIM_R : USUAL_RIM_R);
+    if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
+    getReady();
+    ui.resetHud();
+    ui.updateHud(run, true);
+  });
+}
+
 function endRound(): void {
   if (!session) return;
+  sizeHoop(USUAL_RIM_R);
+  honk();
   state = 'results';
   stage.fire.goal = 0;
   releaseScreen();
@@ -258,7 +289,13 @@ function endRound(): void {
   ui.results(session, outcome, () => sound.tick(false));
   ui.show('results');
   stage.cover(ui.panel());
-  if (outcome.unlocked.length || outcome.isBest || session.won || promoted) sound.achievement(); else sound.end();
+  if (outcome.unlocked.length || outcome.isBest || session.won || promoted) sound.achievement();
+}
+
+/** The horn that ends a round, once. */
+function honk(short = false): void {
+  if (!honked) sound.horn(short);
+  honked = true;
 }
 
 function pause(): void {
@@ -350,6 +387,7 @@ function wantsSlowMotion(): boolean {
     || session.overtime
     || (session.timeLeft !== null && session.timeLeft < 2)
     || (session.streak > 0 && (session.streak + 1) % 5 === 0)
+    || (session instanceof PowerSession && session.target - session.roundScore <= 2)
     || (c !== null && c.measure(session) === c.target - 1);
 }
 
@@ -365,7 +403,8 @@ function tick(real: number): number {
     if (n !== countShown && n > 0) {
       countShown = n;
       sound.tick(false);
-      const line = session?.challenge ? session.challenge.goal : coach;
+      const line = session?.challenge ? session.challenge.goal
+        : session instanceof PowerSession ? `Round ${session.round}: score ${session.target}` : coach;
       ui.countdown(n, line);
     }
     if (countdown <= 0) {
@@ -399,7 +438,8 @@ function tick(real: number): number {
   if (state === 'play' && session && endingIn < 0) {
     const before = session.timeLeft;
     session.tick(dt);
-    if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(session.timeLeft === 0);
+    if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
+    else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
   const alpha = world.advance(dt);
 
@@ -408,8 +448,8 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if (session.over && endingIn < 0) endingIn = 1;
-    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; endRound(); } }
+    if ((session.over || session.resting) && endingIn < 0) endingIn = 1;
+    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
   }
   return alpha;
 }

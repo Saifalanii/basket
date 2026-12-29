@@ -28,7 +28,7 @@ export interface Totals {
 export interface Save {
   settings: Settings;
   totals: Totals;
-  best: Record<'classic' | 'endless' | 'precision', number>;
+  best: Record<'classic' | 'power' | 'endless' | 'precision', number>;
   /** Null in a save from before there were ranks. */
   xp: number | null;
   achievements: Record<string, number>;
@@ -48,7 +48,7 @@ const FRESH: Save = {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
-  best: { classic: 0, endless: 0, precision: 0 },
+  best: { classic: 0, power: 0, endless: 0, precision: 0 },
   xp: null, achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false,
 };
 
@@ -187,7 +187,8 @@ export class Progress {
     totals.lucky += s.tally.lucky;
     totals.buzzers += s.buzzerBeaters;
     totals.bestStreak = Math.max(totals.bestStreak, s.bestStreak);
-    totals.swishRound = Math.max(totals.swishRound, s.tally.swish);
+    // A Power Play run is many rounds long, so it cannot count as one.
+    if (s.mode !== 'power') totals.swishRound = Math.max(totals.swishRound, s.tally.swish);
     if (s.mode === 'precision') totals.precisionHits = Math.max(totals.precisionHits, s.tally.baskets);
     if (s.won && s.challenge && !challenges.includes(s.challenge.id)) challenges.push(s.challenge.id);
 

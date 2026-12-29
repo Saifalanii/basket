@@ -20,6 +20,7 @@ function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): 
 export class HoopView {
   readonly group = new Group();
   private readonly paint = new MeshStandardMaterial({ roughness: 0.9 });
+  private readonly ring = new Mesh<TorusGeometry>(undefined, this.paint);
   private readonly cords: InstancedMesh;
   private readonly knots: InstancedMesh;
   private readonly net: Net;
@@ -56,14 +57,15 @@ export class HoopView {
     block.position.set(BOARD.x, middle, BOARD.z - BOARD.halfDepth - 0.09);
 
     // Rim, neck and net flex together.
-    const rim = new Mesh(new TorusGeometry(RIM_R, RIM_TUBE, 22, 72), this.paint);
+    const rim = this.ring;
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(RIM.x, RIM.y, RIM.z);
     const neck = new Mesh(slab(roundedRect(new Shape(), NECK.half.x - 0.01, NECK.half.y - 0.01, 0.028), NECK.half.z * 2 + 0.04, 0.01), this.paint);
     neck.position.set(NECK.center.x, NECK.center.y, NECK.center.z - NECK.half.z);
     const hinge = new Vector3(0, RIM.y, face);
     this.pivot.position.copy(hinge);
-    for (const part of [rim, neck]) { part.position.sub(hinge); this.pivot.add(part); }
+    neck.position.sub(hinge);
+    this.pivot.add(rim, neck);
+    this.fit();
 
     const cotton = new MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
     const linkCount = net.links.length / 2;
@@ -79,6 +81,13 @@ export class HoopView {
     this.group.add(block, board, target, plate, this.pivot);
     this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
     target.castShadow = false;
+  }
+
+  /** Draw the ring at its present size. */
+  fit(): void {
+    this.ring.geometry.dispose();
+    this.ring.geometry = new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
+    this.ring.position.set(RIM.x, RIM.y, RIM.z).sub(this.pivot.position);
   }
 
   setDesign(d: HoopDesign): void {

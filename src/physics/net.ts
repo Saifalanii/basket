@@ -1,4 +1,4 @@
-import { BALL_R, GRAVITY, NET_COLS, NET_LENGTH, NET_ROWS, PHYSICS_DT, RIM, RIM_R, RIM_TUBE } from './dimensions.ts';
+import { BALL_R, GRAVITY, NET_COLS, NET_LENGTH, NET_ROWS, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, USUAL_RIM_R } from './dimensions.ts';
 
 const COUNT = NET_ROWS * NET_COLS;
 const TAU = Math.PI * 2;
@@ -33,20 +33,6 @@ export class Net {
   energy = 0;
 
   constructor() {
-    for (let j = 0; j < NET_ROWS; j++) {
-      const t = j / (NET_ROWS - 1);
-      const radius = (RIM_R - RIM_TUBE) * (1 - t) + 0.15 * t - 0.03 * Math.sin(Math.PI * t);
-      for (let i = 0; i < NET_COLS; i++) {
-        const a = ((i + (j % 2) * 0.5) / NET_COLS) * TAU;
-        const k = (j * NET_COLS + i) * 3;
-        this.rest[k] = RIM.x + Math.cos(a) * radius;
-        this.rest[k + 1] = RIM.y - RIM_TUBE * 0.6 - t * NET_LENGTH;
-        this.rest[k + 2] = RIM.z + Math.sin(a) * radius;
-      }
-    }
-    this.pos.set(this.rest);
-    this.prev.set(this.rest);
-
     const links: number[] = [];
     for (let j = 0; j < NET_ROWS - 1; j++) {
       for (let i = 0; i < NET_COLS; i++) {
@@ -57,6 +43,25 @@ export class Net {
     }
     this.links = new Uint16Array(links);
     this.lengths = new Float32Array(links.length / 2);
+    this.hang();
+  }
+
+  /** Hang the net from the ring as it is now. */
+  hang(): void {
+    for (let j = 0; j < NET_ROWS; j++) {
+      const t = j / (NET_ROWS - 1);
+      const radius = (RIM_R - RIM_TUBE) * (1 - t) + (0.15 * RIM_R) / USUAL_RIM_R * t - 0.03 * Math.sin(Math.PI * t);
+      for (let i = 0; i < NET_COLS; i++) {
+        const a = ((i + (j % 2) * 0.5) / NET_COLS) * TAU;
+        const k = (j * NET_COLS + i) * 3;
+        this.rest[k] = RIM.x + Math.cos(a) * radius;
+        this.rest[k + 1] = RIM.y - RIM_TUBE * 0.6 - t * NET_LENGTH;
+        this.rest[k + 2] = RIM.z + Math.sin(a) * radius;
+      }
+    }
+    this.pos.set(this.rest);
+    this.prev.set(this.rest);
+    const { links } = this;
     for (let l = 0; l < this.lengths.length; l++) {
       const a = links[l * 2] * 3;
       const b = links[l * 2 + 1] * 3;
