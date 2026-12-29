@@ -1,7 +1,7 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
-  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Vector3,
+  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, type Vector3, Vector4,
 } from 'three';
 import type { Theme } from './themes.ts';
 import { BALL_R, ROOM, sideAt } from '../physics/dimensions.ts';
@@ -19,6 +19,85 @@ function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void
 /** The case runs on below the lowest floor, out of sight. */
 const LOW = -2.6;
 
+const GLASS_VERTEX = /* glsl */ `
+varying vec3 vN, vP;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
+
+/**
+ * Glass as it behaves: seen straight on it reflects about 4% and is all but invisible; seen along
+ * its surface it is a mirror (Schlick's approximation). So the front stays clear, and the sides
+ * mirror the back panel, the court and the ball. Each pixel follows one reflected ray.
+ */
+const GLASS_FRAGMENT = /* glsl */ `
+varying vec3 vN, vP;
+uniform vec3 uLine, uSkin; uniform vec4 uBall; uniform float uFloor; uniform sampler2D uWall, uCourt;
+const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
+const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
+float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
+/** The room around the case: dim, with a window (two panes) to the left and a narrow lamp to the right. */
+vec3 outside(vec3 r) {
+  vec2 a = vec2(atan(r.x, r.z), r.y);
+  return vec3(0.16) + vec3(1.0, 0.98, 0.95) * (13.0 * lamp(a, vec2(-1.05, -0.19), vec2(0.13, 0.10), 0.02) * smoothstep(0.004, 0.008, abs(a.y + 0.17)) + 9.0 * lamp(a, vec2(1.15, -0.33), vec2(0.07, 0.07), 0.02));
+}
+vec3 inside(vec3 p, vec3 r) {
+  vec3 c = outside(r) * 0.5; float far = 1e3;
+  if (r.z < -1e-3) {
+    far = (-D - p.z) / r.z; vec3 h = p + r * far;
+    c = texture2D(uWall, vec2(0.5, (h.y - LOW) / (HIGH - LOW))).rgb;
+    vec2 b = vec2(abs(h.x), h.y); // the backboard
+    float edge = b.y > 0.5 ? length(vec2(b.x / 0.72, (b.y - 0.5) / 0.55)) - 1.0 : max(b.x - 0.72 + max(0.0, 0.1 - b.y) * 1.9, -0.15 - b.y);
+    c = mix(vec3(0.86, 0.83, 0.84), c, smoothstep(-0.01, 0.01, edge));
+  }
+  if (r.y < -1e-3) {
+    float t = (uFloor - p.y) / r.y;
+    if (t > 0.0 && t < far) { far = t; vec3 h = p + r * t; c = texture2D(uCourt, vec2(h.x / 2.7 + 0.5, h.z / D + 1.0)).rgb; }
+  }
+  vec3 o = p - uBall.xyz; float b = dot(o, r), k = b * b - dot(o, o) + uBall.w * uBall.w;
+  if (k > 0.0) {
+    float t = -b - sqrt(k);
+    if (t > 0.0 && t < far) { vec3 n = (o + r * t) / uBall.w; c = mix(c, uSkin * (0.35 + 0.75 * max(0.0, dot(n, vec3(-0.12, 0.86, 0.5)))), smoothstep(0.0, 0.004, k)); }
+  }
+  return c;
+}
+void main() {
+  if (vP.z < -D) discard;
+  vec3 n = normalize(vN), d = normalize(vP - cameraPosition);
+#ifndef OUTSIDE
+  n = -n;
+#endif
+  float cosine = clamp(-dot(d, n), 0.0, 1.0);
+  float one = 0.04 + 0.96 * pow(1.0 - cosine, 5.0);
+  vec3 r = reflect(d, n);
+#ifdef OUTSIDE
+  float f = one, fade = smoothstep(0.0, 0.05, 1.0 - n.z); // no visible start to the bend
+  vec3 light = outside(r) * fade;
+#else
+  float f = min(1.0, 3.0 * one / (1.0 + one)); // both faces of the pane, and a little over
+  vec3 light = inside(vP, r) * mix(vec3(1.0), TINT, 0.12);
+#endif
+  // Looking into the thickness of the bend: a bright line, then the dark rim.
+  float rim = 1.0 - cosine;
+  float bright = smoothstep(0.80, 0.86, rim) * (1.0 - smoothstep(0.88, 0.93, rim));
+  float dark = smoothstep(0.92, 0.99, rim);
+#ifndef OUTSIDE
+  // The polished edge where the sides meet the back panel.
+  float seam = vP.z + D;
+  dark = 0.0;
+  bright = 1.0 - smoothstep(0.03, 0.05, seam);
+#endif
+#ifdef OUTSIDE
+  float a = f * fade;
+#else
+  float a = f;
+#endif
+  vec3 add = light * f;
+  add = mix(add, mix(TINT, vec3(1.0), 0.45), bright * 0.7); a = mix(a, 1.0, bright * 0.7);
+  add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
+  a = clamp(max(a, max(add.r, max(add.g, add.b))), 0.0, 1.0); // a lamp hides what is behind it
+  vec3 c = add / max(a, 1e-3);
+  gl_FragColor = vec4(sRGBTransferOETF(vec4(min(c, vec3(1.0)), 1.0)).rgb * a, a);
+}`;
+
 /**
  * A case with the hoop and a half court inside. One rounded piece of glass wraps the
  * front and sides; the back panel is solid. Same size as the walls the physics uses.
@@ -34,7 +113,11 @@ export class RoomView {
   private out!: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private back!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
-  private readonly line = { value: new Color() };
+  /** What the glass has to know to mirror the inside of the case. */
+  private readonly glass = {
+    uLine: { value: new Color() }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') },
+    uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
+  };
 
   /** Repaint everything for a theme. */
   setTheme(t: Theme): void {
@@ -47,7 +130,9 @@ export class RoomView {
     put(this.out.material, shades(t.out, 300, 760));
     put(this.back.material, shades(t.wall, 0, 900));
     put(this.floorMesh.material, this.markings(t.ground, t.zone));
-    this.line.value.set(t.line);
+    this.glass.uLine.value.set(t.line);
+    this.glass.uWall.value = this.back.material.map;
+    this.glass.uCourt.value = this.floorMesh.material.map;
   }
 
   constructor() {
@@ -79,37 +164,29 @@ export class RoomView {
     this.back = back;
     back.position.z = -D; back.receiveShadow = true; g.add(back);
 
-    // One rounded pane wraps the front and both sides. No frame: only its bends catch light.
-    const box = new RoundedBoxGeometry(2, H + 0.5, D, 10, R);
+    // One rounded pane wraps the front and both sides, with no frame. It is cut off at the back
+    // panel (see the shader), so the sides run straight into it.
+    const L = D + 2 * R;
+    const box = new RoundedBoxGeometry(2, H + 0.5, L, 16, R);
     const q = box.attributes.position;
-    for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) * (1 + (W - 1) * (0.5 - q.getZ(i) / D)) * 0.99);
+    for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) * (1 + (W - 1) * ((L / 2 - q.getZ(i)) / D)) * 0.99);
+    // The flat front fills the screen but is clear, and what lies past the back panel is cut
+    // off, so neither is worth drawing.
+    const nm = box.attributes.normal, corners = box.index ? Array.from(box.index.array) : Array.from({ length: q.count }, (_, i) => i);
+    const kept: number[] = [];
+    for (let i = 0; i < corners.length; i += 3) {
+      const three = corners.slice(i, i + 3);
+      if (!three.every((k) => nm.getZ(k) > 0.9999 || q.getZ(k) < L / 2 - D)) kept.push(...three);
+    }
+    box.setIndex(kept);
+    box.clearGroups();
     for (const side of [BackSide, FrontSide]) {
       const m = new Mesh(box, new ShaderMaterial({
-        side, transparent: true, depthWrite: false,
-        uniforms: { uFront: { value: side === FrontSide ? 1 : 0 }, uLine: this.line },
-        vertexShader: 'varying vec3 vN, vV, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = position; vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: `varying vec3 vN, vV, vP; uniform float uFront; uniform vec3 uLine;
-          float pill(vec2 p, vec2 c, vec2 h, float r, float f) { p -= c; p.x -= p.y * 0.22; vec2 d = abs(p) - h + r; return 1.0 - smoothstep(-f, f, length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r); }
-          void main() {
-            vec3 n = normalize(vN), v = normalize(vV);
-            float f = 1.0 - abs(dot(n, v));
-            float bend = smoothstep(0.02, 0.3, abs(n.x) * abs(n.z) + abs(n.y) * abs(n.z));
-            vec3 c = vec3(0.93, 1.0, 0.98); float a = 0.0;
-            vec2 s = vec2(cameraPosition.x, cameraPosition.y - 1.8) * 0.35; // reflections slide as the phone tilts
-            if (uFront > 0.5) {
-              a = 0.02 + 0.30 * pow(f, 2.5) * bend;
-              // The studio lamps, bent along the rounded corners.
-              float lamp = smoothstep(0.50, 0.58, abs(n.x)) * (1.0 - smoothstep(0.66, 0.74, abs(n.x))) * step(abs(n.y), 0.02);
-              float span = n.x < 0.0 ? smoothstep(0.35, 0.5, vP.y - s.y) * (1.0 - smoothstep(1.35, 1.5, vP.y - s.y)) : smoothstep(-0.9, -0.7, vP.y - s.y) * (1.0 - smoothstep(0.75, 0.95, vP.y - s.y));
-              a += 0.75 * lamp * span;
-              if (n.z > 0.99) a += 0.17 * pill(vP.xy - s, vec2(-0.42, 1.62), vec2(0.15, 0.27), 0.07, 0.012) + 0.10 * pill(vP.xy - s, vec2(0.45, -0.5), vec2(0.12, 0.22), 0.06, 0.012);
-              float line = smoothstep(0.86, 0.985, f);
-              c = mix(c, uLine, line * 0.8); a = max(a, line * 0.5);
-            } else a = abs(n.x) > 0.9 ? 0.13 + 0.10 * smoothstep(-1.0, 1.0, sin(vP.y * 1.7 + vP.z * 2.0)) : 0.0;
-            gl_FragColor = vec4(c, a);
-          }`,
+        side, transparent: true, depthWrite: false, premultipliedAlpha: true,
+        defines: side === FrontSide ? { OUTSIDE: '' } : {},
+        uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT,
       }));
-      m.position.set(0, mid - 0.25, -D / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
+      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
     }
     return g;
   }
@@ -166,8 +243,12 @@ export class RoomView {
     return group;
   }
 
+  /** The ball's main colour, for its mirror image. */
+  setBall(colour: string): void { this.glass.uSkin.value.set(colour); }
+
   update(ball: Vector3, lined: number): void {
-    this.floor.position.y = ROOM.floor;
+    this.floor.position.y = this.glass.uFloor.value = ROOM.floor;
+    this.glass.uBall.value.set(ball.x, ball.y, ball.z, BALL_R);
     this.marker.position.set(ball.x, 0.012, ball.z);
     const high = Math.max(0, Math.min(1, (ball.y - ROOM.floor - BALL_R) / 1.2));
     this.ring.material.opacity = 0.25 + 0.7 * high;

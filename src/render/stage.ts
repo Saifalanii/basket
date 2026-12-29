@@ -86,7 +86,11 @@ export class Stage {
     this.setTheme('purple');
   }
 
-  setBall(id: string): void { this.ball.setDesign(BALLS.find((b) => b.id === id) ?? BALLS[0]); }
+  setBall(id: string): void {
+    const design = BALLS.find((b) => b.id === id) ?? BALLS[0];
+    this.ball.setDesign(design);
+    this.room.setBall(design.a);
+  }
   setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
 
   setTheme(id: string): void {
