@@ -23,7 +23,11 @@ function offline(): Plugin {
   };
 }
 
+/** Counted up by `npm run pages`, so every published build has its own: 1.4.0 is shown as 1.4. */
+const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version.replace(/\.0$/, '');
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(version) },
   base: './',
   plugins: [offline()],
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },

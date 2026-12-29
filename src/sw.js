@@ -1,5 +1,5 @@
 // Cache-first for this build's files. A new build installs beside the old one and
-// takes over the next time the game is opened, never in the middle of a round.
+// takes over when the player asks or the game is next opened, never in the middle of a round.
 const PREFIX = 'pocket-hoops-';
 const CACHE = PREFIX + '__VERSION__';
 const FILES = [/* files */];
@@ -7,6 +7,7 @@ const FILES = [/* files */];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
+self.addEventListener('message', (e) => { if (e.data === 'take over') self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()

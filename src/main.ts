@@ -7,6 +7,7 @@ import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
+import { Updates } from './updates.ts';
 import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
 import { World } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -167,6 +168,7 @@ async function sendRecording(): Promise<string> {
 function startRecording(): void {
   const { flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel } = settings();
   recorder.begin(now(), {
+    version: __APP_VERSION__, app: Boolean((navigator as { standalone?: boolean }).standalone), screen: [innerWidth, innerHeight],
     flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel,
     levelled: motion.interpreter.levelled, ball: world.pos.toArray(), floor: ROOM.floor,
   });
@@ -273,6 +275,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   finish() { if (session) { session.finish(); endRound(); } },
   menu: goMenu,
   chooseMotion,
+  update: () => updates.apply(),
   record: () => recorder.arm(),
   recorded: () => recorder.state,
   sendRecording,
@@ -307,6 +310,8 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     if (state === 'menu') ui.show('menu');
   },
 });
+
+const updates = new Updates((state) => ui.updates(state));
 
 // ---- frame ---------------------------------------------------------------
 
@@ -453,7 +458,8 @@ world.field.copy(neutral);
 requestAnimationFrame(frame);
 
 if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', () => void updates.start('./sw.js'));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void updates.check(); });
 }
 if (query.has('debug')) {
   Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, recorder, shoot, tracker, progress, ui, tick, state: () => state, session: () => session } });

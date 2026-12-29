@@ -1,3 +1,4 @@
+import type { UpdateState } from '../updates.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
@@ -35,6 +36,8 @@ export interface Actions {
   recorded(): 'off' | 'armed' | 'on' | 'full';
   /** Opens the share sheet; resolves to what happened. */
   sendRecording(): Promise<string>;
+  /** Restart in the newer build. */
+  update(): void;
   level(): void;
   measureFlick(onCount: (n: number) => void): () => void;
   settingsChanged(): void;
@@ -70,6 +73,7 @@ export class UI {
   private readonly rightNum = h('div', { cls: 'num' });
   private readonly rightText = h('p');
   private readonly countEl = h('div', { cls: 'count', style: 'opacity:0' });
+  private readonly versionEl = h('p', { cls: 'version', role: 'status' }, `Version ${__APP_VERSION__}`);
   private readonly recEl = h('div', { cls: 'rec num', role: 'status' });
   private shown = { score: -1, left: '', right: '' };
 
@@ -117,6 +121,7 @@ export class UI {
       : best ? `${this.mode === 'endless' ? 'Best streak' : 'Best'} ${best}` : '';
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
+      this.versionEl,
       h('div', { cls: 'foot panel' },
         h('div', { cls: 'tabs', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id,
@@ -324,6 +329,17 @@ export class UI {
       void this.act.sendRecording().then((said) => { b.textContent = said; });
     } }, 'Send recording');
     return b;
+  }
+
+  /** Shows whether this is the newest build, with a button when it is not. */
+  updates(state: UpdateState): void {
+    const name = `Version ${__APP_VERSION__}`;
+    if (state !== 'ready') {
+      this.versionEl.textContent = name + { unknown: '', checking: ', checking\u2026', latest: ', up to date', loading: ', getting a new one\u2026' }[state];
+      return;
+    }
+    const b = h('button', { id: 'update', onclick: () => { this.act.tap(); b.textContent = 'Updating\u2026'; this.act.update(); } }, 'New version ready. Tap to update');
+    this.versionEl.replaceChildren(b);
   }
 
   recording(left: number | null): void {
