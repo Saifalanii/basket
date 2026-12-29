@@ -82,7 +82,9 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .pair { display: flex; gap: 10px; } .pair .primary { flex: 1; }
 
 /* Sheets */
-dialog { width: 100%; max-width: 520px; max-height: min(82dvh, 760px); margin: auto auto calc(-1 * var(--gap, 0px)); padding: 0; border: 0; border-radius: 28px 28px 0 0; background: var(--deep); color: var(--paper); overflow: hidden; pointer-events: auto; }
+dialog { width: 100%; max-width: 520px; max-height: min(82dvh, 760px); top: var(--h, 100%); bottom: auto; translate: 0 -100%; margin: 0 auto; padding: 0; border: 0; border-radius: 28px 28px 0 0; background: var(--deep); color: var(--paper); overflow: hidden; pointer-events: auto; }
+/* The Home Screen app can report a short window, so sheets hang from the game's own height. */
+.turned dialog { top: 100%; }
 dialog[open] { display: flex; flex-direction: column; animation: sheet .36s cubic-bezier(.2, .85, .25, 1); }
 dialog::backdrop { background: #1d045099; }
 dialog.clear::backdrop { background: none; }

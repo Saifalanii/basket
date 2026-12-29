@@ -1,8 +1,6 @@
 Every sound here is mixed and trimmed from files released under CC0 1.0 (public domain).
-Impacts, cloth and ticks: Kenney (kenney.nl). Handclaps, clang and campfire: OpenGameArt
+Impacts, cloth and ticks: Kenney (kenney.nl). Applause, clang and campfire: OpenGameArt
 contributors. Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
-More handclaps: collected from the npm package `@nice2dev/assets-audio`. The clapping is built
-from these single recorded claps.
 Combo chimes: a recorded glockenspiel from the Versilian Community Sample Library, collected
 from the npm package `@nice2dev/assets-audio`. The number in each name is its MIDI note.
 

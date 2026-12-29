@@ -38,7 +38,6 @@ export class Viewport {
     const root = document.documentElement;
     root.style.setProperty('--w', `${w}px`);
     root.style.setProperty('--h', `${h}px`);
-    root.style.setProperty('--gap', `${this.turn ? 0 : h - ih}px`);
     root.classList.toggle('short', h < 700);
     root.classList.toggle('turned', this.turn !== 0);
     this.app.style.transform = this.turn === -1 ? `translateY(${w}px) rotate(-90deg)` : this.turn === 1 ? `translateX(${h}px) rotate(90deg)` : '';
