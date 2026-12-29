@@ -1,11 +1,20 @@
 import type { ShotKind } from '../game/shot.ts';
 
-const FILES = {
-  bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1', 'board-2'],
+export const FILES = {
+  bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], end: ['end'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
 };
 type Clip = keyof typeof FILES;
+/** What the ball struck. */
+export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board';
+
+/** The case is glass except for its floor and the panel behind the hoop. */
+export function struck(surface: 'shell' | 'rim' | 'board', normal: { y: number; z: number }): Struck {
+  if (surface !== 'shell') return surface;
+  return normal.y > 0.7 ? 'floor' : normal.z > 0.7 ? 'back' : 'glass';
+}
+
 /** The recorded glockenspiel notes, and the five-note scale a combo climbs. */
 const CHIMES = [79, 84, 91, 96];
 const CLIMB = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
@@ -87,20 +96,17 @@ export class Sound {
     }
   }
 
-  impact(surface: 'shell' | 'rim' | 'board', speed: number, x: number): void {
-    if (!this.ready(surface, surface === 'rim' ? 0.05 : 0.06)) return;
+  impact(what: Struck, speed: number, x: number): void {
+    if (!this.ready(what, what === 'rim' ? 0.05 : 0.06)) return;
     const k = Math.min(1, speed / 9);
     const pan = x * 0.5;
     // A soft touch is duller as well as quieter.
     const cutoff = 700 + 15000 * k;
-    if (surface === 'shell') this.clip('bounce', 1.1 * k ** 1.3, { pan, cutoff, rate: 0.94 + 0.14 * k });
-    else if (surface === 'rim') {
-      this.clip('rim', Math.min(0.9, 0.05 + 1.1 * k), { pan, cutoff: cutoff + 2000 });
-      this.clip('bounce', 0.35 * k, { pan });
-    } else {
-      this.clip('board', Math.min(1, 1.5 * k), { pan, cutoff });
-      this.clip('bounce', 0.35 * k, { pan });
-    }
+    if (what === 'floor') this.clip('bounce', 1.1 * k ** 1.3, { pan, cutoff, rate: 0.94 + 0.14 * k });
+    else if (what === 'glass') this.clip('glass', 1.1 * k ** 1.2, { pan, cutoff, rate: 0.96 + 0.1 * k });
+    else if (what === 'back') this.clip('bounce', 0.8 * k ** 1.3, { pan, cutoff: cutoff * 0.35, rate: 0.82 }); // a solid panel: duller than the floor
+    else if (what === 'rim') this.clip('rim', Math.min(0.9, 0.05 + 1.1 * k), { pan, cutoff: cutoff + 2000 });
+    else this.clip('board', Math.min(1, 1.5 * k), { pan, cutoff, rate: 0.95 + 0.1 * k });
   }
 
   net(speed: number): void {
@@ -144,6 +150,6 @@ export class Sound {
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1 }); }
-  end(): void { if (this.ready('end', 0.5)) { this.clip('board', 0.7); this.clip('board', 0.6, { rate: 0.8, delay: 0.17 }); } }
+  end(): void { if (this.ready('end', 0.5)) { this.clip('end', 0.7); this.clip('end', 0.6, { rate: 0.8, delay: 0.17 }); } }
   tap(): void { if (this.ready('tap', 0.04)) this.clip('tick', 0.35, { rate: 1.8 }); }
 }

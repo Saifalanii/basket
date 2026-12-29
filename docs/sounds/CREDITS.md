@@ -1,9 +1,17 @@
 Every sound here is mixed and trimmed from files released under CC0 1.0 (public domain).
-Impacts, cloth and ticks: Kenney (kenney.nl). Applause, clang and campfire: OpenGameArt
-contributors. Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
+
+From freesound.org, trimmed, with the tone lifted so a phone's small speaker carries it:
+
+| File | Recording |
+|---|---|
+| `rim-1..3` | A basketball hitting a rim: reedhos, https://freesound.org/s/244348/ |
+| `bounce-1..3` | A basketball on a gym floor: DigPro120, https://freesound.org/s/859910/ |
+| `glass-1..2` | A ball on a window: nome_diva, https://freesound.org/s/585100/, with a little of a knuckle on a glass door: arseniiv, https://freesound.org/s/614846/ |
+| `board-1` | A basketball hitting a backboard: PerMagnusLindborg, https://freesound.org/s/324247/ |
+
+Net, ticks and end of round: Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
+Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
 Combo chimes: a recorded glockenspiel from the Versilian Community Sample Library, collected
 from the npm package `@nice2dev/assets-audio`. The number in each name is its MIDI note.
 
-The ball, rim, board and net are built from general impact and cloth sounds, not from a
-basketball. To replace one, keep its file name (`bounce-1..3`, `rim-1..3`, `board-1..2`,
-`net-1..2`), then run `npm run pages`.
+To replace a sound, keep its file name, then run `npm run pages`.

@@ -9,7 +9,7 @@ import { MotionInput } from './input/motion.ts';
 import { GRAVITY, RIM, RIM_R, ROOM } from './physics/dimensions.ts';
 import { World } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
-import { Sound } from './audio/sound.ts';
+import { Sound, struck } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
 import { Viewport } from './ui/viewport.ts';
 
@@ -91,7 +91,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
 world.onImpact = (hit) => {
   tracker.impact(hit);
   stage.impact(hit.surface, hit.point, hit.normal, hit.speed);
-  if (state !== 'menu') sound.impact(hit.surface, hit.speed, hit.point.x);
+  if (state !== 'menu') sound.impact(struck(hit.surface, hit.normal), hit.speed, hit.point.x);
 };
 world.onStep = (w, dt) => {
   tracker.step(w, dt);
