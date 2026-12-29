@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
+import { flameAt, flameOf, FLAMES } from './game/ranks.ts';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
@@ -260,7 +261,7 @@ function floorFor(mode: ModeId | null): void {
   world.centreHoop();
   stage.setRail(mode === 'endless');
   stage.setTrampoline(world.springy);
-  stage.setRank(progress.standing.rank);
+  stage.setFlame(flameOf(progress.data.flame));
   sound.simmer(world.springy);
 }
 
@@ -351,8 +352,7 @@ function endRound(): void {
   progress.data.coached = true;
   progress.save();
   const promoted = outcome.after.rank > outcome.before.rank;
-  stage.setRank(outcome.after.rank);
-  if (promoted) { stage.fire.goal = 1; stage.confetti.burst(60); } // show off the new flame
+  if (promoted) { stage.setFlame(outcome.after.rank <= FLAMES.length ? flameAt(outcome.after.rank) : flameOf(progress.data.flame)); stage.fire.goal = 1; stage.confetti.burst(60); } // show off the new flame
   ui.results(session, outcome, () => sound.tick(false));
   ui.show('results');
   stage.cover(ui.panel());
@@ -401,16 +401,15 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   settingsChanged: applySettings,
   wear(kind, id) { progress.data[kind] = id; progress.save(); stage.dress(progress.data); },
   portraits: () => stage.portraits(),
-  tryOn: (some) => stage.dress({ ...progress.data, ...some }),
+  tryOn: (some, burning) => { stage.dress({ ...progress.data, ...some }); stage.fire.goal = burning ? 1 : 0; },
   locker(open) {
-    if (!open) stage.dress(progress.data);
+    if (!open) { stage.dress(progress.data); stage.fire.goal = 0; }
     document.getElementById('menu')!.classList.toggle('on', !open);
     stage.cover(open ? canvas.clientHeight * 0.56 : ui.panel(), false, open);
   },
   resetProgress() {
     progress.reset();
     stage.dress(progress.data);
-    stage.setRank(progress.standing.rank);
     if (state === 'menu') ui.show('menu');
   },
 });
@@ -541,7 +540,6 @@ canvas.addEventListener('webglcontextrestored', () => location.reload());
 const viewport = new Viewport(document.getElementById('app')!, resize);
 applySettings();
 stage.dress(progress.data);
-stage.setRank(progress.standing.rank);
 ui.show('menu');
 resize();
 world.pos.set(0, ROOM.floor + 0.6, ROOM.homeZ);

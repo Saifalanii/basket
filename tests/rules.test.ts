@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BOARDS, FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
-import { flameAt, rankAt, startOf } from '../src/game/ranks.ts';
+import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
 import type { ShotKind } from '../src/game/shot.ts';
@@ -183,11 +183,22 @@ test('the start of a shake is taken back, and baskets shaken in are only a bonus
   assert.deepEqual([c.score, c.streak, c.tally.baskets, c.tally.attempts], [1, 0, 0, 0]);
 });
 
+test('fire: every colour earned can be chosen, and a new rank does not change the choice', () => {
+  const p = new Progress(memory('{"xp":900}'));
+  assert.equal(p.data.flame, 'green'); // from before there was a choice
+  assert.deepEqual(FLAMES.filter((f) => p.unlocked(f)).map((f) => f.id), ['orange', 'blue', 'green']);
+  assert.equal(new Progress(memory('{"xp":900,"flame":"blue"}')).data.flame, 'blue');
+  assert.equal(new Progress(memory('{"xp":900,"flame":"blackhole"}')).data.flame, 'green');
+  assert.equal(new Progress(memory('{"xp":20000,"flame":"blackhole"}')).data.flame, 'blackhole');
+  p.reset();
+  assert.equal(p.data.flame, 'orange');
+});
+
 test('XP: rounds move the rank, old baskets count, and a reset starts over', () => {
   assert.deepEqual([0, 199, 200, 799, 800, 16200].map(rankAt), [1, 1, 2, 2, 3, 10]);
   for (let r = 1; r < 30; r++) assert.equal(rankAt(startOf(r)), r);
   assert.equal(flameAt(1).name, 'Orange');
-  assert.equal(flameAt(40).name, 'Gold');
+  assert.equal(flameAt(40).name, 'Black hole');
 
   const store = memory('{"totals":{"swish":20,"rim":10}}');
   const p = new Progress(store);

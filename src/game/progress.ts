@@ -1,5 +1,5 @@
 import type { AimHelp } from './launch.ts';
-import { basketXp, roundXp, standing, type Standing } from './ranks.ts';
+import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { THEMES } from '../render/themes.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
@@ -27,7 +27,7 @@ export interface Totals {
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
-export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop';
+export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame';
 export type Outfit = Record<Kind, string>;
 
 export interface Save extends Outfit {
@@ -57,7 +57,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', coached: false, powerSeen: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, powerSeen: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -166,6 +166,7 @@ export class Progress {
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
     if (!THEMES.some((t) => t.id === this.data.theme)) this.data.theme = FRESH.theme; // some have been taken out
     if (!this.data.endlessLives) { this.data.best.endless = 0; this.data.endlessLives = true; }
+    this.data.flame = this.flame();
     const s = this.data.settings;
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
@@ -177,7 +178,7 @@ export class Progress {
 
   reset(): void {
     const { settings, coached } = this.data;
-    this.data = { ...structuredClone(FRESH), xp: 0, settings, coached };
+    this.data = { ...structuredClone(FRESH), xp: 0, settings, coached, flame: FLAMES[0].id };
     this.save();
   }
 
@@ -186,6 +187,9 @@ export class Progress {
     if (item.rank) return this.standing.rank >= item.rank;
     return item.needs === null || item.needs in this.data.achievements;
   }
+
+  /** The one chosen. Before there was a choice, it was the newest one earned. */
+  private flame(): string { return (FLAMES.find((f) => f.id === this.data.flame && this.unlocked(f)) ?? flameAt(this.standing.rank)).id; }
 
   get standing(): Standing { return standing(this.data.xp ?? 0); }
 

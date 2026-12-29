@@ -3,7 +3,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { BALLS, HOOPS, type Outfit } from '../game/progress.ts';
-import { flameAt } from '../game/ranks.ts';
+import { FLAMES, flameOf, type Flame } from '../game/ranks.ts';
 import { BALL_R, GRAVITY, MAT, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
@@ -17,7 +17,7 @@ import { CracksView } from './cracks.ts';
 import { TrampolineView } from './trampoline.ts';
 import { createStudioEnvironment } from './studio.ts';
 
-const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white' };
+const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white', flame: 'orange' };
 const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 const STEP_BACK = 0.33;
@@ -88,7 +88,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.trampoline.group, this.cracks.group, this.lava.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.lava.group);
     this.ball.material.emissiveIntensity = 0;
     // Two bars across the back wall, hidden behind the board where it stands.
     const steel = new MeshStandardMaterial({ color: '#d9dbe3', roughness: 0.45, metalness: 0.35 });
@@ -101,7 +101,6 @@ export class Stage {
     this.rail.visible = false;
     this.scene.add(this.rail);
     this.dress(PLAIN);
-    this.setRank(1);
   }
 
   /** Put on everything the player has chosen. */
@@ -111,6 +110,7 @@ export class Stage {
     this.setTheme(o.theme, o.floor);
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
     const board = BOARDS.find((b) => b.id === o.board) ?? BOARDS[0];
+    this.setFlame(flameOf(o.flame));
     this.hoop.setBoard(board);
     this.room.setBoard(board);
   }
@@ -125,7 +125,7 @@ export class Stage {
   /** The ball goes into the lava, and up in flames. */
   burn(at: Vector3): void {
     this.lava.splash(at.x, at.z);
-    this.fire.setFlame(flameAt(1));
+    this.fire.setFlame(FLAMES[0]);
     this.fire.goal = 1;
   }
 
@@ -146,9 +146,8 @@ export class Stage {
     this.shakeVel.y -= 3;
   }
 
-  /** The flame takes its colour from the player's rank, and lights the ball with it. */
-  setRank(rank: number): void {
-    const flame = flameAt(rank);
+  /** The fire, and the light it throws on the ball. */
+  setFlame(flame: Flame): void {
     this.fire.setFlame(flame);
     this.ball.material.emissive.set(flame.body);
   }

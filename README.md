@@ -1,7 +1,7 @@
 # Pocket Hoops
 
 A pocket basketball court behind an iPhone's screen: the edges of the phone are the walls. Tilt to roll the ball, flick at the hoop to shoot.
-Three.js, TypeScript and Vite. No backend, no accounts. Textures are drawn in code; the sounds are CC0 files ([credits](public/sounds/CREDITS.md)).
+Three.js, TypeScript and Vite. No backend, no accounts. Textures are drawn in code; the sounds ([credits](public/sounds/CREDITS.md)) and the film of fire ([credits](public/fire/CREDITS.md)) are CC0 files.
 
 ## Play it on an iPhone
 
