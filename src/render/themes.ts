@@ -1,0 +1,40 @@
+/** Colours for the case, the court and the screens around them. */
+export interface Theme {
+  id: string; name: string; needs: string | null;
+  /** The studio outside the glass, top to bottom. */
+  out: [string, string, string];
+  /** The back panel behind the hoop, top to bottom. */
+  wall: [string, string, string];
+  /** Court ground, and the painted zone. */
+  ground: string; zone: string;
+  /** Outline of the glass. */
+  line: string;
+  /** Panels, the shade under big letters, and the main button with its edge. */
+  panel: string; shade: string; button: string; edge: string;
+}
+
+export const THEMES: Theme[] = [
+  { id: 'purple', name: 'Purple', needs: null, out: ['#8a4df0', '#ac7bff', '#cda8ff'], wall: ['#6a1ce6', '#8f3bff', '#b061ff'],
+    ground: '#2b2350', zone: '#3d9be0', line: '#3c109a', panel: '#3d1090', shade: '#4a129c', button: '#ff2f92', edge: '#b3125f' },
+  { id: 'teal', name: 'Teal', needs: null, out: ['#7fb0ab', '#a3cbc3', '#b9d8cd'], wall: ['#a9dcd4', '#c6ebe2', '#e2f7ee'],
+    ground: '#343746', zone: '#3d9be0', line: '#336b6b', panel: '#1c5552', shade: '#2f6663', button: '#f4511e', edge: '#a8320c' },
+  { id: 'blue', name: 'Blue', needs: 'warm', out: ['#4b8df0', '#7fb4ff', '#b0d3ff'], wall: ['#1f6be8', '#3f8dff', '#74b2ff'],
+    ground: '#1b2c5c', zone: '#ffc93a', line: '#123c94', panel: '#123a8a', shade: '#123f9c', button: '#ff2f92', edge: '#b3125f' },
+  { id: 'red', name: 'Red', needs: 'handful', out: ['#ee6a6a', '#ff9a94', '#ffc4bd'], wall: ['#d4202f', '#ec3c46', '#fb6d6c'],
+    ground: '#3a1c28', zone: '#ff8d80', line: '#7d101c', panel: '#82141f', shade: '#86121e', button: '#2f6bff', edge: '#1a41ad' },
+  { id: 'green', name: 'Green', needs: 'hat', out: ['#4fc08a', '#86dcae', '#b9efcf'], wall: ['#12a061', '#2fc27d', '#66dba2'],
+    ground: '#173a33', zone: '#ffcf3a', line: '#0c5c39', panel: '#0e5638', shade: '#0d633d', button: '#ff2f92', edge: '#b3125f' },
+  { id: 'pink', name: 'Pink', needs: 'quarter', out: ['#ff86bd', '#ffadd3', '#ffd0e5'], wall: ['#ff4b9f', '#ff76b8', '#ffa3d0'],
+    ground: '#46204a', zone: '#8b3dff', line: '#a01d62', panel: '#93195a', shade: '#a31f66', button: '#6a24e8', edge: '#4312a0' },
+  { id: 'yellow', name: 'Yellow', needs: 'century', out: ['#ffd75e', '#ffe48e', '#fff0bd'], wall: ['#ffbe1a', '#ffcf45', '#ffe07d'],
+    ground: '#3b3040', zone: '#2f8fe0', line: '#9a6500', panel: '#6b4300', shade: '#a86800', button: '#ff2f92', edge: '#b3125f' },
+  { id: 'black', name: 'Black', needs: 'double', out: ['#4a4d5a', '#62667a', '#80859a'], wall: ['#23252e', '#30333f', '#414555'],
+    ground: '#15161c', zone: '#ff2f92', line: '#0c0d12', panel: '#1b1d25', shade: '#0b0c10', button: '#ff2f92', edge: '#b3125f' },
+];
+
+/** Colour the page around the canvas to match. */
+export function paintPage(t: Theme): void {
+  const s = document.documentElement.style;
+  for (const [k, v] of Object.entries({ deep: t.panel, shade: t.shade, button: t.button, edge: t.edge, ink: t.out[2] })) s.setProperty(`--${k}`, v);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.wall[0]);
+}

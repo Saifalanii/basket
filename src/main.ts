@@ -230,9 +230,10 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   previewBall(id) { progress.data.ball = id; progress.save(); stage.setBall(id); },
   previewHoop(id) { progress.data.hoop = id; progress.save(); stage.setHoop(id); },
   portraits: () => stage.portraits(),
-  tryOn(ball, hoop) { stage.setBall(ball); stage.setHoop(hoop); },
+  previewTheme(id) { progress.data.theme = id; progress.save(); stage.setTheme(id); },
+  tryOn(ball, hoop, theme) { stage.setBall(ball); stage.setHoop(hoop); stage.setTheme(theme); },
   locker(open) {
-    if (!open) { stage.setBall(progress.data.ball); stage.setHoop(progress.data.hoop); }
+    if (!open) { stage.setBall(progress.data.ball); stage.setHoop(progress.data.hoop); stage.setTheme(progress.data.theme); }
     document.getElementById('menu')!.classList.toggle('on', !open);
     stage.cover(open ? canvas.clientHeight * 0.56 : ui.panel(), false, open);
   },
@@ -240,6 +241,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     progress.reset();
     stage.setBall(progress.data.ball);
     stage.setHoop(progress.data.hoop);
+    stage.setTheme(progress.data.theme);
     if (state === 'menu') ui.show('menu');
   },
 });
@@ -369,6 +371,7 @@ applySettings();
 const owned = progress.data;
 stage.setBall(owned.ball);
 stage.setHoop(owned.hoop);
+stage.setTheme(owned.theme);
 ui.show('menu');
 resize();
 world.pos.set(0, ROOM.floor + 0.6, ROOM.homeZ);

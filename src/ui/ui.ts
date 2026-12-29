@@ -3,6 +3,7 @@ import type { AimHelp } from '../game/launch.ts';
 import {
   ACHIEVEMENTS, BALLS, HOOPS, type Achievement, type BallDesign, type HoopDesign, type Progress,
 } from '../game/progress.ts';
+import { THEMES, type Theme } from '../render/themes.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -37,7 +38,8 @@ export interface Actions {
   locker(open: boolean): void;
   portraits(): Record<string, string>;
   /** Show designs on the ball and hoop without choosing them. */
-  tryOn(ball: string, hoop: string): void;
+  tryOn(ball: string, hoop: string, theme: string): void;
+  previewTheme(id: string): void;
   resetProgress(): void;
 }
 
@@ -181,7 +183,8 @@ export class UI {
   private prize(a: Achievement): string {
     const ball = BALLS.find((b) => b.needs === a.id);
     const hoop = HOOPS.find((x) => x.needs === a.id);
-    return ball ? `the ${ball.name} ball` : hoop ? `the ${hoop.name} hoop` : '';
+    const theme = THEMES.find((x) => x.needs === a.id);
+    return theme ? `the ${theme.name} theme` : ball ? `the ${ball.name} ball` : hoop ? `the ${hoop.name} hoop` : '';
   }
 
   private stats(): void {
@@ -205,17 +208,18 @@ export class UI {
     const body = h('div');
     const note = h('p', { role: 'status', cls: 'note' }, 'Tap any one to try it on.');
     const grids = h('div');
-    const trying = { ball: '', hoop: '' };
+    const trying = { ball: '', hoop: '', theme: '' };
     const draw = () => {
       const { data } = progress;
-      const grid = (items: (BallDesign | HoopDesign)[], kind: 'ball' | 'hoop', pick: (id: string) => void) =>
+      const grid = (items: (BallDesign | HoopDesign | Theme)[], kind: 'ball' | 'hoop' | 'theme', pick: (id: string) => void) =>
         h('div', { cls: `swatches${kind === 'hoop' ? ' ring' : ''}` }, ...items.map((it) => {
           const open = progress.unlocked(it);
-          const look = 'pattern' in it ? `background-image:url(${pictures[it.id]})` : `--c:${it.colour}`;
+          const look = 'pattern' in it ? `background-image:url(${pictures[it.id]})` : 'colour' in it ? `--c:${it.colour}`
+            : `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`;
           const picture = h('i', { style: look });
           if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
           return h('button', {
-            'aria-pressed': it.id === data[kind], 'data-item': it.id, 'data-trying': it.id === trying[kind],
+            'aria-pressed': it.id === data[kind], 'data-item': kind === 'theme' ? `theme-${it.id}` : it.id, 'data-trying': it.id === trying[kind],
             'aria-label': open ? it.name : `${it.name}, locked`, onclick: () => {
               act.tap();
               if (open) { trying[kind] = ''; pick(it.id); note.textContent = `${it.name} is on.`; } else {
@@ -224,11 +228,11 @@ export class UI {
                 const done = Math.min(a.goal, a.progress(data));
                 note.textContent = `${it.name} is locked. ${a.how} to earn it${a.goal > 1 ? ` (${done} of ${a.goal})` : ''}.`;
               }
-              act.tryOn(trying.ball || data.ball, trying.hoop || data.hoop);
+              act.tryOn(trying.ball || data.ball, trying.hoop || data.hoop, trying.theme || data.theme);
               draw();
             } }, picture, it.name);
         }));
-      grids.replaceChildren(grid(BALLS, 'ball', act.previewBall), grid(HOOPS, 'hoop', act.previewHoop));
+      grids.replaceChildren(h('h3', {}, 'Themes'), grid(THEMES, 'theme', act.previewTheme), h('h3', {}, 'Balls'), grid(BALLS, 'ball', act.previewBall), h('h3', {}, 'Hoops'), grid(HOOPS, 'hoop', act.previewHoop));
     };
     body.append(note, grids);
     draw();

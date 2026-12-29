@@ -9,7 +9,7 @@ export const ROOM = {
   floor: -2.17,
   depth: 2.12,
   /** How much each side wall opens out per unit of depth, so the far end is not cramped. */
-  flare: 0.12,
+  flare: 0.04,
   /** Radius of the soft corners between walls. */
   corner: 0.26,
   /**

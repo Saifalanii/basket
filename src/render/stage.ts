@@ -10,6 +10,7 @@ import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
 import { RoomView } from './room.ts';
+import { THEMES, paintPage } from './themes.ts';
 import { createStudioEnvironment } from './studio.ts';
 
 const ORIGIN = new Vector3();
@@ -80,10 +81,20 @@ export class Stage {
     this.ball.material.emissiveIntensity = 0;
     this.setBall('classic');
     this.setHoop('orange');
+    this.setTheme('purple');
   }
 
   setBall(id: string): void { this.ball.setDesign(BALLS.find((b) => b.id === id) ?? BALLS[0]); }
   setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
+
+  setTheme(id: string): void {
+    const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
+    if (t.id === this.theme) return;
+    this.theme = t.id;
+    this.room.setTheme(t);
+    paintPage(t);
+  }
+  private theme = '';
 
   /** Small pictures of every ball, taken with the game's own renderer, for the locker. */
   portraits(): Record<string, string> {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { THEMES } from '../src/render/themes.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
 import type { ShotKind } from '../src/game/shot.ts';
@@ -73,7 +74,7 @@ test('progress is stored, survives reload, and achievements unlock once', () => 
   const s = new Session('classic');
   for (let i = 0; i < 5; i++) make(s, 'rim');
   const r = p.record(s);
-  assert.deepEqual(r.unlocked.map((a) => a.id), ['first', 'five']);
+  assert.deepEqual(r.unlocked.map((a) => a.id), ['first', 'hat', 'five']);
   assert.ok(r.isBest);
   const again = new Progress(store);
   assert.equal(again.data.best.classic, s.score);
@@ -93,5 +94,12 @@ test('corrupt or partial saves fall back safely', () => {
 
 test('every unlock is tied to a real achievement', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-  for (const it of [...BALLS, ...HOOPS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+  for (const it of [...BALLS, ...HOOPS, ...THEMES]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+});
+
+test('awards added later count what an older save already did', () => {
+  const p = new Progress(memory('{"totals":{"rounds":4,"baskets":30,"bestStreak":2},"achievements":{"first":1}}'));
+  assert.equal(p.data.theme, 'purple');
+  const open = THEMES.filter((t) => p.unlocked(t)).map((t) => t.id);
+  assert.deepEqual(open, ['purple', 'teal', 'blue', 'red']);
 });

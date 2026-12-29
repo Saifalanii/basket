@@ -28,6 +28,7 @@ export interface Save {
   best: Record<'classic' | 'endless' | 'precision', number>;
   achievements: Record<string, number>;
   challenges: string[];
+  theme: string;
   ball: string;
   hoop: string;
   coached: boolean;
@@ -43,7 +44,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, endless: 0, precision: 0 },
-  achievements: {}, challenges: [], ball: 'classic', hoop: 'orange', coached: false,
+  achievements: {}, challenges: [], theme: 'purple', ball: 'classic', hoop: 'orange', coached: false,
 };
 
 export interface Achievement {
@@ -56,10 +57,16 @@ export interface Achievement {
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first', name: 'First Basket', how: 'Get one through the hoop', goal: 1, progress: (s) => s.totals.baskets },
+  { id: 'warm', name: 'Warm-up', how: 'Play 3 rounds', goal: 3, progress: (s) => s.totals.rounds },
+  { id: 'handful', name: 'Getting Hot', how: 'Score 25 baskets', goal: 25, progress: (s) => s.totals.baskets },
+  { id: 'hat', name: 'Hat-trick', how: 'Reach a streak of 3', goal: 3, progress: (s) => s.totals.bestStreak },
+  { id: 'quarter', name: 'Quarter Century', how: 'Score 25 in one Classic round', goal: 25, progress: (s) => s.best.classic },
   { id: 'net', name: 'Nothing But Net', how: 'Score 10 swishes', goal: 10, progress: (s) => s.totals.swish },
   { id: 'five', name: 'Five in a Row', how: 'Reach a streak of 5', goal: 5, progress: (s) => s.totals.bestStreak },
   { id: 'fortune', name: 'Fortune Cookie', how: 'Score 5 lucky bounces', goal: 5, progress: (s) => s.totals.lucky },
   { id: 'glass', name: 'Window Cleaner', how: 'Score 10 off the backboard', goal: 10, progress: (s) => s.totals.bank },
+  { id: 'century', name: 'Centurion', how: 'Score 100 baskets', goal: 100, progress: (s) => s.totals.baskets },
+  { id: 'double', name: 'Double Figures', how: 'Reach a streak of 10', goal: 10, progress: (s) => s.totals.bestStreak },
   { id: 'half', name: 'Half Century', how: 'Score 50 in one Classic round', goal: 50, progress: (s) => s.best.classic },
   { id: 'rim', name: 'Rim Master', how: 'Score 50 off the rim', goal: 50, progress: (s) => s.totals.rim },
   { id: 'buzzer', name: 'Buzzer Beater', how: 'Score after the clock hits zero', goal: 1, progress: (s) => s.totals.buzzers },
@@ -121,6 +128,7 @@ export class Progress {
     try { stored = JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { /* corrupt or blocked: start fresh */ }
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
+    this.earn(); // awards added since the last visit count what was already done
   }
 
   save(): void {
@@ -138,6 +146,12 @@ export class Progress {
   }
 
   bestFor(mode: ModeId): number { return mode === 'challenge' ? 0 : this.data.best[mode]; }
+
+  private earn(): Achievement[] {
+    const earned = ACHIEVEMENTS.filter((a) => !(a.id in this.data.achievements) && a.progress(this.data) >= a.goal);
+    for (const a of earned) this.data.achievements[a.id] = Date.now();
+    return earned;
+  }
 
   /** Fold a finished round into the save. */
   record(s: Session): { previousBest: number; isBest: boolean; unlocked: Achievement[] } {
@@ -162,8 +176,7 @@ export class Progress {
       previousBest = best[s.mode];
       if (s.result > previousBest) { best[s.mode] = s.result; isBest = true; }
     }
-    const unlocked = ACHIEVEMENTS.filter((a) => !(a.id in this.data.achievements) && a.progress(this.data) >= a.goal);
-    for (const a of unlocked) this.data.achievements[a.id] = Date.now();
+    const unlocked = this.earn();
     this.save();
     return { previousBest, isBest, unlocked };
   }

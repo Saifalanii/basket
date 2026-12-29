@@ -31,8 +31,8 @@ A computer has no motion sensors, so there the game only shows itself off. With 
 | --- | --- |
 | `src/physics` | One rigid ball at a fixed 240 Hz: impulse contacts with friction and spin against the room, a torus rim and the board, plus a two-way coupled cord net |
 | `src/input` | `interpreter.ts` turns sensor samples into gravity, inertial force, flicks and shakes; `learner.ts` learns the player's usual flick |
-| `src/game` | Launch aiming, shot detection, mode rules, achievements and saves |
-| `src/render` | The room, court, hoop, ball skins and confetti, seen through a camera built so the front of the room always matches the screen |
+| `src/game` | Launch aiming, shot detection, mode rules, achievements, unlocks and saves |
+| `src/render` | The glass case, half court, colour themes, hoop, ball skins and confetti, seen through a camera built so the front of the case always matches the screen |
 | `src/audio` | Plays the clips in `public/sounds`; the force of a hit sets loudness and brightness |
 
 A flick sets the ball's launch velocity with some help towards the hoop (Settings, Aim help). After that nothing steers it.

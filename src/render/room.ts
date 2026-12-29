@@ -1,8 +1,10 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
-  BackSide, BufferGeometry, CanvasTexture, CircleGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, type Vector3,
+  BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
+  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Vector3,
 } from 'three';
-import { BALL_R, RIM, RIM_R, ROOM, sideAt } from '../physics/dimensions.ts';
+import type { Theme } from './themes.ts';
+import { BALL_R, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -14,11 +16,12 @@ function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void
   return t;
 }
 
+/** The case runs on below the lowest floor, out of sight. */
 const LOW = -2.6;
 
 /**
- * The room behind the screen: purple walls that curve into each other, and an orange
- * court. The same surfaces the physics uses, so the ball always touches what you see.
+ * A case with the hoop and a half court inside. One rounded piece of glass wraps the
+ * front and sides; the back panel is solid. Same size as the walls the physics uses.
  */
 export class RoomView {
   readonly group = new Group();
@@ -28,100 +31,139 @@ export class RoomView {
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
   private readonly spot: Mesh<CircleGeometry, MeshBasicMaterial>;
 
+  private out!: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private back!: Mesh<ShapeGeometry, MeshLambertMaterial>;
+  private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
+  private readonly line = { value: new Color() };
+
+  /** Repaint everything for a theme. */
+  setTheme(t: Theme): void {
+    const shades = (c: readonly string[], from: number, to: number) => paint(64, 1024, (x) => {
+      const f = x.createLinearGradient(0, from, 0, to);
+      c.forEach((v, i) => f.addColorStop(i / (c.length - 1), v));
+      x.fillStyle = f; x.fillRect(0, 0, 64, 1024);
+    });
+    const put = (m: MeshBasicMaterial | MeshLambertMaterial, map: CanvasTexture) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
+    put(this.out.material, shades(t.out, 300, 760));
+    put(this.back.material, shades(t.wall, 0, 900));
+    put(this.floorMesh.material, this.markings(t.ground, t.zone));
+    this.line.value.set(t.line);
+  }
+
   constructor() {
     this.group.add(this.walls(), this.floor);
     this.floor.add(this.court());
     this.ring = new Mesh(new RingGeometry(BALL_R * 0.98, BALL_R * 1.2, 48), new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
-    this.spot = new Mesh(new CircleGeometry(BALL_R * 0.98, 40), new MeshBasicMaterial({ color: '#7a2200', transparent: true, depthWrite: false }));
+    this.spot = new Mesh(new CircleGeometry(BALL_R * 0.98, 40), new MeshBasicMaterial({ color: '#0c0d14', transparent: true, depthWrite: false }));
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.add(this.ring, this.spot);
     this.floor.add(this.marker);
   }
 
-  private walls(): Mesh {
-    // Tighter than the ball ever reaches into a corner, so the floor reads as a floor.
-    const c = 0.09;
-    const arc = 14;
-    const v: number[] = [];
-    const uv: number[] = [];
-    const nor: number[] = [];
-    const ix: number[] = [];
-    // One rounded rectangle, pulled back from the screen and closing in at the end.
-    // `round` is 1 for the soft corners and 0 for the square ones at the glass, which
-    // the phone's own rounded screen covers. `turn` is how far the wall has curved back.
-    const loop = (z: number, round: number, turn = 0) => {
-      const r = c * Math.cos(turn);
-      for (const [sx, sy, q] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
-        for (let i = 0; i <= arc; i++) {
-          const a = ((q + i / arc) * Math.PI) / 2;
-          const square = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
-          const out = r * (round + (1 - round) * square);
-          const x = sx * (sideAt(z) - c) + Math.cos(a) * out;
-          const y = (sy > 0 ? ROOM.top - c : LOW + c) + Math.sin(a) * out;
-          v.push(x, y, z);
-          nor.push(Math.cos(a) * Math.cos(turn), Math.sin(a) * Math.cos(turn), -Math.sin(turn));
-          uv.push((x / sideAt(z) + 1) / 2, (y - LOW) / (ROOM.top - LOW));
-        }
-      }
-    };
-    loop(0.06, 0);
-    loop(0, 0);
-    for (let i = 1; i <= 5; i++) loop(-0.12 * i, i / 5);
-    for (let i = 0; i <= arc; i++) {
-      const a = ((i / arc) * Math.PI) / 2;
-      loop(-(ROOM.depth - c) - c * Math.sin(a), 1, a);
+  private walls(): Group {
+    const g = new Group();
+    const D = ROOM.depth, W = sideAt(-D), top = 2.13, low = LOW, H = top - low, mid = (top + low) / 2, R = 0.27;
+    // A soft, light studio, as in the first version.
+    const out = new Mesh(new PlaneGeometry(14, 14), new MeshBasicMaterial({ toneMapped: false, }));
+    this.out = out;
+    out.position.z = -6; g.add(out);
+    // The back panel carries the hoop. Light, with rounded corners of its own.
+    const sh = new Shape();
+    const hw = W - 0.03, r = R;
+    sh.moveTo(-hw, low); sh.lineTo(hw, low); sh.lineTo(hw, top - r); sh.quadraticCurveTo(hw, top, hw - r, top);
+    sh.lineTo(-hw + r, top); sh.quadraticCurveTo(-hw, top, -hw, top - r); sh.closePath();
+    const bg = new ShapeGeometry(sh, 16);
+    const pos = bg.attributes.position, uv = bg.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * hw) + 0.5, (pos.getY(i) - low) / H);
+    const back = new Mesh(bg, new MeshLambertMaterial());
+    this.back = back;
+    back.position.z = -D; back.receiveShadow = true; g.add(back);
+
+    // One rounded pane wraps the front and both sides. No frame: only its bends catch light.
+    const box = new RoundedBoxGeometry(2, H + 0.5, D, 10, R);
+    const q = box.attributes.position;
+    for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) * (1 + (W - 1) * (0.5 - q.getZ(i) / D)) * 0.99);
+    for (const side of [BackSide, FrontSide]) {
+      const m = new Mesh(box, new ShaderMaterial({
+        side, transparent: true, depthWrite: false,
+        uniforms: { uFront: { value: side === FrontSide ? 1 : 0 }, uLine: this.line },
+        vertexShader: 'varying vec3 vN, vV, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = position; vN = normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `varying vec3 vN, vV, vP; uniform float uFront; uniform vec3 uLine;
+          float pill(vec2 p, vec2 c, vec2 h, float r, float f) { p -= c; p.x -= p.y * 0.22; vec2 d = abs(p) - h + r; return 1.0 - smoothstep(-f, f, length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r); }
+          void main() {
+            vec3 n = normalize(vN), v = normalize(vV);
+            float f = 1.0 - abs(dot(n, v));
+            float bend = smoothstep(0.02, 0.3, abs(n.x) * abs(n.z) + abs(n.y) * abs(n.z));
+            vec3 c = vec3(0.93, 1.0, 0.98); float a = 0.0;
+            vec2 s = vec2(cameraPosition.x, cameraPosition.y - 1.8) * 0.35; // reflections slide as the phone tilts
+            if (uFront > 0.5) {
+              a = 0.02 + 0.30 * pow(f, 2.5) * bend;
+              // The studio lamps, bent along the rounded corners.
+              float lamp = smoothstep(0.50, 0.58, abs(n.x)) * (1.0 - smoothstep(0.66, 0.74, abs(n.x))) * step(abs(n.y), 0.02);
+              float span = n.x < 0.0 ? smoothstep(0.35, 0.5, vP.y - s.y) * (1.0 - smoothstep(1.35, 1.5, vP.y - s.y)) : smoothstep(-0.9, -0.7, vP.y - s.y) * (1.0 - smoothstep(0.75, 0.95, vP.y - s.y));
+              a += 0.75 * lamp * span;
+              if (n.z > 0.99) a += 0.17 * pill(vP.xy - s, vec2(-0.42, 1.62), vec2(0.15, 0.27), 0.07, 0.012) + 0.10 * pill(vP.xy - s, vec2(0.45, -0.5), vec2(0.12, 0.22), 0.06, 0.012);
+              float line = smoothstep(0.86, 0.985, f);
+              c = mix(c, uLine, line * 0.8); a = max(a, line * 0.5);
+            } else a = abs(n.x) > 0.9 ? 0.13 + 0.10 * smoothstep(-1.0, 1.0, sin(vP.y * 1.7 + vP.z * 2.0)) : 0.0;
+            gl_FragColor = vec4(c, a);
+          }`,
+      }));
+      m.position.set(0, mid - 0.25, -D / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
     }
-    const n = 4 * (arc + 1);
-    const loops = v.length / 3 / n;
-    for (let j = 0; j < loops - 1; j++) {
-      for (let i = 0; i < n; i++) {
-        const a = j * n + i, b = j * n + ((i + 1) % n);
-        ix.push(a, a + n, b, b, a + n, b + n);
-      }
-    }
-    const last = (loops - 1) * n;
-    for (let i = 1; i < n - 1; i++) ix.push(last, last + i + 1, last + i);
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(v, 3));
-    g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-    g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
-    g.setIndex(ix);
-    const map = paint(512, 1222, (x) => {
-      const fill = x.createLinearGradient(0, 0, 0, 1222);
-      fill.addColorStop(0, '#6418de'); fill.addColorStop(0.5, '#9440ff'); fill.addColorStop(1, '#c552ff');
-      x.fillStyle = fill;
-      x.fillRect(0, 0, 512, 1222);
-      for (const [r, a] of [[190, 0.09], [130, 0.08]]) {
-        x.fillStyle = `rgba(255,255,255,${a})`;
-        x.beginPath(); x.arc(256, 440, r, 0, 7); x.fill();
-      }
-    });
-    const m = new Mesh(g, new MeshLambertMaterial({ map, side: BackSide }));
-    m.receiveShadow = true;
-    return m;
+    return g;
   }
 
-  private court(): Mesh {
-    const w = 2.7, d = ROOM.depth + 0.25;
-    const g = new PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0, -ROOM.depth / 2 + 0.02);
-    const map = paint(1024, 1024, (x) => {
-      const X = (wx: number) => (wx / w + 0.5) * 1024;
-      const Z = (wz: number) => ((wz + ROOM.depth / 2 - 0.02) / d + 0.5) * 1024;
-      const oval = (cx: number, cz: number, r: number) => {
-        x.beginPath(); x.ellipse(X(cx), Z(cz), (r / w) * 1024, (r / d) * 1024, 0, 0, 7);
+  /** A half court to scale, marked like the real thing. */
+  private markings(DARK: string, BLUE: string): CanvasTexture {
+    const w = 2.7, d = ROOM.depth;
+    return paint(2048, 2048, (x) => {
+      const u = 0.0415; // one real foot
+      const X = (wx: number) => (wx / w + 0.5) * 2048;
+      const Z = (wz: number) => (wz / d + 1) * 2048;
+      const base = -d + 0.1; // baseline
+      const at = (ft: number) => base + ft * u;
+      const oval = (cz: number, rad: number, a: number, b: number) => { x.beginPath(); x.ellipse(X(0), Z(cz), (rad / w) * 2048, (rad / d) * 2048, 0, a, b); };
+      const box = (hw: number, z0: number, z1: number) => { x.beginPath(); x.rect(X(-hw), Z(z0), X(hw) - X(-hw), Z(z1) - Z(z0)); };
+      x.fillStyle = DARK; x.fillRect(0, 0, 2048, 2048);
+      x.strokeStyle = '#ffffff'; x.lineWidth = 15;
+      // Three-point zone: straight at the corners, then the arc.
+      const arc = 23.75, half = 22, rim = 5.25, turn = Math.acos(half / arc);
+      const zone = () => {
+        x.beginPath(); x.moveTo(X(half * u), Z(base));
+        for (let i = 0; i <= 60; i++) { const a = turn + ((Math.PI - 2 * turn) * i) / 60; x.lineTo(X(Math.cos(a) * arc * u), Z(at(rim + Math.sin(a) * arc))); }
+        x.lineTo(X(-half * u), Z(base)); x.closePath();
       };
-      x.fillStyle = '#ff8a22'; x.fillRect(0, 0, 1024, 1024);
-      // The lane runs from the back wall to a free-throw line, as on a real court.
-      const lane = RIM_R + 0.3, line = -0.78;
-      x.fillStyle = '#ff7a1f'; x.strokeStyle = '#ffd9a0'; x.lineWidth = 15;
-      x.beginPath(); x.rect(X(-lane), -20, X(lane) - X(-lane), Z(line) + 20); x.fill(); x.stroke();
-      // The painted circle lies straight under the hoop, to compare with the ball's own ring.
-      x.fillStyle = '#ff6a1a'; oval(RIM.x, RIM.z, RIM_R + 0.14); x.fill();
-      x.strokeStyle = '#ffd9a0'; x.lineWidth = 17; oval(RIM.x, RIM.z, RIM_R + 0.14); x.stroke();
+      zone(); x.fillStyle = BLUE; x.fill(); x.stroke();
+      const lane = 8 * u, ft = at(19), ring = 6 * u;
+      box(lane, base, ft); x.fillStyle = DARK; x.fill();
+      oval(ft, ring, Math.PI, 2 * Math.PI); x.fillStyle = BLUE; x.fill();
+      oval(ft, ring, 0, Math.PI); x.fillStyle = DARK; x.fill();
+      box(lane, base, ft); x.stroke();
+      oval(ft, ring, 0, 7); x.stroke();
+      oval(at(rim), 4 * u, 0, Math.PI); x.stroke();
+      // Halfway line and centre circle, under the ball's resting place.
+      oval(at(46), ring, 0, 7); x.fillStyle = BLUE; x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(X(-25 * u), Z(at(46))); x.lineTo(X(25 * u), Z(at(46))); x.stroke();
+      box(24.6 * u, base, 1); x.stroke();
     });
-    const m = new Mesh(g, new MeshLambertMaterial({ map }));
+  }
+
+  private court(): Group {
+    const group = new Group();
+    const w = 2.7, d = ROOM.depth;
+    // The ground follows the glass round its corners.
+    const f = sideAt(-d) - 0.02, r = 0.27, sh = new Shape();
+    sh.moveTo(-0.985, r); sh.quadraticCurveTo(-0.985, 0, -0.985 + r, 0); sh.lineTo(0.985 - r, 0); sh.quadraticCurveTo(0.985, 0, 0.985, r);
+    sh.lineTo(f, d); sh.lineTo(-f, d); sh.closePath();
+    const g = new ShapeGeometry(sh, 16).rotateX(-Math.PI / 2);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, -p.getZ(i) / d);
+    const m = new Mesh(g, new MeshLambertMaterial());
+    this.floorMesh = m;
     m.receiveShadow = true;
-    return m;
+    group.add(m);
+    return group;
   }
 
   update(ball: Vector3, lined: number): void {
