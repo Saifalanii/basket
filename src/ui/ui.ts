@@ -111,12 +111,6 @@ const flameIcon = (f: Pick<Flame, 'edge' | 'body' | 'heart'>): HTMLElement => {
 };
 
 const COIN = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10.4" fill="#d98200"/><circle cx="12" cy="11.2" r="10.4" fill="#ffd23e"/><circle cx="12" cy="11.2" r="6.6" fill="none" stroke="#e89a00" stroke-width="2"/></svg>';
-/** The star behind the combo: more points the longer it lasts. */
-const burst = (step: number): string => {
-  const n = [11, 13, 15, 17][step], at = (i: number, r: number) => `${(50 + r * Math.cos((i * Math.PI) / n)).toFixed(1)} ${(50 + r * Math.sin((i * Math.PI) / n)).toFixed(1)}`;
-  const ring = (out: number, inner: number) => Array.from({ length: n * 2 }, (_, i) => at(i, i % 2 ? inner - (i % 4) : out - ((i * 7) % 5))).join('L');
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path class="ink" d="M${ring(48, 37)}Z"/><path class="back" d="M${ring(43, 34)}Z"/><path class="fill" d="M${ring(35, 28)}Z"/></svg>`;
-};
 const coins = (n: number): HTMLElement => {
   const el = h('span', { cls: 'coins num', 'aria-label': `${n} coins` }, String(n));
   el.insertAdjacentHTML('afterbegin', COIN);
@@ -821,6 +815,7 @@ export class UI {
   get clear(): number { return parseFloat(getComputedStyle(this.screens.hud).paddingTop) || 0; }
 
   resetHud(): void {
+    for (const f of ['word', 'ink', 'edge']) new Image().src = `./combo/${f}.webp`; // there at once when the first is due
     this.shown = { score: -1, left: '', right: '' };
     this.callEl.getAnimations().forEach((a) => a.cancel());
   }
@@ -869,7 +864,7 @@ export class UI {
     let right: string, rightText: string;
     if (c) { right = `/ ${c.target}`; rightText = c.name; }
     else if (run) { right = String(run.coins); rightText = 'coins'; }
-    else { right = String(s.streak); rightText = 'in a row'; }
+    else { right = ''; rightText = ''; } // the combo says how many in a row
     if (right + rightText !== this.shown.right) {
       this.shown.right = right + rightText;
       this.rightNum.textContent = right;
@@ -878,7 +873,7 @@ export class UI {
     }
   }
 
-  /** A comic burst that grows with every basket in a row, and drops off at a miss. */
+  /** The one place that tells how many baskets in a row, from the second on. At a miss it drops off. */
   private showCombo(n: number): void {
     if (n === this.combo) return;
     const up = n > this.combo, el = this.comboEl;
@@ -887,11 +882,15 @@ export class UI {
       if (el.firstChild) el.animate([{ opacity: 1 }, { opacity: 1, transform: 'translateY(-10px) rotate(8deg)', offset: 0.25, easing: 'ease-in' }, { opacity: 0, transform: 'translateY(150px) rotate(50deg)' }], { duration: 520 }).onfinish = () => { if (this.combo < 2) el.replaceChildren(); };
       return;
     }
-    const step = n < 4 ? 0 : n < 7 ? 1 : n < 10 ? 2 : 3;
     el.getAnimations().forEach((a) => a.cancel());
-    el.dataset.step = String(step);
-    el.innerHTML = `${burst(step)}<b class="num">${n}<i>x</i></b><span>Combo</span>`;
-    if (up) el.animate([{ transform: 'scale(.3) rotate(-30deg)', easing: 'cubic-bezier(.2,1.4,.4,1)' }, { transform: 'scale(1.28) rotate(9deg)', offset: 0.45 }, { transform: 'scale(.93) rotate(-4deg)', offset: 0.7 }, { transform: 'none' }], { duration: 480 });
+    const digits = [...String(n)].map(Number);
+    const number = h('b', { cls: digits.length > 2 ? 'long' : '' }, ...[0, ...digits.map((d) => d + 1)].map((at) => h('i', { style: `--at:${at}` })));
+    const fresh = !el.firstChild;
+    if (fresh) el.replaceChildren(h('span'), number); else el.lastChild!.replaceWith(number);
+    if (!up) return;
+    const pop = [{ transform: 'scale(.3) rotate(-30deg)', easing: 'cubic-bezier(.2,1.4,.4,1)' }, { transform: 'scale(1.3) rotate(8deg)', offset: 0.45 }, { transform: 'scale(.93) rotate(-4deg)', offset: 0.7 }, { transform: 'none' }];
+    if (fresh) el.animate(pop, { duration: 480 });
+    else { number.animate(pop, { duration: 480 }); el.firstElementChild!.animate([{ transform: 'none' }, { transform: 'scale(1.1) rotate(-3deg)', offset: 0.35 }, { transform: 'none' }], { duration: 420 }); }
   }
 
   /** "Tap to begin", with what to do below it. Null takes it away. */
@@ -919,7 +918,6 @@ export class UI {
     if (a.life) extra.push('One life back');
     if (a.tripled) extra.push(a.doubled ? 'Six times the points' : 'Triple points'); else if (a.doubled) extra.push('Double points');
     if (a.coins) extra.push(`${a.coins} coins`);
-    if (a.streak >= 3) extra.push(`${a.streak} in a row`);
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer || !!a.saved);
   }

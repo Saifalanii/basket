@@ -265,16 +265,16 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Baskets in a row: below the score and left of the board, where nothing else is written. */
-.combo { position: absolute; left: 7px; top: calc(var(--top) + 126px); width: 96px; height: 96px; display: grid; place-items: center; font-family: var(--big); color: #fff; }
-.combo svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: wobble 2.4s ease-in-out infinite; filter: drop-shadow(0 4px 0 #0f101855); }
-.combo .ink { fill: #1b0f38; } .combo .back { fill: #fff; } .combo .fill { fill: var(--c, #ffb800); }
-.combo[data-step='1'] { --c: #ff6a13; } .combo[data-step='2'] { --c: #ff2f92; } .combo[data-step='3'] { --c: #10a8ff; }
-.combo b { position: relative; margin-top: -6px; font-size: 48px; font-weight: 900; transform: rotate(-7deg); -webkit-text-stroke: 7px #1b0f38; paint-order: stroke fill; }
-.combo b i { font-size: .62em; font-style: normal; }
-.combo span { position: absolute; bottom: 9px; font: 900 21px/1 var(--big); transform: rotate(-7deg); color: #ffe45c; -webkit-text-stroke: 5px #1b0f38; paint-order: stroke fill; }
+.combo { position: absolute; left: 3px; top: calc(var(--top) + 119px); width: 140px; }
 .combo:empty { display: none; }
-@keyframes wobble { 50% { transform: rotate(7deg) scale(1.04); } }
-.short .combo { transform-origin: 0 0; scale: .82; }
+.combo span { display: block; aspect-ratio: 447 / 211; background: url('/combo/word.webp') center / 100% 100%; }
+/* Eleven square cells: the x and ten digits. The pale edges of all go behind the ink of all. */
+.combo b { position: relative; isolation: isolate; display: flex; margin: -21px 0 0 16px; transform-origin: 40% 50%; }
+.combo i { --cell: 66px; position: relative; width: var(--cell); height: var(--cell); margin-right: -30px; }
+.combo i::before, .combo i::after { content: ''; position: absolute; inset: 0; background: url('/combo/ink.webp') calc(var(--at) * -1 * var(--cell)) 0 / calc(var(--cell) * 11) 100%; }
+.combo i::before { z-index: -1; background-image: url('/combo/edge.webp'); }
+.combo .long { margin-left: 0; }
+.short .combo { transform-origin: 0 0; scale: .82; top: calc(var(--top) + 96px); }
 #hud.rescuing > .combo { visibility: hidden; }
 .saving { margin: 14px 2px 0; font-size: 16px; color: var(--dim); } .saving b { color: var(--paper); font-weight: 750; }
 .saving span { display: block; height: 8px; margin: 7px 0 6px; border-radius: 4px; background: linear-gradient(var(--pop), var(--pop)) 0 0 / calc(var(--k) * 100%) 100% no-repeat #ffffff24; }
