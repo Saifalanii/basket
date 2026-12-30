@@ -6,7 +6,7 @@ import { TOYS } from '../toys/list.ts';
 import { ToyRoom } from '../toys/toyroom.ts';
 import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts';
 import { flameOf, type Flame } from '../game/ranks.ts';
-import { BALL_R, CASE, GRAVITY, PLANK, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
+import { BALL_R, CASE, GRAVITY, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView, loadPhoto, photoOf } from './ball.ts';
 import { PartyLights } from './mirrorball.ts';
@@ -29,7 +29,6 @@ import { ForestView } from './forest.ts';
 import { MoonView } from './moon.ts';
 import { RoofView } from './roof.ts';
 import { CatView } from './cat.ts';
-import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
 
 /** Brighter than the trophy ball, so that it shows at a glance. */
@@ -58,7 +57,6 @@ export class Stage {
   readonly prizes = new PrizesView();
   private readonly rail = new Group();
   // What only some modes need is built when it is first asked for, so that the game starts sooner. See `warmUp`.
-  private plank_: PlankView | null = null;
   private cat_: CatView | null = null;
   private rescue_: RescueView | null = null;
   private cracks_: CracksView | null = null;
@@ -143,10 +141,6 @@ export class Stage {
   }
 
   private add<T extends { group: Group }>(view: T, ...more: Object3D[]): T { this.scene.add(view.group, ...more); return view; }
-  private get plank(): PlankView {
-    if (!this.plank_) { this.plank_ = this.add(new PlankView()); this.plank_.setColour(this.button); }
-    return this.plank_;
-  }
   private get water(): SeaView { return (this.water_ ??= this.add(new SeaView())); }
   get cracks(): CracksView { return (this.cracks_ ??= this.add(new CracksView())); }
   get cat(): CatView {
@@ -176,7 +170,7 @@ export class Stage {
   /** While the menu is up, get ready what the modes need, one thing at a time, so that none of them has to start with a pause. */
   async warmUp(calm: () => boolean): Promise<void> {
     const steps: (() => Object3D[])[] = [
-      () => [this.water.group], () => [this.plank.group], () => [this.tank.group], () => [this.cracks.group],
+      () => [this.water.group], () => [this.tank.group], () => [this.cracks.group],
       () => [this.cat.group], () => [this.cat.leaves], () => this.rescue.group.children, () => { this.room.setSea(null); return []; },
     ];
     const pause = async () => { do await new Promise((r) => setTimeout(r, 220)); while (!calm()); };
@@ -307,15 +301,15 @@ export class Stage {
   }
 
   /** The ball falls into the water, which puts its fire out. */
-  splash(at: Vector3): void { this.water_?.splash(at.x, at.z); this.fire.goal = 0; }
+  splash(at: Vector3, speed: number): void { this.water_?.splash(at.x, at.z, Math.max(0.15, Math.min(1, (speed - 4) / 9))); }
 
   /** The rail the hoop slides along. */
   setRail(on: boolean): void { this.rail.visible = on; }
 
-  /** Show the court as a glass case that stands on something, with water and a diving board in it or as it is; or fill the screen with it. The glass is whole again. */
+  /** Show the court as a glass case that stands on something, with water in it or as it is; or fill the screen with it. The glass is whole again. */
   setCase(kind: 'water' | 'court' | null): void {
     const wet = kind === 'water';
-    if (wet || this.plank_) this.plank.group.visible = this.water.group.visible = wet;
+    if (wet || this.water_) this.water.group.visible = wet;
     if (kind === 'court') this.cracks.reset(); else this.cracks_?.reset();
     this.outsideGoal = kind ? 1 : 0;
     if (kind) { this.tank.group.visible = true; CASE.foot = wet ? CASE.deep : CASE.shallow; }
@@ -354,13 +348,10 @@ export class Stage {
     if (`${t.id} ${floor.id}` === this.theme) return;
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
-    this.button = t.button;
-    this.plank_?.setColour(t.button);
     this.tank.setColours(t.out[1], t.out[2]);
     paintPage(t);
   }
   private theme = '';
-  private button = '#ffffff';
 
   /** Small pictures of every ball, taken with the game's own renderer, for the locker. */
   portraits(ids: string[]): Record<string, string> {
@@ -469,9 +460,9 @@ export class Stage {
 
   private jolt = 0;
 
-  scored(perfect: boolean, big: boolean): void {
+  scored(perfect: boolean): void {
     this.hoop.scored(perfect);
-    this.confetti.burst(perfect || big ? 46 : 20);
+    if (perfect) this.confetti.burst(36);
   }
 
   render(dt: number, alpha: number): void {
@@ -498,11 +489,10 @@ export class Stage {
     this.comeDown(dt);
     this.hoop.update(dt, this.lined, world.rim);
     const { room } = this;
-    room.raised = world.springy && this.plank_ && b.x < PLANK.tip && Math.abs(b.z - PLANK.mid) < PLANK.z ? PLANK.stand + 0.03 - this.plank_.dip(b.x) : world.springy ? world.water : 0;
-    room.under = !world.lost && !world.open;
+    room.raised = world.springy ? world.water : 0;
+    room.under = !world.open && !world.drowned;
     this.water_?.update(dt, world.water);
     room.update(this.rescue_?.showing ? AWAY : b, this.lined, dt);
-    this.plank_?.update(b.x, world.sunk, dt, world.drowned);
     this.cracks_?.update(dt, world.field);
     this.ice.update(dt, world.field);
     this.confetti.update(dt, world.field);

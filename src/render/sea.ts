@@ -5,11 +5,11 @@ import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
 /** The swell, with the rings that something falling in sends out. */
 const SWELL = /* glsl */ `
-  uniform float uTime; uniform vec3 uHit;
+  uniform float uTime, uPower; uniform vec3 uHit;
   float swell(vec2 p) {
     float t = uTime, h = 0.017 * sin(p.x * 2.3 + p.y * 1.4 + t * 1.5) + 0.011 * sin(p.x * -3.7 + p.y * 2.9 + t * 2.1) + 0.006 * sin(p.x * 7.1 + p.y * 5.3 - t * 2.9);
     float d = distance(p, uHit.xy), out_ = uHit.z * 1.25;
-    return h + 0.085 * sin((d - out_) * 13.0) * exp(-pow((d - out_) * 3.2, 2.0)) * exp(-uHit.z * 1.5);
+    return h + 0.085 * uPower * sin((d - out_) * 13.0) * exp(-pow((d - out_) * 3.2, 2.0)) * exp(-uHit.z * 1.5);
   }`;
 /**
  * Light as water bends it: a net of bright lines that never stands still. Working it out for every
@@ -41,7 +41,7 @@ function drawNet(): DataTexture {
   return t;
 }
 const BLEND = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
-const DROPS = 44, BUBBLES = 26, DEEP = 1.6, CORNER = 0.27, FRONT = 0.985;
+const DROPS = 44, BUBBLES = 26, DEEP = 2.3, CORNER = 0.27, FRONT = 0.985;
 
 /** How far the water reaches to the side at this depth, round the corners of the glass. */
 function reach(z: number): number {
@@ -96,7 +96,7 @@ function face(): BufferGeometry {
 /** A clear blue sea in place of the court. */
 export class SeaView {
   readonly group = new Group();
-  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uNet: { value: drawNet() } };
+  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, uNet: { value: drawNet() } };
   private readonly drops: InstancedMesh<PlaneGeometry, ShaderMaterial>;
 
   constructor() {
@@ -112,7 +112,7 @@ export class SeaView {
           vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime; uniform vec3 uHit; ${NET} varying vec3 vW, vH; varying vec2 vP, vS;
+        uniform float uTime, uPower; uniform vec3 uHit; ${NET} varying vec3 vW, vH; varying vec2 vP, vS;
         void main() {
           float h = vH.x;
           vec2 fine = 0.05 * vec2(cos(vP.x * 19.0 + uTime * 2.3 + vP.y * 8.0), cos(vP.y * 23.0 - uTime * 2.7 + vP.x * 6.0));
@@ -127,7 +127,7 @@ export class SeaView {
           float sun = pow(max(0.0, dot(r, normalize(vec3(-0.35, 0.62, -0.70)))), 160.0);
           float edge = min((1.0 - abs(vS.x)) * 1.1, min(-vP.y + 0.012, vP.y + ${ROOM.depth.toFixed(2)}));
           float d = distance(vP, uHit.xy);
-          float froth = smoothstep(0.035, 0.005, edge + h * 0.35) * 0.65 + 0.9 * exp(-d * d * 22.0) * exp(-uHit.z * 1.9) + smoothstep(0.035, 0.07, h) * 0.5;
+          float froth = smoothstep(0.035, 0.005, edge + h * 0.35) * 0.65 + 0.9 * uPower * exp(-d * d * 22.0) * exp(-uHit.z * 1.9) + smoothstep(0.035, 0.07, h) * 0.5;
           vec3 c = mix(mix(sea, sky, f * 0.7), vec3(1.0), clamp(froth, 0.0, 0.95)) + sun * 1.2;
           float a = clamp(0.80 + froth * 0.2 + f * 0.15, 0.0, 1.0);
           gl_FragColor = vec4(c * a, a);
@@ -181,14 +181,14 @@ export class SeaView {
     this.drops = new InstancedMesh(new PlaneGeometry(1, 1), new ShaderMaterial({
       ...BLEND, uniforms: this.u,
       vertexShader: /* glsl */ `
-        attribute vec4 aGo; uniform vec3 uHit; varying vec2 vQ;
+        attribute vec4 aGo; uniform vec3 uHit; uniform float uPower; varying vec2 vQ;
         void main() {
           float t = uHit.z; vQ = position.xy * 2.0;
-          vec3 at = vec3(uHit.x + aGo.x * t, 0.02 + aGo.y * t - 6.5 * t * t, uHit.y + aGo.z * t);
+          vec3 at = vec3(uHit.x + aGo.x * t, 0.02 + aGo.y * uPower * t - 6.5 * t * t, uHit.y + aGo.z * t);
           vec4 p = viewMatrix * modelMatrix * vec4(at, 1.0);
           // Drawn out along the way it flies.
-          float fast = clamp((aGo.y - 13.0 * t) * 0.22, -0.9, 0.9);
-          p.xy += position.xy * vec2(1.0 - 0.25 * abs(fast), 1.0 + abs(fast)) * (at.y > 0.0 && t < 1.1 ? aGo.w * (1.0 - 0.45 * t) : 0.0);
+          float fast = clamp((aGo.y * uPower - 13.0 * t) * 0.22, -0.9, 0.9);
+          p.xy += position.xy * vec2(1.0 - 0.25 * abs(fast), 1.0 + abs(fast)) * (at.y > 0.0 && t < 1.1 ? aGo.w * (0.35 + 0.65 * uPower) * (1.0 - 0.45 * t) : 0.0);
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: /* glsl */ `
@@ -212,8 +212,8 @@ export class SeaView {
     this.group.visible = false;
   }
 
-  /** Something falls in. */
-  splash(x: number, z: number): void { this.u.uHit.value.set(x, z, 0); }
+  /** Something falls in, this hard (0 to 1). */
+  splash(x: number, z: number, power: number): void { this.u.uHit.value.set(x, z, 0); this.u.uPower.value = power; }
 
   /** `level` is how high it stands over the court. */
   update(dt: number, level: number): void {

@@ -8,6 +8,7 @@ import { BALLS, Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { HIGH, ShatterSession } from './game/glass.ts';
 import { TideSession } from './game/tide.ts';
+import { PracticeSession } from './game/practice.ts';
 import type { Prize } from './game/prizes.ts';
 import { MISS_SECONDS, SHOCK_SECONDS, FATE_SECONDS, ICE, PowerSession, type Fate, type Rescue, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
@@ -16,7 +17,7 @@ import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
-import { BALL_R, WATER, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
+import { BALL_R, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R, waterAt, waterOver } from './physics/dimensions.ts';
 import { pouring } from './toys/juice.ts';
 import { Hourglass } from './toys/hourglass.ts';
 import { Balloon } from './toys/balloon.ts';
@@ -69,25 +70,24 @@ const tracker = new ShotTracker({
   attempt(flicked) { netHeard = false; if (flicked && state === 'play') session?.attempt(); },
   basket(b) {
     recorder.event(now(), 'basket', b.kind);
-    const big = b.kind === 'lucky';
-    if (state !== 'play' || !session) { stage.scored(b.kind === 'swish', false); return; }
+    if (state !== 'play' || !session) { stage.scored(b.kind === 'swish'); return; }
     if (!b.flicked) {
       const points = session.shakenIn();
       if (points === null) return;
-      stage.scored(false, false);
+      stage.scored(false);
       sound.basket('lucky', session.streak);
       ui.shakenIn(points);
       return;
     }
     const award = session.basket(b);
     if (!award) return;
-    stage.scored(b.kind === 'swish', big || award.buzzer);
+    stage.scored(b.kind === 'swish');
     sound.basket(b.kind, award.streak);
     sound.combo(award.heat, b.kind === 'swish');
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
     if (lit) sound.ignite();
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
-    if (award.saved) { sound.tick(true); stage.confetti.burst(20); }
+    if (award.saved) { sound.tick(true); }
     if (award.life) sound.tick(true);
     if (award.faster && session instanceof EndlessSession) world.slideHoop(...session.slide);
     ui.award(award, lit);
@@ -112,7 +112,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   if (flickSamples || (state !== 'play' && state !== 'menu')) return;
   if (state === 'play' && (!session || session.over || session.resting || session.overtime || session.shotsLeft === 0)) return;
   sound.launch(strength);
-  // On the diving board the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
+  // On the sea the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
   const away = world.springy ? (tracker.active && tracker.flicked) || world.pos.y > RIM.y - 0.45 : world.pos.y > ROOM.floor + 1 && !world.supported;
   if (world.frozen > 0 || world.popped !== null) return;
   if (away) {
@@ -132,11 +132,12 @@ world.onImpact = (hit) => {
   if (world.popped !== null) return;
   if (hit.speed > 1) recorder.event(now(), 'hit', struck(hit.surface, hit.normal), hit.speed);
   stage.impact(hit.surface, hit.normal, hit.speed);
+  if (world.springy && hit.surface === 'shell' && hit.normal.y > 0.7) stage.splash(hit.point, hit.speed);
   if (state === 'menu') return;
   const what = struck(hit.surface, hit.normal);
   if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);
   if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
-  if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.plank(hit.speed); else sound.impact(what === 'back' && progress.data.place !== 'none' ? 'glass' : what, hit.speed, hit.point.x);
+  if (what === 'floor' && world.springy) sound.splash(hit.speed); else sound.impact(what === 'back' && progress.data.place !== 'none' ? 'glass' : what, hit.speed, hit.point.x);
   if (what === 'glass' && state === 'play' && session instanceof ShatterSession) strain(session, hit);
 };
 /** Shatter: a hit that the glass may not stand. */
@@ -175,21 +176,13 @@ function changeIce(): void {
   stage.ice.set(!run || run.resting ? 0 : closed ? 1 : Math.max(0, 0.75 * (1 - run.thaw / 2.5)), closed ? run.thick - run.ice : 0);
   stage.weather.frost = !run || run.resting ? 0 : closed ? 1 : 0.45 + 0.55 * (1 - run.thaw / ICE.open);
 }
-let flung = false;
-world.onWater = () => {
-  if (state !== 'menu') sound.splash();
-  // Thrown back, unless that was the end of it.
-  flung = state === 'menu' || (state === 'play' && session instanceof TideSession && !session.over && session.overboard());
-  stage.splash(world.pos);
-  if (state === 'play') { if (flung) ui.splashed(); else ui.overboard(); }
-};
 /** The water as high as the round has it, flowing there rather than jumping. */
 function raiseWater(dt: number): void {
   if (!world.springy) return;
   const run = session instanceof TideSession ? session : null;
-  const part = run ? run.water : 0.45 - 0.4 * Math.cos(clock * 0.8);
-  if (run?.drowned && !world.drowned) { world.drowned = true; sound.splash(); }
-  const goal = world.drowned ? WATER.over : WATER.low + (WATER.high - WATER.low) * part;
+  const part = run ? run.water : 0.3 - 0.3 * Math.cos(clock * 0.6);
+  if (run?.drowned && !world.drowned) { world.drowned = true; sound.splash(9); }
+  const goal = world.drowned ? waterOver() : waterAt(part);
   world.water += (goal - world.water) * (1 - Math.exp(-dt * 5));
 }
 /** Power Play: the ball has hit a prize. */
@@ -202,7 +195,6 @@ function grab(run: PowerSession, prize: Prize): void {
 }
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
-  if (flung) { flung = false; w.throwBack(); }
   if (smashedIce > 0) { w.breakLid(smashedIce); smashedIce = 0; }
   if (shocked) { shocked = false; w.freeze(SHOCK_SECONDS); sound.shock(); ui.shocked(); }
   if (w.popped !== null) return;
@@ -331,8 +323,8 @@ function sizeHoop(radius: number): void {
 
 /** Get the court ready for a mode, or for none. */
 function courtFor(mode: ModeId | null): void {
-  shattered = flung = false;
-  world.setPlank(mode === 'glass');
+  shattered = false;
+  world.setSea(mode === 'glass');
   world.centreHoop();
   stage.setRail(mode === 'endless');
   stage.setCase(mode === 'glass' ? 'water' : mode === 'smash' ? 'court' : null);
@@ -436,7 +428,13 @@ function goMenu(): void {
   releaseScreen();
 }
 
+/** What was asked for before the first practice came in between. */
+let wanted: [ModeId, Challenge | null] = ['classic', null];
 function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
+  if (mode !== 'practice') {
+    wanted = [mode, challenge];
+    if (!progress.data.coached) mode = 'practice';
+  }
   sound.unlock();
   const start = () => startRound(mode, challenge);
   if (motion.status === 'active') start();
@@ -451,7 +449,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   if (session) progress.deposit(session);
   leaveRescue();
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
-  session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new TideSession() : mode === 'smash' ? new ShatterSession() : mode === 'endless' ? new EndlessSession() : new Session(mode, challenge);
+  session = mode === 'practice' ? new PracticeSession() : mode === 'power' ? new PowerSession() : mode === 'glass' ? new TideSession() : mode === 'smash' ? new ShatterSession() : mode === 'endless' ? new EndlessSession() : new Session(mode, challenge);
   stage.fire.goal = 0;
   sizeHoop(USUAL_RIM_R);
   floorFor(mode);
@@ -475,9 +473,9 @@ function getReady(): void {
   timeScale = 1;
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
-      : session?.mode === 'glass' ? 'Score to push the water down'
+      : session?.mode === 'glass' ? 'Score to push the water down. A miss makes it leap'
         : session?.mode === 'smash' ? 'Wild shots crack the glass'
-        : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
+        : session?.mode === 'practice' ? 'A little practice first. No clock' : '');
 }
 
 function begin(byKey = false): void {
@@ -584,8 +582,21 @@ function tellFate(): void {
   ui.fate(fate, session);
 }
 
+/** The practice is done, or skipped. It does not come back by itself. */
+function practised(): void {
+  progress.data.coached = true;
+  progress.save();
+  requestPlay(...wanted);
+}
+
 function endRound(): void {
   if (!session) return;
+  if (session instanceof PracticeSession) {
+    state = 'results';
+    sound.won();
+    ui.practised(practised);
+    return;
+  }
   sizeHoop(USUAL_RIM_R);
   world.slideHoop(0, 0);
   world.quiet = true; // the results panel lifts the floor, so let the ball rest
@@ -594,8 +605,6 @@ function endRound(): void {
   stage.fire.goal = 0;
   releaseScreen();
   const outcome = progress.record(session);
-  progress.data.coached = true;
-  progress.save();
   const promoted = outcome.after.rank > outcome.before.rank;
   if (promoted) { stage.setFlame(outcome.after.rank <= FLAMES.length ? flameAt(outcome.after.rank) : flameOf(progress.data.flame)); stage.fire.goal = 1; stage.confetti.burst(60); } // show off the new flame
   ui.results(session, outcome, () => sound.tick(false));
@@ -624,6 +633,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   begin,
   resume() { if (state === 'paused') { state = resumeTo; sound.unlock(); void holdScreen(); } },
   restart() { if (session) requestPlay(session.mode, session.challenge); },
+  skip: practised,
   finish() { if (session) { session.finish(); endRound(); } },
   menu: goMenu,
   chooseMotion,
@@ -652,6 +662,8 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     dress();
   },
   wear(kind, id) { progress.data[kind] = id; progress.save(); dress(); },
+  tryOn(kind, id) { const was = progress.data[kind]; progress.data[kind] = id; dress(); progress.data[kind] = was; },
+  bought() { sound.prize('coin'); },
   portraits: (ids) => stage.portraits(ids),
   onPortrait: (then) => { stage.onPortrait = then; },
   burn: (on) => { stage.fire.goal = on ? 1 : 0; },
@@ -762,7 +774,6 @@ function tick(real: number): number {
     tracker.reset();
     state = 'play';
     sound.whistle();
-    if (!progress.data.coached) ui.hint('Flick at the hoop to shoot');
   }
 
   if (state === 'paused') return 0;
@@ -773,10 +784,10 @@ function tick(real: number): number {
     timeScale += (target - timeScale) * (1 - Math.exp(-real * (target < timeScale ? 20 : 7)));
   } else timeScale = 1;
 
-  if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass' && session?.mode !== 'smash')) {
+  if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass' && session?.mode !== 'smash' && session?.mode !== 'practice')) {
     demoIn -= real;
-    // A ball on the diving board is never at rest.
-    if (demoIn <= 0 && (world.springy ? !world.lost && world.pos.y < RIM.y - 0.45 : world.pos.y < ROOM.floor + 0.6)) {
+    // A ball on the sea is never at rest.
+    if (demoIn <= 0 && (world.springy ? world.pos.y < RIM.y - 0.45 : world.pos.y < ROOM.floor + 0.6)) {
       demoIn = 3.4 + Math.random() * 1.6;
       tracker.launched();
       world.launch((from, moving) => flickVelocity(from, world.field, state === 'menu' && ui.mode === 'precision' ? 1 : 0.75 + Math.random() * 0.5, 0, 'high', moving));
@@ -788,6 +799,7 @@ function tick(real: number): number {
     const water = session instanceof TideSession ? session : null;
     const before = water ? water.left : session.timeLeft;
     session.tick(dt);
+    if (session instanceof PracticeSession) { const { step } = session; session.watch(world.pos.x); if (session.step !== step) sound.tick(true); ui.coach(session); }
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
     if (session instanceof PowerSession && session.struck) { session.struck = false; stage.weather.strike(); sound.thunder(); ui.charged(); }
     // The ball drops out of sight first, and the horn comes with the results.

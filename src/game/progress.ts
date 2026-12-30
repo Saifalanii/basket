@@ -46,8 +46,10 @@ export interface Save extends Outfit {
   best: Record<'classic' | 'power' | 'glass' | 'smash' | 'endless' | 'precision', number>;
   /** Null in a save from before there were ranks. */
   xp: number | null;
-  /** Coins that runs have left over. */
+  /** Coins to spend on looks in the Locker: some for each basket, and what a run of Power Play leaves over. */
   bank: number;
+  /** Looks that were bought, by id. No two that are for sale share one. */
+  bought: string[];
   achievements: Record<string, number>;
   challenges: string[];
   coached: boolean;
@@ -77,7 +79,7 @@ const FRESH: Save = {
     saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -159,7 +161,7 @@ export type Bounce = 'tennis' | 'plastic' | 'beach' | 'clack' | 'golf' | 'wool' 
 /** Ball pattern ids match the ones in render/ball.ts. */
 export interface BallDesign {
   id: string; name: string; pattern: number;
-  a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null; rank?: number;
+  a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null; rank?: number; price?: number;
   /** Covered with a picture from public/balls. */
   photo?: boolean;
   /** What it sounds like when it bounces, if not like a basketball. */
@@ -196,9 +198,13 @@ export const BALLS: BallDesign[] = [
   { id: 'stained', name: 'Stained glass', pattern: 25, a: '#ffffff', b: '#ffffff', seam: '#15151a', gloss: 1.6, metal: 0, needs: null, rank: 17 },
   { id: 'nebula', name: 'Nebula', pattern: 21, a: '#3a2352', b: '#3a2352', seam: '#120a24', gloss: 0.4, metal: 0, needs: 'stars', photo: true },
   { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
+  { id: 'tiger', name: 'Tiger', pattern: 8, a: '#1a120c', b: '#ff8a1c', seam: '#fff3dc', gloss: 0.2, metal: 0, needs: null, price: 900 },
+  { id: 'snow', name: 'Snow leopard', pattern: 7, a: '#eef1f4', b: '#aab3bf', seam: '#2a2d35', gloss: 0.2, metal: 0, needs: null, price: 900 },
+  { id: 'nero', name: 'Black marble', pattern: 4, a: '#121216', b: '#e8bd62', seam: '#d9a441', gloss: 0.9, metal: 0, needs: null, price: 1500 },
+  { id: 'mintcandy', name: 'Mint swirl', pattern: 17, a: '#12b886', b: '#f4fffa', seam: '#f4fffa', gloss: 1.8, metal: 0, needs: null, price: 1200 },
 ];
 
-export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string;
+export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string; price?: number;
   /** What is wound or painted round the ring: see skins.ts. */
   art?: 'candy' | 'caution' | 'rainbow' | 'doughnut' | 'rope' | 'neon' }
 
@@ -219,6 +225,9 @@ export const HOOPS: HoopDesign[] = [
   { id: 'rope', name: 'Ship\u2019s rope', colour: '#d8b078', metal: 0, needs: 'hands', art: 'rope' },
   { id: 'rainbow', name: 'Rainbow', colour: '#ff8a1c', metal: 0, needs: 'spectrum', art: 'rainbow' },
   { id: 'neon', name: 'Neon', colour: '#ff2fa8', metal: 0, needs: 'neon', art: 'neon' },
+  { id: 'chrome', name: 'Chrome', colour: '#dfe6ee', metal: 1, needs: null, price: 800 },
+  { id: 'rose', name: 'Rose gold', colour: '#f0a08c', metal: 1, needs: null, price: 800 },
+  { id: 'amethyst', name: 'Amethyst', colour: '#7a35ee', metal: 0, needs: null, price: 400 },
 ];
 
 /** Deep-merge stored data over defaults, so old saves survive new fields. */
@@ -238,6 +247,9 @@ function merge<T>(base: T, stored: unknown): T {
 const FLICK_READING = 2;
 /** What a basket puts in the bank outside Power Play, where they are earned faster but mostly spent. */
 export const COINS_A_BASKET = 5;
+
+/** How a thing is come by: an award, a rank, a challenge or coins. */
+export interface Terms { id: string; needs: string | null; rank?: number; win?: string; price?: number }
 
 export interface Outcome {
   previousBest: number; isBest: boolean; unlocked: Achievement[];
@@ -284,14 +296,24 @@ export class Progress {
     this.save();
   }
 
-  unlocked(item: { needs: string | null; rank?: number; win?: string }): boolean {
+  unlocked(item: Terms): boolean {
     return this.data.settings.openAll || this.has(item);
   }
   /** Earned, and not merely opened from the settings. */
-  private has(item: { needs: string | null; rank?: number; win?: string }): boolean {
+  private has(item: Terms): boolean {
+    if (item.price) return this.data.bought.includes(item.id);
     if (item.win) return this.data.challenges.includes(item.win);
     if (item.rank) return this.standing.rank >= item.rank;
     return item.needs === null || item.needs in this.data.achievements;
+  }
+
+  /** Pays for a look. False without enough coins. */
+  buy(kind: Kind, item: Terms): boolean {
+    if (!item.price || this.has(item) || this.data.bank < item.price) return false;
+    this.data.bank -= item.price;
+    this.data.bought.push(item.id);
+    this.see([`${kind}-${item.id}`]);
+    return true;
   }
 
   private earnedWares(): string[] {
@@ -309,7 +331,7 @@ export class Progress {
   takeOff(): void {
     const { data } = this;
     const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, wall: WALLS };
-    for (const [kind, items] of Object.entries(kinds) as [keyof typeof kinds, { id: string; needs: string | null }[]][]) {
+    for (const [kind, items] of Object.entries(kinds) as [keyof typeof kinds, Terms[]][]) {
       const on = items.find((it) => it.id === data[kind]);
       if (!on || !this.unlocked(on)) data[kind] = FRESH[kind];
     }
@@ -321,7 +343,7 @@ export class Progress {
 
   get standing(): Standing { return standing(this.data.xp ?? 0); }
 
-  bestFor(mode: ModeId): number { return mode === 'challenge' ? 0 : this.data.best[mode]; }
+  bestFor(mode: ModeId): number { return mode === 'challenge' || mode === 'practice' ? 0 : this.data.best[mode]; }
 
   private earn(): Achievement[] {
     const earned: Achievement[] = [];
@@ -333,10 +355,9 @@ export class Progress {
     return earned;
   }
 
-  /** Fold a finished round into the save. */
   /** Put what a game leaves over into the bank, once. Also when the player walks out. */
   deposit(s: Session): number {
-    if (this.paidIn.has(s)) return 0;
+    if (s.mode === 'practice' || this.paidIn.has(s)) return 0;
     this.paidIn.add(s);
     const coins = s instanceof PowerSession ? s.coins : s.tally.baskets * COINS_A_BASKET;
     this.data.bank += coins;
@@ -345,6 +366,7 @@ export class Progress {
   }
   private readonly paidIn = new WeakSet<Session>();
 
+  /** Fold a finished round into the save. */
   record(s: Session): Outcome {
     const banked = this.deposit(s);
     const before = this.standing;
@@ -383,7 +405,7 @@ export class Progress {
 
     let previousBest = 0;
     let isBest = false;
-    if (s.mode !== 'challenge') {
+    if (s.mode !== 'challenge' && s.mode !== 'practice') {
       previousBest = best[s.mode];
       if (s.result > previousBest) { best[s.mode] = s.result; isBest = true; }
     }

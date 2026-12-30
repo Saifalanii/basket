@@ -1,6 +1,6 @@
 import type { Basket, Miss, ShotKind } from './shot.ts';
 
-export type ModeId = 'classic' | 'power' | 'glass' | 'smash' | 'endless' | 'precision' | 'challenge';
+export type ModeId = 'classic' | 'power' | 'glass' | 'smash' | 'endless' | 'precision' | 'challenge' | 'practice';
 
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },

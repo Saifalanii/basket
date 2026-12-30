@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, HOLE, LID, lidCurve, METRES, NECK, PHYSICS_DT, PLANK, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, WATER,
+  BALL_R, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, HOLE, LID, lidCurve, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, waterAt,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -88,40 +88,29 @@ const CLEAR_Z = -0.62;
 const SCOOP = 7;
 
 /**
- * The diving board: the ball bends it down and is thrown back. How fast it answers at the tip (rad/s),
- * and the share that is left after one bounce of any speed beyond the one it settles to.
+ * The sea in High Tide: the ball dips in and is thrown back. How fast the water answers (rad/s), and the
+ * share that is left after one bounce of any speed beyond the one it settles to.
  */
-const PLANK_RATE = 26;
-const PLANK_KEEPS = 0.45;
-/** A ball off the middle is sent back that way (1/s2), and the board holds on to it a little (1/s). */
-const PLANK_HOME = 14;
-const PLANK_GRIP = 4;
-/** Along its width the board sends the ball off so that it comes down where it is wanted: how soon it does so (1/s), and the usual time in the air. */
-const PLANK_AIM = 16, PLANK_AIR = 0.75;
-/** How far along the bending part the ball is: 0 at the roller, 1 under the hoop, more at the tip. */
-const along = (x: number) => Math.max(0, (x - PLANK.root) / -PLANK.root);
-/** Under the hoop, the speed that takes the ball to just under the net, whatever the height of the screen. The tip throws higher, and by the wall it is stiff. */
-const plankSpeed = (x: number) => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROOM.floor - PLANK.stand - BALL_R)) * (0.72 + 0.28 * Math.min(1.35, along(x)));
-const plankRate = (x: number) => PLANK_RATE * (1 + 0.9 * Math.max(0, 1 - along(x)));
-/** A ball whose middle is this far past the edge still lands on it. */
-const PLANK_EDGE = 0.1;
+const SEA_RATE = 20;
+const SEA_KEEPS = 0.45;
+/** A ball off the middle is sent back that way (1/s2), and the water holds on to it a little (1/s). */
+const SEA_HOME = 14;
+const SEA_GRIP = 4;
+/** Along the depth of the court it goes to where a shot is easy: how soon it does so (1/s), and the usual time in the air. */
+const SEA_AIM = 16, SEA_AIR = 0.75, SEA_Z = -0.6;
+/** The speed that takes the ball from the water to just under the net, however high the water stands. */
+const seaSpeed = (top: number) => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - top - BALL_R));
 /**
  * Game help, not physics: a ball coming off the hoop falls faster than a hand can answer. So it is
- * drawn a little over the board (1/s2), out from under the hoop as well, and slowed (1/s), and a tilt has to do the rest.
+ * drawn a little to the middle (1/s2), out from under the hoop as well, and slowed (1/s), and a tilt has to do the rest.
  */
 export const CATCH = { pull: 6, slow: 1.5 };
-/** Without glass to bounce back from it has to be a little stronger. */
-export const CATCH_OPEN = { pull: 10, slow: 2.5 };
-/** The same from behind, so that a ball that drops through the net lands on the board. */
+/** The same from behind, so that a ball that drops through the net comes out from under it. */
 const UNDER = 13;
-/** Speed at which the edge knocks it outwards. */
-const KNOCK = 1.6;
 /** A popped ball: seconds until its air is out, and until the next ball. */
 const POP = { air: 1.15, next: 2.1 };
 /** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
 export const WIND = { all: 0.32, near: 1.0, net: 24 };
-/** The speed at which water throws a ball back. */
-const THROW = 6;
 /** The ball floats: how deep it lies in the water at rest, and how fast the water slows it (1/s). */
 const FLOAT = { deep: BALL_R * 0.85, drag: 3.2 };
 
@@ -231,21 +220,16 @@ export class World {
     this.vel.y = -Math.max(1.5, speed * 0.5);
   }
 
-  /** There is a diving board instead of a floor, and how far the ball bends it. */
+  /** There is water instead of a floor, and how deep the ball dips into it. */
   springy = false;
   sunk = 0;
-  /** The board has stopped throwing, so a ball on it comes to rest. */
+  /** The water has stopped throwing, so a ball on it comes to rest. */
   quiet = false;
   /** Shatter: the glass is gone, and the hoop has come down. */
   open = false;
-  /** The ball missed the board, and then floats on the water. */
-  lost = false;
-  afloat = false;
-  /** How high the water stands over the court, and whether the board has gone under in it. */
+  /** How high the water stands over the court, and whether the hoop has gone under in it. */
   water = 0;
   drowned = false;
-  onLost: (() => void) | null = null;
-  onWater: (() => void) | null = null;
   private push = 1;
 
   private readonly n = new Vector3();
@@ -306,17 +290,17 @@ export class World {
     return hit;
   }
 
-  /** Put the diving board up, or take it away, with the glass whole and the ball back in the toy. */
-  setPlank(on: boolean): void {
+  /** Let the sea in, or out, with the glass whole and the ball back in the toy. */
+  setSea(on: boolean): void {
     const move = on || this.springy || this.open;
     this.springy = on;
     this.popped = null;
-    this.quiet = this.open = this.lost = this.afloat = this.drowned = false;
-    this.water = WATER.low;
+    this.quiet = this.open = this.drowned = false;
+    this.water = waterAt(0);
     this.sunk = 0;
     const { pos } = this;
     if (move) {
-      pos.set(0, ROOM.floor + PLANK.stand + BALL_R + 0.4, on ? PLANK.home : ROOM.homeZ);
+      pos.set(0, ROOM.floor + BALL_R + 0.6, on ? SEA_Z : ROOM.homeZ);
       this.prevPos.copy(pos);
       this.vel.set(0, 0, 0);
       this.scoop = this.thrust = null;
@@ -329,21 +313,6 @@ export class World {
     this.shot = false;
     this.scoop = this.thrust = null;
     this.vel.multiplyScalar(0.35);
-  }
-
-  /** The water throws the ball back over the board. */
-  throwBack(): void {
-    this.lost = this.afloat = this.shot = false;
-    this.scoop = this.thrust = null;
-    this.toss(THROW);
-  }
-
-  /** Off with this upward speed, to come down on the board under the hoop. */
-  private toss(up: number): void {
-    const { pos, vel } = this;
-    const drop = Math.max(-up * up / (2 * GRAVITY), pos.y - (ROOM.floor + PLANK.stand + BALL_R));
-    const time = (up + Math.sqrt(Math.max(0, up * up + 2 * GRAVITY * drop))) / GRAVITY;
-    vel.set(-pos.x / time, up, (PLANK.home - pos.z) / time);
   }
 
   /** Seconds that the ball hangs where it is, struck by lightning. The hoop and the net wait with it. */
@@ -409,7 +378,7 @@ export class World {
     // It pushes a ball in the air to the right, most of all in front of the hole. On the floor the ball stays put.
     if (gust > 0 && !this.grounded) vel.x += gust * (WIND.all + WIND.near * Math.exp(-((pos.y - HOLE.y) ** 2 + (pos.z - HOLE.z) ** 2) / 0.35) * Math.max(0, 1 - (pos.x + 1) / 1.6)) * STEP;
     // Only below the hoop, so that a ball on the rim is left to real forces, and never on a
-    // diving board, where the ball is in the air all the time and would be thrown about.
+    // sea, where the ball is in the air all the time and would be thrown about.
     if (this.shot || this.springy || pos.y > RIM.y - BALL_R) this.steer = 0;
     else {
       this.steer = Math.min(1, this.steer + STEP / 0.1);
@@ -436,10 +405,10 @@ export class World {
       }
     }
     if (pos.y > RIM.y) this.dropped = true;
-    if (this.springy && !this.lost && !this.shot && !this.launching && this.sunk === 0) {
-      const { pull, slow } = this.open ? CATCH_OPEN : CATCH;
+    if (this.springy && !this.drowned && !this.shot && !this.launching && this.sunk === 0) {
+      const { pull, slow } = CATCH;
       vel.x -= (pos.x * pull + vel.x * slow) * STEP;
-      const deep = PLANK.home - pos.z;
+      const deep = SEA_Z - pos.z;
       // Out from under the hoop it has further to come, and only once it is below the net.
       vel.z += (deep < 0 ? deep * pull : this.dropped && pos.y < RIM.y ? Math.min(0.75, deep) * UNDER : 0) * STEP - vel.z * slow * STEP;
     }
@@ -532,15 +501,7 @@ export class World {
 
   private hitFloor(): boolean {
     const pen = ROOM.floor + BALL_R - this.pos.y;
-    if (this.springy) {
-      const { pos } = this;
-      const top = ROOM.floor + PLANK.stand;
-      const outX = pos.x - PLANK.tip, outZ = Math.abs(pos.z - PLANK.mid) - PLANK.z;
-      if (!this.lost && !this.drowned && outX < PLANK_EDGE && outZ < PLANK_EDGE && Math.abs(pos.x) < sideAt(pos.z) && (this.sunk > 0 || pos.y > top - 0.15)) return this.sinkIn(top + BALL_R - pos.y);
-      this.sunk = 0;
-      if (!this.lost && (this.vel.y <= 0 && pos.y < top + BALL_R * 0.8 || this.drowned && pen + this.water > 0)) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
-      return this.lost && this.fall(pen + this.water, outX > outZ);
-    }
+    if (this.springy) return this.drowned ? this.float(pen + this.water) : this.dip(pen + this.water);
     if (this.open && (Math.abs(this.pos.x) > sideAt(this.pos.z) || this.pos.z > FRONT_Z || this.pos.z < -ROOM.depth)) return this.hitTable();
     if (pen <= 0) return false;
     this.resolve('shell', this.n.set(0, 1, 0), pen);
@@ -556,18 +517,13 @@ export class World {
     return true;
   }
 
-  /** Off the board, over its tip or its edge, whichever is nearer, and into the water. */
-  private fall(pen: number, sideways: boolean): boolean {
-    const { pos, vel } = this;
-    if (this.pushed === this.time) return false;
+  /** It bobs on the water, and never comes to rest against the bottom. */
+  private float(pen: number): boolean {
+    const { vel } = this;
+    this.sunk = 0;
+    if (pen <= 0 || this.pushed === this.time) return false;
     this.pushed = this.time;
-    const far = pos.z - PLANK.mid, clear = sideways ? pos.x - PLANK.tip : Math.abs(far) - PLANK.z;
-    if (clear < BALL_R && !this.drowned && pos.y > ROOM.floor + PLANK.stand - BALL_R) {
-      const out = sideways ? 1 : Math.sign(far) || 1;
-      if (sideways) vel.x = Math.max(vel.x, KNOCK); else vel.z = Math.max(vel.z * out, KNOCK) * out;
-    }
-    if (pen <= 0) return false;
-    if (!this.afloat) { this.afloat = true; this.onWater?.(); }
+    this.shot = false;
     const k = FLOAT.drag * STEP;
     vel.x -= vel.x * k;
     vel.z -= vel.z * k;
@@ -576,35 +532,31 @@ export class World {
     return false;
   }
 
-  private sinkIn(depth: number): boolean {
+  /** Into the water and out again. */
+  private dip(depth: number): boolean {
     const { vel, pos } = this;
+    if (this.quiet) return this.float(depth);
     if (depth <= 0) { this.sunk = 0; return false; }
-    if (this.quiet) {
-      this.resolve('shell', this.n.set(0, 1, 0), depth);
-      vel.x -= (pos.x * 6 + vel.x * 3) * STEP;
-      vel.z -= ((pos.z - PLANK.home) * 6 + vel.z * 3) * STEP;
-      return false;
-    }
+    const top = ROOM.floor + this.water;
     if (this.sunk === 0) {
-      if (vel.y > 0) return false; // on its way up past the edge
+      if (vel.y > 0) return false; // the water has come up under a ball that is already leaving
       const closing = Math.max(0.5, -vel.y);
-      const usual = plankSpeed(pos.x);
-      this.push = (usual + (closing - usual) * PLANK_KEEPS) / closing;
+      this.push = (seaSpeed(top) * (1 - SEA_KEEPS) + closing * SEA_KEEPS) / closing;
       if (!this.launching) this.shot = false;
-      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor + PLANK.stand, pos.z) });
+      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, top, pos.z) });
     }
     this.sunk = depth;
     this.dropped = false;
-    // Called up to three times a step, but the board only pushes once.
+    // Called up to three times a step, but the water only pushes once.
     if (this.pushed === this.time) return false;
     this.pushed = this.time;
-    vel.y += (plankRate(pos.x) ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
-    vel.x += (-pos.x * PLANK_HOME * 0.5 - vel.x * PLANK_GRIP) * STEP;
-    vel.z += ((PLANK.home - pos.z) / PLANK_AIR - vel.z) * PLANK_AIM * STEP;
+    vel.y += (SEA_RATE ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
+    vel.x += (-pos.x * SEA_HOME * 0.5 - vel.x * SEA_GRIP) * STEP;
+    vel.z += ((SEA_Z - pos.z) / SEA_AIR - vel.z) * SEA_AIM * STEP;
     return false;
   }
   private pushed = -1;
-  /** It has been up at the hoop since it last touched the board. */
+  /** It has been up at the hoop since it last touched the water. */
   private dropped = false;
 
   private readonly hitHoop = (): boolean => {

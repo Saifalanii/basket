@@ -1,6 +1,6 @@
 /** Colours for the case, the court and the screens around them. */
 export interface Theme {
-  id: string; name: string; needs: string | null;
+  id: string; name: string; needs: string | null; price?: number;
   /** The studio outside the glass, top to bottom. */
   out: [string, string, string];
   /** The back panel behind the hoop, top to bottom. */
@@ -30,10 +30,14 @@ export const THEMES: Theme[] = [
     ground: '#3b3040', zone: '#2f8fe0', line: '#9a6500', panel: '#6b4300', shade: '#a86800', button: '#ff2f92', edge: '#b3125f' },
   { id: 'black', name: 'Black', needs: 'double', out: ['#4a4d5a', '#62667a', '#80859a'], wall: ['#23252e', '#30333f', '#414555'],
     ground: '#15161c', zone: '#ff2f92', line: '#0c0d12', panel: '#1b1d25', shade: '#0b0c10', button: '#ff2f92', edge: '#b3125f' },
+  { id: 'lagoon', name: 'Lagoon', needs: null, price: 1200, out: ['#1f9fb0', '#56c6cc', '#a4e6dd'], wall: ['#0d3f73', '#125b94', '#1c7fb4'],
+    ground: '#f0c98a', zone: '#ff7a59', line: '#08294e', panel: '#0b3563', shade: '#0a3a66', button: '#ff5d3b', edge: '#b03217' },
+  { id: 'mandarin', name: 'Mandarin', needs: null, price: 1000, out: ['#ff9d5c', '#ffbd8a', '#ffdcbd'], wall: ['#f4600c', '#ff7d2b', '#ffa05a'],
+    ground: '#43233a', zone: '#ffd23e', line: '#9a3400', panel: '#7a2a05', shade: '#8f3300', button: '#6a24e8', edge: '#4312a0' },
 ];
 
 /** Floors and glass go with any theme. `rank` is the rank that brings it, instead of an award. */
-export interface Floor { id: string; name: string; needs: string | null; rank?: number; ground: string | null; zone?: string; wood?: boolean;
+export interface Floor { id: string; name: string; needs: string | null; rank?: number; price?: number; ground: string | null; zone?: string; wood?: boolean;
   /** A photograph in public/floors: how often it repeats across, and the paint on it. Without `zone` only lines are painted. */
   photo?: { tiles: number; lines: string } }
 export const FLOORS: Floor[] = [
@@ -47,6 +51,8 @@ export const FLOORS: Floor[] = [
   { id: 'pool', name: 'Pool tiles', needs: 'dry', ground: '#2fb8de', photo: { tiles: 2, lines: '#ffffff' } },
   { id: 'steel', name: 'Steel plate', needs: 'thunder', ground: '#6d7a7a', zone: '#ffc21f', photo: { tiles: 2, lines: '#ffffff' } },
   { id: 'logs', name: 'Log slices', needs: 'hundred', ground: '#c98a45', photo: { tiles: 1.6, lines: '#ffffff' } },
+  { id: 'midnight', name: 'Midnight', needs: null, price: 700, ground: '#1c1d4d', zone: '#ff2f92' },
+  { id: 'flamingo', name: 'Flamingo', needs: null, price: 700, ground: '#ffb3c9', zone: '#f2487f' },
 ];
 /** Hold the photograph of a floor, once it is there. */
 const photos = new Map<string, HTMLImageElement>();
@@ -59,13 +65,15 @@ export function photoOf(f: Floor, then: () => void): HTMLImageElement | null {
   if (!known) { photos.set(f.id, image); image.src = `./floors/${f.id}.jpg`; }
   return null;
 }
-export interface Glass { id: string; name: string; needs: string | null; rank?: number; tint: string | null }
+export interface Glass { id: string; name: string; needs: string | null; rank?: number; price?: number; tint: string | null }
 export const GLASSES: Glass[] = [
   { id: 'clear', name: 'Clear', needs: null, tint: null },
   { id: 'blue', name: 'Blue', needs: null, rank: 4, tint: '#2f8dff' },
   { id: 'pink', name: 'Pink', needs: null, rank: 8, tint: '#ff4fa8' },
   { id: 'gold', name: 'Gold', needs: null, rank: 12, tint: '#ffb81f' },
   { id: 'green', name: 'Green', needs: 'power5', tint: '#1fdc6a' },
+  { id: 'violet', name: 'Violet', needs: null, price: 500, tint: '#9a4dff' },
+  { id: 'tangerine', name: 'Tangerine', needs: null, price: 500, tint: '#ff7a2a' },
 ];
 
 /** Where the case stands. Without a place it is in a plain room, and its back wall is solid. */
@@ -87,9 +95,9 @@ export const WALLS: Wall[] = [
   { id: 'theme', name: 'Theme colour', needs: null, solid: true },
 ];
 
-/** `win` is the challenge that brings it. `frame` is the shooter's square. */
+/** `win` is the challenge that brings it, `price` what it costs in coins: a thing is either won or bought, never both. `frame` is the shooter's square. */
 export interface Board {
-  id: string; name: string; needs: string | null; rank?: number; win?: string;
+  id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number;
   colour: string; frame: string; finish?: 'wood' | 'glass';
   /** What is painted on it: see skins.ts. Then `colour` is what it looks like from afar. */
   art?: string;
@@ -116,10 +124,13 @@ export const BOARDS: Board[] = [
   { id: 'barn', name: 'Barn door', needs: 'barn', colour: '#a52a26', frame: '#fff6e6', art: 'barn' },
   { id: 'steel', name: 'Bolted steel', needs: 'metal', colour: '#8f9aa3', frame: '#ffc21f', art: 'steel' },
   { id: 'glass', name: 'Real glass', needs: 'slam', colour: '#d5efee', frame: '#ffffff', finish: 'glass' },
+  { id: 'waves', name: 'Waves', needs: null, price: 900, colour: '#1d5fa8', frame: '#ff4d3d', art: 'waves' },
+  { id: 'sprinkles', name: 'Sprinkles', needs: null, price: 900, colour: '#ff9cc4', frame: '#6a2bd9', art: 'sprinkles' },
+  { id: 'retro', name: 'Arcade', needs: null, price: 1100, colour: '#1a1147', frame: '#3df2ff', art: 'arcade' },
 ];
 
 /** `colours` run from the ring down. */
-export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; colours: string[]; chain?: boolean }
+export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean }
 export const NETS: NetDesign[] = [
   { id: 'cotton', name: 'White', needs: null, colours: ['#ffffff'] },
   { id: 'tricolour', name: 'Red, white and blue', needs: null, colours: ['#f0283c', '#ffffff', '#2a5cff'] },
@@ -130,6 +141,9 @@ export const NETS: NetDesign[] = [
   { id: 'sunset', name: 'Sunset', needs: 'sharp', colours: ['#ffc52e', '#ff9a2e', '#ff6a4a', '#ff4a86', '#d94ad0', '#9a55ff'] },
   { id: 'chain', name: 'Chain', needs: 'playground', colours: ['#cfd3dc'], chain: true },
   { id: 'gold', name: 'Gold', needs: 'overtime', colours: ['#ffc22e'] },
+  { id: 'mint', name: 'Mint', needs: null, price: 300, colours: ['#8ff5cf'] },
+  { id: 'reef', name: 'Reef', needs: null, price: 400, colours: ['#1240b0', '#1f8be8', '#5fe0f5', '#e8ffff'] },
+  { id: 'lava', name: 'Lava', needs: null, price: 400, colours: ['#ffd23e', '#ff7a1c', '#e8202c', '#5a0f1c'] },
 ];
 
 /** Colour the page around the canvas to match. */

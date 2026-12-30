@@ -66,18 +66,6 @@ export const NET_COLS = 8;
 export const NET_LENGTH = 0.42;
 
 /**
- * The diving board in High Tide. It is fixed to the left wall and rests on a roller at `root`; from
- * there to its `tip` it bends. `z` is half its width, `mid` its middle, `stand` its height over the
- * court, and `home` where along its width the ball is drawn to. Straight under the hoop is x = 0.
- */
-export const PLANK = { tip: 0.42, root: -0.72, z: 0.45, mid: -0.86, stand: 0.3, home: -0.6 };
-/** Its shape under a ball at `at`: 1 there, 0 at the roller, and straight on from the ball to the tip. */
-export function bend(x: number, at: number): number {
-  const u = Math.max(0, x - PLANK.root), a = Math.max(0.5, at - PLANK.root);
-  return u < a ? (u * u * (3 * a - u)) / (2 * a ** 3) : (3 * u - a) / (2 * a);
-}
-
-/**
  * The case, where it is seen from outside. `foot` is how far the table lies below the court now: `deep`
  * in High Tide, where there is water under it, and `shallow` in Shatter.
  */
@@ -86,8 +74,9 @@ export const CASE = { foot: 0.54, deep: 0.54, shallow: 0.16 };
 /** The hole that the cat cuts into the left wall. The ball is a little too large for it. */
 export const HOLE = { y: -0.55, z: -1.5, r: 0.2 };
 
-/** Where the water starts, measured from the court, and where it is when it reaches the board. */
-export const WATER = { low: -0.3, high: 0.2, over: 0.36 };
+/** How high the water of High Tide stands over the court: from its start (0) to just under the net (1), or over the hoop. */
+export const waterAt = (part: number): number => -0.1 + (RIM.y - 1.05 - ROOM.floor + 0.1) * part;
+export const waterOver = (): number => RIM.y + 0.04 - ROOM.floor;
 
 /** Metres in one unit, from a size 7 basketball's 0.12 m radius. */
 export const METRES = 0.12 / BALL_R;

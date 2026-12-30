@@ -67,6 +67,44 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     x.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(36,73,61,${0.25 + 0.4 * rnd()})`; x.fillRect(rnd() * PX, rnd() * PX, 1.5 + 2 * rnd(), 1.5 + 2 * rnd()); }
   },
+  /** Rows of curling waves, as on Japanese cloth. */
+  waves(x) {
+    const R = 104;
+    x.fillStyle = '#123f7d'; x.fillRect(0, 0, PX, PX);
+    for (let j = 0; j < 23; j++) for (let i = -1; i < 7; i++) {
+      const px = i * R * 2 + (j % 2) * R, py = j * R * 0.5;
+      [['#fdf6e6', 1], ['#1d5fa8', 0.88], ['#fdf6e6', 0.68], ['#2f86d0', 0.57], ['#fdf6e6', 0.37], ['#123f7d', 0.27]].forEach(([c, k]) => { x.fillStyle = c as string; x.beginPath(); x.arc(px, py, R * (k as number), 0, 7); x.fill(); });
+    }
+  },
+  /** Pink icing with sugar on it. */
+  sprinkles(x) {
+    const rnd = seeded(11), done: [number, number][] = [], colours = ['#ffffff', '#6a2bd9', '#ffd23e', '#19c3b2', '#ff3b5c', '#3f8dff'];
+    x.fillStyle = '#ff9cc4'; x.fillRect(0, 0, PX, PX);
+    x.lineCap = 'round';
+    for (let n = 0; n < 4000 && done.length < 210; n++) {
+      const px = rnd() * PX, py = rnd() * PX, a = rnd() * Math.PI, dx = 17 * Math.cos(a), dy = 17 * Math.sin(a);
+      if (done.some(([u, v]) => Math.hypot(u - px, v - py) < 56)) continue;
+      done.push([px, py]);
+      for (const [c, w, by] of [['#c2447c80', 17, 5], [colours[done.length % colours.length], 16, 0], ['#ffffff70', 4, -4]] as const) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(px - dx, py - dy + by); x.lineTo(px + dx, py + dy + by); x.stroke(); }
+    }
+  },
+  /** The glowing hills and grid of an old arcade game. */
+  arcade(x) {
+    const sky = x.createLinearGradient(0, 180, 0, 640);
+    sky.addColorStop(0, '#120a3a'); sky.addColorStop(0.7, '#5a1a8c'); sky.addColorStop(1, '#ff3fa0');
+    x.fillStyle = sky; x.fillRect(0, 0, PX, 640);
+    const rnd = seeded(3);
+    x.fillStyle = '#ffffff';
+    for (let i = 0; i < 70; i++) { const s = 2 + 4 * rnd(); x.globalAlpha = 0.4 + 0.6 * rnd(); x.fillRect(rnd() * PX, 170 + rnd() * 300, s, s); }
+    x.globalAlpha = 1;
+    x.fillStyle = '#1b0d4a'; x.strokeStyle = '#3df2ff'; x.lineWidth = 7; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(-20, 640); for (const [px, py] of [[90, 500], [180, 575], [300, 440], [420, 600], [512, 560], [610, 600], [740, 430], [850, 570], [940, 490], [1050, 640]]) x.lineTo(px, py); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#150a3c'; x.fillRect(0, 640, PX, PX - 640);
+    x.strokeStyle = '#ff4fd0'; x.lineWidth = 6; x.shadowColor = '#ff4fd0'; x.shadowBlur = 16;
+    for (let i = 0; i < 9; i++) { const y = 640 + 384 * (i / 8) ** 1.8; x.beginPath(); x.moveTo(0, y); x.lineTo(PX, y); x.stroke(); }
+    for (let i = -14; i <= 14; i++) { x.beginPath(); x.moveTo(512 + i * 46, 640); x.lineTo(512 + i * 210, PX); x.stroke(); }
+    x.shadowBlur = 0;
+  },
   /** The cat has been here. */
   paws(x) {
     x.fillStyle = '#ffb03a'; x.fillRect(0, 0, PX, PX);

@@ -3,6 +3,7 @@ import { pouring } from '../src/toys/juice.ts';
 import assert from 'node:assert/strict';
 import { FLAVOURS, flavourAt, TOYS } from '../src/toys/list.ts';
 import { test } from 'node:test';
+import { PracticeSession } from '../src/game/practice.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
@@ -367,4 +368,41 @@ test('the newest prizes count the cat, cookies, caught prizes and first shots', 
 test('a save from before nets were chosen has the white one, and each has colours', () => {
   assert.equal(new Progress(memory('{"ball":"disco"}')).data.net, 'cotton');
   for (const n of NETS) assert.ok(n.colours.length > 0 && n.colours.every((c) => /^#[0-9a-f]{6}$/.test(c)), n.id);
+});
+
+test('what is for sale is only ever bought, costs coins once, and is not new afterwards', () => {
+  const things = [...BALLS, ...HOOPS, ...NETS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS] as { id: string; needs: string | null; price?: number; rank?: number; win?: string }[];
+  const sale = things.filter((it) => it.price);
+  assert.ok(sale.length > 12);
+  assert.equal(new Set(sale.map((it) => it.id)).size, sale.length, 'no two share an id');
+  for (const it of sale) assert.ok(!it.needs && !it.rank && !it.win, `${it.id} is not also a prize`);
+  const p = new Progress(null), tiger = BALLS.find((b) => b.id === 'tiger')!;
+  p.data.bank = tiger.price! - 1;
+  assert.ok(!p.unlocked(tiger) && !p.buy('ball', tiger));
+  p.data.bank = tiger.price! + 7;
+  assert.ok(p.buy('ball', tiger) && p.unlocked(tiger));
+  assert.equal(p.data.bank, 7);
+  assert.equal(p.buy('ball', tiger), false);
+  assert.ok(!p.fresh.includes('ball-tiger'));
+  p.reset();
+  assert.ok(!p.unlocked(tiger));
+  assert.equal(p.buy('ball', tiger), false, 'the coins are gone too');
+});
+
+test('the practice goes from tilting to two baskets, and pays nothing', () => {
+  const s = new PracticeSession(), score = () => { s.attempt(); s.basket({ kind: 'swish', flicked: true } as never); };
+  s.tick(500);
+  assert.equal(s.over, false);
+  s.watch(-0.5);
+  assert.equal(s.step, 'tilt');
+  s.watch(0.5);
+  assert.equal(s.step, 'flick');
+  s.attempt();
+  s.miss({ near: false, hint: null });
+  assert.equal(s.step, 'flick');
+  score();
+  assert.equal(s.step, 'again');
+  score();
+  assert.ok(s.over && s.step === 'done');
+  assert.equal(new Progress(null).deposit(s), 0);
 });

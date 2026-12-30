@@ -2,11 +2,14 @@ import { Session } from './rules.ts';
 
 /** The glass breaks at this many cracks. */
 export const PANES = 5;
-/** A shot that hits this hard cracks new glass. It gets thinner with every basket, down to the second. */
-export const STRONG = 5;
+/**
+ * A shot that hits this hard cracks new glass. It gets thinner with every basket, down to the second.
+ * A simulated careful player lasts about 48 shots, an average one 24, and one who throws wildly 6.
+ */
+export const STRONG = 3.2;
 /** Only this far above the court. Lower down, a ball that was still rolling when it was shot meets the wall at once. */
 export const HIGH = 0.9;
-const THINNEST = 3, THINNER = 0.98;
+const THINNEST = 1.8, THINNER = 0.98;
 
 /**
  * Shatter: a case of thin glass, and no clock. A wild shot cracks it, and at the last crack everything

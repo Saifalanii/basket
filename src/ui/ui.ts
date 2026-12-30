@@ -5,7 +5,7 @@ import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
   ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
-} from '../game/progress.ts';
+  COINS_A_BASKET } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, hoopPicture, netPicture } from '../render/skins.ts';
@@ -13,6 +13,7 @@ import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { PANES, ShatterSession } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
+import { PracticeSession } from '../game/practice.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
@@ -39,6 +40,8 @@ export interface Actions {
   resume(): void;
   restart(): void;
   finish(): void;
+  /** Leave the practice for the game. */
+  skip(): void;
   menu(): void;
   chooseMotion(): Promise<string | null>;
   /** Record the next half minute of play. */
@@ -56,6 +59,9 @@ export interface Actions {
   locker(open: boolean): void;
   /** The menu has turned to this mode. */
   showcase(mode: ModeId): void;
+  /** Put something on without keeping it. */
+  tryOn(kind: Kind, id: string): void;
+  bought(): void;
   portraits(ids: string[]): Record<string, string>;
   /** Say when a picture that was still missing can be taken. */
   onPortrait(then: () => void): void;
@@ -76,7 +82,7 @@ export interface Actions {
   resetProgress(): void;
 }
 
-type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall | NetDesign) & { rank?: number; win?: string };
+type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall | NetDesign) & { rank?: number; win?: string; price?: number };
 const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['net', NETS], ['place', PLACES], ['wall', WALLS]];
 const called = (kind: string, it: Ware) => (kind === 'place' ? `the ${it.name}, a new environment` : it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
 const named = (gifts: [Kind, Ware][]) => gifts.map(([kind, it]) => (kind === 'flame' ? `${it.name} fire` : called(kind, it))).join(' and ');
@@ -85,6 +91,10 @@ const giftsOf = (rank: number): [Kind, Ware][] => [
   ...(rank > 1 && rank <= FLAMES.length ? [['flame', flameAt(rank)] as [Kind, Ware]] : []),
   ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it): [Kind, Ware] => [kind, it])),
 ];
+
+/** The Locker from top to bottom. */
+const SHELVES: [string, Kind, Ware[]][] = [['Themes', 'theme', THEMES], ['Environment', 'place', PLACES], ['Back wall', 'wall', WALLS], ['Floors', 'floor', FLOORS], ['Glass', 'glass', GLASSES],
+  ['Backboards', 'board', BOARDS], ['Balls', 'ball', BALLS], ['Fire', 'flame', FLAMES], ['Hoops', 'hoop', HOOPS], ['Nets', 'net', NETS]];
 
 /** Draws the locker anew once a photograph has come. */
 let redraw = () => {};
@@ -160,7 +170,8 @@ const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const WATER = '<path d="M3 45V29q5-5 10 0t11 0 11 0 10 0v16z" fill="#1598e0"/><path d="M3 34v-5q5-5 10 0t11 0 11 0 10 0v5q-5-5-10 0t-11 0-11 0-10 0z" fill="#7df0f0"/><path d="M24 3c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="#35c6f0"/>';
 /** What the save remembers of each mode's guide. */
-const DIVE = '<path d="M3 21h34q8 0 9 5v3H3z" fill="#8fd0e2"/><path d="M3 29h43v4H3zM10 33h6v12h-6z" fill="#fff"/><circle cx="33" cy="11" r="8" fill="#ff7a1c"/>';
+const PHONE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="3" width="22" height="42" rx="5" fill="#fff"/><rect x="16" y="7" width="16" height="34" rx="2" fill="#8f3bff"/><path d="M20 15h8" stroke="#ff7a1c" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="33" r="4.500" fill="#ff7a1c"/></svg>';
+const LEAPS = '<path d="M3 45V33q5-5 10 0t11 0 11 0 10 0v12z" fill="#1598e0"/><path d="M24 4l12 13h-7v10h-10V17h-7z" fill="#ff5470"/>';
 const SEEN = { power: 'powerGuide', glass: 'risingGuide', smash: 'shatterGuide', endless: 'endlessGuide' } as const;
 const ICONS = {
   globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
@@ -204,6 +215,7 @@ export class UI {
   private readonly rightText = h('p');
   private readonly beginEl = h('button', { cls: 'begin', id: 'begin', hidden: true, onclick: (e: MouseEvent) => this.act.begin(e.detail === 0) });
   private readonly versionEl = h('p', { cls: 'version', role: 'status' }, `Version ${__APP_VERSION__}`);
+  private readonly coachEl = h('div', { cls: 'coach', role: 'status', hidden: true });
   private readonly recEl = h('div', { cls: 'rec num', role: 'status' });
   private shown = { score: -1, left: '', right: '' };
 
@@ -231,7 +243,7 @@ export class UI {
       } }, 'Level'),
       h('div', { cls: 'score num' }, this.scoreEl, this.scoreText),
       this.helpEl, this.comboEl,
-      this.callEl, this.recEl,
+      this.callEl, this.recEl, this.coachEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
     this.swiping(this.screens.menu);
@@ -274,6 +286,7 @@ export class UI {
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
       this.versionEl,
+      h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the shop`, onclick: () => { act.tap(); this.locker(true); } }, coins(progress.data.bank)),
       h('div', { cls: 'foot panel' },
         h('div', { cls: 'pages', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
@@ -403,11 +416,11 @@ export class UI {
       const earned = on ? `Unlocked ${new Date(on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).replaceAll(' ', '\u00a0')}` : 'Tap to play';
       return h('button', { 'data-toy': t.id, 'data-new': fresh.includes(`toy-${t.id}`) ? `toy-${t.id}` : null, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
         if (!open) return;
+        this.progress.see([`toy-${t.id}`]);
         this.act.tap(); d.close(); this.act.toy(t.id);
       } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : place && !this.progress.unlocked(place) ? `Unlock the ${place.name} in the Locker first` : `${a.how} (${a.progress(data)} so far)`));
     }));
-    const d = this.sheet('Toys', [shelf], { onclose: () => seen() });
-    const seen = this.watchNew(d);
+    const d = this.sheet('Toys', [shelf], { onclose: () => this.renderMenu() });
     d.querySelector('[data-new]')?.scrollIntoView({ block: 'center' });
     // One picture at a time, so that the shelf opens at once.
     const fill = async (left: HTMLElement[]) => {
@@ -534,62 +547,66 @@ export class UI {
     ]);
   }
 
-  private locker(): void {
+  private locker(shop = false): void {
     const { progress, act } = this;
     act.locker(true);
-    act.portraits(BALLS.filter((b) => progress.unlocked(b)).map((b) => b.id)); // all at once is quicker
+    act.portraits(BALLS.filter((b) => b.price || progress.unlocked(b)).map((b) => b.id)); // all at once is quicker
     const body = h('div');
     const note = h('p', { role: 'status', cls: 'note' }, 'Tap a grey one to see how to earn it.');
-    const fresh = progress.fresh.filter((w) => !w.startsWith('toy-'));
-    const grids = h('div');
+    const isNew = (kind: string, id = '') => progress.fresh.some((w) => (id ? w === `${kind}-${id}` : w.startsWith(`${kind}-`)));
+    const grids = h('div'), jump = h('nav', { cls: 'jump', 'aria-label': 'Shelves' });
     let asked = '';
+    const cell = (kind: Kind, it: Ware, on: boolean, tap: () => void, icon: HTMLElement, more: Child = null) => h('button', {
+      'aria-pressed': on, 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-asked': asked === kind + it.id,
+      'aria-label': it.price && !progress.unlocked(it) ? `${it.name}, ${it.price} coins` : progress.unlocked(it) ? it.name : `${it.name}, locked`,
+      onclick: () => { act.tap(); tap(); draw(); }, 'data-new': isNew(kind, it.id) ? '' : null,
+    }, icon, it.name, more);
+    const title = (kind: string, name: string, more: Child = null) => h('h3', { 'data-kind': kind }, h('span', {}, name), more);
+    const wear = (kind: Kind, it: Ware) => { asked = ''; progress.see([`${kind}-${it.id}`]); act.wear(kind, it.id); act.burn(kind === 'flame'); note.textContent = `${it.name} is on.`; };
+    /** Put on to look at, with what it costs. It comes off again unless it is bought. */
+    const offer = (kind: Kind, it: Ware) => {
+      asked = kind + it.id;
+      act.tryOn(kind, it.id);
+      const short = it.price! - progress.data.bank;
+      if (short > 0) { note.textContent = `${it.name} costs ${it.price}. You need ${short} more coins, and every basket brings ${COINS_A_BASKET}.`; return; }
+      note.replaceChildren(h('button', { cls: 'buy', id: 'buy', onclick: () => {
+        act.tap();
+        if (progress.buy(kind, it)) { act.bought(); wear(kind, it); note.textContent = `${it.name} is yours, and it is on.`; }
+        draw();
+      } }, 'Buy for ', coins(it.price!)), h('span', {}, it.name));
+    };
     const draw = () => {
-      const { data } = progress;
-      const grid = (title: string, items: Ware[], kind: Kind) => [h('h3', { 'data-kind': kind }, title), h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.map((it) => {
-        const open = progress.unlocked(it);
-        const icon = open ? this.icon(kind, it) : hidden(kind === 'flame');
-        return h('button', {
-          'aria-pressed': it.id === data[kind], 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-asked': asked === kind + it.id,
-          'aria-label': open ? it.name : `${it.name}, locked`, onclick: () => {
-            act.tap();
-            asked = open ? '' : kind + it.id;
-            if (open) { act.wear(kind, it.id); act.burn(kind === 'flame'); }
-            note.textContent = open ? `${it.name} is on.` : `${it.name} is locked. ${this.howToEarn(it)}`;
-            draw();
-          }, 'data-new': fresh.includes(`${kind}-${it.id}`) ? `${kind}-${it.id}` : null }, icon, it.name);
-      }))];
-      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...(data.place === 'none' ? [] : grid('Back wall', WALLS, 'wall')), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'), ...grid('Nets', NETS, 'net'));
+      const { data } = progress, sale = SHELVES.flatMap(([, kind, items]) => items.filter((it) => it.price && !progress.unlocked(it)).map((it): [Kind, Ware] => [kind, it]));
+      const shelves = SHELVES.filter(([, kind]) => kind !== 'wall' || data.place !== 'none');
+      grids.replaceChildren(
+        ...(sale.length ? [title('shop', 'Shop', coins(data.bank)), h('div', { cls: 'swatches shop' }, ...sale.map(([kind, it]) =>
+          h('div', { cls: `swatches ${kind}` }, cell(kind, it, asked === kind + it.id, () => offer(kind, it), this.icon(kind, it), coins(it.price!)))))] : []),
+        ...shelves.flatMap(([name, kind, items]) => [title(kind, name), h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.filter((it) => !it.price || progress.unlocked(it)).map((it) => {
+          const open = progress.unlocked(it);
+          return cell(kind, it, it.id === data[kind], () => {
+            if (open) { wear(kind, it); return; }
+            asked = kind + it.id;
+            note.textContent = `${it.name} is locked. ${this.howToEarn(it)}`;
+          }, open ? this.icon(kind, it) : hidden(kind === 'flame'));
+        }))]));
+      // Straight to a shelf, as there are many by now. A dot says that something on it is new.
+      jump.replaceChildren(...[...(sale.length ? [['Shop', 'shop']] : []), ...shelves].map(([name, kind]) => h('button', { 'data-dot': isNew(kind as string) ? '' : null, onclick: () => {
+        act.tap();
+        grids.querySelector(`h3[data-kind=${kind}]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } }, name as string)));
     };
     body.append(grids);
     draw();
     act.onPortrait((redraw = () => { if (grids.isConnected) draw(); }));
-    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { seen(); act.locker(false); } });
-    // Straight to a shelf, as there are many by now. A dot says that something on it is new.
-    const jump = h('nav', { cls: 'jump', 'aria-label': 'Shelves' }, ...[...grids.querySelectorAll<HTMLElement>('h3')].map((t) => {
-      const kind = t.dataset.kind!;
-      return h('button', { 'data-dot': fresh.some((w) => w.startsWith(`${kind}-`)) ? '' : null, onclick: () => {
-        act.tap();
-        grids.querySelector(`h3[data-kind=${kind}]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } }, t.textContent!);
-    }));
+    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { act.locker(false); this.renderMenu(); } });
     d.querySelector('header')!.after(note, jump);
     d.style.maxHeight = '56dvh';
-    const seen = this.watchNew(d);
-    if (fresh.length) {
-      note.textContent = `${fresh.length} new. Look for the yellow tag.`;
+    const fresh = progress.fresh.filter((w) => !w.startsWith('toy-')).length;
+    if (shop) { note.textContent = 'Tap one to try it on.'; grids.querySelector('h3[data-kind=shop]')?.scrollIntoView(); }
+    else if (fresh) {
+      note.textContent = `${fresh} new. Tap one to put it on.`;
       d.querySelector('[data-new]')?.scrollIntoView({ block: 'center' });
     }
-  }
-
-  /** What is new counts as looked at once it has been in view. Gives what to call when the sheet closes. */
-  private watchNew(sheet: HTMLElement): () => void {
-    const viewed = new Set<string>();
-    const watch = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) viewed.add((e.target as HTMLElement).dataset.new!); }, { threshold: 0.6 });
-    sheet.querySelectorAll('[data-new]').forEach((el) => watch.observe(el));
-    return () => {
-      watch.disconnect();
-      if (viewed.size) { this.progress.see(viewed); this.renderMenu(); }
-    };
   }
 
   /** The tuning settings stay out of sight until the version line in Settings is tapped five times. */
@@ -659,6 +676,9 @@ export class UI {
         row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.aimHelp, (v) => {
           s.aimHelp = v as AimHelp; set(); draw();
         })),
+        ...(document.getElementById('paused') ? [] : [row('How to play', 'Tilt, flick and score, without a clock', h('button', { cls: 'secondary', id: 'practice', onclick: () => {
+          act.tap(); sheet.close(); act.play('practice');
+        } }, 'Practice'))]),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
         ...(MUSIC ? [row('Music', 'On the menu', slider('music', 0, 1, 'Music'))] : []),
@@ -669,7 +689,7 @@ export class UI {
       ]);
     };
     draw();
-    this.sheet('Settings', [body], { onclose });
+    const sheet = this.sheet('Settings', [body], { onclose });
   }
 
   private sendButton(cls: string): HTMLElement {
@@ -757,9 +777,9 @@ export class UI {
 
   private howTide(): void {
     this.guide('glass', [
-      [svg(WATER), 'The water is rising', 'If it reaches the diving board, you lose. It climbs faster and faster.'],
-      [BALL, 'Score to push it down', 'The ball bounces by itself. Flick while it is low. A swish pushes most.'],
-      [svg(DIVE), 'Stay on the board', 'A ball that falls in is thrown back, but the water leaps up.'],
+      [svg(WATER), 'The water is rising', 'If it reaches the hoop, you lose. It climbs faster and faster.'],
+      [BALL, 'Score to push it down', 'The ball bounces on the water by itself. Flick while it is low. A swish pushes most.'],
+      [svg(LEAPS), 'Don\u2019t miss', 'Every miss makes the water leap up.'],
     ]);
   }
 
@@ -849,7 +869,43 @@ export class UI {
     for (const f of ['word', 'ink', 'edge']) new Image().src = `./combo/${f}.webp`; // there at once when the first is due
     this.shown = { score: -1, left: '', right: '' };
     this.screens.hud.classList.toggle('tide', s instanceof TideSession);
+    this.screens.hud.classList.toggle('practice', s instanceof PracticeSession);
+    this.coachEl.hidden = !(s instanceof PracticeSession);
+    this.coached = '';
+    if (s instanceof PracticeSession) this.coach(s);
     this.callEl.getAnimations().forEach((a) => a.cancel());
+  }
+
+  private coached = '';
+  /** What to do now, with a phone that shows it. */
+  coach(s: PracticeSession): void {
+    const now = `${s.step}${s.left}${s.right}`;
+    if (now === this.coached) return;
+    this.coached = now;
+    const [title, line] = {
+      tilt: ['Tilt to roll the ball', ''],
+      flick: ['Now flick at the hoop', 'A short, quick flick away from you, with the ball in the middle'],
+      again: ['Once more', 'A swish goes in without touching anything. It is worth the most'],
+      done: ['That\u2019s it', ''],
+    }[s.step];
+    const phone = h('i', { cls: `phone ${s.step === 'tilt' ? 'tilting' : s.step === 'done' ? '' : 'flicking'}` });
+    phone.innerHTML = PHONE;
+    this.coachEl.replaceChildren(phone, h('div', {}, h('b', {}, title), line && h('p', {}, line),
+      s.step === 'tilt' && h('div', { cls: 'sides' }, h('span', { cls: s.left ? 'on' : '' }, 'Left'), h('span', { cls: s.right ? 'on' : '' }, 'Right'))),
+      h('button', { id: 'skip', onclick: () => { this.act.tap(); this.act.skip(); } }, 'Skip'));
+  }
+
+  /** The end of the practice: the rest that is good to know, and on to the game. */
+  practised(go: () => void): void {
+    const d = this.sheet('You\u2019ve got it', [
+      ...([[BALL, 'Swishes pay best', 'More points, and in Classic an extra second.'],
+        [COIN, 'Baskets earn coins', 'Spend them in the shop, in the Locker.'],
+        [PHONE, 'Ball drifts to one side?', 'Tap Level while you play.']] as const).map(([picture, title, line]) => {
+        const i = h('i');
+        i.innerHTML = picture;
+        return h('div', { cls: 'ware' }, i, h('div', {}, h('b', {}, title), h('p', {}, line)));
+      }),
+      h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: 'practised', onclick: () => { this.act.tap(); d.close(); } }, 'Let\u2019s play'))], { close: null, onclose: go });
   }
 
   updateHud(s: Session, hidden: boolean): void {
@@ -879,7 +935,7 @@ export class UI {
     }
     let left = '', leftText = '', hurry = false;
     const tide = s instanceof TideSession ? s : null, glass = s instanceof ShatterSession ? s : null;
-    if (tide) { left = seconds(tide.over ? 0 : tide.left); leftText = tide.water >= 1 && !tide.over ? 'Last ball' : 'until the water'; hurry = tide.left < 5; }
+    if (tide) { left = seconds(tide.over ? 0 : tide.left); leftText = tide.water >= 1 && !tide.over ? 'Last ball' : 'until it floods'; hurry = tide.left < 5; }
     else if (glass) { left = String(PANES - glass.cracks); leftText = 'glass'; }
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
@@ -1000,8 +1056,6 @@ export class UI {
   escaped(): void { this.say('Missed', '', 900, false); }
   frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
   smashed(): void { this.say('Shattered', '', 1800, true); }
-  overboard(): void { this.say('Overboard', '', 1600, true); }
-  splashed(): void { this.say('Splash', 'The water leaps up', 1600, true); }
 
   spared(): void { this.say('Second chance', 'That miss cost you nothing', 2600, true); }
 
@@ -1050,6 +1104,7 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
+      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), run ? 'coins left over, for the shop' : 'coins for the shop'),
       (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
