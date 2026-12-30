@@ -161,8 +161,11 @@ export class Stage {
 
   /** Resolves when all that shows is there, so that it can appear in one go. A slow connection is not waited for. */
   async ready(): Promise<void> {
-    const all = [this.arriving, this.prepare(...this.scene.children.filter((c) => c.visible))];
+    // These are first seen in the middle of a shot, which must not stop for them.
+    const sudden = [this.fire.mesh, this.fire.embers, this.confetti.mesh];
+    const all = [this.arriving, this.prepare(...this.scene.children.filter((c) => c.visible), ...sudden)];
     await Promise.race([Promise.all(all), new Promise((r) => setTimeout(r, 1800))]).catch(() => {});
+    for (const part of sudden) { this.touch = { part, done: () => {} }; this.drawTouched(); }
   }
 
   /** Drawn once in a corner of one pixel at the next frame. Only then does a phone have everything in place. */
@@ -566,8 +569,8 @@ export class Stage {
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 
-  /** Trade resolution for frame rate on phones that run hot. */
-  adapt(frameSeconds: number): void {
+  /** Trade resolution for frame rate on phones that run hot. It only gets sharper again when `calm`, for the change itself takes a moment. */
+  adapt(frameSeconds: number, calm = true): void {
     if (frameSeconds > 0.2) return;
     this.slowFrames = frameSeconds > 1 / 48 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
     this.fastFrames = frameSeconds < 1 / 57 ? this.fastFrames + 1 : 0;
@@ -582,7 +585,7 @@ export class Stage {
       this.slowFrames = 0;
       this.maxRatio = this.ratio + 0.25; // never climb back past the level that failed
       this.resize(this.width, this.height);
-    } else if (this.fastFrames > 900 && this.ratio + 0.25 < this.maxRatio) {
+    } else if (calm && this.fastFrames > 900 && this.ratio + 0.25 < this.maxRatio) {
       this.ratio += 0.25;
       this.fastFrames = 0;
       this.resize(this.width, this.height);

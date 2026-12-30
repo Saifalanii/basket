@@ -9,8 +9,6 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `glass-1..2` | A ball on a window: nome_diva, https://freesound.org/s/585100/, with a little of a knuckle on a glass door: arseniiv, https://freesound.org/s/614846/ |
 | `board-1` | A basketball hitting a backboard: PerMagnusLindborg, https://freesound.org/s/324247/ |
 | `horn` | The horn at a basketball game: True_Killian, https://freesound.org/s/845746/ |
-| `clapping-1`, `applause-1` | A small group clapping: Joao_Janz, https://freesound.org/s/482656/ |
-| `clapping-2`, `applause-2` | People clapping: bez_epikk, https://freesound.org/s/828041/ |
 | `crack-1` | A car windscreen cracking: Sanderboah, https://freesound.org/s/806423/ |
 | `crack-2` | Glass cracking: 13FPanska_Cerny_Jan, https://freesound.org/s/379008/ |
 | `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |

@@ -1,10 +1,10 @@
 import { Session } from './rules.ts';
 
 /** The glass breaks at this many cracks. */
-export const PANES = 5;
+export const PANES = 3;
 /**
  * A shot that hits this hard cracks new glass. It gets thinner with every basket, down to the second.
- * A simulated careful player lasts about 48 shots, an average one 24, and one who throws wildly 6.
+ * A simulated careful player lasts about 38 shots, an average one 29, and one who throws wildly 7.
  */
 export const STRONG = 3.2;
 /** Only this far above the court. Lower down, a ball that was still rolling when it was shot meets the wall at once. */

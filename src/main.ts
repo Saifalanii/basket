@@ -226,7 +226,7 @@ const motion = new MotionInput({
         Object.assign(settings(), { flickSpeed: [...values].sort((a, b) => a - b)[1], flickSlant: 0, flickShots: 5 });
         progress.save();
         applySettings();
-        sound.applause(true);
+        sound.applause();
       } else sound.tick(false);
       onCount(values.length);
       return;
@@ -608,7 +608,7 @@ function endRound(): void {
   ui.results(session, outcome, () => sound.tick(false));
   ui.show('results');
   stage.cover(ui.panel());
-  sound.applause(outcome.unlocked.length > 0 || outcome.isBest || session.won || promoted);
+  if (outcome.unlocked.length || outcome.isBest || session.won || promoted) sound.applause();
 }
 
 /** The horn that ends a round, once. */
@@ -743,11 +743,10 @@ function wantsSlowMotion(): boolean {
   const over = Math.hypot(pos.x - RIM.x, pos.z - RIM.z);
   if (vel.y > 0.4 || over > RIM_R * 0.95 || pos.y > RIM.y + 0.6 || pos.y < RIM.y - 0.5) return false;
   const c = session.challenge;
-  return tracker.rimHits >= 2
-    || session.overtime
-    || (session.timeLeft !== null && session.timeLeft < 2)
+  // Only for a shot that decides something, or the end of a long run.
+  return session.overtime
     || (session instanceof TideSession && session.water >= 1)
-    || (session.streak > 0 && (session.streak + 1) % 5 === 0)
+    || (session.streak > 0 && (session.streak + 1) % 10 === 0)
     || (session instanceof PowerSession && session.toGo <= 2)
     || (c !== null && c.measure(session) === c.target - 1);
 }
@@ -861,7 +860,7 @@ function frame(now: number): void {
   stage.gild(run instanceof PowerSession && run.golden > 0);
   stage.showPrizes(run instanceof PowerSession ? run.prizes.all : [], state === 'paused' ? 0 : real);
   stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);
-  if (!query.has('dpr')) stage.adapt(real);
+  if (!query.has('dpr')) stage.adapt(real, state !== 'play');
 }
 
 // ---- device --------------------------------------------------------------

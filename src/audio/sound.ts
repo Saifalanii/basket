@@ -5,7 +5,7 @@ import type { ShotKind } from '../game/shot.ts';
 
 export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
-  net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'], applause: ['applause-1', 'applause-2'],
+  net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
   whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
@@ -60,12 +60,8 @@ const LOUD: Record<Bounce, number> = { tennis: 1, plastic: 0.9, beach: 0.9, clac
 
 /** What else is going on when the ball goes in. */
 export type Moment = 'usual' | 'fire' | 'won' | 'last';
-/**
- * Only one sound leads at a time. A basket is the net, then one bell, then soft clapping. The horn has the
- * stage to itself for this long (s), and people clap after it. They wait for each other, but each is heard to
- * its own end: a recording that is faded out half-way sounds cut off.
- */
-const BELL = 0.13, CLAP = 0.5, HORN = 1.5;
+/** Seconds until the horn has rung out, and people can be heard clapping. */
+const HORN = 2.7;
 
 /** Plays recorded clips (see public/sounds/CREDITS.md). Speed of impact sets loudness and brightness. */
 export class Sound {
@@ -211,21 +207,14 @@ export class Sound {
     if (this.ready('net', 0.25)) this.clip('net', Math.min(1, 0.55 + speed / 14));
   }
 
-  private blast = -9;
-  private owed = false;
-  /** Seconds until the horn is out of the way. */
-  private get horned(): number { return this.ctx ? Math.max(0, this.blast + HORN - this.ctx.currentTime) : 0; }
-
   /**
-   * People clap softly for a basket, more for good ones and long runs, once the net and the bell have been
-   * heard. Fire and a won round have a sound of their own instead, and after the last shot the clapping waits.
+   * People clap for a basket, louder and longer for good ones and long runs. When there is something else to
+   * hear, the fire, the end of a round or the horn, they leave it at that.
    */
   basket(kind: ShotKind, streak: number, moment: Moment = 'usual'): void {
-    if (!this.ready('basket', 0.1)) return;
-    this.owed = moment === 'last';
-    if (moment !== 'usual') return;
+    if (moment !== 'usual' || !this.ready('basket', 0.1)) return;
     const fine = kind === 'swish' || kind === 'lucky';
-    this.clip('clapping', Math.min(0.55, (fine ? 0.36 : 0.24) + streak * 0.02), { delay: CLAP });
+    this.clip('clapping', Math.min(1, (fine ? 0.65 : 0.5) + streak * 0.05), { delay: 0.15, seconds: Math.min(3.2, (fine ? 2 : 1.5) + streak * 0.2) });
   }
 
   private note(midi: number, level: number, delay = 0): void {
@@ -242,17 +231,17 @@ export class Sound {
     s.start(ctx.currentTime + delay);
   }
 
-  /** Each basket in a row rings higher than the last. A swish adds a soft octave, and a long run a note on the way up. */
+  /** Each basket in a row rings higher than the last. Swishes climb faster and ring in full. */
   combo(heat: number, swish: boolean): void {
     if (!this.ready('combo', 0.1)) return;
-    const i = Math.min(CLIMB.length - 1, heat - 1), at = BELL + (this.chained ? 0.12 : 0);
-    const level = Math.min(0.42, 0.26 + heat * 0.025);
-    if (heat >= 3) this.note(CLIMB[i - 1], level * 0.4, at - 0.07);
-    this.note(CLIMB[i], level, at);
-    if (swish) this.note(CLIMB[i] + 12, level * 0.35, at + 0.08);
+    const i = Math.min(CLIMB.length - 1, heat - 1);
+    const level = Math.min(0.62, 0.3 + heat * 0.045);
+    this.note(CLIMB[i], level);
+    if (swish) this.note(CLIMB[i] + 12, level * 0.5, 0.07);
   }
 
   crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
+  /** The ball goes into the water. */
   /** The ball comes down on the water, softly time after time. */
   splash(speed: number): void { if (this.ready('splash', 0.3)) { const k = Math.min(1, speed / 12); this.clip('splash', 0.1 + 0.4 * k * k, { rate: 1.12 - 0.17 * k, cutoff: 1500 + 5000 * k }); } }
   /** A prize is hit. Coins jingle, and each of the others rings two notes of its own. */
@@ -304,7 +293,7 @@ export class Sound {
   /** The referee starts a round. */
   whistle(): void { if (this.ready('whistle', 0.5)) this.clip('whistle', 0.5, { rate: 1 }); }
   /** A round of Power Play is won: a soft "ta da" of brass, once the bells of the last basket have rung. */
-  won(): void { if (this.ready('won', 0.5)) this.clip('tada', 0.3, { rate: 1, delay: 0.75, cutoff: 3200 }); }
+  won(): void { if (this.ready('won', 0.5)) this.clip('tada', 0.3, { rate: 1, delay: 0.5, cutoff: 3200 }); }
   /** The ice on the hoop falls to pieces, or quietly closes over. */
   shatter(): void { if (this.ready('shatter', 0.5)) this.clip('shatter', 0.9, { rate: 1 }); }
   freeze(): void { if (this.ready('freeze', 0.5)) this.clip('ice', 0.3, { rate: 0.7, cutoff: 5000 }); }
@@ -381,20 +370,13 @@ export class Sound {
   private readonly near: Layer = { name: null, voice: null };
   private readonly sky: Layer = { name: null, voice: null };
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
-  ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.6, { delay: 0.3 }); }
-  /** The game is over: people clap once the horn has faded, louder for something new than for a last basket. */
-  applause(good: boolean): void {
-    if (!(good || this.owed) || !this.ready('applause', 0.5)) return;
-    this.owed = false;
-    this.clip('applause', good ? 0.75 : 0.45, { delay: this.horned });
-  }
+  ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
+  /** People clap for something new, once the horn has rung out. */
+  applause(): void { if (this.ready('applause', 0.5)) this.clip('clapping', 1, { delay: Math.max(0, this.blast + HORN - this.ctx!.currentTime) }); }
+  private blast = -9;
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean, delay = 0): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1, delay }); }
-  /** The horn of a real match. */
-  horn(): void {
-    if (!this.ready('horn', 0.5)) return;
-    this.blast = this.ctx!.currentTime;
-    this.clip('horn', 0.75, { rate: 1 });
-  }
+/** The horn of a real match. */
+  horn(): void { if (this.ready('horn', 0.5)) { this.blast = this.ctx!.currentTime; this.clip('horn', 0.75, { rate: 1 }); } }
   tap(): void { if (this.ready('tap', 0.04)) this.clip('tick', 0.35, { rate: 1.8 }); }
 }
