@@ -1,6 +1,6 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
-import { BOARDS, FLOORS, GLASSES, PLACES, THEMES } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, WALLS } from '../render/themes.ts';
 import { PowerSession, type Rescue } from './power.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
@@ -32,13 +32,13 @@ export interface Totals {
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
-export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame' | 'place';
+export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame' | 'place' | 'wall';
 export type Outfit = Record<Kind, string>;
 
 export interface Save extends Outfit {
   settings: Settings;
   totals: Totals;
-  best: Record<'classic' | 'power' | 'glass' | 'endless' | 'precision', number>;
+  best: Record<'classic' | 'power' | 'glass' | 'smash' | 'endless' | 'precision', number>;
   /** Null in a save from before there were ranks. */
   xp: number | null;
   /** Coins that runs have left over. */
@@ -53,6 +53,7 @@ export interface Save extends Outfit {
   /** Its best was kept under the rules with twists. */
   powerTwists: boolean;
   risingGuide: boolean;
+  shatterGuide: boolean;
   endlessGuide: boolean;
   /** Endless is played with lives. Its best was a streak before, which does not compare. */
   endlessLives: boolean;
@@ -67,8 +68,8 @@ const FRESH: Save = {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0,
   },
-  best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
+  best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
+  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -108,7 +109,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'regular', name: 'Regular', how: 'Score 1,000 baskets', goal: 1000, progress: (s) => s.totals.baskets },
   { id: 'smooth', name: 'Smooth Operator', how: 'Score 300 swishes', goal: 300, progress: (s) => s.totals.swish },
   { id: 'hundred', name: 'Season Ticket', how: 'Play 100 rounds', goal: 100, progress: (s) => s.totals.rounds },
-  { id: 'dry', name: 'Dry Feet', how: 'Score 40 in one Glass House game', goal: 40, progress: (s) => s.best.glass },
+  { id: 'dry', name: 'Dry Feet', how: 'Score 40 in one High Tide game', goal: 40, progress: (s) => s.best.glass },
   { id: 'thunder', name: 'Thunderstruck', how: 'Score 10 times while lightning lights the rim in Power Play', goal: 10, progress: (s) => s.totals.charged },
   { id: 'target', name: 'Sharpshooter', how: 'Score 25 in one Moving Target game', goal: 25, progress: (s) => s.best.endless },
   { id: 'thirst', name: 'Thirsty Work', how: 'Play 25 rounds', goal: 25, progress: (s) => s.totals.rounds },
@@ -239,7 +240,7 @@ export class Progress {
   /** Takes off whatever is worn but not open. */
   takeOff(): void {
     const { data } = this;
-    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, place: PLACES };
+    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, place: PLACES, wall: WALLS };
     for (const [kind, items] of Object.entries(kinds) as [keyof typeof kinds, { id: string; needs: string | null }[]][]) {
       const on = items.find((it) => it.id === data[kind]);
       if (!on || !this.unlocked(on)) data[kind] = FRESH[kind];

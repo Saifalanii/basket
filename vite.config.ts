@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { FILES } from './src/render/files.ts';
 
 /** Writes sw.js with the exact list of built files, so the whole game works offline. */
 function offline(): Plugin {
@@ -23,12 +24,21 @@ function offline(): Plugin {
   };
 }
 
+/** Lets the page fetch the pictures of the chosen environment at once, rather than after the game has loaded and set itself up. */
+function early(): Plugin {
+  return {
+    name: 'early',
+    transformIndexHtml: () => [{ tag: 'script', injectTo: 'head', children:
+      `window.early={};try{(${JSON.stringify(FILES)}[JSON.parse(localStorage.getItem('pocket-hoops:v1')).place]||[]).forEach(function(f){(early[f]=new Image).src='./places/'+f})}catch(e){}` }],
+  };
+}
+
 /** Counted up by `npm run pages`, so every published build has its own: 1.4.0 is shown as 1.4. */
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version.replace(/\.0$/, '');
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   base: './',
-  plugins: [offline()],
+  plugins: [offline(), early()],
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
 });

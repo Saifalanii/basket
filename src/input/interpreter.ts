@@ -49,6 +49,14 @@ const LEVEL = 3;
 const LEANING = 10;
 /** Levelling by itself, the game believes true level sideways unless the phone is held more askew than this. */
 const ASKEW = 7;
+/**
+ * The way the phone is held has changed for good when it is this much (degrees) from what counts as
+ * level, and has kept within `CALM` degrees for `REST` seconds. It is then level within `EASE` seconds.
+ */
+const MOVED = 25;
+const REST = 1.5;
+const CALM = 4;
+const EASE = 0.6;
 /** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
 const HANDOVER = 0.1;
 
@@ -113,6 +121,13 @@ export class MotionInterpreter {
   private readonly steady = new Vector3().copy(this.gravity);
   private settled = false;
   private readonly toToy = new Quaternion();
+  /** Where `toToy` is going, and how it got there. */
+  private readonly level = new Quaternion();
+  private readonly oldLevel = new Quaternion();
+  private easing = 1;
+  /** The pose that the phone has kept since `restSince`. */
+  private readonly rest = new Vector3();
+  private restSince = -1;
   private flightUntil = -1;
   /** How far the phone has the ball again after a shot, 0 to 1. */
   private grip = 1;
@@ -167,15 +182,34 @@ export class MotionInterpreter {
    * it by itself, a hand a little off to one side is not taken for level.
    */
   calibrate(byItself = false): void {
-    this.tmp.copy(this.steady).normalize();
-    if (byItself && Math.abs(this.tmp.x) < Math.sin(ASKEW * RAD)) this.tmp.setX(0).normalize();
-    this.toToy.setFromUnitVectors(this.tmp, NEUTRAL_DOWN);
+    this.easing = 1;
+    this.restSince = -1;
+    this.toToy.copy(this.levelFor(byItself));
+    this.level.copy(this.toToy);
     this.fast.copy(NEUTRAL_DOWN).multiplyScalar(GRAVITY);
     this.aim.copy(this.fast);
     this.vSide = 0;
     this.restPitch = this.pitch;
     this.fastest = 0;
     this.returnUntil = -1;
+  }
+
+  private levelFor(byItself: boolean): Quaternion {
+    this.tmp.copy(this.steady).normalize();
+    if (byItself && Math.abs(this.tmp.x) < Math.sin(ASKEW * RAD)) this.tmp.setX(0).normalize();
+    return this.q.setFromUnitVectors(this.tmp, NEUTRAL_DOWN);
+  }
+
+  /** Called every frame: levels by itself, smoothly, once the phone rests in a very different position. True when that begins. */
+  relevel(t: number, busy: boolean): boolean {
+    this.tmp.copy(this.steady).normalize();
+    if (this.restSince < 0 || t < this.restSince || this.tmp.angleTo(this.rest) > CALM * RAD || t < this.shakeUntil) { this.rest.copy(this.tmp); this.restSince = t; return false; }
+    if (busy || this.easing < 1 || t - this.restSince < REST || t < this.flightUntil || t < this.quietUntil) return false;
+    if (this.tmp.applyQuaternion(this.level).angleTo(NEUTRAL_DOWN) < MOVED * RAD) return false;
+    this.oldLevel.copy(this.toToy);
+    this.level.copy(this.levelFor(true));
+    this.easing = 0;
+    return true;
   }
 
   orientation(beta: number, gamma: number, alpha = 0): void {
@@ -377,6 +411,10 @@ export class MotionInterpreter {
 
   /** Force field for this frame, in toy space. */
   sample(t: number, dt: number, out: Vector3): Vector3 {
+    if (this.easing < 1) {
+      this.easing = Math.min(1, this.easing + dt / EASE);
+      this.toToy.slerpQuaternions(this.oldLevel, this.level, this.easing * this.easing * (3 - 2 * this.easing));
+    }
     this.tmp.copy(this.gravity).applyQuaternion(this.toToy);
     if (this.tiltGain !== 1) {
       const angle = NEUTRAL_DOWN.angleTo(this.tmp);

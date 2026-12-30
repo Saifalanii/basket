@@ -3,8 +3,8 @@ import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
 /** How much ground there is to see in front of the case. */
 export const TABLE = 0.22;
-/** How much further away the case is seen from. */
-export const AWAY = 1.19;
+/** How much further away the case is seen from, with water under the court and without. */
+export const AWAY_DEEP = 0.19, AWAY_FLAT = 0.11;
 const CORNER = 0.27;
 
 /** The foot of the case: rounded at the front, straight at the back panel, and a little larger than the glass. */
@@ -63,5 +63,5 @@ export class TankView {
     this.ground.needsUpdate = true;
   }
 
-  update(): void { this.lower.position.y = ROOM.floor - CASE.deep; }
+  update(): void { this.lower.position.y = ROOM.floor - CASE.foot; }
 }

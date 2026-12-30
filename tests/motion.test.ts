@@ -451,3 +451,41 @@ test('a coin is tossed by a snap in any direction or a jerk upwards, once each, 
   assert.equal(tosses((p) => turn(p, 14, false)), 0, 'tilted a little');
   assert.equal(tosses((p) => p.sample(new Vector3(0, 0, -5))), 0, 'tapped');
 });
+
+/** Hold still at this pitch for a while; the times at which the game levelled itself, and the biggest jump in the field. */
+function hold(p: Phone, beta: number, seconds: number, gamma = 0, busy = false, wobble = 0): { at: number[]; jump: number } {
+  const at: number[] = [], from = p.beta, start = p.t, was = new Vector3();
+  let jump = 0;
+  for (let i = 1; i <= seconds * HZ; i++) {
+    p.beta = from + (beta - from) * ease(i / 20) + wobble * Math.sin(i * 0.11);
+    was.copy(p.field);
+    p.sample(new Vector3(), p.beta, gamma * ease(i / 20));
+    if (i > 40) jump = Math.max(jump, was.distanceTo(p.field));
+    if (p.m.relevel(p.t, busy)) at.push(p.t - start);
+  }
+  p.beta = beta;
+  return { at, jump };
+}
+
+test('held very differently and kept still, the phone becomes level by itself, smoothly', () => {
+  for (const to of [15, 85]) {
+    const p = new Phone(true);
+    hold(p, 50, 2);
+    const { at, jump } = hold(p, to, 4, 0, false, 1);
+    assert.equal(at.length, 1, `${to}: ${at}`);
+    assert.ok(at[0] > 1.5 && at[0] < 2.4, `${at}`);
+    assert.ok(p.field.angleTo(NEUTRAL_DOWN) < 0.06, `${p.field.toArray()}`);
+    assert.ok(jump < GRAVITY * 0.06, `jumped by ${jump}`);
+  }
+});
+
+test('small tilts, short ones, a restless hand and a shot in the air never level the phone', () => {
+  const small = new Phone(true);
+  assert.deepEqual(hold(small, 50 - 20, 6).at, []);
+  const short = new Phone(true);
+  for (let i = 0; i < 5; i++) assert.deepEqual([...hold(short, 15, 1.2).at, ...hold(short, 50, 1.2).at], []);
+  assert.deepEqual(hold(new Phone(true), 15, 6, 0, false, 9).at, []);
+  const busy = new Phone(true);
+  assert.deepEqual(hold(busy, 15, 6, 0, true).at, []);
+  assert.equal(hold(busy, 15, 0.5).at.length, 1);
+});

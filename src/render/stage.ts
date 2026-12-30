@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
+  AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
 import { TOYS } from '../toys/list.ts';
@@ -18,8 +18,8 @@ import { HoopView } from './hoop.ts';
 import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
-import { AWAY as TANK_AWAY, TABLE, TankView } from './tank.ts';
-import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, paintPage } from './themes.ts';
+import { AWAY_DEEP, AWAY_FLAT, TABLE, TankView } from './tank.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, WALLS, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
@@ -30,7 +30,6 @@ import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
 
-const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white', flame: 'orange', place: 'none' };
 /** Brighter than the trophy ball, so that it shows at a glance. */
 const GOLD: BallDesign = { ...BALLS.find((b) => b.id === 'gold')!, a: '#ffc21f', b: '#ffc21f', seam: '#8a4b00', metal: 0.25 };
 const ORIGIN = new Vector3();
@@ -52,17 +51,18 @@ export class Stage {
   readonly room = new RoomView();
   readonly confetti = new Confetti();
   readonly fire = new FireView();
-  readonly cracks = new CracksView();
   readonly ice = new IceView();
   readonly weather = new WeatherView();
   readonly prizes = new PrizesView();
-  readonly rescue = new RescueView();
   private readonly rail = new Group();
-  private readonly plank = new PlankView();
-  readonly cat = new CatView();
+  // What only some modes need is built when it is first asked for, so that the game starts sooner. See `warmUp`.
+  private plank_: PlankView | null = null;
+  private cat_: CatView | null = null;
+  private rescue_: RescueView | null = null;
+  private cracks_: CracksView | null = null;
+  private water_: SeaView | null = null;
   /** Only built for who wants them. */
   private readonly places: Record<string, BeachView | ForestView | RoofView> = {};
-  private readonly water = new SeaView();
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
   private outside = 0;
@@ -96,6 +96,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, world: World, fixedRatio?: number) {
     this.world = world;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking makes the game wait for each in turn
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
@@ -118,7 +119,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cat.group, this.cat.leaves, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.ice.group, this.tank.group, this.prizes.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -133,7 +134,72 @@ export class Stage {
     }
     this.rail.visible = false;
     this.scene.add(this.rail);
-    this.dress(PLAIN);
+  }
+
+  private add<T extends { group: Group }>(view: T, ...more: Object3D[]): T { this.scene.add(view.group, ...more); return view; }
+  private get plank(): PlankView {
+    if (!this.plank_) { this.plank_ = this.add(new PlankView()); this.plank_.setColour(this.button); }
+    return this.plank_;
+  }
+  private get water(): SeaView { return (this.water_ ??= this.add(new SeaView())); }
+  get cracks(): CracksView { return (this.cracks_ ??= this.add(new CracksView())); }
+  get cat(): CatView {
+    if (!this.cat_) { this.cat_ = new CatView(); this.add(this.cat_, this.cat_.leaves); }
+    return this.cat_;
+  }
+  /** The cat, if it has ever been needed. */
+  get catHere(): CatView | null { return this.cat_; }
+  get rescue(): RescueView {
+    if (!this.rescue_) { this.rescue_ = this.add(new RescueView()); this.rescue_.onCue = (cue, level) => this.onRescueCue(cue, level); }
+    return this.rescue_;
+  }
+  get rescueHere(): RescueView | null { return this.rescue_; }
+  onRescueCue: RescueView['onCue'] = () => {};
+
+  /** Prepare the shaders of these parts without holding up the game. */
+  private prepare(...parts: Object3D[]): Promise<unknown> { return Promise.all(parts.map((p) => this.renderer.compileAsync(p, this.camera, this.scene))); }
+
+  /** Resolves when all that shows is there, so that it can appear in one go. A slow connection is not waited for. */
+  async ready(): Promise<void> {
+    const all = [this.arriving, this.prepare(...this.scene.children.filter((c) => c.visible))];
+    await Promise.race([Promise.all(all), new Promise((r) => setTimeout(r, 1800))]).catch(() => {});
+  }
+
+  /** Drawn once in a corner of one pixel at the next frame. Only then does a phone have everything in place. */
+  private touch: { part: Object3D; done: () => void } | null = null;
+  /** While the menu is up, get ready what the modes need, one thing at a time, so that none of them has to start with a pause. */
+  async warmUp(calm: () => boolean): Promise<void> {
+    const steps: (() => Object3D[])[] = [
+      () => [this.water.group], () => [this.plank.group], () => [this.tank.group], () => [this.cracks.group],
+      () => [this.cat.group], () => [this.cat.leaves], () => this.rescue.group.children, () => { this.room.setSea(null); return []; },
+    ];
+    const pause = async () => { do await new Promise((r) => setTimeout(r, 220)); while (!calm()); };
+    for (const step of steps) {
+      await pause();
+      const parts = step();
+      await this.prepare(...parts);
+      for (const part of [...parts]) {
+        await pause();
+        await new Promise<void>((done) => { this.touch = { part, done }; });
+      }
+    }
+    await pause();
+    this.preparePower();
+  }
+  private drawTouched(): void {
+    if (!this.touch) return;
+    const { part, done } = this.touch, { renderer } = this, was: [Object3D, boolean, boolean][] = [];
+    this.touch = null;
+    const show = (o: Object3D, on: boolean) => { was.push([o, o.visible, o.frustumCulled]); o.visible = on; if (on) o.frustumCulled = false; };
+    part.traverse((o) => show(o, true));
+    // Its parent may be hidden, with other things in it that are not to be drawn now.
+    if (part.parent && part.parent !== this.scene && !part.parent.visible) { for (const o of part.parent.children) if (o !== part) show(o, false); show(part.parent, true); }
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    renderer.render(this.scene, this.camera);
+    renderer.setScissorTest(false);
+    for (const [o, visible, culled] of was) { o.visible = visible; o.frustumCulled = culled; }
+    done();
   }
 
   /** Put on everything the player has chosen. */
@@ -144,20 +210,44 @@ export class Stage {
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
     this.setFlame(flameOf(o.flame));
     this.setBoard(o.board);
+    this.solid = WALLS.find((w) => w.id === o.wall)?.solid ?? false;
     this.setPlace(o.place);
   }
 
-  /** Put the case somewhere, or back in its plain room. */
+  /** Put the case somewhere, or back in its plain room. Until the new place is complete, all stays as it is. */
   private setPlace(id: string): void {
-    if (id === this.place) return;
+    if (id === this.place) { this.showPlace(this.shown); return; }
     this.place = id;
-    const place = PLACES.find((p) => p.id === id), clear = !!place?.view.length;
-    if (clear && !this.places[id]) this.scene.add((this.places[id] = id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : new BeachView()).group);
+    this.arriving = null;
+    if (!PLACES.find((p) => p.id === id)?.view.length) { this.showPlace('none'); return; }
+    if (this.arrived.has(id)) { this.showPlace(id); return; }
+    let view = this.places[id];
+    if (!view) {
+      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : new BeachView());
+      view.group.visible = false;
+    }
+    this.arriving = view.loaded.then(() => this.prepare(view.group)).then(() => {
+      this.arrived.add(id);
+      if (this.place === id) this.showPlace(id);
+    }, () => { // no connection: try again when it is next chosen
+      this.scene.remove(view.group);
+      delete this.places[id];
+      if (this.place === id) this.place = '';
+    });
+  }
+  private showPlace(id: string): void {
+    const colours = PLACES.find((p) => p.id === id)?.view ?? [], clear = colours.length > 0;
+    this.shown = id;
     for (const [k, v] of Object.entries(this.places)) v.group.visible = k === id;
     this.tank.table.visible = !clear;
-    this.room.setClear(clear ? place!.view : null);
+    this.room.setPlace(clear ? colours : null, this.solid);
   }
+  /** What is chosen, what shows, and what is on its way. */
   private place = 'none';
+  private shown = 'none';
+  private solid = false;
+  private arriving: Promise<unknown> | null = null;
+  private readonly arrived = new Set<string>();
 
   setBoard(id: string): void {
     const board = BOARDS.find((b) => b.id === id) ?? BOARDS[0];
@@ -188,40 +278,55 @@ export class Stage {
     this.gilded = null;
     this.gild(false);
     this.prizes.prepare();
+    const { cat, rescue } = this;
     this.weather.prepare(this.renderer, this.camera);
     // Shown once out of sight, so that no phone has to stop and think the first time.
     this.ball.gild(true, BALLS[0]);
-    this.cat.leaves.visible = true;
-    for (const g of [...this.prizes.group.children, this.cat.group, this.rescue.group, ...this.rescue.group.children]) g.visible = true;
+    cat.leaves.visible = true;
+    for (const g of [...this.prizes.group.children, cat.group, rescue.group, ...rescue.group.children]) g.visible = true;
     this.renderer.compile(this.scene, this.camera);
     for (const g of this.prizes.group.children) g.visible = false;
-    this.rescue.stop();
-    this.cat.stop();
-    this.cat.leaves.visible = false;
+    rescue.stop();
+    cat.stop();
+    cat.leaves.visible = false;
     this.gilded = null;
     this.gild(false);
   }
 
   /** The ball falls into the water, which puts its fire out. */
-  splash(at: Vector3): void { this.water.splash(at.x, at.z); this.fire.goal = 0; }
+  splash(at: Vector3): void { this.water_?.splash(at.x, at.z); this.fire.goal = 0; }
 
   /** The rail the hoop slides along. */
   setRail(on: boolean): void { this.rail.visible = on; }
 
-  /** Set up, or take down, the diving board and the water under it, in a case on a table. Either way the glass is whole again. */
-  setPlank(on: boolean): void {
-    this.plank.group.visible = this.water.group.visible = on;
-    this.outsideGoal = on ? 1 : 0;
-    if (on) this.tank.group.visible = true;
-    this.room.setSea(on);
-    this.room.setBroken(false);
-    this.cracks.reset();
+  /** Show the court as a glass case that stands on something, with water and a diving board in it or as it is; or fill the screen with it. The glass is whole again. */
+  setCase(kind: 'water' | 'court' | null): void {
+    const wet = kind === 'water';
+    if (wet || this.plank_) this.plank.group.visible = this.water.group.visible = wet;
+    if (kind === 'court') this.cracks.reset(); else this.cracks_?.reset();
+    this.outsideGoal = kind ? 1 : 0;
+    if (kind) { this.tank.group.visible = true; CASE.foot = wet ? CASE.deep : CASE.shallow; }
+    this.room.setSea(wet);
+    this.fallen = null;
+    this.room.collapse(false);
+    this.hoop.fall(null);
   }
 
   smash(point: Vector3): void {
     this.cracks.smash(point);
-    this.room.setBroken(true);
+    this.fallen = 0;
     this.shakeVel.y -= 3;
+  }
+  /** Seconds since the case fell apart. */
+  private fallen: number | null = null;
+  /** The hoop hits the court. */
+  onCrash: () => void = () => {};
+  private comeDown(dt: number): void {
+    if (this.fallen === null) return;
+    const was = this.fallen, t = (this.fallen += dt), land = this.hoop.lands;
+    if (was < land && t >= land) { this.shakeVel.y -= 5; this.onCrash(); }
+    this.hoop.fall(t);
+    this.room.collapse(true, Math.min(1, Math.max(0, t - 0.1) / 0.95) ** 2);
   }
 
   /** The fire, and the light it throws on the ball. */
@@ -236,11 +341,13 @@ export class Stage {
     if (`${t.id} ${floor.id}` === this.theme) return;
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
-    this.plank.setColour(t.button);
+    this.button = t.button;
+    this.plank_?.setColour(t.button);
     this.tank.setColours(t.out[1], t.out[2]);
     paintPage(t);
   }
   private theme = '';
+  private button = '#ffffff';
 
   /** Small pictures of every ball, taken with the game's own renderer, for the locker. */
   portraits(ids: string[]): Record<string, string> {
@@ -369,14 +476,15 @@ export class Stage {
     const b = this.ballPos;
     const over = b.y > RIM.y + 0.05 && Math.hypot(b.x - RIM.x, b.z - RIM.z) < RIM_R - BALL_R * 0.35;
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
+    this.comeDown(dt);
     this.hoop.update(dt, this.lined, world.rim);
     const { room } = this;
-    room.raised = world.springy && b.x < PLANK.tip && Math.abs(b.z - PLANK.mid) < PLANK.z ? PLANK.stand + 0.03 - this.plank.dip(b.x) : world.springy ? world.water : 0;
-    room.under = !world.lost;
-    this.water.update(dt, world.water);
-    room.update(this.rescue.showing ? AWAY : b, this.lined, dt);
-    this.plank.update(b.x, world.sunk, dt, world.drowned);
-    this.cracks.update(dt, world.field);
+    room.raised = world.springy && this.plank_ && b.x < PLANK.tip && Math.abs(b.z - PLANK.mid) < PLANK.z ? PLANK.stand + 0.03 - this.plank_.dip(b.x) : world.springy ? world.water : 0;
+    room.under = !world.lost && !world.open;
+    this.water_?.update(dt, world.water);
+    room.update(this.rescue_?.showing ? AWAY : b, this.lined, dt);
+    this.plank_?.update(b.x, world.sunk, dt, world.drowned);
+    this.cracks_?.update(dt, world.field);
     this.ice.update(dt, world.field);
     this.confetti.update(dt, world.field);
 
@@ -386,19 +494,20 @@ export class Stage {
     this.shake.addScaledVector(this.shakeVel, dt);
     this.outside += (this.outsideGoal - this.outside) * (1 - Math.exp(-dt * 5));
     if (Math.abs(this.outsideGoal - this.outside) < 0.002) this.outside = this.outsideGoal;
-    this.cat.update(dt);
-    room.setHole(this.cat.cut, this.cat.open);
+    this.cat_?.update(dt);
+    room.setHole(this.cat_?.cut ?? 0, this.cat_?.open ?? false);
     this.tank.group.visible = this.outside > 0;
     this.tank.update();
-    this.places[this.place]?.update(dt, CASE.deep * this.outside);
-    room.setFoot(this.outside > 0 ? ROOM.floor - CASE.deep * this.outside + 0.05 : -99);
+    this.places[this.shown]?.update(dt, CASE.foot * this.outside);
+    room.setFoot(this.outside > 0 ? ROOM.floor - CASE.foot * this.outside + 0.05 : -99);
     this.placeCamera();
     this.rubFog(b);
     this.fire.update(b, world.field, this.camera, dt);
     // The ball waits out of sight while fate decides.
-    this.ball.group.visible = !this.rescue.showing;
-    this.rescue.update(dt);
+    this.ball.group.visible = !this.rescue_?.showing;
+    this.rescue_?.update(dt);
     this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
+    this.drawTouched();
     this.renderer.render(this.scene, this.camera);
     this.weather.render(this.renderer, this.camera, dt);
   }
@@ -419,7 +528,7 @@ export class Stage {
   }
 
   private placeCamera(): void {
-    const { look, wind } = this.cat, out = this.outside, back = 1 + (TANK_AWAY - 1) * out;
+    const look = this.cat_?.look ?? 0, wind = this.cat_?.wind ?? 0, out = this.outside, back = 1 + (CASE.foot === CASE.deep ? AWAY_DEEP : AWAY_FLAT) * out;
     const half = ((ROOM.top - this.base) / 2) * back;
     const wide = (half * this.width) / this.height;
     const dist = half / TAN;
@@ -432,7 +541,7 @@ export class Stage {
     cam.updateMatrixWorld();
     // While the view is moved up it also steps back, so the hoop stays below the phone's clock.
     const zoom = 1 + this.slide * STEP_BACK;
-    const low = this.base - (CASE.deep + TABLE) * out - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
+    const low = this.base - (CASE.foot + TABLE) * out - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
     cam.projectionMatrix.makePerspective((-wide * zoom - eyeX) * k, (wide * zoom - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }

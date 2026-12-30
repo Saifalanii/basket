@@ -79,6 +79,13 @@ export const PLACES: Place[] = [
   { id: 'roof', name: 'City Roof', needs: 'rooftop', view: ['#1d1b3a', '#2a2450', '#4a2f86', '#7a4a6a', '#5a3b34', '#4a3a34'] },
 ];
 
+/** The wall behind the hoop, where there is something to see through it. */
+export interface Wall { id: string; name: string; needs: string | null; rank?: number; solid: boolean }
+export const WALLS: Wall[] = [
+  { id: 'clear', name: 'See-through', needs: null, solid: false },
+  { id: 'theme', name: 'Theme colour', needs: null, solid: true },
+];
+
 /** `win` is the challenge that brings it. `frame` is the shooter's square. */
 export interface Board {
   id: string; name: string; needs: string | null; rank?: number; win?: string;

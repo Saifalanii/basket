@@ -66,7 +66,7 @@ export const NET_COLS = 8;
 export const NET_LENGTH = 0.42;
 
 /**
- * The diving board in Glass House. It is fixed to the left wall and rests on a roller at `root`; from
+ * The diving board in High Tide. It is fixed to the left wall and rests on a roller at `root`; from
  * there to its `tip` it bends. `z` is half its width, `mid` its middle, `stand` its height over the
  * court, and `home` where along its width the ball is drawn to. Straight under the hoop is x = 0.
  */
@@ -77,8 +77,11 @@ export function bend(x: number, at: number): number {
   return u < a ? (u * u * (3 * a - u)) / (2 * a ** 3) : (3 * u - a) / (2 * a);
 }
 
-/** The case in Glass House: how far it goes down below the court to the table, and how much glass stays standing when it breaks. */
-export const CASE = { deep: 0.54, stump: 0.4 };
+/**
+ * The case, where it is seen from outside. `foot` is how far the table lies below the court now: `deep`
+ * in High Tide, where there is water under it, and `shallow` in Shatter.
+ */
+export const CASE = { foot: 0.54, deep: 0.54, shallow: 0.16 };
 
 /** The hole that the cat cuts into the left wall. The ball is a little too large for it. */
 export const HOLE = { y: -0.55, z: -1.5, r: 0.2 };

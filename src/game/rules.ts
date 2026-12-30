@@ -1,11 +1,12 @@
 import type { Basket, Miss, ShotKind } from './shot.ts';
 
-export type ModeId = 'classic' | 'power' | 'glass' | 'endless' | 'precision' | 'challenge';
+export type ModeId = 'classic' | 'power' | 'glass' | 'smash' | 'endless' | 'precision' | 'challenge';
 
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
   { id: 'power', name: 'Power Play', line: 'Beat the clock, buy power-ups.' },
-  { id: 'glass', name: 'Glass House', line: 'The water rises. Score to push it down.' },
+  { id: 'glass', name: 'High Tide', line: 'The water rises. Score to push it down.' },
+  { id: 'smash', name: 'Shatter', line: 'Score before the glass breaks.' },
   { id: 'endless', name: 'Moving Target', line: '5 lives, and the hoop moves.' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'One goal each. Win backboards and hoops.' },
@@ -64,7 +65,7 @@ export interface Award {
   coins: number;
   doubled?: boolean;
   tripled?: boolean;
-  /** Glass House: the water was there, and this basket pushed it back. */
+  /** High Tide: the water was there, and this basket pushed it back. */
   saved?: boolean;
   /** Endless: this basket won a life back, or made the hoop slide faster. */
   life?: boolean;

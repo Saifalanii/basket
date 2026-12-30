@@ -1,4 +1,5 @@
 import { BoxGeometry, type BufferAttribute, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bend, CASE, PLANK, ROOM, sideAt } from '../physics/dimensions.ts';
 
 const THICK = 0.05, SEGMENTS = 56;
@@ -49,25 +50,22 @@ export class PlankView {
       const in_ = p.getX(i) - (PLANK.tip - ROUND);
       if (in_ > 0) p.setZ(i, p.getZ(i) * (PLANK.z - ROUND + Math.sqrt(Math.max(0, ROUND ** 2 - in_ ** 2))) / PLANK.z);
     }
+    // Three parts to draw rather than six: all but the top look the same.
+    g.clearGroups();
+    const [ends, top_] = [24, SEGMENTS * 2 * 6];
+    g.addGroup(0, ends, 0); g.addGroup(ends, top_, 1); g.addGroup(ends + top_, g.index!.count - ends - top_, 0);
     this.rest = new Float32Array(p.array);
     const top = new MeshStandardMaterial({ map: grit(), roughness: 0.9 });
-    this.board = new Mesh(g, [this.edge, this.edge, top, this.edge, this.edge, this.edge]);
+    this.board = new Mesh(g, [this.edge, top]);
 
     const steel = new MeshStandardMaterial({ color: '#d5dae3', roughness: 0.3, metalness: 0.75, envMapIntensity: 2.4 });
-    const roller = new Mesh(new CylinderGeometry(0.045, 0.045, 2 * PLANK.z + 0.1, 20).rotateX(Math.PI / 2), steel);
-    roller.position.set(PLANK.root, -THICK - 0.045, 0);
-    const down = PLANK.stand + CASE.deep, legs = [-1, 1].map((s) => {
-      const leg = new Mesh(new CylinderGeometry(0.03, 0.03, down, 14), steel);
-      leg.position.set(PLANK.root, -THICK - 0.045 - down / 2, s * (PLANK.z - 0.02));
-      return leg;
-    });
-    // Clamped to the wall between two plates.
-    const clamps = [0.018, -THICK - 0.018].map((y) => {
-      const plate = new Mesh(new BoxGeometry(0.13, 0.036, 2 * PLANK.z + 0.06), steel);
-      plate.position.set(START + 0.065, y, 0);
-      return plate;
-    });
-    this.group.add(this.board, roller, ...legs, ...clamps);
+    const down = PLANK.stand + CASE.deep, under = -THICK - 0.045;
+    const stand = new Mesh(mergeGeometries([
+      new CylinderGeometry(0.045, 0.045, 2 * PLANK.z + 0.1, 20).rotateX(Math.PI / 2).translate(PLANK.root, under, 0), // the roller
+      ...[-1, 1].map((s) => new CylinderGeometry(0.03, 0.03, down, 14).translate(PLANK.root, under - down / 2, s * (PLANK.z - 0.02))), // on two legs
+      ...[0.018, -THICK - 0.018].map((y) => new BoxGeometry(0.13, 0.036, 2 * PLANK.z + 0.06).translate(START + 0.065, y, 0)), // clamped to the wall between two plates
+    ]), steel);
+    this.group.add(this.board, stand);
     for (const m of this.group.children) m.castShadow = m.receiveShadow = true;
     this.group.position.z = PLANK.mid;
     this.group.visible = false;

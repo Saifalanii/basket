@@ -4,7 +4,7 @@ import {
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
-import { BALL_R, CASE, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
+import { BALL_R, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -44,14 +44,6 @@ const GLASS_VERTEX = /* glsl */ `
 varying vec3 vN, vP;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
-/** Broken glass ends in teeth at `uCut`. Gives how far this place is above them. */
-const CUT = /* glsl */ `
-float jag() {
-  float s = vP.x * 1.9 - vP.z * 1.7 + 9.0, a = floor(s * 2.3), b = floor(s * 5.1 + 0.4);
-  float t = abs(fract(s * 2.3) - fract(sin(a * 91.7) * 437.5)), u = abs(fract(s * 5.1 + 0.4) - 0.5);
-  return vP.y - uCut - 0.17 * t * (0.4 + fract(sin(a * 12.9) * 758.5)) + 0.09 * u * fract(sin(b * 78.2) * 337.1);
-}`;
-
 /**
  * Glass as it behaves: seen straight on it reflects about 4% and is all but invisible; seen along
  * its surface it is a mirror (Schlick's approximation). So the front stays clear, and the sides
@@ -59,7 +51,7 @@ float jag() {
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uCut, uScratch, uOpen, uFoot; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uScratch, uOpen, uFoot; uniform sampler2D uWall, uCourt;
 const vec3 HOLE = vec3(${HOLE.z.toFixed(3)}, ${HOLE.y.toFixed(3)}, ${HOLE.r.toFixed(3)});
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
@@ -89,11 +81,8 @@ vec3 inside(vec3 p, vec3 r) {
   }
   return c;
 }
-${CUT}
 void main() {
   if (vP.z < -D || vP.y < uFoot) discard;
-  float over = jag();
-  if (over > 0.0) discard;
   // A circle scratched into the left wall, and then the hole it leaves.
   vec2 h = vec2(vP.z, vP.y) - HOLE.xy; float ring = length(h) - HOLE.z, left = step(vP.x, -0.5) * step(0.6, abs(vN.x));
   if (left * uOpen > 0.5 && ring < 0.0) discard;
@@ -136,8 +125,6 @@ void main() {
 #endif
   add = mix(add, edge, bright * 0.7); a = mix(a, 1.0, bright * 0.7);
   add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
-  float chip = smoothstep(-0.03, -0.008, over);
-  add = mix(add, edge, chip * 0.85); a = mix(a, 1.0, chip * 0.85);
   add = mix(add, vec3(0.93, 1.0, 0.98), mark * 0.9); a = mix(a, 1.0, mark * 0.9);
   a = clamp(max(a, max(add.r, max(add.g, add.b))), 0.0, 1.0); // a lamp hides what is behind it
   vec3 c = add / max(a, 1e-3);
@@ -156,12 +143,9 @@ const TRACK_LIFE = 1.1;
  */
 const FRONT_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec4 uBall; uniform vec3 uDye; uniform float uDyed, uCut; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
-${CUT}
+uniform vec4 uBall; uniform vec3 uDye; uniform float uDyed; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
 float band(float x, float c, float w) { return smoothstep(c - w, c - w + 0.03, x) * (1.0 - smoothstep(c + w - 0.03, c + w, x)); }
 void main() {
-  float over = jag();
-  if (over > 0.0) discard;
   vec2 p = vP.xy;
   vec2 e = abs(p - vec2(0.0, -8.0)) - vec2(0.97, 10.11) + 0.27; // the rounded outline
   float inside = 1.0 - smoothstep(-0.05, 0.0, length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.27);
@@ -180,7 +164,7 @@ void main() {
     float k = clamp(dot(a, l) / max(dot(l, l), 1e-5), 0.0, 1.0);
     mist = max(mist, mix(s.z, t.z, k) * (1.0 - smoothstep(0.03, 0.10, length(a - l * k))));
   }
-  float white = (light + 0.20 * mist + 0.75 * smoothstep(-0.03, -0.008, over)) * inside;
+  float white = (light + 0.20 * mist) * inside;
   gl_FragColor = vec4(white * mix(vec3(1.0), uDye * 1.3, 0.7 * uDyed), clamp(white + shade * inside, 0.0, 1.0));
 }`;
 
@@ -191,13 +175,15 @@ void main() {
 export class RoomView {
   readonly group = new Group();
   private readonly floor = new Group();
-  /** What lies there instead of the court when there is a sea. */
-  setSea(on: boolean): void {
-    this.floorMesh.visible = !on;
-    this.glass.uCourt.value = on ? (this.sea ??= paint(64, 64, (x) => {
+  /** What lies there instead of the court when there is a sea. Null only gets its picture ready. */
+  setSea(on: boolean | null): void {
+    this.sea ??= paint(64, 64, (x) => {
       x.fillStyle = '#12a9cf'; x.fillRect(0, 0, 64, 64);
       for (let i = 0; i < 26; i++) { x.fillStyle = i % 3 ? '#0f8fc4' : '#7ff0ee'; x.beginPath(); x.arc((i * 37) % 64, (i * 23) % 64, 3 + (i % 4), 0, 7); x.fill(); }
-    })) : this.floorMesh.material.map;
+    });
+    if (on === null) return;
+    this.floorMesh.visible = !on;
+    this.glass.uCourt.value = on ? this.sea : this.floorMesh.material.map;
   }
   private sea: CanvasTexture | null = null;
   /** How high over the court the ball would land now, and whether there is anything under it at all. */
@@ -213,19 +199,23 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
-    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uCut: { value: 99 }, uScratch: { value: 0 }, uFoot: { value: -99 }, uOpen: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
+    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uScratch: { value: 0 }, uFoot: { value: -99 }, uOpen: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
 
-  /** Make the back wall of clear glass, so that a place behind it shows. The side walls then mirror its colours, given from the top down. */
-  setClear(colours: string[] | null): void {
-    this.pane.visible = !!colours;
-    this.back.visible = this.out.visible = !colours;
-    this.far = colours && paint(4, 256, (x) => {
+  /**
+   * Stand the case in a place with these colours, from the top down. Its back wall is of clear glass, which the
+   * side walls mirror as well, unless it is to be solid.
+   */
+  setPlace(colours: string[] | null, solid: boolean): void {
+    this.out.visible = !colours;
+    this.back.visible = !colours || solid;
+    this.pane.visible = !this.back.visible;
+    this.far = colours && !solid ? paint(4, 256, (x) => {
       const f = x.createLinearGradient(0, 0, 0, 256);
       colours.forEach((c, i) => f.addColorStop(i / (colours.length - 1), c));
       x.fillStyle = f; x.fillRect(0, 0, 4, 256);
-    });
+    }) : null;
     this.glass.uWall.value = this.far ?? this.back.material.map;
   }
   /** Below this there is no glass, but the foot of the case. */
@@ -236,9 +226,16 @@ export class RoomView {
   /** The left wall: how much of a circle is scratched into it, and whether the piece is out. */
   setHole(cut: number, open: boolean): void { this.glass.uScratch.value = cut * 1.03; this.glass.uOpen.value = open ? 1 : 0; }
 
-  /** Broken, only a jagged foot is left standing, which holds the water. */
-  setBroken(broken: boolean): void { this.broken = broken; }
-  private broken = false;
+  /** Shatter: the glass is gone at once, and the back wall tips over behind it. `k` runs from 0, standing, to 1, lying down. */
+  collapse(broken: boolean, k = 0): void {
+    for (const m of this.panes) m.visible = !broken;
+    if (broken) this.pane.visible = false;
+    // It turns about where it meets the court.
+    const a = (-Math.PI / 2) * k, y = ROOM.floor - 0.03 * k;
+    this.back.rotation.x = a;
+    this.back.position.set(0, broken ? y - ROOM.floor * Math.cos(a) : 0, -ROOM.depth - (broken ? ROOM.floor * Math.sin(a) : 0));
+  }
+  private readonly panes: Mesh[] = [];
 
   setGlass(g: Glass): void {
     this.glass.uDyed.value = g.tint ? 1 : 0;
@@ -326,12 +323,12 @@ export class RoomView {
         defines: side === FrontSide ? { OUTSIDE: '' } : {},
         uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT,
       }));
-      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
+      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m); this.panes.push(m);
     }
     const front = new Mesh(new PlaneGeometry(2 * 0.985, H + 0.5), new ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true, uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: FRONT_FRAGMENT,
     }));
-    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front);
+    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front); this.panes.push(front);
     return g;
   }
 
@@ -430,7 +427,6 @@ export class RoomView {
     this.track(ball, dt);
     this.floor.position.y = this.glass.uFloor.value = ROOM.floor;
     this.glass.uHoop.value = RIM.x;
-    this.glass.uCut.value = this.broken ? ROOM.floor + CASE.stump - 0.05 : 99;
     this.marker.visible = this.under;
     this.glass.uBall.value.set(ball.x, ball.y, ball.z, BALL_R);
     this.marker.position.set(ball.x, this.raised + 0.012, ball.z);

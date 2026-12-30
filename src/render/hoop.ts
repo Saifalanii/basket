@@ -3,7 +3,7 @@ import {
   MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import type { HoopDesign } from '../game/progress.ts';
-import { BOARD, BOARD_OUTLINE, NECK, RIM, RIM_R, RIM_TUBE } from '../physics/dimensions.ts';
+import { BOARD, BOARD_OUTLINE, GRAVITY, NECK, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
 import type { Board } from './themes.ts';
 import type { Net } from '../physics/net.ts';
 
@@ -85,6 +85,9 @@ function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): 
   path.lineTo(-w, -h + r).quadraticCurveTo(-w, -h, -w + r, -h);
   return path;
 }
+
+/** It hangs on for a moment (s) after the glass has gone, and hops for this long where it lands. */
+const HOLD = 0.16, HOP = 0.24;
 
 export class HoopView {
   readonly group = new Group();
@@ -209,8 +212,22 @@ export class HoopView {
   scored(perfect: boolean): void { this.glow = perfect ? 1 : 0.6; }
 
   /** `lined` is 0-1: the ball is straight above the hoop. `rim` is how the hoop is bent. */
+  /** Torn off the wall for this many seconds: it drops onto its lower edge, hops, and falls on its back. Null puts it up again. */
+  fall(t: number | null): void {
+    const low = BOARD_OUTLINE[0][1], { position, rotation } = this.group;
+    if (t === null) { position.y = position.z = 0; rotation.set(0, 0, 0); return; }
+    const land = this.lands, high = low - ROOM.floor, since = t - land;
+    const up = since < 0 ? high - (GRAVITY / 2) * Math.max(0, t - HOLD) ** 2 : since < HOP ? 0.16 * 4 * (since / HOP) * (1 - since / HOP) : 0;
+    const tip = Math.max(0, Math.min(1, (since + 0.1) / 0.75)), a = -1.5 * tip ** 2.2, lean = 0.16 * Math.min(1, Math.max(0, t - HOLD) / (land - HOLD));
+    // About the middle of its lower edge.
+    A.set(0, low, BOARD.z).applyEuler(rotation.set(a, 0, lean));
+    position.set(RIM.x - A.x, ROOM.floor + up + 0.05 - A.y, BOARD.z - A.z);
+  }
+  /** When it hits the court. */
+  get lands(): number { return HOLD + Math.sqrt((2 * (BOARD_OUTLINE[0][1] - ROOM.floor)) / GRAVITY); }
+
   update(dt: number, lined: number, rim: { pitch: number; roll: number }): void {
-    this.group.position.x = RIM.x; // the net, too, is measured from there
+    if (this.group.position.y === 0) this.group.position.x = RIM.x; // the net, too, is measured from there
     this.pivot.rotation.set(rim.pitch, 0, -rim.roll);
     this.glow *= Math.exp(-dt * 3.4);
     this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.7);

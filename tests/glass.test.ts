@@ -1,49 +1,64 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEAP, GlassSession, PANES, PUSH, STRONG } from '../src/game/glass.ts';
+import { PANES, ShatterSession, STRONG } from '../src/game/glass.ts';
+import { LEAP, TideSession, PUSH } from '../src/game/tide.ts';
 import { World } from '../src/physics/world.ts';
 import { BALL_R, CASE, WATER, PLANK, RIM, ROOM } from '../src/physics/dimensions.ts';
 
-const run = () => { const s = new GlassSession(); s.tick(2); return s; };
-const swish = (s: GlassSession) => { s.attempt(); return s.basket({ kind: 'swish', flicked: true } as never); };
+const run = () => { const s = new TideSession(); s.tick(2); return s; };
+const thin = () => { const s = new ShatterSession(); s.tick(2); return s; };
+const swish = (s: TideSession | ShatterSession) => { s.attempt(); return s.basket({ kind: 'swish', flicked: true } as never); };
 
 test('soft hits leave the glass whole and hard ones crack it', () => {
-  const s = run();
+  const s = thin();
   assert.equal(s.hit(STRONG - 0.1), null);
   assert.equal(s.hit(STRONG + 0.1), 'crack');
   assert.equal(s.cracks, 1);
 });
 
 test('one blow that strikes twice is one crack', () => {
-  const s = run();
+  const s = thin();
   s.hit(8);
   assert.equal(s.hit(8), null);
   s.tick(1);
   assert.equal(s.hit(8), 'crack');
 });
 
-const smash = (s: GlassSession) => { for (let i = 0; i < PANES; i++) { s.hit(8); s.tick(1); } };
-
-test('the last crack breaks the glass, and from then on points count double', () => {
-  const s = run(), whole = run();
-  for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); s.tick(1); }
+test('the last crack brings it all down and ends the game', () => {
+  const s = thin();
+  for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); s.tick(1); assert.equal(s.over, false); }
   assert.equal(s.hit(8), 'smash');
-  assert.equal(s.over, false);
-  s.tick(1);
+  assert.equal(s.over, true);
   assert.equal(s.hit(8), null);
-  const award = swish(s)!;
-  assert.equal(award.doubled, true);
-  assert.equal(award.points, 2 * swish(whole)!.points);
 });
 
-test('whole glass gives the ball back from the water, which leaps up; without glass that is the end', () => {
+test('the water gives the ball back and leaps up', () => {
   const s = run(), before = s.water;
   assert.equal(s.overboard(), true);
   assert.ok(Math.abs(s.water - before - LEAP) < 1e-9);
-  smash(s);
-  assert.equal(s.overboard(), false);
-  assert.equal(s.over, true);
-  assert.equal(s.drowned, false);
+});
+
+test('the glass gets thinner with every basket, but not without end', () => {
+  const s = thin();
+  swish(s);
+  assert.ok(s.stands < STRONG);
+  for (let i = 0; i < 80; i++) swish(s);
+  assert.ok(s.stands > 2);
+});
+
+test('when the case falls apart the ball falls too, wherever it is, and the next game starts whole', () => {
+  CASE.foot = CASE.shallow;
+  for (const [x, y, z, vx, vz] of [[0.7, 1.2, -0.3, 6, 3], [0, 0.3, -1.4, 0, 0], [0, 1, -1.8, 0, -6], [0, -1, -0.2, 0, 8]]) {
+    const w = new World();
+    w.pos.set(x, y, z);
+    w.vel.set(vx, 1, vz);
+    w.shatter();
+    for (let i = 0; i < 240 * 3; i++) w.step();
+    assert.ok(w.pos.y < ROOM.floor + BALL_R + 0.5 && w.pos.y > ROOM.floor - CASE.shallow, `${w.pos.toArray()}`);
+    w.setPlank(false);
+    assert.ok(!w.open && w.pos.x === 0);
+  }
+  CASE.foot = CASE.deep;
 });
 
 test('the water rises, faster after every basket, and a basket pushes it down', () => {
@@ -75,10 +90,9 @@ test('the round ends when the water is there, but a ball in the air can still sa
 
 test('there is no clock', () => assert.equal(run().timeLeft, null));
 
-const beside = (open: boolean) => {
+const beside = () => {
   const w = new World();
   w.setPlank(true);
-  w.open = open;
   w.pos.set(PLANK.tip + 0.24, ROOM.floor + 0.5, -0.6);
   w.vel.x = 0.3;
   let lost = 0;
@@ -87,29 +101,15 @@ const beside = (open: boolean) => {
   return { w, lost };
 };
 
-test('a ball that misses the diving board is lost once and then floats, glass or no glass', () => {
-  for (const open of [false, true]) {
-    const { w, lost } = beside(open);
-    assert.equal(lost, 1);
-    assert.equal(w.afloat, true);
-    const above = w.pos.y - ROOM.floor - w.water;
-    if (Math.abs(w.pos.x) < 1) assert.ok(above > 0 && above < BALL_R, `floats at ${above}`);
-    assert.ok(Math.abs(w.pos.x) > PLANK.tip + 0.1, 'not through the diving board');
-    w.setPlank(true);
-    assert.ok(!w.lost && !w.afloat && !w.open && w.pos.y > ROOM.floor);
-  }
-});
-
-test('the blow that breaks the glass does not carry the ball off', () => {
-  for (const [x, y, z, vx, vz] of [[-0.75, 0.3, -0.5, 6, 0], [0.7, 1.2, -0.3, -3, 5], [0, -0.8, -0.23, 1, -6]]) {
-    const w = new World();
-    w.setPlank(true);
-    w.pos.set(x, y, z);
-    w.vel.set(vx, 1, vz);
-    w.shatter();
-    for (let i = 0; i < 240 * 5; i++) w.step();
-    assert.equal(w.lost, false);
-  }
+test('a ball that misses the diving board is lost once and then floats', () => {
+  const { w, lost } = beside();
+  assert.equal(lost, 1);
+  assert.equal(w.afloat, true);
+  const above = w.pos.y - ROOM.floor - w.water;
+  assert.ok(above > 0 && above < BALL_R, `floats at ${above}`);
+  assert.ok(Math.abs(w.pos.x) > PLANK.tip + 0.1, 'not through the diving board');
+  w.setPlank(true);
+  assert.ok(!w.lost && !w.afloat && w.pos.y > ROOM.floor);
 });
 
 test('on the diving board the ball settles just under the net and never stops, on any phone', () => {
@@ -164,17 +164,16 @@ test('no ball is fast enough to go through the diving board', () => {
   }
 });
 
-test('a ball that drops through the net lands on the diving board, with and without glass', () => {
+test('a ball that drops through the net lands on the diving board', () => {
   const was = ROOM.floor;
-  for (const floor of [-2.17, -1.6]) for (const open of [false, true]) for (const [x, vz] of [[0, 0], [0.12, 0], [-0.12, 0.3], [0, -0.3]]) {
+  for (const floor of [-2.17, -1.6]) for (const [x, vz] of [[0, 0], [0.12, 0], [-0.12, 0.3], [0, -0.3]]) {
     ROOM.floor = floor;
     const w = new World();
     w.setPlank(true);
-    w.open = open;
     w.pos.set(x, RIM.y + 0.3, RIM.z);
     w.vel.set(0, -1.5, vz);
     for (let i = 0; i < 240 * 6; i++) w.step();
-    assert.equal(w.lost, false, `floor ${floor} open ${open} x ${x} vz ${vz}`);
+    assert.equal(w.lost, false, `floor ${floor} x ${x} vz ${vz}`);
   }
   ROOM.floor = was;
 });
@@ -190,17 +189,4 @@ test('the tip throws higher than the end by the wall', () => {
     return top;
   };
   assert.ok(high(0.35) > high(0) + 0.05 && high(0) > high(-0.7) + 0.1, `${high(0.35)} ${high(0)} ${high(-0.7)}`);
-});
-
-test('with the glass broken, a ball that goes out over the edge comes to rest on the table', () => {
-  const w = new World();
-  w.setPlank(true);
-  w.open = true;
-  w.pos.set(0.9, ROOM.floor + 1, -0.1);
-  w.vel.set(1.5, 0, 2);
-  let wet = false;
-  w.onWater = () => { wet = true; };
-  for (let i = 0; i < 240 * 3; i++) w.step();
-  assert.ok(w.lost && !wet);
-  assert.ok(w.pos.y > ROOM.floor - CASE.deep, `${w.pos.y}`);
 });

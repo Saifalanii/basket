@@ -1,8 +1,9 @@
 import {
-  BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, type Texture,
+  BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, ShaderMaterial, type Texture,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
+import { picture } from './pictures.ts';
 
 /** Soft cushions of moss with leaves gathered between them. */
 const cushions = (x: number, z: number): number => {
@@ -21,6 +22,7 @@ const FERNS = [[-1.42, -2.95, 1.05, 0.3], [1.5, -2.85, 1.15, 2.1], [-0.95, -3.7,
 /** The case stands on the forest floor: moss, fallen leaves and ferns from close by, and the sun between trees far behind. */
 export class ForestView {
   readonly group = new Group();
+  readonly loaded: Promise<void>;
   private readonly ground = new Group();
   private readonly floor = new MeshLambertMaterial({ vertexColors: true, transparent: true });
   private readonly far = new MeshBasicMaterial({ toneMapped: false });
@@ -111,17 +113,11 @@ export class ForestView {
     this.motes.renderOrder = -4;
     this.ground.add(this.motes);
     this.group.add(this.ground);
-    void this.load();
+    this.loaded = this.load();
   }
 
   private async load(): Promise<void> {
-    const loader = new TextureLoader(), get = async (name: string, colour = true) => {
-      const t = await loader.loadAsync(`./places/${name}`);
-      if (colour) t.colorSpace = SRGBColorSpace;
-      t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
-      return t;
-    };
-    const [leaves, normal, moss, wood, fern, bytes] = await Promise.all([get('leaves.jpg'), get('leaves-n.jpg', false), get('moss.jpg'), get('forest.jpg'), get('fern.webp'), fetch('./places/fern.bin').then((r) => r.arrayBuffer())]);
+    const [leaves, normal, moss, wood, fern, bytes] = await Promise.all([picture('leaves.jpg'), picture('leaves-n.jpg', false), picture('moss.jpg'), picture('forest.jpg'), picture('fern.webp'), fetch('./places/fern.bin').then((r) => r.arrayBuffer())]);
     this.floor.map = leaves; this.floor.normalMap = normal; this.moss.value = moss; this.floor.needsUpdate = true; this.sheet.visible = true;
     this.far.map = wood; this.far.needsUpdate = true;
     const [n, m] = new Uint32Array(bytes, 0, 2), g = new BufferGeometry();

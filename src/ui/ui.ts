@@ -7,9 +7,10 @@ import {
 } from '../game/progress.ts';
 import { FORTUNES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
-import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
-import { GlassSession, PANES } from '../game/glass.ts';
+import { PANES, ShatterSession } from '../game/glass.ts';
+import { TideSession } from '../game/tide.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
@@ -67,8 +68,8 @@ export interface Actions {
   resetProgress(): void;
 }
 
-type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place) & { rank?: number; win?: string };
-const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['place', PLACES]];
+type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall) & { rank?: number; win?: string };
+const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['place', PLACES], ['wall', WALLS]];
 const called = (kind: string, it: Ware) => (kind === 'place' ? `the ${it.name}, a new environment` : it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
 const named = (gifts: [Kind, Ware][]) => gifts.map(([kind, it]) => (kind === 'flame' ? `${it.name} fire` : called(kind, it))).join(' and ');
 /** What a rank brings, its fire first. */
@@ -142,7 +143,8 @@ const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const WATER = '<path d="M3 45V29q5-5 10 0t11 0 11 0 10 0v16z" fill="#1598e0"/><path d="M3 34v-5q5-5 10 0t11 0 11 0 10 0v5q-5-5-10 0t-11 0-11 0-10 0z" fill="#7df0f0"/><path d="M24 3c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="#35c6f0"/>';
 /** What the save remembers of each mode's guide. */
-const SEEN = { power: 'powerGuide', glass: 'risingGuide', endless: 'endlessGuide' } as const;
+const DIVE = '<path d="M3 21h34q8 0 9 5v3H3z" fill="#8fd0e2"/><path d="M3 29h43v4H3zM10 33h6v12h-6z" fill="#fff"/><circle cx="33" cy="11" r="8" fill="#ff7a1c"/>';
+const SEEN = { power: 'powerGuide', glass: 'risingGuide', smash: 'shatterGuide', endless: 'endlessGuide' } as const;
 const ICONS = {
   globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
   shirt: '<path d="M9 3l3 2.400L15 3l6 3.400-2.200 4.400L17 10v11H7V10l-1.800.8L3 6.400z"/>',
@@ -236,7 +238,7 @@ export class UI {
     const tag = this.mode === 'challenge' ? `${progress.data.challenges.length} of ${CHALLENGES.length} done`
       : !best ? '' : this.mode === 'power' ? `Best ${best} round${best === 1 ? '' : 's'}` : `Best ${best}`;
     const at = MODES.indexOf(mode);
-    const guide = { power: () => this.howPower(), glass: () => this.howGlass(), endless: () => this.howEndless() }[this.mode as string];
+    const guide = { power: () => this.howPower(), glass: () => this.howTide(), smash: () => this.howShatter(), endless: () => this.howEndless() }[this.mode as string];
     const step = (by: number, points: string) => {
       const to = MODES[(at + by + MODES.length) % MODES.length];
       const b = h('button', { cls: 'step', 'aria-label': `${by < 0 ? 'Previous' : 'Next'}: ${to.name}`, onclick: () => this.turn(by) });
@@ -473,7 +475,7 @@ export class UI {
     const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id]})`
       : 'colour' in it ? `--c:${it.colour}`
         : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
-          : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : 'view' in it ? this.view(it) : this.floorSwatch(it as Floor);
+          : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : 'view' in it ? this.view(it) : 'solid' in it ? this.view((it.solid ? PLACES[0] : PLACES.find((p) => p.id === this.progress.data.place)) ?? PLACES[0]) : this.floorSwatch(it as Floor);
     return h('i', { cls: 'finish' in it ? it.finish : '', style });
   }
 
@@ -499,7 +501,7 @@ export class UI {
       line('Baskets', `${t.baskets} of ${t.attempts}`),
       line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
       line('Longest streak', t.bestStreak),
-      line('Classic best', best.classic), line('Power Play rounds won', best.power), line('Glass House best', best.glass), line('Moving Target best', best.endless), line('Precision best', best.precision),
+      line('Classic best', best.classic), line('Power Play rounds won', best.power), line('High Tide best', best.glass), line('Shatter best', best.smash), line('Moving Target best', best.endless), line('Precision best', best.precision),
       line('Coins in the bank', this.progress.data.bank),
       line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
     ]);
@@ -528,7 +530,7 @@ export class UI {
             draw();
           } }, icon, it.name);
       }))];
-      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'));
+      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...(data.place === 'none' ? [] : grid('Back wall', WALLS, 'wall')), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'));
     };
     body.append(grids);
     draw();
@@ -665,7 +667,7 @@ export class UI {
   }
 
   /** A mode in three pictures, shown before the first go. */
-  private guide(mode: 'power' | 'glass' | 'endless', steps: [string, string, string][]): void {
+  private guide(mode: 'power' | 'glass' | 'smash' | 'endless', steps: [string, string, string][]): void {
     const d = this.sheet(MODES.find((m) => m.id === mode)!.name, [
       ...steps.map(([picture, title, line]) => {
         const i = h('i');
@@ -699,11 +701,19 @@ export class UI {
     ]);
   }
 
-  private howGlass(): void {
+  private howTide(): void {
     this.guide('glass', [
       [svg(WATER), 'The water is rising', 'If it reaches the diving board, you lose. It climbs faster and faster.'],
       [BALL, 'Score to push it down', 'The ball bounces by itself. Flick while it is low. A swish pushes most.'],
-      [svg(CRACKED), 'Mind the glass', `${PANES} hard hits break it. Then points count double, but a ball that falls in is lost.`],
+      [svg(DIVE), 'Stay on the board', 'A ball that falls in is thrown back, but the water leaps up.'],
+    ]);
+  }
+
+  private howShatter(): void {
+    this.guide('smash', [
+      [svg(WHOLE), 'Hard hits crack the glass', 'Soft shots are safe. There is no clock.'],
+      [svg(CRACKED), `${PANES} cracks and it breaks`, 'Everything comes down, and the game is over.'],
+      [BALL, 'Score before that', 'The glass gets a little thinner with every basket.'],
     ]);
   }
 
@@ -798,8 +808,9 @@ export class UI {
       if (up) this.scoreEl.animate([{ transform: 'scale(1.22) translateY(-3%)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
     }
     let left = '', leftText = '', hurry = false;
-    const glass = s instanceof GlassSession ? s : null;
-    if (glass) { left = seconds(glass.over ? 0 : glass.left); leftText = glass.water >= 1 && !glass.over ? 'Last ball' : 'until the water'; hurry = glass.left < 5; }
+    const tide = s instanceof TideSession ? s : null, glass = s instanceof ShatterSession ? s : null;
+    if (tide) { left = seconds(tide.over ? 0 : tide.left); leftText = tide.water >= 1 && !tide.over ? 'Last ball' : 'until the water'; hurry = tide.left < 5; }
+    else if (glass) { left = String(PANES - glass.cracks); leftText = 'glass'; }
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
     else if (s instanceof EndlessSession) { left = String(s.lives); leftText = s.lives === 1 ? 'last life' : 'lives'; hurry = s.lives === 1; }
@@ -809,18 +820,17 @@ export class UI {
       this.leftNum.textContent = left;
       this.leftText.textContent = leftText;
       this.leftNum.classList.toggle('hurry', hurry);
+      if (glass) this.leftNum.innerHTML = `<span class="panes" role="img" aria-label="${left}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
       if (s instanceof EndlessSession) this.leftNum.innerHTML = `<span class="panes lives" role="img" aria-label="${left}">${Array.from({ length: LIVES }, (_, i) => svg(i < s.lives ? HEART : GONE)).join('')}</span>`;
     }
     let right: string, rightText: string;
     if (c) { right = `/ ${c.target}`; rightText = c.name; }
     else if (run) { right = String(run.coins); rightText = 'coins'; }
-    else if (glass) { right = glass.broken ? '×2' : String(PANES - glass.cracks); rightText = glass.broken ? 'points' : 'glass'; }
     else { right = String(s.streak); rightText = 'in a row'; }
     if (right + rightText !== this.shown.right) {
       this.shown.right = right + rightText;
       this.rightNum.textContent = right;
       if (run) this.rightNum.insertAdjacentHTML('afterbegin', COIN);
-      if (glass && !glass.broken) this.rightNum.innerHTML = `<span class="panes" role="img" aria-label="${right}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
       this.rightText.textContent = rightText;
     }
   }
@@ -869,14 +879,14 @@ export class UI {
     this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: less ? '#ff5470' : '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
   }
 
-  cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
+  cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
   charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
   iceCracked(left: number): void { this.say('Cracked', left === 1 ? 'One more hit' : `${left} more hits`, 1300, true); }
   iceBroken(): void { this.say('Ice broken', 'Score before it freezes over', 1700, true); }
   windy(): void { this.say('Wind', 'Aim a little left', 1700, true); }
   frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
-  smashed(): void { this.say('Smashed', 'Double points now. Stay dry', 2200, true); }
+  smashed(): void { this.say('Shattered', '', 1800, true); }
   overboard(): void { this.say('Overboard', '', 1600, true); }
   splashed(): void { this.say('Splash', 'The water leaps up', 1600, true); }
 

@@ -1,14 +1,15 @@
 import {
-  BufferAttribute, BufferGeometry, Color, CustomBlending, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader,
+  BufferAttribute, BufferGeometry, Color, CustomBlending, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
+import { picture } from './pictures.ts';
 
+/** A flat roof: the pebbles lie level with the court, all the way up to the glass. */
 function heap(x: number, z: number): number {
   const d = beside(x, z);
   if (d < -0.05) return -0.25;
-  const far = 1 - Math.exp(-Math.max(0, d) / 0.25);
-  return (0.05 + 0.06 * noise(x * 2.3 + 5, z * 2.3)) * (1 - far) + 0.09 * noise(x * 1.3 + 2, z * 1.5) * far;
+  return 0.012 * noise(x * 2.3 + 5, z * 2.3) - 0.012;
 }
 /** The strings of bulbs, measured from the ground: they sag between their hooks. */
 const STRINGS = [{ from: -2.6, to: 2.7, high: 3.25, tilt: 0.5, sag: 0.95, z: -3.3, bulbs: 8 }, { from: -2.9, to: 2.4, high: 1.95, tilt: -0.5, sag: 0.55, z: -3.75, bulbs: 10 }];
@@ -17,6 +18,7 @@ const hang = (s: (typeof STRINGS)[number], k: number): [number, number, number] 
 /** The case stands in the pebbles of a flat roof at night, under a string of bulbs; the city over the river is only coloured light. */
 export class RoofView {
   readonly group = new Group();
+  readonly loaded: Promise<void>;
   private readonly ground = new Group();
   private readonly floor = new MeshLambertMaterial({ vertexColors: true, transparent: true });
   private readonly far = new MeshBasicMaterial({ toneMapped: false });
@@ -150,13 +152,11 @@ export class RoofView {
     cord.renderOrder = -4.5; this.bulbs.renderOrder = -4;
     this.ground.add(cord, this.bulbs);
     this.group.add(this.ground);
-    void this.load();
+    this.loaded = this.load();
   }
 
   private async load(): Promise<void> {
-    const loader = new TextureLoader(), [map, normal, city, bulb] = await Promise.all(['pebbles', 'pebbles-n', 'city', 'bulb'].map((name) => loader.loadAsync(`./places/${name}.jpg`)));
-    map.colorSpace = city.colorSpace = SRGBColorSpace;
-    for (const t of [map, normal]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
+    const [map, normal, city, bulb] = await Promise.all([picture('pebbles.jpg'), picture('pebbles-n.jpg', false), picture('city.jpg'), picture('bulb.jpg', false)]);
     this.floor.map = map; this.floor.normalMap = normal; this.floor.needsUpdate = true;
     this.far.map = city; this.far.needsUpdate = true;
     this.lights.uniforms.uBulb.value = bulb;

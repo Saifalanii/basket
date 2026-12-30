@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CustomBlending, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3,
+  BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, Vector3,
 } from 'three';
 import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
@@ -11,17 +11,35 @@ const SWELL = /* glsl */ `
     float d = distance(p, uHit.xy), out_ = uHit.z * 1.25;
     return h + 0.085 * sin((d - out_) * 13.0) * exp(-pow((d - out_) * 3.2, 2.0)) * exp(-uHit.z * 1.5);
   }`;
-/** Light as water bends it: a net of bright lines that never stands still. */
+/**
+ * Light as water bends it: a net of bright lines that never stands still. Working it out for every
+ * pixel is a heavy load for a phone, so it is drawn once, and two copies drift through each other.
+ */
 const NET = /* glsl */ `
+  uniform sampler2D uNet;
   float net(vec2 p, float t) {
-    p = mod(p, 6.2832) - 250.0; vec2 q = p; float c = 1.0;
-    for (int i = 0; i < 5; i++) {
-      float s = t * (1.0 - 0.29 * float(i + 1));
-      q = p + vec2(cos(s - q.x) + sin(s + q.y), sin(s - q.y) + cos(s + q.x));
-      c += 1.0 / length(vec2(p.x / (sin(q.x + s) * 200.0), p.y / (cos(q.y + s) * 200.0)));
-    }
-    return clamp(pow(abs(1.17 - pow(c / 5.0, 1.4)), 8.0), 0.0, 1.0);
+    p /= 6.2832;
+    float a = texture2D(uNet, p + t * vec2(0.055, 0.035)).r, b = texture2D(uNet, vec2(0.37, 0.61) + p.yx * vec2(1.0, -1.0) - t * vec2(0.04, 0.06)).r;
+    return min(1.0, 1.7 * sqrt(a * b) + 0.25 * a * b);
   }`;
+function drawNet(): DataTexture {
+  const n = 256, data = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i / n) * 2 * Math.PI - 250, y = (j / n) * 2 * Math.PI - 250;
+    let u = x, v = y, c = 1;
+    for (let k = 1; k <= 5; k++) {
+      const s = 9 * (1 - 0.29 * k), a = x + Math.cos(s - u) + Math.sin(s + v), b = y + Math.sin(s - v) + Math.cos(s + u);
+      u = a; v = b;
+      c += 1 / Math.hypot(x / (Math.sin(u + s) * 200), y / (Math.cos(v + s) * 200));
+    }
+    data[j * n + i] = 255 * Math.min(1, Math.abs(1.17 - (c / 5) ** 1.4) ** 8);
+  }
+  const t = new DataTexture(data, n, n, RedFormat);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = t.needsUpdate = true;
+  return t;
+}
 const BLEND = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 const DROPS = 44, BUBBLES = 26, DEEP = 1.6, CORNER = 0.27, FRONT = 0.985;
 
@@ -78,25 +96,27 @@ function face(): BufferGeometry {
 /** A clear blue sea in place of the court. */
 export class SeaView {
   readonly group = new Group();
-  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) } };
+  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uNet: { value: drawNet() } };
   private readonly drops: InstancedMesh<PlaneGeometry, ShaderMaterial>;
 
   constructor() {
     const top = new Mesh(sheet(), new ShaderMaterial({
       ...BLEND, uniforms: this.u,
       vertexShader: /* glsl */ `
-        ${SWELL} varying vec3 vW; varying vec2 vP, vS;
+        ${SWELL} varying vec3 vW, vH; varying vec2 vP, vS;
         void main() {
           vP = position.xz; vS = uv;
-          vec4 w = modelMatrix * vec4(position.x, swell(vP), position.z, 1.0);
+          float h = swell(vP); vec2 e = vec2(0.012, 0.0);
+          vH = vec3(h, (swell(vP + e.xy) - h) / e.x, (swell(vP + e.yx) - h) / e.x); // its height, and how steep it is
+          vec4 w = modelMatrix * vec4(position.x, h, position.z, 1.0);
           vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        ${SWELL} ${NET} varying vec3 vW; varying vec2 vP, vS;
+        uniform float uTime; uniform vec3 uHit; ${NET} varying vec3 vW, vH; varying vec2 vP, vS;
         void main() {
-          vec2 e = vec2(0.012, 0.0); float h = swell(vP);
+          float h = vH.x;
           vec2 fine = 0.05 * vec2(cos(vP.x * 19.0 + uTime * 2.3 + vP.y * 8.0), cos(vP.y * 23.0 - uTime * 2.7 + vP.x * 6.0));
-          vec3 n = normalize(vec3(-(swell(vP + e.xy) - h) / e.x - fine.x, 1.0, -(swell(vP + e.yx) - h) / e.x - fine.y));
+          vec3 n = normalize(vec3(-vH.y - fine.x, 1.0, -vH.z - fine.y));
           vec3 v = normalize(cameraPosition - vW), r = reflect(-v, n);
           float f = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(n, v)), 4.0);
           // Bright and shallow at the front, deeper to the back.

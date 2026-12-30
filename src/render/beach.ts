@@ -1,17 +1,26 @@
 import {
-  BufferAttribute, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
+  BufferAttribute, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three';
-import { ROOM } from '../physics/dimensions.ts';
+import { ROOM, sideAt } from '../physics/dimensions.ts';
+import { picture } from './pictures.ts';
 
+/** A random number for each corner of a grid. Every one is asked for many times, so they are kept. */
+const SPAN = 512, kept = new Float64Array(SPAN * SPAN);
+function r(p: number, q: number): number {
+  const at = (p + SPAN / 2) * SPAN + q + SPAN / 2, near = Math.abs(p) < SPAN / 2 && Math.abs(q) < SPAN / 2;
+  if (near && kept[at]) return kept[at];
+  const n = Math.sin(p * 127.1 + q * 311.7) * 43758.5453, v = n - Math.floor(n);
+  if (near) kept[at] = v;
+  return v;
+}
 /** A smooth random number between 0 and 1 for each place. */
 export function noise(x: number, z: number): number {
   const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * u * (u * (u * 6 - 15) + 10), b = v * v * v * (v * (v * 6 - 15) + 10);
-  const r = (p: number, q: number) => { const n = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return n - Math.floor(n); };
   return (r(i, j) * (1 - a) + r(i + 1, j) * a) * (1 - b) + (r(i, j + 1) * (1 - a) + r(i + 1, j + 1) * a) * b;
 }
-/** How far a place is from the side of the case, less than 0 under it. */
+/** How far a place is from the side of the case, less than 0 under it. Its corners are round at the front and square at the back. */
 export function beside(x: number, z: number): number {
-  const r = 0.27, hw = 1.075, hd = ROOM.depth / 2 + 0.075, qx = Math.abs(x) - hw + r, qz = Math.abs(z + ROOM.depth / 2) - hd + r;
+  const r = z < -ROOM.depth / 2 ? 0.01 : 0.27, hw = 0.075 + sideAt(Math.max(-ROOM.depth, z)), hd = ROOM.depth / 2 + 0.075, qx = Math.abs(x) - hw + r, qz = Math.abs(z + ROOM.depth / 2) - hd + r;
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
 }
 /** What the wind leaves: soft hollows between long, narrow crests. */
@@ -31,6 +40,7 @@ function sand(x: number, z: number): number {
 /** The case stands a little sunk in fine sand, seen from close by: the grains beside it are sharp, the surf behind is only light and colour. */
 export class BeachView {
   readonly group = new Group();
+  readonly loaded: Promise<void>;
   /** What lies on the ground, which is lower where the case has a foot. */
   private readonly ground = new Group();
   private readonly floor = new MeshLambertMaterial({ color: new Color(0.97, 1.18, 1.22), vertexColors: true, transparent: true });
@@ -129,14 +139,12 @@ export class BeachView {
     }
     this.ground.add(grains);
     this.group.add(this.ground);
-    void this.load();
+    this.loaded = this.load();
   }
 
   /** The grains are a photograph of real sand. */
   private async load(): Promise<void> {
-    const loader = new TextureLoader(), [map, normal] = await Promise.all(['sand', 'sand-n'].map((name) => loader.loadAsync(`./places/${name}.jpg`)));
-    map.colorSpace = SRGBColorSpace;
-    for (const t of [map, normal]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
+    const [map, normal] = await Promise.all([picture('sand.jpg'), picture('sand-n.jpg', false)]);
     this.floor.map = map; this.floor.normalMap = normal; this.floor.needsUpdate = true;
     this.sheet.visible = true;
   }

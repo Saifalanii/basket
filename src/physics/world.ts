@@ -197,7 +197,7 @@ export class World {
   sunk = 0;
   /** The board has stopped throwing, so a ball on it comes to rest. */
   quiet = false;
-  /** The glass is gone at the front, the sides and the top. */
+  /** Shatter: the glass is gone, and the hoop has come down. */
   open = false;
   /** The ball missed the board, and then floats on the water. */
   lost = false;
@@ -269,7 +269,7 @@ export class World {
 
   /** Put the diving board up, or take it away, with the glass whole and the ball back in the toy. */
   setPlank(on: boolean): void {
-    const move = on || this.springy;
+    const move = on || this.springy || this.open;
     this.springy = on;
     this.quiet = this.open = this.lost = this.afloat = this.drowned = false;
     this.water = WATER.low;
@@ -283,12 +283,12 @@ export class World {
     }
   }
 
-  /** The glass goes. The blow that did it would carry the ball out, so this once it comes down on the board. */
+  /** The case falls apart, and the ball with it. Not towards the player at full speed, though. */
   shatter(): void {
     this.open = true;
     this.shot = false;
     this.scoop = this.thrust = null;
-    this.toss(Math.max(1.5, Math.min(3, this.vel.y)));
+    this.vel.multiplyScalar(0.35);
   }
 
   /** The water throws the ball back over the board. */
@@ -444,12 +444,7 @@ export class World {
     }
     this.rollSpeed = this.grounded ? vel.length() : 0;
 
-    const nb = this.netBall;
-    nb.px = pos.x - RIM.x; nb.py = pos.y; nb.pz = pos.z;
-    nb.vx = vel.x - this.hoopV; nb.vy = vel.y; nb.vz = vel.z;
-    this.net.step(this.field.x - this.hoopA + gust * WIND.net * (0.75 + 0.25 * Math.sin(this.time * 5.1)), this.field.y, this.field.z, nb);
-    this.spin.multiplyScalar(1 - this.net.grasp);
-    vel.set(nb.vx + this.hoopV, nb.vy, nb.vz);
+    if (!this.open) this.stepNet(gust);
 
     const w = spin.length();
     if (w > 1e-5) {
@@ -460,15 +455,19 @@ export class World {
     this.onStep?.(this, STEP);
   }
 
+  private stepNet(gust: number): void {
+    const { pos, vel } = this;
+    const nb = this.netBall;
+    nb.px = pos.x - RIM.x; nb.py = pos.y; nb.pz = pos.z;
+    nb.vx = vel.x - this.hoopV; nb.vy = vel.y; nb.vz = vel.z;
+    this.net.step(this.field.x - this.hoopA + gust * WIND.net * (0.75 + 0.25 * Math.sin(this.time * 5.1)), this.field.y, this.field.z, nb);
+    this.spin.multiplyScalar(1 - this.net.grasp);
+    vel.set(nb.vx + this.hoopV, nb.vy, nb.vz);
+  }
+
   /** Side walls, ceiling and back, joined by soft corners, plus the flat glass in front. */
   private hitRoom(): boolean {
-    if (this.open) {
-      if (this.pos.y < ROOM.floor + CASE.stump) return this.hitStump();
-      const back = -ROOM.depth + BALL_R - this.pos.z;
-      if (back <= 0 || Math.abs(this.pos.x) > sideAt(-ROOM.depth) || this.pos.y < ROOM.floor) return false;
-      this.resolve('shell', this.n.set(0, 0, 1), back);
-      return true;
-    }
+    if (this.open) return false;
     let hit = false;
     const front = FRONT_Z - BALL_R;
     if (this.pos.z > front) {
@@ -490,22 +489,6 @@ export class World {
     return true;
   }
 
-  /** The jagged foot of the broken glass still holds what is in it. It gives way gently, as a ball can come down across its edge. */
-  private hitStump(): boolean {
-    const { x, z } = this.pos, side = Math.abs(x) + BALL_R - sideAt(z), front = z + BALL_R - FRONT_Z, back = -ROOM.depth + BALL_R - z;
-    const deep = Math.max(side, front, back), out = Math.max(side, front) - BALL_R;
-    if (out > 0) { // outside, on the table
-      if (out >= BALL_R) return false;
-      if (side > front) this.n.set(Math.sign(x), 0, 0); else this.n.set(0, 0, 1);
-      this.resolve('shell', this.n, Math.min(BALL_R - out, 0.01));
-      return true;
-    }
-    if (deep <= 0) return false;
-    if (deep === side) this.n.set(-Math.sign(x), 0, 0); else this.n.set(0, 0, deep === front ? -1 : 1);
-    this.resolve('shell', this.n, Math.min(deep, 0.01));
-    return true;
-  }
-
   private hitFloor(): boolean {
     const pen = ROOM.floor + BALL_R - this.pos.y;
     if (this.springy) {
@@ -517,21 +500,24 @@ export class World {
       if (!this.lost && (this.vel.y <= 0 && pos.y < top + BALL_R * 0.8 || this.drowned && pen + this.water > 0)) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
       return this.lost && this.fall(pen + this.water, outX > outZ);
     }
+    if (this.open && (Math.abs(this.pos.x) > sideAt(this.pos.z) || this.pos.z > FRONT_Z || this.pos.z < -ROOM.depth)) return this.hitTable();
     if (pen <= 0) return false;
     this.resolve('shell', this.n.set(0, 1, 0), pen);
     this.grounded = true;
     return true;
   }
 
-  /** Off the board, over its tip or its edge, whichever is nearer, and into the water; or past the broken glass, onto the table. */
+  /** Past the edge of the court there is only the table. */
+  private hitTable(): boolean {
+    const deep = ROOM.floor - CASE.foot + BALL_R - this.pos.y;
+    if (deep <= 0 || deep > 1) return false;
+    this.resolve('shell', this.n.set(0, 1, 0), deep);
+    return true;
+  }
+
+  /** Off the board, over its tip or its edge, whichever is nearer, and into the water. */
   private fall(pen: number, sideways: boolean): boolean {
     const { pos, vel } = this;
-    if (!this.afloat && (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z)) {
-      const table = ROOM.floor - CASE.deep + BALL_R - pos.y;
-      if (table <= 0 || table > 1) return false;
-      this.resolve('shell', this.n.set(0, 1, 0), table);
-      return true;
-    }
     if (this.pushed === this.time) return false;
     this.pushed = this.time;
     const far = pos.z - PLANK.mid, clear = sideways ? pos.x - PLANK.tip : Math.abs(far) - PLANK.z;
@@ -581,6 +567,7 @@ export class World {
   private dropped = false;
 
   private readonly hitHoop = (): boolean => {
+    if (this.open) return false;
     const board = this.hitBoard(), neck = this.hitNeck(), rim = this.hitRim(), lid = this.lid && this.hitLid();
     const any = board || neck || rim || lid, { pos, vel } = this;
     // Off to the front, whichever way the phone leans, or a ball could lie between the ice and the board for good.

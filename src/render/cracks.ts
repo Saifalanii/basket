@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector3,
 } from 'three';
-import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
+import { ROOM, sideAt } from '../physics/dimensions.ts';
 
 const PX = 768;
 const SIZE = 1.5;
@@ -61,8 +61,12 @@ export class CracksView {
   private readonly marks: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
   private readonly shards: Mesh<BufferGeometry, ShaderMaterial>;
 
+  /** Drawing a crack takes a while, so some are ready beforehand. */
+  private readonly stars = Array.from({ length: 3 }, star);
+  private next = 0;
+
   constructor() {
-    this.shards = new Mesh(new BufferGeometry(), new ShaderMaterial({
+    this.shards = new Mesh(this.pane(), new ShaderMaterial({
       transparent: true, depthWrite: false, side: DoubleSide,
       uniforms: { uTime: { value: 0 }, uHit: { value: new Vector3() }, uPull: { value: new Vector3(0, -18, 0) }, uTint: { value: new Color('#dff3ff') } },
       vertexShader: /* glsl */ `
@@ -92,7 +96,7 @@ export class CracksView {
 
   /** Mark the pane that was struck. The top is seen edge-on, so its cracks run down the front. */
   add(point: Vector3, normal: Vector3): void {
-    const m = new Mesh(new PlaneGeometry(SIZE, SIZE), new MeshBasicMaterial({ map: star(), transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false }));
+    const m = new Mesh(new PlaneGeometry(SIZE, SIZE), new MeshBasicMaterial({ map: this.stars[this.next++ % this.stars.length], transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false }));
     m.renderOrder = 8;
     if (Math.abs(normal.x) > 0.7) {
       const s = Math.sign(point.x) || 1;
@@ -119,11 +123,11 @@ export class CracksView {
   reset(): void { this.wipe(); this.shards.visible = false; }
 
   private wipe(): void { for (const m of this.marks.splice(0)) this.drop(m); }
-  private drop(m: Mesh<PlaneGeometry, MeshBasicMaterial>): void { this.group.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
+  private drop(m: Mesh<PlaneGeometry, MeshBasicMaterial>): void { this.group.remove(m); m.geometry.dispose(); m.material.dispose(); }
 
   /** The front as loose triangles. */
   private pane(): BufferGeometry {
-    const r = () => Math.random() - 0.5, LOW = ROOM.floor + CASE.stump;
+    const r = () => Math.random() - 0.5, LOW = ROOM.floor;
     const grid = Array.from({ length: NY + 1 }, (_, j) => Array.from({ length: NX + 1 }, (_, i): [number, number] => [
       ((i + (i % NX ? r() * 0.8 : 0)) / NX) * 2 - 1, LOW + ((j + (j % NY ? r() * 0.8 : 0)) / NY) * (TOP - LOW)]));
     const at: number[] = [], mid: number[] = [], way: number[] = [], spin: number[] = [], edge: number[] = [], index: number[] = [];

@@ -1,11 +1,13 @@
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
 import { flameAt, flameOf, FLAMES } from './game/ranks.ts';
-import { BOARDS } from './render/themes.ts';
+import { BOARDS, PLACES } from './render/themes.ts';
+import { fetchPlace } from './render/pictures.ts';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
-import { GlassSession } from './game/glass.ts';
+import { ShatterSession } from './game/glass.ts';
+import { TideSession } from './game/tide.ts';
 import type { Prize } from './game/prizes.ts';
 import { MISS_SECONDS, SHOCK_SECONDS, FATE_SECONDS, ICE, PowerSession, type Fate, type Rescue, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
@@ -126,17 +128,16 @@ world.onImpact = (hit) => {
   if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);
   if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
   if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.plank(hit.speed); else sound.impact(what === 'back' && progress.data.place !== 'none' ? 'glass' : what, hit.speed, hit.point.x);
-  if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
+  if (what === 'glass' && state === 'play' && session instanceof ShatterSession) strain(session, hit);
 };
-/** Glass House: a hit that the glass may not stand. */
-function strain(run: GlassSession, hit: Impact): void {
+/** Shatter: a hit that the glass may not stand. */
+function strain(run: ShatterSession, hit: Impact): void {
   const result = run.hit(hit.speed);
   if (!result) return;
   if (result === 'smash') {
     shattered = true; // once this step is done, as the ball is in the middle of its bounce
     stage.smash(hit.point);
     sound.smash();
-    slowHold = 0.35;
     ui.smashed();
   } else {
     stage.cracks.add(hit.point, hit.normal);
@@ -144,6 +145,8 @@ function strain(run: GlassSession, hit: Impact): void {
     ui.cracked(run);
   }
 }
+/** The hoop comes down with the glass. */
+stage.onCrash = () => { sound.impact('board', 9, 0); sound.impact('rim', 8, 0); };
 let shattered = false;
 let shocked = false;
 /** How hard the blow was that broke the ice; the lid goes once this step is done. */
@@ -164,19 +167,17 @@ function changeIce(): void {
   stage.weather.frost = !run || run.resting ? 0 : closed ? 1 : 0.45 + 0.55 * (1 - run.thaw / ICE.open);
 }
 let flung = false;
-// Without glass there is no way back, even for a ball that flies out at the front and never touches the water.
-world.onLost = () => { if (state === 'play' && session instanceof GlassSession && session.broken) session.overboard(); };
 world.onWater = () => {
   if (state !== 'menu') sound.splash();
-  // Behind the menu it is always thrown back, and in a game only while the glass is whole.
-  flung = state === 'menu' || (state === 'play' && session instanceof GlassSession && !session.over && session.overboard());
+  // Thrown back, unless that was the end of it.
+  flung = state === 'menu' || (state === 'play' && session instanceof TideSession && !session.over && session.overboard());
   stage.splash(world.pos);
   if (state === 'play') { if (flung) ui.splashed(); else ui.overboard(); }
 };
 /** The water as high as the round has it, flowing there rather than jumping. */
 function raiseWater(dt: number): void {
   if (!world.springy) return;
-  const run = session instanceof GlassSession ? session : null;
+  const run = session instanceof TideSession ? session : null;
   const part = run ? run.water : 0.45 - 0.4 * Math.cos(clock * 0.8);
   if (run?.drowned && !world.drowned) { world.drowned = true; sound.splash(); }
   const goal = world.drowned ? WATER.over : WATER.low + (WATER.high - WATER.low) * part;
@@ -324,7 +325,7 @@ function courtFor(mode: ModeId | null): void {
   world.setPlank(mode === 'glass');
   world.centreHoop();
   stage.setRail(mode === 'endless');
-  stage.setPlank(world.springy);
+  stage.setCase(mode === 'glass' ? 'water' : mode === 'smash' ? 'court' : null);
   stage.setFlame(flameOf(progress.data.flame));
 }
 
@@ -364,7 +365,8 @@ let calm = 0;
 const CAT_COMES = 5;
 /** The wind of a round of Power Play, and the cat that lets it in while one plays. */
 function changeWind(dt: number): void {
-  const { cat } = stage, run = session instanceof PowerSession && session.twist === 'wind' && state !== 'menu' && state !== 'results' && state !== 'shop' ? session : null;
+  const run = session instanceof PowerSession && session.twist === 'wind' && state !== 'menu' && state !== 'results' && state !== 'shop' ? session : null, cat = run ? stage.cat : stage.catHere;
+  if (!cat) return;
   if (!run) { calm = 0; if (cat.open || cat.playing) cat.stop(); }
   else if (state === 'play' && !run.over && !run.resting && !cat.open && !cat.playing && (calm += dt) > CAT_COMES) cat.start();
   for (let c = cat.heard(); c; c = cat.heard()) sound.cat(c);
@@ -416,7 +418,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   if (session) progress.deposit(session);
   leaveRescue();
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
-  session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new GlassSession() : mode === 'endless' ? new EndlessSession() : new Session(mode, challenge);
+  session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new TideSession() : mode === 'smash' ? new ShatterSession() : mode === 'endless' ? new EndlessSession() : new Session(mode, challenge);
   stage.fire.goal = 0;
   sizeHoop(USUAL_RIM_R);
   floorFor(mode);
@@ -441,6 +443,7 @@ function getReady(): void {
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'Score to push the water down'
+        : session?.mode === 'smash' ? 'Hard hits crack the glass'
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
 
@@ -527,7 +530,7 @@ function tapRescue(strength = 1): void {
 function leaveRescue(): void {
   chosen = fate = null;
   toldFate = false;
-  stage.rescue.stop();
+  stage.rescueHere?.stop();
   ui.rescuing(false);
 }
 let toldFate = false;
@@ -539,7 +542,7 @@ function followToss(): void {
   tossed = null;
   if (now() - at < 1) tapRescue(strength);
 }
-stage.rescue.onCue = (cue, level) => sound.rescue(cue, level);
+stage.onRescueCue = (cue, level) => sound.rescue(cue, level);
 /** Once it can be seen what came of it. */
 function tellFate(): void {
   if (state !== 'rescue' || !fate || toldFate || !stage.rescue.done || !(session instanceof PowerSession)) return;
@@ -620,6 +623,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   portraits: (ids) => stage.portraits(ids),
   burn: (on) => { stage.fire.goal = on ? 1 : 0; },
   locker(open) {
+    if (open) for (const p of PLACES) if (progress.unlocked(p)) fetchPlace(p.id);
     if (!open) stage.dress(progress.data);
     showcase(open ? null : ui.mode);
     document.getElementById('menu')!.classList.toggle('on', !open);
@@ -696,14 +700,24 @@ function wantsSlowMotion(): boolean {
   return tracker.rimHits >= 2
     || session.overtime
     || (session.timeLeft !== null && session.timeLeft < 2)
-    || (session instanceof GlassSession && session.water >= 1)
+    || (session instanceof TideSession && session.water >= 1)
     || (session.streak > 0 && (session.streak + 1) % 5 === 0)
     || (session instanceof PowerSession && session.toGo <= 2)
     || (c !== null && c.measure(session) === c.target - 1);
 }
 
+/** A phone that has come to rest in a very different position is level there, but never in the middle of a shot. */
+function followHold(): void {
+  if (state !== 'play' || !usingMotion || !settings().autoLevel) return;
+  if (motion.interpreter.relevel(now(), tracker.active || world.launching || (!world.springy && !world.supported && world.pos.y > ROOM.floor + 0.6))) {
+    recorder.event(now(), 'level');
+    ui.hint('Levelled to how you hold it');
+  }
+}
+
 function tick(real: number): number {
   clock += real;
+  followHold();
   readInput(real);
 
   // The tap itself jolts the phone, so play waits a moment for the hand to settle.
@@ -723,7 +737,7 @@ function tick(real: number): number {
     timeScale += (target - timeScale) * (1 - Math.exp(-real * (target < timeScale ? 20 : 7)));
   } else timeScale = 1;
 
-  if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass')) {
+  if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass' && session?.mode !== 'smash')) {
     demoIn -= real;
     // A ball on the diving board is never at rest.
     if (demoIn <= 0 && (world.springy ? !world.lost && world.pos.y < RIM.y - 0.45 : world.pos.y < ROOM.floor + 0.6)) {
@@ -735,7 +749,7 @@ function tick(real: number): number {
 
   const dt = real * timeScale;
   if (state === 'play' && session && endingIn < 0) {
-    const water = session instanceof GlassSession ? session : null;
+    const water = session instanceof TideSession ? session : null;
     const before = water ? water.left : session.timeLeft;
     session.tick(dt);
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
@@ -758,13 +772,15 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if ((session.over || session.resting) && endingIn < 0) { if (session.resting) sound.won(); endingIn = session.mode === 'glass' ? 1.9 : 1; }
+    if ((session.over || session.resting) && endingIn < 0) { if (session.resting) sound.won(); endingIn = session.mode === 'glass' || session.mode === 'smash' ? 1.9 : 1; }
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else if (session instanceof PowerSession && canRescue(session)) offerRescue(session); else endRound(); } }
   }
   return alpha;
 }
 
 let previous = performance.now();
+/** The first picture waits until it is complete. The menu is there already. */
+let shown = false;
 let alpha = 1;
 /** Seconds until the way the phone is held counts as upright for a toy. */
 let levelIn = 0;
@@ -790,6 +806,7 @@ function frame(now: number): void {
   previous = now;
   if (document.hidden) return;
   if (state === 'toy') { playToy(real); if (!query.has('dpr')) stage.adapt(real); return; }
+  if (!shown) return;
   const a = tick(real);
   if (state !== 'paused') alpha = a;
   const run = state === 'play' || state === 'ready' || state === 'paused' ? session : null;
@@ -870,6 +887,12 @@ showcase(ui.mode);
 void document.fonts?.ready.then(resize);
 world.field.copy(neutral);
 requestAnimationFrame(frame);
+void stage.ready().then(() => {
+  shown = true;
+  previous = performance.now();
+  canvas.classList.add('on');
+  void stage.warmUp(() => state === 'menu' && !document.hidden);
+});
 
 if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void updates.start('./sw.js'));
