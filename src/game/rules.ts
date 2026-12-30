@@ -5,7 +5,7 @@ export type ModeId = 'classic' | 'power' | 'glass' | 'endless' | 'precision' | '
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
   { id: 'power', name: 'Power Play', line: 'Beat the clock, buy power-ups.' },
-  { id: 'glass', name: 'Glass House', line: 'The lava rises. Score to push it down.' },
+  { id: 'glass', name: 'Glass House', line: 'The water rises. Score to push it down.' },
   { id: 'endless', name: 'Moving Target', line: '5 lives, and the hoop moves.' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'One goal each. New ones win a backboard.' },
@@ -56,7 +56,7 @@ export interface Award {
   /** Power Play only. */
   coins: number;
   doubled?: boolean;
-  /** Glass House: the lava was there, and this basket pushed it back. */
+  /** Glass House: the water was there, and this basket pushed it back. */
   saved?: boolean;
   /** Endless: this basket won a life back, or made the hoop slide faster. */
   life?: boolean;

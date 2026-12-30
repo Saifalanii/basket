@@ -12,8 +12,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `crack-1` | A car windscreen cracking: Sanderboah, https://freesound.org/s/806423/ |
 | `crack-2` | Glass cracking: 13FPanska_Cerny_Jan, https://freesound.org/s/379008/ |
 | `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |
-| `simmer` | A hot, bubbling mud pool in New Zealand: Breviceps, https://freesound.org/s/456806/ |
-| `lava` | Water hissing in a hot pan: burriss, https://freesound.org/s/45579/ |
+| `splash-1..2` | A rock thrown into a lake: lurpsis, https://freesound.org/s/444018/ and https://freesound.org/s/444017/ |
 | `musicbox` | The music box in a real snow globe, playing We Wish You a Merry Christmas (a traditional tune): mhtaylor67, https://freesound.org/s/260556/ |
 | `sleigh-1..3` | Sleigh bells: soundstack, https://freesound.org/s/255104/ |
 | `jungle` | Birds and crickets in Nagarhole Wildlife Sanctuary, India: seventhsamurai, https://freesound.org/s/644886/ |

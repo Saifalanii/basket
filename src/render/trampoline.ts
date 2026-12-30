@@ -1,11 +1,11 @@
 import {
   CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector3,
 } from 'three';
-import { BALL_R, LAVA, MAT, ROOM } from '../physics/dimensions.ts';
+import { BALL_R, WATER, MAT, ROOM } from '../physics/dimensions.ts';
 
 const STAND = MAT.stand;
-/** The legs reach down to the lowest lava. */
-const LEG = STAND - LAVA.low + 0.05;
+/** The legs reach down to the lowest water. */
+const LEG = STAND - WATER.low + 0.05;
 const HALF = MAT;
 const MID_Z = MAT.mid;
 const PAD = 0.1;
@@ -60,7 +60,7 @@ export class TrampolineView {
 
   setColour(c: string): void { this.pad.color.set(c); }
 
-  /** How far it has gone down into the lava. */
+  /** How far it has gone down into the water. */
   private under = 0;
 
   /** `sunk` is how deep the ball is in the mat now. Drowned, the whole thing goes under. */

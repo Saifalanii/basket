@@ -1,5 +1,5 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { type BufferGeometry,
+import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
@@ -167,16 +167,15 @@ export class RoomView {
   private readonly floor = new Group();
   /** The glass itself, which can be gone. */
   private readonly panes: Mesh[] = [];
-  /** What lies there instead of the court when the floor is lava. */
-  get ground(): BufferGeometry { return this.floorMesh.geometry; }
-  setLava(on: boolean): void {
+  /** What lies there instead of the court when there is a sea. */
+  setSea(on: boolean): void {
     this.floorMesh.visible = !on;
-    this.glass.uCourt.value = on ? (this.ember ??= paint(64, 64, (x) => {
-      x.fillStyle = '#d8330c'; x.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 26; i++) { x.fillStyle = i % 3 ? '#5a1010' : '#ff8a1c'; x.beginPath(); x.arc((i * 37) % 64, (i * 23) % 64, 3 + (i % 4), 0, 7); x.fill(); }
+    this.glass.uCourt.value = on ? (this.sea ??= paint(64, 64, (x) => {
+      x.fillStyle = '#12a9cf'; x.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 26; i++) { x.fillStyle = i % 3 ? '#0f8fc4' : '#7ff0ee'; x.beginPath(); x.arc((i * 37) % 64, (i * 23) % 64, 3 + (i % 4), 0, 7); x.fill(); }
     })) : this.floorMesh.material.map;
   }
-  private ember: CanvasTexture | null = null;
+  private sea: CanvasTexture | null = null;
   /** How high over the court the ball would land now, and whether there is anything under it at all. */
   raised = 0;
   under = true;

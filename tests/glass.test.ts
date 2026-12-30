@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BURN, GlassSession, PANES, PUSH, STRONG } from '../src/game/glass.ts';
+import { LEAP, GlassSession, PANES, PUSH, STRONG } from '../src/game/glass.ts';
 import { World } from '../src/physics/world.ts';
-import { LAVA, MAT, RIM, ROOM } from '../src/physics/dimensions.ts';
+import { BALL_R, WATER, MAT, RIM, ROOM } from '../src/physics/dimensions.ts';
 
 const run = () => { const s = new GlassSession(); s.tick(2); return s; };
 const swish = (s: GlassSession) => { s.attempt(); return s.basket({ kind: 'swish', flicked: true } as never); };
@@ -36,27 +36,27 @@ test('the last crack breaks the glass, and from then on points count double', ()
   assert.equal(award.points, 2 * swish(whole)!.points);
 });
 
-test('whole glass gives the ball back from the lava, which leaps up; without glass that is the end', () => {
-  const s = run(), before = s.lava;
-  assert.equal(s.burnt(), true);
-  assert.ok(Math.abs(s.lava - before - BURN) < 1e-9);
+test('whole glass gives the ball back from the water, which leaps up; without glass that is the end', () => {
+  const s = run(), before = s.water;
+  assert.equal(s.overboard(), true);
+  assert.ok(Math.abs(s.water - before - LEAP) < 1e-9);
   smash(s);
-  assert.equal(s.burnt(), false);
+  assert.equal(s.overboard(), false);
   assert.equal(s.over, true);
   assert.equal(s.drowned, false);
 });
 
-test('the lava rises, faster after every basket, and a basket pushes it down', () => {
+test('the water rises, faster after every basket, and a basket pushes it down', () => {
   const s = run();
   s.tick(8);
-  const high = s.lava, left = s.left;
+  const high = s.water, left = s.left;
   swish(s);
-  assert.ok(Math.abs(high - s.lava - PUSH.swish) < 1e-9 || s.lava === 0);
-  s.lava = high;
+  assert.ok(Math.abs(high - s.water - PUSH.swish) < 1e-9 || s.water === 0);
+  s.water = high;
   assert.ok(s.left < left);
 });
 
-test('the round ends when the lava is there, but a ball in the air can still save it', () => {
+test('the round ends when the water is there, but a ball in the air can still save it', () => {
   const s = run();
   s.attempt();
   for (let i = 0; i < 40; i++) s.tick(1);
@@ -87,15 +87,16 @@ const beside = (open: boolean) => {
   return { w, lost };
 };
 
-test('a ball that misses the trampoline is lost once and sinks into the lava, glass or no glass', () => {
+test('a ball that misses the trampoline is lost once and then floats, glass or no glass', () => {
   for (const open of [false, true]) {
     const { w, lost } = beside(open);
     assert.equal(lost, 1);
-    assert.equal(w.burning, true);
-    assert.ok(w.pos.y < ROOM.floor - 0.2, `sank to ${w.pos.y - ROOM.floor}`);
+    assert.equal(w.afloat, true);
+    const above = w.pos.y - ROOM.floor - w.water;
+    if (Math.abs(w.pos.x) < 1) assert.ok(above > 0 && above < BALL_R, `floats at ${above}`);
     assert.ok(Math.abs(w.pos.x) > MAT.x + 0.1, 'not through the trampoline');
     w.setMat(true);
-    assert.ok(!w.lost && !w.burning && !w.open && w.pos.y > ROOM.floor);
+    assert.ok(!w.lost && !w.afloat && !w.open && w.pos.y > ROOM.floor);
   }
 });
 
@@ -130,27 +131,27 @@ test('on the trampoline the ball settles just under the net and never stops, on 
   ROOM.floor = was;
 });
 
-test('the lava throws the ball back onto the trampoline from either side', () => {
+test('the water throws the ball back onto the trampoline from either side', () => {
   for (const [x, z] of [[MAT.x + 0.24, -0.8], [-MAT.x - 0.24, -0.5]]) {
     const w = new World();
     w.setMat(true);
     w.pos.set(x, ROOM.floor + 0.5, z);
     let burns = 0, back = false;
-    w.onLava = () => { burns++; back = true; };
-    w.onStep = () => { if (back) { back = false; w.spit(); } };
+    w.onWater = () => { burns++; back = true; };
+    w.onStep = () => { if (back) { back = false; w.throwBack(); } };
     for (let i = 0; i < 240 * 5; i++) w.step();
     assert.equal(burns, 1);
     assert.ok(!w.lost && Math.abs(w.pos.x) < MAT.x && w.pos.y > ROOM.floor + MAT.stand - 0.2);
   }
 });
 
-test('when the trampoline goes under, the ball goes with it', () => {
+test('when the trampoline goes under, the ball floats over it', () => {
   const w = new World();
   w.setMat(true);
-  w.lava = LAVA.over;
+  w.water = WATER.over;
   w.drowned = true;
   for (let i = 0; i < 240 * 3; i++) w.step();
-  assert.ok(w.burning && w.pos.y < ROOM.floor);
+  assert.ok(w.afloat && w.pos.y > ROOM.floor + WATER.over);
 });
 
 test('no ball is fast enough to go through the trampoline', () => {

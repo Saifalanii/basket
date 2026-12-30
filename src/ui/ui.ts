@@ -129,7 +129,7 @@ const HEART = heart('#ff3d6e'), GONE = heart('#0f101866');
 const SLIDE = '<rect x="13" y="9" width="22" height="16" rx="5" fill="#fff"/><path d="M15 29h18" stroke="#ff5a1f" stroke-width="4" stroke-linecap="round"/><path d="M4 38h40M10 32l-6 6 6 6M38 32l6 6-6 6" stroke="#ffd23e" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><path d="M13 24L24 13M13 33L33 13" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
-const LAVA = '<path d="M3 45V33q5-4 10 0t11 0 11 0 10 0v12z" fill="#ff5a12"/><path d="M3 45v-6q5-3 10 0t11 0 11 0 10 0v6z" fill="#ffd23e"/><path d="M24 5c1 7 9 10 9 18a9 9 0 0 1-18 0c0-4 2-6 4-9 1 3 2 4 3 4 2-4 1-8 2-13z" fill="#ff5a12"/><path d="M24 17c1 3 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#ffd23e"/>';
+const WATER = '<path d="M3 45V29q5-5 10 0t11 0 11 0 10 0v16z" fill="#1598e0"/><path d="M3 34v-5q5-5 10 0t11 0 11 0 10 0v5q-5-5-10 0t-11 0-11 0-10 0z" fill="#7df0f0"/><path d="M24 3c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="#35c6f0"/>';
 /** What the save remembers of each mode's guide. */
 const SEEN = { power: 'powerGuide', glass: 'risingGuide', endless: 'endlessGuide' } as const;
 const ICONS = {
@@ -646,9 +646,9 @@ export class UI {
 
   private howGlass(): void {
     this.guide('glass', [
-      [svg(LAVA), 'The lava is rising', 'If it reaches the trampoline, you lose. It climbs faster and faster.'],
+      [svg(WATER), 'The water is rising', 'If it reaches the trampoline, you lose. It climbs faster and faster.'],
       [BALL, 'Score to push it down', 'The ball bounces by itself. Flick while it is low. A swish pushes most.'],
-      [svg(CRACKED), 'Mind the glass', `${PANES} hard hits break it. Then points count double, but a ball in the lava is lost.`],
+      [svg(CRACKED), 'Mind the glass', `${PANES} hard hits break it. Then points count double, but a ball that falls in is lost.`],
     ]);
   }
 
@@ -715,7 +715,7 @@ export class UI {
     }
     let left = '', leftText = '', hurry = false;
     const glass = s instanceof GlassSession ? s : null;
-    if (glass) { left = seconds(glass.over ? 0 : glass.left); leftText = glass.lava >= 1 && !glass.over ? 'Last ball' : 'until the lava'; hurry = glass.left < 5; }
+    if (glass) { left = seconds(glass.over ? 0 : glass.left); leftText = glass.water >= 1 && !glass.over ? 'Last ball' : 'until the water'; hurry = glass.left < 5; }
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
     else if (s instanceof EndlessSession) { left = String(s.lives); leftText = s.lives === 1 ? 'last life' : 'lives'; hurry = s.lives === 1; }
@@ -786,9 +786,9 @@ export class UI {
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
-  smashed(): void { this.say('Smashed', 'Double points now. Stay out of the lava', 2200, true); }
-  burned(): void { this.say('Burned', '', 1600, true); }
-  spat(): void { this.say('Too hot', 'The lava leaps up', 1600, true); }
+  smashed(): void { this.say('Smashed', 'Double points now. Stay dry', 2200, true); }
+  overboard(): void { this.say('Overboard', '', 1600, true); }
+  splashed(): void { this.say('Splash', 'The water leaps up', 1600, true); }
 
   spared(): void { this.say('Second chance', 'That miss cost you nothing', 2600, true); }
 

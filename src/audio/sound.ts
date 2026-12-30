@@ -5,18 +5,18 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
+  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'],
 };
-/** Long recordings, one for each toy. `loop` is where a seamless one repeats, in seconds. */
-export const AMBIENCE: Partial<Record<ToyId, { file: string; level: number; loop: number }>> = {
+type Around = ToyId | 'sea';
+/** Long recordings: one for each toy, and the sea of Glass House. `loop` is where a seamless one repeats, in seconds. */
+export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
   bottle: { file: 'waves', level: 1, loop: 36 },
+  sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
 };
 type Clip = keyof typeof FILES;
-/** The bubbling repeats after this many seconds. */
-const SIMMER = 9;
 /** What the ball struck. */
 export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board';
 
@@ -70,7 +70,7 @@ export class Sound {
     this.fx.connect(limiter);
     for (const [name, files] of Object.entries(FILES) as [Clip, string[]][]) {
       Promise.all(files.map(async (f) => ctx.decodeAudioData(await (await fetch(`./sounds/${f}.mp3`)).arrayBuffer())))
-        .then((buffers) => { this.clips[name] = buffers; if (name === 'simmer' && this.wantSimmer) this.simmer(true); })
+        .then((buffers) => { this.clips[name] = buffers; })
         .catch(() => { /* play on without this clip */ });
     }
   }
@@ -160,28 +160,8 @@ export class Sound {
   /** The ball lands on the trampoline. */
   mat(speed: number): void { if (this.ready('mat', 0.1)) { const k = Math.min(1, speed / 11); this.clip('mat', 0.2 + 0.6 * k, { rate: 0.9 + 0.2 * k }); } }
   crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
-  /** The ball goes into the lava. */
-  lava(): void { if (this.ready('lava', 0.5)) { this.clip('lava', 1); this.clip('ignite', 0.8); } }
-  /** Lava bubbling quietly for as long as it is there. */
-  simmer(on: boolean): void {
-    this.simmering?.stop();
-    this.simmering = null;
-    this.wantSimmer = on;
-    const { ctx } = this, buffer = this.clips.simmer?.[0];
-    if (!on || !ctx || !buffer) return;
-    const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = buffer;
-    s.loop = true;
-    s.loopStart = 0.15;
-    s.loopEnd = 0.15 + SIMMER;
-    g.gain.setValueAtTime(0, ctx.currentTime);
-    g.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 1);
-    s.connect(g).connect(this.fx);
-    s.start(0, 0.15);
-    this.simmering = s;
-  }
-  private simmering: AudioBufferSourceNode | null = null;
-  private wantSimmer = false;
+  /** The ball goes into the water. */
+  splash(): void { if (this.ready('splash', 0.3)) this.clip('splash', 0.75); }
   /** A prize is hit. Coins jingle, and each of the others rings two notes of its own. */
   prize(kind: 'coin' | 'clock' | 'star' | 'gift'): void {
     if (!this.ready('prize', 0.1)) return;
@@ -202,8 +182,8 @@ export class Sound {
   }
   fizz(k: number): void { if (this.ready('fizz', 1.6)) this.clip('fizz', 0.15 + 0.4 * k, { rate: 1 }); }
 
-  /** What a toy plays while it is in the hand, or nothing. It is only loaded when it is wanted. */
-  async ambience(name: ToyId | null): Promise<void> {
+  /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
+  async ambience(name: Around | null): Promise<void> {
     this.around = name;
     const { ctx } = this;
     if (!ctx) return;
@@ -234,7 +214,7 @@ export class Sound {
   swell(k: number): void {
     if (this.playing && this.ctx && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
   }
-  private around: ToyId | null = null;
+  private around: Around | null = null;
   private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }

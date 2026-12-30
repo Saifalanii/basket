@@ -14,7 +14,7 @@ import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
-import { LAVA, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
+import { WATER, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
 import { pouring } from './toys/juice.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -46,7 +46,7 @@ let startIn = 0;
 let timeScale = 1;
 let slowHold = 0;
 let demoIn = 1.6;
-/** On the menu, seconds until a ball lost in the lava is back. */
+/** On the menu, seconds until a ball lost in the water is back. */
 let netHeard = false;
 let resumeTo: State = 'play';
 let flickSamples: { values: number[]; onCount: (n: number) => void } | null = null;
@@ -138,25 +138,24 @@ function strain(run: GlassSession, hit: Impact): void {
   }
 }
 let shattered = false;
-let spat = false;
-// Without glass there is no way back, even for a ball that flies out at the front and never touches the lava.
-world.onLost = () => { if (state === 'play' && session instanceof GlassSession && session.broken) session.burnt(); };
-world.onLava = () => {
-  if (state !== 'menu') sound.lava();
+let flung = false;
+// Without glass there is no way back, even for a ball that flies out at the front and never touches the water.
+world.onLost = () => { if (state === 'play' && session instanceof GlassSession && session.broken) session.overboard(); };
+world.onWater = () => {
+  if (state !== 'menu') sound.splash();
   // Behind the menu it is always thrown back, and in a game only while the glass is whole.
-  spat = state === 'menu' || (state === 'play' && session instanceof GlassSession && !session.over && session.burnt());
-  if (!spat) { stage.burn(world.pos); if (state === 'play') ui.burned(); return; }
+  flung = state === 'menu' || (state === 'play' && session instanceof GlassSession && !session.over && session.overboard());
   stage.splash(world.pos);
-  if (state === 'play') ui.spat();
+  if (state === 'play') { if (flung) ui.splashed(); else ui.overboard(); }
 };
-/** The lava as high as the round has it, flowing there rather than jumping. */
-function raiseLava(dt: number): void {
+/** The water as high as the round has it, flowing there rather than jumping. */
+function raiseWater(dt: number): void {
   if (!world.springy) return;
   const run = session instanceof GlassSession ? session : null;
-  const part = run ? run.lava : 0.45 - 0.4 * Math.cos(clock * 0.8);
-  if (run?.drowned && !world.drowned) { world.drowned = true; sound.lava(); }
-  const goal = world.drowned ? LAVA.over : LAVA.low + (LAVA.high - LAVA.low) * part;
-  world.lava += (goal - world.lava) * (1 - Math.exp(-dt * 5));
+  const part = run ? run.water : 0.45 - 0.4 * Math.cos(clock * 0.8);
+  if (run?.drowned && !world.drowned) { world.drowned = true; sound.splash(); }
+  const goal = world.drowned ? WATER.over : WATER.low + (WATER.high - WATER.low) * part;
+  world.water += (goal - world.water) * (1 - Math.exp(-dt * 5));
 }
 /** Power Play: the ball has hit a prize. */
 function grab(run: PowerSession, prize: Prize): void {
@@ -168,7 +167,7 @@ function grab(run: PowerSession, prize: Prize): void {
 }
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
-  if (spat) { spat = false; w.spit(); }
+  if (flung) { flung = false; w.throwBack(); }
   tracker.step(w, dt);
   if (state === 'play' && session instanceof PowerSession) {
     const prize = session.prizes.touched(w.pos);
@@ -288,7 +287,7 @@ function sizeHoop(radius: number): void {
 
 /** Get the court ready for a mode, or for none. */
 function courtFor(mode: ModeId | null): void {
-  shattered = spat = false;
+  shattered = flung = false;
   world.setMat(mode === 'glass');
   world.centreHoop();
   stage.setRail(mode === 'endless');
@@ -299,7 +298,7 @@ function courtFor(mode: ModeId | null): void {
 function floorFor(mode: ModeId | null): void {
   courtFor(mode);
   stage.setBoard(progress.data.board);
-  sound.simmer(world.springy);
+  void sound.ambience(world.springy ? 'sea' : null);
 }
 
 /** The court behind the menu shows what the chosen mode is about. */
@@ -362,7 +361,7 @@ function getReady(): void {
   timeScale = 1;
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
-      : session?.mode === 'glass' ? 'Score to push the lava down'
+      : session?.mode === 'glass' ? 'Score to push the water down'
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
 
@@ -545,7 +544,7 @@ function wantsSlowMotion(): boolean {
   return tracker.rimHits >= 2
     || session.overtime
     || (session.timeLeft !== null && session.timeLeft < 2)
-    || (session instanceof GlassSession && session.lava >= 1)
+    || (session instanceof GlassSession && session.water >= 1)
     || (session.streak > 0 && (session.streak + 1) % 5 === 0)
     || (session instanceof PowerSession && session.toGo <= 2)
     || (c !== null && c.measure(session) === c.target - 1);
@@ -583,16 +582,16 @@ function tick(real: number): number {
 
   const dt = real * timeScale;
   if (state === 'play' && session && endingIn < 0) {
-    const lava = session instanceof GlassSession ? session : null;
-    const before = lava ? lava.left : session.timeLeft;
+    const water = session instanceof GlassSession ? session : null;
+    const before = water ? water.left : session.timeLeft;
     session.tick(dt);
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
     // The ball drops out of sight first, and the horn comes with the results.
-    if (lava) { if (!lava.over && lava.left > 0 && lava.left < 5 && Math.ceil(before!) > Math.ceil(lava.left)) sound.tick(false); }
+    if (water) { if (!water.over && water.left > 0 && water.left < 5 && Math.ceil(before!) > Math.ceil(water.left)) sound.tick(false); }
     else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
-  raiseLava(dt);
+  raiseWater(dt);
   const alpha = world.advance(dt);
 
   if (state === 'play' && session) {
