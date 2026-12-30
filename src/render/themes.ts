@@ -33,13 +33,32 @@ export const THEMES: Theme[] = [
 ];
 
 /** Floors and glass go with any theme. `rank` is the rank that brings it, instead of an award. */
-export interface Floor { id: string; name: string; needs: string | null; rank?: number; ground: string | null; zone?: string; wood?: boolean }
+export interface Floor { id: string; name: string; needs: string | null; rank?: number; ground: string | null; zone?: string; wood?: boolean;
+  /** A photograph in public/floors: how often it repeats across, and the paint on it. Without `zone` only lines are painted. */
+  photo?: { tiles: number; lines: string } }
 export const FLOORS: Floor[] = [
   { id: 'match', name: 'As theme', needs: null, ground: null },
   { id: 'walnut', name: 'Walnut', needs: null, rank: 3, ground: '#70432a', wood: true },
   { id: 'maple', name: 'Maple', needs: null, rank: 7, ground: '#ecd2a4', wood: true },
   { id: 'painted', name: 'Painted red', needs: 'power3', ground: '#d3323a', zone: '#8c1420' },
+  { id: 'street', name: 'Street court', needs: null, rank: 10, ground: '#3c3d3f', zone: '#e8b21c', photo: { tiles: 2, lines: '#f4efe2' } },
+  { id: 'planks', name: 'Old planks', needs: null, rank: 13, ground: '#54402f', photo: { tiles: 1.5, lines: '#fff3d8' } },
+  { id: 'desert', name: 'Desert', needs: null, rank: 16, ground: '#d59a63', zone: '#b4432a', photo: { tiles: 1.5, lines: '#fff6e6' } },
+  { id: 'pool', name: 'Pool tiles', needs: 'dry', ground: '#2fb8de', photo: { tiles: 2, lines: '#ffffff' } },
+  { id: 'steel', name: 'Steel plate', needs: 'thunder', ground: '#6d7a7a', zone: '#ffc21f', photo: { tiles: 2, lines: '#ffffff' } },
+  { id: 'logs', name: 'Log slices', needs: 'hundred', ground: '#c98a45', photo: { tiles: 1.6, lines: '#ffffff' } },
 ];
+/** Hold the photograph of a floor, once it is there. */
+const photos = new Map<string, HTMLImageElement>();
+export function photoOf(f: Floor, then: () => void): HTMLImageElement | null {
+  if (!f.photo) return null;
+  const known = photos.get(f.id);
+  if (known?.complete && known.naturalWidth) return known;
+  const image = known ?? new Image();
+  image.addEventListener('load', then, { once: true });
+  if (!known) { photos.set(f.id, image); image.src = `./floors/${f.id}.jpg`; }
+  return null;
+}
 export interface Glass { id: string; name: string; needs: string | null; rank?: number; tint: string | null }
 export const GLASSES: Glass[] = [
   { id: 'clear', name: 'Clear', needs: null, tint: null },
@@ -64,6 +83,9 @@ export const BOARDS: Board[] = [
   { id: 'pink', name: 'Pink', needs: null, win: 'silky', colour: '#ff62a8', frame: '#ffffff' },
   { id: 'wood', name: 'Plywood', needs: null, win: 'carpenter', colour: '#d3a266', frame: '#ffffff', finish: 'wood' },
   { id: 'black', name: 'Black', needs: null, win: 'ten-straight', colour: '#22232a', frame: '#ff7a1c' },
+  { id: 'orange', name: 'Orange', needs: null, win: 'rim-run', colour: '#ff7a1c', frame: '#ffffff' },
+  { id: 'teal', name: 'Teal', needs: null, win: 'two-each', colour: '#12b3a6', frame: '#fff3c4' },
+  { id: 'gold', name: 'Gold', needs: null, win: 'long-minute', colour: '#d9a12c', frame: '#4a1a3a' },
   { id: 'glass', name: 'Real glass', needs: 'slam', colour: '#d5efee', frame: '#ffffff', finish: 'glass' },
 ];
 

@@ -68,7 +68,7 @@ export interface Actions {
 
 type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board) & { rank?: number; win?: string };
 const WARES: [string, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS]];
-const called = (kind: string, it: Ware) => `the ${it.name} ${kind}`;
+const called = (kind: string, it: Ware) => (it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
 /** What a rank brings, its fire first. */
 const giftsOf = (rank: number): string[] => [
   ...(rank > 1 && rank <= FLAMES.length ? [`${flameAt(rank).name} fire`] : []),
@@ -78,10 +78,10 @@ const giftsOf = (rank: number): string[] => [
 const boardColours = (b: Board) => `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
 /** What a challenge brings, or that it is done. */
 const prizeOf = (c: Challenge, done: boolean): Node | null => {
-  const board = BOARDS.find((b) => b.win === c.id);
-  if (!board) return done ? h('span', { cls: 'done' }, 'Done') : null;
-  return h('div', { cls: 'swatches board prize', 'aria-label': `Wins the ${board.name} board` },
-    h('i', { cls: board.finish ?? '', style: boardColours(board) }), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : board.name));
+  const board = BOARDS.find((b) => b.win === c.id), hoop = HOOPS.find((b) => b.win === c.id), it = board ?? hoop;
+  if (!it) return done ? h('span', { cls: 'done' }, 'Done') : null;
+  return h('div', { cls: `swatches ${board ? 'board' : 'hoop'} prize`, 'aria-label': `Wins the ${it.name} ${board ? 'board' : 'hoop'}` },
+    h('i', { cls: board?.finish ?? '', style: board ? boardColours(board) : `--c:${hoop!.colour}` }), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : it.name));
 };
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -422,6 +422,7 @@ export class UI {
     const t = THEMES.find((x) => x.id === this.progress.data.theme) ?? THEMES[0];
     const ground = f.ground ?? t.ground, wood = f.ground ? f.wood : t.wood;
     const planks = wood ? 'repeating-linear-gradient(90deg,#0004 0 1.5px,#0000 1.5px 9px,#fff3 9px 18px),' : '';
+    if (f.photo) return `background:linear-gradient(#0000 72%,${f.photo.lines} 72% 77%,${f.zone ?? '#0000'} 77%),url(./floors/${f.id}.jpg) center/150%`;
     return `background:${planks}linear-gradient(${ground} 70%,${f.zone ?? t.zone} 70%)`;
   }
 
@@ -828,7 +829,8 @@ export class UI {
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
     const promoted = r.after.rank > r.before.rank;
-    const board = (r.firstWin && BOARDS.find((b) => b.win === c?.id)) || null;
+    const board = r.firstWin && BOARDS.find((b) => b.win === c?.id), hoop = r.firstWin && HOOPS.find((b) => b.win === c?.id);
+    const prize = board ? `${board.name} board` : hoop ? `${hoop.name} hoop` : '';
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
@@ -839,8 +841,8 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      (promoted || board || r.unlocked.length > 0) && h('div', { cls: 'won' },
-        board && h('div', { cls: 'up' }, h('b', {}, `${board.name} board`), h('span', {}, 'Unlocked. Put it up in the Locker.')),
+      (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
+        prize && h('div', { cls: 'up' }, h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${gifts.join(' and ')}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),

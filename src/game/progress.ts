@@ -25,7 +25,7 @@ export interface Settings {
 export interface Totals {
   rounds: number; seconds: number; attempts: number; baskets: number;
   swish: number; rim: number; bank: number; lucky: number;
-  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number;
+  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
@@ -60,7 +60,7 @@ const FRESH: Save = {
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
-    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
+    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
   xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
@@ -101,6 +101,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'power5', name: 'High Voltage', how: 'Win 5 rounds in one Power Play run', goal: 5, progress: (s) => s.best.power },
   { id: 'power8', name: 'Full Power', how: 'Win 8 rounds in one Power Play run', goal: 8, progress: (s) => s.best.power },
   { id: 'regular', name: 'Regular', how: 'Score 1,000 baskets', goal: 1000, progress: (s) => s.totals.baskets },
+  { id: 'smooth', name: 'Smooth Operator', how: 'Score 300 swishes', goal: 300, progress: (s) => s.totals.swish },
+  { id: 'hundred', name: 'Season Ticket', how: 'Play 100 rounds', goal: 100, progress: (s) => s.totals.rounds },
+  { id: 'dry', name: 'Dry Feet', how: 'Score 40 in one Glass House game', goal: 40, progress: (s) => s.best.glass },
+  { id: 'thunder', name: 'Thunderstruck', how: 'Score 10 times while lightning lights the rim in Power Play', goal: 10, progress: (s) => s.totals.charged },
+  { id: 'target', name: 'Sharpshooter', how: 'Score 25 in one Moving Target game', goal: 25, progress: (s) => s.best.endless },
   { id: 'thirst', name: 'Thirsty Work', how: 'Play 25 rounds', goal: 25, progress: (s) => s.totals.rounds },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
   { id: 'voyage', name: 'Set Sail', how: 'Earn 14 awards', goal: 14, progress: (s) => others(s) },
@@ -130,9 +135,14 @@ export const BALLS: BallDesign[] = [
   { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular' },
   { id: 'leopard', name: 'Leopard', pattern: 7, a: '#e0a04a', b: '#a8622a', seam: '#24140c', gloss: 0.2, metal: 0, needs: null, rank: 15 },
   { id: 'pinkcamo', name: 'Pink camo', pattern: 6, a: '#ee4f97', b: '#ffd3e2', seam: '#3a0f2c', gloss: 0.1, metal: 0, needs: 'power8' },
+  { id: 'baseball', name: 'Baseball', pattern: 14, a: '#f4efe4', b: '#f4efe4', seam: '#d4202c', gloss: 0.3, metal: 0, needs: null, rank: 11 },
+  { id: 'volley', name: 'Volleyball', pattern: 15, a: '#ffcf24', b: '#1f55c9', seam: '#122b66', gloss: 0.3, metal: 0, needs: null, rank: 14 },
+  { id: 'candy', name: 'Candy swirl', pattern: 17, a: '#f7263f', b: '#fff7f2', seam: '#fff7f2', gloss: 1.8, metal: 0, needs: null, rank: 18 },
+  { id: 'eight', name: 'Eight ball', pattern: 13, a: '#0d0d10', b: '#f7f3ea', seam: '#0d0d10', gloss: 2, metal: 0, needs: 'smooth' },
+  { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
 ];
 
-export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null }
+export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string }
 
 export const HOOPS: HoopDesign[] = [
   { id: 'orange', name: 'Rim orange', colour: '#ff5a1f', metal: 0, needs: null },
@@ -141,6 +151,9 @@ export const HOOPS: HoopDesign[] = [
   { id: 'yellow', name: 'Signal yellow', colour: '#f2b50f', metal: 0, needs: 'buzzer' },
   { id: 'black', name: 'Blackout', colour: '#1b1c1e', metal: 0, needs: 'setpieces' },
   { id: 'brass', name: 'Brass', colour: '#d9a441', metal: 1, needs: 'ten' },
+  { id: 'blue', name: 'Blue', colour: '#1f6bff', metal: 0, needs: null, win: 'sprint' },
+  { id: 'pink', name: 'Hot pink', colour: '#ff2f92', metal: 0, needs: null, win: 'five-clean' },
+  { id: 'lime', name: 'Lime', colour: '#8fe01a', metal: 0, needs: null, win: 'fifteen' },
 ];
 
 /** Deep-merge stored data over defaults, so old saves survive new fields. */
@@ -249,6 +262,7 @@ export class Progress {
     totals.rim += s.tally.rim;
     totals.bank += s.tally.bank;
     totals.lucky += s.tally.lucky;
+    totals.charged += s.charged;
     totals.buzzers += s.buzzerBeaters;
     totals.bestStreak = Math.max(totals.bestStreak, s.bestStreak);
     // A Power Play run is many rounds long, so it cannot count as one.

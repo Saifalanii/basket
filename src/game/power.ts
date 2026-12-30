@@ -134,6 +134,7 @@ export class PowerSession extends Session {
     const doubled = this.golden > 0 || this.star || this.charge > 0;
     const award = super.basket(b);
     if (!award) return null;
+    if (this.charge > 0) this.charged++;
     award.doubled = doubled;
     if (b.kind === 'swish' && this.active.has('swish') && !this.resting && !award.buzzer) {
       award.bonusSeconds = SWISH_CLOCK;

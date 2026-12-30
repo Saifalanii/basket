@@ -3,7 +3,7 @@ import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
-import type { Board, Floor, Glass, Theme } from './themes.ts';
+import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
 import { BALL_R, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -15,6 +15,8 @@ function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void
   t.anisotropy = 8;
   return t;
 }
+
+const put = (m: MeshBasicMaterial | MeshLambertMaterial, map: CanvasTexture) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
 
 /** Floorboards over a ground colour, running from baseline to baseline. The same every time. */
 function boards(x: CanvasRenderingContext2D): void {
@@ -207,14 +209,22 @@ export class RoomView {
       c.forEach((v, i) => f.addColorStop(i / (c.length - 1), v));
       x.fillStyle = f; x.fillRect(0, 0, 64, 1024);
     });
-    const put = (m: MeshBasicMaterial | MeshLambertMaterial, map: CanvasTexture) => { m.map?.dispose(); m.map = map; m.needsUpdate = true; };
     put(this.out.material, shades(t.out, 300, 760));
     put(this.back.material, shades(t.wall, 0, 900));
-    put(this.floorMesh.material, floor.ground ? this.markings(floor.ground, floor.zone ?? t.zone, floor.wood) : this.markings(t.ground, t.zone, t.wood));
     this.glass.uLine.value.set(t.line);
     this.glass.uWall.value = this.back.material.map;
+    this.lay(floor, t);
+  }
+
+  /** Lay a floor. One with a photograph has its plain colour until that is loaded. */
+  private lay(floor: Floor, t: Theme): void {
+    this.laid = floor;
+    const photo = photoOf(floor, () => { if (this.laid === floor) this.lay(floor, t); });
+    const look = floor.ground ? floor : { ...t, photo: undefined };
+    put(this.floorMesh.material, this.markings(look.ground!, look.zone ?? t.zone, look.wood, photo, floor.photo));
     if (this.floorMesh.visible) this.glass.uCourt.value = this.floorMesh.material.map;
   }
+  private laid: Floor | null = null;
 
   constructor() {
     this.group.add(this.walls(), this.floor);
@@ -277,7 +287,7 @@ export class RoomView {
   }
 
   /** A half court to scale, marked like the real thing. */
-  private markings(ground: string, paintwork: string, wood = false): CanvasTexture {
+  private markings(ground: string, paintwork: string, wood = false, photo: HTMLImageElement | null = null, over?: Floor['photo']): CanvasTexture {
     const w = 2.7, d = ROOM.depth;
     return paint(2048, 2048, (x) => {
       const u = 0.0415; // one real foot
@@ -289,7 +299,20 @@ export class RoomView {
       const box = (hw: number, z0: number, z1: number) => { x.beginPath(); x.rect(X(-hw), Z(z0), X(hw) - X(-hw), Z(z1) - Z(z0)); };
       x.fillStyle = ground; x.fillRect(0, 0, 2048, 2048);
       if (wood) boards(x);
-      x.strokeStyle = '#ffffff'; x.lineWidth = 15;
+      if (photo && over) {
+        const wide = 2048 / over.tiles, high = (wide * w) / d; // square on the court
+        for (let j = 0; j * high < 2048; j++) for (let i = 0; i < over.tiles; i++) x.drawImage(photo, i * wide, j * high, wide, high);
+      }
+      // Paint on a real surface lets it show through, and nothing is filled with the ground again.
+      const fill = (colour: string) => {
+        if (over && colour === ground) return;
+        x.save();
+        if (over) { x.globalAlpha = 0.86; x.globalCompositeOperation = 'hard-light'; }
+        x.fillStyle = colour; x.fill();
+        x.restore();
+      };
+      x.strokeStyle = over ? over.lines : '#ffffff'; x.lineWidth = 15;
+      if (over) x.globalAlpha = 0.93;
       // Three-point zone: straight at the corners, then the arc.
       const arc = 23.75, half = 22, rim = 5.25, turn = Math.acos(half / arc);
       const zone = () => {
@@ -297,18 +320,18 @@ export class RoomView {
         for (let i = 0; i <= 60; i++) { const a = turn + ((Math.PI - 2 * turn) * i) / 60; x.lineTo(X(Math.cos(a) * arc * u), Z(at(rim + Math.sin(a) * arc))); }
         x.lineTo(X(-half * u), Z(base)); x.closePath();
       };
-      zone(); if (!wood) { x.fillStyle = paintwork; x.fill(); } x.stroke();
+      zone(); if (!wood && !over) fill(paintwork); x.stroke();
       const lane = 8 * u, ft = at(19), ring = 6 * u;
-      box(lane, base, ft); x.fillStyle = wood ? paintwork : ground; x.fill();
-      if (!wood) {
-        oval(ft, ring, Math.PI, 2 * Math.PI); x.fillStyle = paintwork; x.fill();
-        oval(ft, ring, 0, Math.PI); x.fillStyle = ground; x.fill();
+      box(lane, base, ft); fill(wood || over ? paintwork : ground);
+      if (!wood && !over) {
+        oval(ft, ring, Math.PI, 2 * Math.PI); fill(paintwork);
+        oval(ft, ring, 0, Math.PI); fill(ground);
       }
       box(lane, base, ft); x.stroke();
       oval(ft, ring, 0, 7); x.stroke();
       oval(at(rim), 4 * u, 0, Math.PI); x.stroke();
       // Halfway line and centre circle, under the ball's resting place.
-      oval(at(46), ring, 0, 7); x.fillStyle = paintwork; x.fill(); x.stroke();
+      oval(at(46), ring, 0, 7); fill(paintwork); x.stroke();
       x.beginPath(); x.moveTo(X(-25 * u), Z(at(46))); x.lineTo(X(25 * u), Z(at(46))); x.stroke();
       box(24.6 * u, base, 1); x.stroke();
     });

@@ -56,7 +56,7 @@ test('Precision ends after ten shots', () => {
 });
 
 test('every challenge can be won and lost', () => {
-  const kinds: Record<string, ShotKind[]> = { 'off-the-glass': ['bank'], carpenter: ['bank'], rattle: ['rim'], 'one-of-each': ['swish', 'rim', 'bank'] };
+  const kinds: Record<string, ShotKind[]> = { 'off-the-glass': ['bank'], carpenter: ['bank'], rattle: ['rim'], 'one-of-each': ['swish', 'rim', 'bank'], 'two-each': ['swish', 'rim', 'bank'], 'rim-run': ['rim'] };
   for (const c of CHALLENGES) {
     const w = new Session('challenge', c);
     if (c.id === 'last-second') {
@@ -65,16 +65,16 @@ test('every challenge can be won and lost', () => {
       w.attempt();
       w.tick(c.seconds!);
       w.basket({ kind: 'rim', rimHits: 1, boardHits: 0, ceiling: false, flicked: true });
-    } else for (let i = 0; i < 12 && !w.over; i++) make(w, (kinds[c.id] ?? ['swish'])[i % (kinds[c.id]?.length ?? 1)]);
+    } else for (let i = 0; i < 20 && !w.over; i++) make(w, (kinds[c.id] ?? ['swish'])[i % (kinds[c.id]?.length ?? 1)]);
     assert.ok(w.won, `${c.id} winnable`);
     const l = new Session('challenge', c);
-    for (let i = 0; i < 200 && !l.over; i++) { miss(l); l.tick(1); }
+    for (let i = 0; i < 240 && !l.over; i++) { miss(l); l.tick(1); }
     assert.ok(l.over && !l.won, `${c.id} losable`);
   }
 });
 
-test('each new challenge wins one backboard, once', () => {
-  const wins = BOARDS.filter((b) => b.win);
+test('each new challenge wins one backboard or hoop, once', () => {
+  const wins = [...BOARDS, ...HOOPS].filter((b) => b.win);
   assert.equal(new Set(wins.map((b) => b.win)).size, wins.length);
   for (const b of wins) assert.ok(CHALLENGES.some((c) => c.id === b.win), b.id);
   const p = new Progress(memory('{"challenges":["warm-up"]}'));

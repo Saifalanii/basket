@@ -66,7 +66,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, DISCO = 16, CANDY = 17;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -93,6 +93,35 @@ vec2 football(vec3 p) {
   return vec2((best - next) * 1.35, pent);
 }
 
+// A baseball's red stitches: slanted threads across the seam. One is about 7 degrees long.
+float stitches(vec3 p) {
+  float d = tennis(p) * 0.62, a = abs(d);
+  float along = atan(p.y, p.x) / (2.0 * PI) * 60.0 + a * 11.0;
+  float thread = abs(fract(along) - 0.5) / 60.0 * 2.0 * PI * length(p.xy);
+  return smoothstep(0.024, 0.014, thread) * smoothstep(0.100, 0.090, a) * smoothstep(0.010, 0.018, a);
+}
+
+// Three strips on each of six sides. Gives the distance to the nearest edge, and which strip.
+vec2 volley(vec3 p) {
+  vec3 a = abs(p); float across, side;
+  if (a.x >= a.y && a.x >= a.z) { across = p.y / a.x; side = a.x - max(a.y, a.z); }
+  else if (a.y >= a.z) { across = p.z / a.y; side = a.y - max(a.x, a.z); }
+  else { across = p.x / a.z; side = a.z - max(a.x, a.y); }
+  across = atan(across) / (PI / 4.0) * 1.5 + 1.5;
+  float k = clamp(floor(across), 0.0, 2.0), e = across < 0.5 || across > 2.5 ? 1.0 : abs(fract(across + 0.5) - 0.5);
+  return vec2(min(e * 0.52, side * 0.7), k);
+}
+
+// Little mirrors in rows: the middle of the nearest one, and how far this point is from its edge.
+vec4 mirror(vec3 p) {
+  const float ROWS = 20.0;
+  float t = acos(clamp(p.z, -1.0, 1.0)) / PI * ROWS, row = min(floor(t), ROWS - 1.0), mid = (row + 0.5) / ROWS * PI;
+  float n = max(3.0, floor(2.0 * ROWS * sin(mid))), u = (atan(p.y, p.x) / (2.0 * PI) + 0.5) * n, c = (floor(u) + 0.5) / n;
+  float ph = (c - 0.5) * 2.0 * PI;
+  float e = min(min(fract(t), 1.0 - fract(t)), min(fract(u), 1.0 - fract(u)));
+  return vec4(sin(mid) * cos(ph), sin(mid) * sin(ph), cos(mid), e);
+}
+
 float gore(vec3 p) { return atan(p.y, p.x) / (2.0 * PI) * 6.0 + 3.0; }
 
 float seamDistance(vec3 p) {
@@ -109,6 +138,9 @@ float height(vec3 p) {
   float d = inverseSF(p, 5200.0).y;
   float pebble = 1.0 - smoothstep(0.004, 0.024, d);
   if (uPattern == 4 || uPattern == 5) pebble *= 0.35;
+  if (uPattern == BASEBALL) return stitches(p) * 0.012 + smoothstep(0.0, 0.014, abs(tennis(p)) * 0.62) * 0.008 + fbm(p * 30.0) * 0.004;
+  if (uPattern == VOLLEY) return smoothstep(0.0, 0.045, volley(p).x) * 0.022 + pebble * 0.003;
+  if (uPattern == EIGHT || uPattern == CANDY) return 0.0;
   if (uPattern == TENNIS) return smoothstep(0.02, 0.05, s) * 0.010 + (noise(p * 85.0) + noise(p * 47.0)) * 0.007;
   if (uPattern == FOOTBALL) return smoothstep(0.0, 0.05, s) * 0.030 + pebble * 0.002;
   if (uPattern == BEACH) return smoothstep(0.0, 0.03, s) * 0.006;
@@ -179,6 +211,30 @@ vec3 albedo(vec3 p) {
     col = k % 2 == 1 ? uA : k == 0 ? vec3(0.85, 0.03, 0.05) : k == 2 ? vec3(0.95, 0.55, 0.01) : vec3(0.01, 0.20, 0.75);
     if (acos(abs(p.z)) < 0.2) col = uA;
     return col * mix(0.80, 1.0, smoothstep(0.0, 0.012, seamDistance(p)));
+  } else if (uPattern == EIGHT) {
+    float r = acos(clamp(abs(p.x), 0.0, 1.0)); // a white spot on two sides, with the number in it
+    vec2 q = vec2(p.x > 0.0 ? p.y : -p.y, p.z);
+    float top = abs(length((q - vec2(0.0, 0.115)) * vec2(1.0, 1.05)) - 0.085), low = abs(length((q + vec2(0.0, 0.085)) * vec2(0.92, 1.0)) - 0.110);
+    float ink = min(top - 0.034, low - 0.038);
+    return mix(uA, mix(uA, uB, smoothstep(-0.004, 0.004, ink)), smoothstep(0.405, 0.395, r));
+  } else if (uPattern == BASEBALL) {
+    col = uA * (0.93 + 0.10 * fbm(p * 5.0));
+    col *= mix(0.62, 1.0, smoothstep(0.002, 0.012, abs(tennis(p)) * 0.62));
+    return mix(col, uSeam, stitches(p));
+  } else if (uPattern == VOLLEY) {
+    vec2 v = volley(p);
+    col = v.y == 1.0 ? uB : uA;
+    return mix(uSeam, col * (0.95 + 0.08 * fbm(p * 8.0)), smoothstep(0.004, 0.012, v.x));
+  } else if (uPattern == DISCO) {
+    vec4 m = mirror(p);
+    float k = hash3(floor(m.xyz * 91.0) + 3.0), j = hash3(floor(m.xyz * 77.0) + 9.0);
+    // What a room full of coloured lamps leaves in each mirror.
+    vec3 lamp = j < 0.12 ? vec3(1.0, 0.18, 0.55) : j < 0.24 ? vec3(0.15, 0.55, 1.0) : j < 0.32 ? vec3(1.0, 0.72, 0.12) : j < 0.38 ? vec3(0.2, 0.95, 0.75) : uA;
+    col = mix(lamp * 0.32, mix(lamp, uB, 0.35), k * k);
+    return mix(uSeam, col, smoothstep(0.05, 0.10, m.w));
+  } else if (uPattern == CANDY) {
+    float turn = atan(p.y, p.x) / (2.0 * PI) * 5.0 + p.z * 1.6, w = abs(fract(turn) - 0.5);
+    return mix(uB, uA, smoothstep(-0.008, 0.008, (w - 0.25) * length(p.xy)));
   }
   // Handling marks and slightly uneven dye.
   float wear = fbm(p * 3.1 + 11.0);
@@ -200,6 +256,7 @@ void main() {
   float gx = height(normalize(s + t * e)) - height(normalize(s - t * e));
   float gy = height(normalize(s + b * e)) - height(normalize(s - b * e));
   vec3 n = normalize(s - (t * gx + b * gy) / (2.0 * e) * 1.15);
+  if (uPattern == DISCO) { vec4 m = mirror(normalize(s)); n = normalize(m.xyz + 0.16 * (vec3(hash3(floor(m.xyz * 91.0)), hash3(floor(m.xyz * 83.0)), hash3(floor(m.xyz * 71.0))) - 0.5)); }
   outColor = vec4(n.yzx * 0.5 + 0.5, 1.0);
 }
 `;

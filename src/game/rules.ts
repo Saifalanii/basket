@@ -8,7 +8,7 @@ export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'glass', name: 'Glass House', line: 'The water rises. Score to push it down.' },
   { id: 'endless', name: 'Moving Target', line: '5 lives, and the hoop moves.' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
-  { id: 'challenge', name: 'Challenge', line: 'One goal each. New ones win a backboard.' },
+  { id: 'challenge', name: 'Challenge', line: 'One goal each. Win backboards and hoops.' },
 ];
 
 export interface Tally {
@@ -35,7 +35,7 @@ export const CHALLENGES: Challenge[] = [
   { id: 'back-to-back', name: 'Back to back', goal: 'Three swishes in a row', target: 3, seconds: 90, measure: (s) => s.swishRun },
   { id: 'rush-hour', name: 'Rush hour', goal: 'Eight baskets in 30 seconds', target: 8, seconds: 30, measure: (s) => s.tally.baskets },
   { id: 'no-mistakes', name: 'No mistakes', goal: 'Ten shots, ten baskets', target: 10, shots: 10, measure: (s) => s.tally.baskets },
-  // Each of these wins a backboard: see BOARDS in render/themes.ts.
+  // Each of these wins a backboard or a hoop: see `win` in render/themes.ts and progress.ts.
   { id: 'rattle', name: 'Rattle it in', goal: 'Score 5 off the rim in one minute', target: 5, seconds: 60, measure: (s) => s.tally.rim },
   { id: 'one-of-each', name: 'One of each', goal: 'A swish, one off the rim and one off the board', target: 3, seconds: 90,
     measure: (s) => Math.min(1, s.tally.swish) + Math.min(1, s.tally.rim) + Math.min(1, s.tally.bank + s.boardLucky) },
@@ -44,7 +44,14 @@ export const CHALLENGES: Challenge[] = [
   { id: 'big-score', name: 'Big score', goal: 'Score 30 points in 45 seconds', target: 30, seconds: 45, measure: (s) => s.score },
   { id: 'silky', name: 'Silky', goal: 'Three swishes in ten shots', target: 3, shots: 10, measure: (s) => s.tally.swish },
   { id: 'carpenter', name: 'Carpenter', goal: 'Score 3 shots off the backboard in two minutes', target: 3, seconds: 120, measure: (s) => s.tally.bank + s.boardLucky },
+  { id: 'sprint', name: 'Sprint', goal: 'Six baskets in 20 seconds', target: 6, seconds: 20, measure: (s) => s.tally.baskets },
+  { id: 'five-clean', name: 'Five clean', goal: 'Five swishes in 12 shots', target: 5, shots: 12, measure: (s) => s.tally.swish },
+  { id: 'rim-run', name: 'Rim run', goal: 'Score 8 off the rim in 90 seconds', target: 8, seconds: 90, measure: (s) => s.tally.rim },
+  { id: 'two-each', name: 'Two of each', goal: 'Two swishes, two off the rim and two off the board', target: 6, seconds: 150,
+    measure: (s) => Math.min(2, s.tally.swish) + Math.min(2, s.tally.rim) + Math.min(2, s.tally.bank + s.boardLucky) },
+  { id: 'long-minute', name: 'Long minute', goal: 'Score 50 points in one minute', target: 50, seconds: 60, measure: (s) => s.score },
   { id: 'ten-straight', name: 'Ten straight', goal: 'Ten baskets in a row', target: 10, seconds: 150, measure: (s) => s.streak },
+  { id: 'fifteen', name: 'Fifteen straight', goal: 'Fifteen baskets in a row', target: 15, seconds: 210, measure: (s) => s.streak },
 ];
 
 export interface Award {
@@ -78,6 +85,8 @@ export class Session {
   bestStreak = 0;
   swishRun = 0;
   boardLucky = 0;
+  /** Baskets while lightning had the hoop charged. */
+  charged = 0;
   buzzerBeaters = 0;
   elapsed = 0;
   timeLeft: number | null = null;
