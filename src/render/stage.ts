@@ -18,6 +18,7 @@ import { HoopView } from './hoop.ts';
 import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
+import { AWAY as TANK_AWAY, DEEP, TABLE, TankView } from './tank.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
@@ -52,6 +53,7 @@ export class Stage {
   private readonly rail = new Group();
   private readonly trampoline = new TrampolineView();
   private readonly water = new SeaView();
+  readonly tank = new TankView();
   private readonly world: World;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -103,7 +105,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.ice.group, this.water.group, this.prizes.group, this.rescue.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -385,6 +387,7 @@ export class Stage {
     const eyeY = 1.8 + this.tilt.y * 0.8 + this.shake.y;
     const near = 0.5;
     const k = near / dist;
+    if (this.tank.group.visible) { this.placeOutside(); return; }
     const cam = this.camera;
     cam.position.set(eyeX, eyeY, dist);
     cam.updateMatrixWorld();
@@ -392,6 +395,17 @@ export class Stage {
     const zoom = 1 + this.slide * STEP_BACK;
     const low = mid - half - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
     cam.projectionMatrix.makePerspective((-wide * zoom - eyeX) * k, (wide * zoom - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  }
+
+  /** The case seen from a step back, with the table it stands on. */
+  private placeOutside(): void {
+    this.tank.update();
+    const cam = this.camera, half = ((ROOM.top - this.base) / 2) * TANK_AWAY, wide = (half * this.width) / this.height, dist = half / TAN;
+    const eyeX = this.tilt.x * 1.1 + this.shake.x, eyeY = 1.8 + this.tilt.y * 0.8 + this.shake.y, near = 0.5, k = near / dist, low = this.base - DEEP - TABLE;
+    cam.position.set(eyeX, eyeY, dist);
+    cam.updateMatrixWorld();
+    cam.projectionMatrix.makePerspective((-wide - eyeX) * k, (wide - eyeX) * k, (low + 2 * half - eyeY) * k, (low - eyeY) * k, near, 20);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 
