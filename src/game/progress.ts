@@ -18,6 +18,8 @@ export interface Settings {
   autoLevel: boolean;
   aimHelp: AimHelp;
   effects: number;
+  /** How loud the menu's tune is. */
+  music: number;
   slowMotion: boolean;
   /** The place where the case stands is heard. */
   placeSound: boolean;
@@ -62,7 +64,7 @@ export interface Save extends Outfit {
 const FRESH: Save = {
   settings: {
     control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
-    aimHelp: 'medium', effects: 0.8, slowMotion: true, placeSound: true, openAll: false,
+    aimHelp: 'medium', effects: 0.8, music: 0.5, slowMotion: true, placeSound: true, openAll: false,
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,

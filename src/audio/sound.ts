@@ -28,6 +28,8 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
   lava: { file: 'lava', level: 0.32, loop: 24 },
 };
+/** The menu's tune. It repeats without a gap after this many seconds. */
+export const MENU = { file: 'menu', level: 0.9, loop: 65.4545 };
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
 export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board' | 'ice';
@@ -63,9 +65,12 @@ export class Sound {
   suspend(): void { void this.ctx?.suspend().catch(() => {}); }
   resume(): void { void this.ctx?.resume().catch(() => {}); }
 
-  setVolumes(effects: number): void {
+  setVolumes(effects: number, music: number): void {
     this.effects = effects;
+    this.loud = music;
     if (!this.ctx) return;
+    this.piano?.gain.gain.setTargetAtTime(MENU.level * music, this.ctx.currentTime, 0.05);
+    void this.tune();
     this.fx.gain.setTargetAtTime(effects, this.ctx.currentTime, 0.05);
   }
 
@@ -85,7 +90,46 @@ export class Sound {
         .then((buffers) => { this.clips[name] = buffers; })
         .catch(() => { /* play on without this clip */ });
     }
+    this.limiter = limiter;
+    void this.tune();
   }
+
+  /** Whether the menu's tune is wanted. It starts as soon as the browser allows sound, which takes a first tap. */
+  music(on: boolean): void {
+    this.wanted = on;
+    void this.tune();
+  }
+  private async tune(): Promise<void> {
+    const { ctx, limiter, piano } = this;
+    if (!ctx || !limiter) return;
+    const wanted = () => this.wanted && this.loud > 0;
+    if (!wanted()) {
+      if (!piano) return;
+      piano.gain.gain.cancelScheduledValues(ctx.currentTime);
+      piano.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+      piano.source.stop(ctx.currentTime + 1);
+      this.piano = null;
+      return;
+    }
+    if (piano) return;
+    try {
+      this.score ??= fetch(`./sounds/${MENU.file}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+      const buffer = await this.score;
+      if (!wanted() || this.piano) return; // a game has started meanwhile
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true; source.loopStart = 0.3; source.loopEnd = 0.3 + MENU.loop;
+      gain.gain.value = MENU.level * this.loud;
+      source.connect(gain).connect(limiter);
+      source.start(0, 0.3);
+      this.piano = { source, gain };
+    } catch { this.score = null; }
+  }
+  private wanted = false;
+  private loud = 0;
+  private limiter: AudioNode | null = null;
+  private score: Promise<AudioBuffer> | null = null;
+  private piano: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   /** Stop near-identical contacts from machine-gunning. */
   private ready(key: string, gap: number): boolean {

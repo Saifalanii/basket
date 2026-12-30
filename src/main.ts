@@ -306,7 +306,7 @@ function applySettings(): void {
   m.sensitivity = s.sensitivity;
   m.nominalFlick = s.flickSpeed ?? DEFAULT_FLICK;
   m.usualSlant = s.flickSlant;
-  sound.setVolumes(s.effects);
+  sound.setVolumes(s.effects, s.music);
 }
 
 // ---- flow ----------------------------------------------------------------
@@ -394,6 +394,7 @@ function goMenu(): void {
   sizeHoop(USUAL_RIM_R);
   floorFor(null);
   state = 'menu';
+  sound.music(true);
   showcase(ui.mode);
   session = null;
   timeScale = 1;
@@ -415,6 +416,7 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 }
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
+  sound.music(false);
   if (session) progress.deposit(session);
   leaveRescue();
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
@@ -646,6 +648,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     const at = progress.standing;
     ui.showToy(id, at);
     if (id === 'juice') { stage.toys.serve(at.part, at.rank); sound.pour(pouring(at.part)); }
+    sound.music(false);
     void sound.ambience(id);
     void holdScreen();
   },
@@ -869,6 +872,10 @@ document.addEventListener('pointerdown', (e) => {
 });
 document.addEventListener('pointermove', (e) => { if (e.pointerId === blade && state === 'rescue') slice(e, false); });
 for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { if (e.pointerId === blade) blade = null; });
+
+// Browsers allow sound only from a first tap, wherever that is.
+sound.music(true);
+for (const type of ['pointerup', 'click'] as const) document.addEventListener(type, () => { if (state === 'menu') sound.unlock(); });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lock = null; pause(); sound.suspend(); } else { previous = performance.now(); sound.resume(); }

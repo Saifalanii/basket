@@ -549,7 +549,7 @@ export class UI {
       const s = progress.data.settings;
       const set = () => { progress.save(); act.settingsChanged(); };
       const row = (name: string, hint: string, control: Node) => h('div', { cls: 'row' }, h('div', {}, name, hint ? h('p', {}, hint) : null), control);
-      const slider = (key: 'tilt' | 'sensitivity' | 'effects', min: number, max: number, label: string) => {
+      const slider = (key: 'tilt' | 'sensitivity' | 'effects' | 'music', min: number, max: number, label: string) => {
         const i = h('input', { type: 'range', min, max, step: 0.05, value: s[key], 'aria-label': label });
         i.addEventListener('input', () => { s[key] = +i.value; set(); });
         return i;
@@ -608,6 +608,7 @@ export class UI {
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
+        row('Music', 'On the menu', slider('music', 0, 1, 'Music')),
         row('Environment sounds', 'Such as waves at the beach', toggle('placeSound', 'Environment sounds')),
         ...hidden,
         h('div', { cls: 'stack' }, reset),
