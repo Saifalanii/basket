@@ -35,7 +35,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `golf-1` | A table tennis ball: michorvath, https://freesound.org/s/269718/ |
 | `wool-1..2` | A pillow being hit: KoimeMatsuchiya, https://freesound.org/s/872227/ and daymonjlong, https://freesound.org/s/344669/ |
 | `football-1..2` | A football bouncing on the ground: 13GPanska_Lakota_Jan, https://freesound.org/s/378355/ |
-| `chain-1..2` | A steel chain: ani_music, https://freesound.org/s/167915/ and Mafon2, https://freesound.org/s/347820/ |
+| `chain-1..2` | A chain-link fence rattling: Starvolt, https://freesound.org/s/189220/ and sadc0415, https://freesound.org/s/236970/ |
 | `slice` | A stick swung in the air: Dalesome, https://freesound.org/s/352719/ |
 | `paper` | Paper sliding across a table: eyesonlegs, https://freesound.org/s/464302/ |
 | `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |
@@ -54,6 +54,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `wipe-1..3` | Wiping a window: WolffVisuals, https://freesound.org/s/399587/ |
 | `beach` | Waves and seagulls: suukadi, https://freesound.org/s/410323/ |
 | `forest` | Birds in a forest: katjajansen1997, https://freesound.org/s/538001/, with a little wind in autumn leaves: bruno.auzet, https://freesound.org/s/718411/ |
+| `moon` | A low hum in space: Elektrocell, https://freesound.org/s/20705/ |
 | `roof` | A city at night from a high roof in Berlin: Yakobb1, https://freesound.org/s/495866/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `plank-1..3` | A springboard: lmbubec, https://freesound.org/s/119793/, https://freesound.org/s/119794/ and https://freesound.org/s/119795/ |
