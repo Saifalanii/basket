@@ -159,6 +159,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches.board i.glass::after { bottom: 6px; }
 .prize { display: grid; grid-template-columns: none; justify-items: center; gap: 3px; flex: none; min-width: 62px; padding: 0; font-size: 13px; line-height: 1.1; color: var(--dim); }
 .swatches.prize i { width: 44px; height: 34px; border-radius: 17px 17px 8px 8px; }
+.swatches.net.prize i { height: 38px; border-radius: 9px; background-size: cover; } .swatches.net.prize i::after { content: none; }
 .swatches.prize i::after { width: 22px; height: 17px; margin-left: -11px; bottom: 5px; border-width: 2px; }
 .swatches.hoop.prize i { width: 36px; height: 36px; border-width: 6px; border-radius: 50%; } .swatches.hoop.prize i::after { content: none; }
 .swatches.hoop svg { right: -16px; bottom: -14px; }
@@ -282,7 +283,10 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .combo i::before, .combo i::after { content: ''; position: absolute; inset: 0; background: url('/combo/ink.webp') calc(var(--at) * -1 * var(--cell)) 0 / calc(var(--cell) * 11) 100%; }
 .combo i::before { z-index: -1; background-image: url('/combo/edge.webp'); }
 .combo .long { margin-left: 0; }
+/* High Tide has a smaller case, so the board is nearer to the edge. */
+.tide .combo { transform-origin: 0 0; scale: .8; }
 .short .combo { transform-origin: 0 0; scale: .9; top: calc(var(--top) + 96px); }
+.short .tide .combo { scale: .74; }
 #hud.rescuing > .combo, #hud.rescuing > .stars { visibility: hidden; }
 .saving { margin: 14px 2px 0; font-size: 16px; color: var(--dim); } .saving b { color: var(--paper); font-weight: 750; }
 .saving span { display: block; height: 8px; margin: 7px 0 6px; border-radius: 4px; background: linear-gradient(var(--pop), var(--pop)) 0 0 / calc(var(--k) * 100%) 100% no-repeat #ffffff24; }

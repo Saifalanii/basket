@@ -27,6 +27,7 @@ export interface Challenge {
   measure: (s: Session) => number;
 }
 
+/** Each wins a backboard, a hoop or a net: see `win` in render/themes.ts and progress.ts. */
 export const CHALLENGES: Challenge[] = [
   { id: 'warm-up', name: 'Warm-up', goal: 'Score 3 baskets in 45 seconds', target: 3, seconds: 45, measure: (s) => s.tally.baskets },
   { id: 'untouched', name: 'Untouched', goal: 'Score without touching the rim, in 5 shots', target: 1, shots: 5, measure: (s) => s.tally.swish },
@@ -36,7 +37,6 @@ export const CHALLENGES: Challenge[] = [
   { id: 'back-to-back', name: 'Back to back', goal: 'Three swishes in a row', target: 3, seconds: 90, measure: (s) => s.swishRun },
   { id: 'rush-hour', name: 'Rush hour', goal: 'Eight baskets in 30 seconds', target: 8, seconds: 30, measure: (s) => s.tally.baskets },
   { id: 'no-mistakes', name: 'No mistakes', goal: 'Ten shots, ten baskets', target: 10, shots: 10, measure: (s) => s.tally.baskets },
-  // Each of these wins a backboard or a hoop: see `win` in render/themes.ts and progress.ts.
   { id: 'rattle', name: 'Rattle it in', goal: 'Score 5 off the rim in one minute', target: 5, seconds: 60, measure: (s) => s.tally.rim },
   { id: 'one-of-each', name: 'One of each', goal: 'A swish, one off the rim and one off the board', target: 3, seconds: 90,
     measure: (s) => Math.min(1, s.tally.swish) + Math.min(1, s.tally.rim) + Math.min(1, s.tally.bank + s.boardLucky) },

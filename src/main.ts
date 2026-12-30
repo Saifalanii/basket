@@ -348,7 +348,7 @@ function floorFor(mode: ModeId | null): void {
 
 /** What is heard around the case during a game: the place it stands in, and the weather over it. */
 function surround(playing = true): void {
-  const place = settings().placeSound && (['beach', 'forest', 'roof'] as const).find((id) => id === progress.data.place) || null;
+  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon'] as const).find((id) => id === progress.data.place) || null;
   void sound.ambience(!playing ? null : place ?? (world.springy ? 'sea' : null));
   void sound.weather(!playing ? null : windy ? 'breeze' : raining ? 'rain' : null);
 }
@@ -457,7 +457,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   floorFor(mode);
   if (mode === 'power') stage.preparePower();
   getReady();
-  ui.resetHud();
+  ui.resetHud(session);
   ui.updateHud(session, true);
   ui.show('hud');
   stage.cover(0);
@@ -515,7 +515,7 @@ function openShop(run: PowerSession): void {
     world.slideHoop(...(run.slide ?? [0, 0]));
     if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
     getReady();
-    ui.resetHud();
+    ui.resetHud(session!);
     ui.updateHud(run, true);
   });
 }
@@ -554,7 +554,7 @@ function tapRescue(strength = 1): void {
     if (run.heat >= FIRE) stage.fire.goal = 0.4;
     if (run.twist === 'fog') stage.weather.fog.fill(0.3);
     getReady();
-    ui.resetHud();
+    ui.resetHud(session);
     ui.updateHud(run, true);
     begin();
   }

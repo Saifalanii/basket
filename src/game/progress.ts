@@ -212,6 +212,7 @@ export const HOOPS: HoopDesign[] = [
   { id: 'blue', name: 'Blue', colour: '#1f6bff', metal: 0, needs: null, win: 'sprint' },
   { id: 'pink', name: 'Hot pink', colour: '#ff2f92', metal: 0, needs: null, win: 'five-clean' },
   { id: 'lime', name: 'Lime', colour: '#8fe01a', metal: 0, needs: null, win: 'fifteen' },
+  { id: 'ice', name: 'Ice blue', colour: '#8fe3ff', metal: 0, needs: null, win: 'untouched' },
   { id: 'candy', name: 'Candy cane', colour: '#e3142f', metal: 0, needs: null, art: 'candy' },
   { id: 'doughnut', name: 'Doughnut', colour: '#ff6fae', metal: 0, needs: 'sweet', art: 'doughnut' },
   { id: 'caution', name: 'Caution', colour: '#ffc800', metal: 0, needs: 'fragile', art: 'caution' },

@@ -74,8 +74,9 @@ test('every challenge can be won and lost', () => {
   }
 });
 
-test('each new challenge wins one backboard or hoop, once', () => {
-  const wins = [...BOARDS, ...HOOPS].filter((b) => b.win);
+test('each challenge wins one backboard, hoop or net, once', () => {
+  const wins = [...BOARDS, ...HOOPS, ...NETS].filter((b) => b.win);
+  assert.equal(wins.length, CHALLENGES.length);
   assert.equal(new Set(wins.map((b) => b.win)).size, wins.length);
   for (const b of wins) assert.ok(CHALLENGES.some((c) => c.id === b.win), b.id);
   const p = new Progress(memory('{"challenges":["warm-up"]}'));

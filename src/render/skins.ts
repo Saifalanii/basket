@@ -19,6 +19,18 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     // The sun sinks in stripes that get wider.
     for (let i = 0; i < 6; i++) { const y = 520 + i * 48; x.fillStyle = f; x.fillRect(200, y, 624, 9 + i * 5); }
   },
+  /** Rings to aim at, round the shooter's square. */
+  target(x) {
+    x.fillStyle = '#e8263a'; x.fillRect(0, 0, PX, PX);
+    for (let i = 5; i >= 0; i--) { x.fillStyle = i % 2 ? '#fffaf0' : '#e8263a'; x.beginPath(); x.arc(512, 552, 62 + i * 84, 0, 7); x.fill(); }
+  },
+  /** The flag at the end of a race, blowing a little. */
+  flag(x) {
+    const N = 11, step = PX / N, at = (i: number, j: number): [number, number] => [i * step + 9 * Math.sin(j * 0.9), j * step + 20 * Math.sin(i * 0.8 + 0.6)];
+    x.fillStyle = '#f8f6f2'; x.fillRect(0, 0, PX, PX);
+    x.fillStyle = '#1a1a20';
+    for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) if ((i + j) % 2 === 0) { x.beginPath(); for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) x.lineTo(...at(i + a, j + b)); x.fill(); }
+  },
   /** Rays and printed dots from a comic book. */
   comic(x) {
     x.fillStyle = '#ffd21f'; x.fillRect(0, 0, PX, PX);

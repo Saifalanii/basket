@@ -89,12 +89,18 @@ const giftsOf = (rank: number): [Kind, Ware][] => [
 /** Draws the locker anew once a photograph has come. */
 let redraw = () => {};
 const boardColours = (b: Board) => (b.art ? `background:url(${boardPicture(b, () => redraw())}) center/cover;` : '') + `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
+const wonBy = (c: Challenge): [Kind, Ware] | null => {
+  for (const [kind, items] of [['board', BOARDS], ['hoop', HOOPS], ['net', NETS]] as [Kind, Ware[]][]) { const it = items.find((b) => b.win === c.id); if (it) return [kind, it]; }
+  return null;
+};
 /** What a challenge brings, or that it is done. */
 const prizeOf = (c: Challenge, done: boolean): Node | null => {
-  const board = BOARDS.find((b) => b.win === c.id), hoop = HOOPS.find((b) => b.win === c.id), it = board ?? hoop;
-  if (!it) return done ? h('span', { cls: 'done' }, 'Done') : null;
-  return h('div', { cls: `swatches ${board ? 'board' : 'hoop'} prize`, 'aria-label': `Wins the ${it.name} ${board ? 'board' : 'hoop'}` },
-    done ? h('i', { cls: board?.finish ?? '', style: board ? boardColours(board) : `--c:${hoop!.colour}` }) : hidden(), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : it.name));
+  const won = wonBy(c);
+  if (!won) return done ? h('span', { cls: 'done' }, 'Done') : null;
+  const [kind, it] = won, board = kind === 'board' ? it as Board : null;
+  const look = kind === 'net' ? `background-image:url(${netPicture(it as NetDesign)})` : board ? boardColours(board) : `--c:${(it as HoopDesign).colour}`;
+  return h('div', { cls: `swatches ${kind} prize`, 'aria-label': `Wins the ${it.name} ${kind}` },
+    done ? h('i', { cls: board?.finish ?? '', style: look }) : hidden(), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : it.name));
 };
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -839,9 +845,10 @@ export class UI {
   /** How many pixels at the top belong to the phone's clock and camera. */
   get clear(): number { return parseFloat(getComputedStyle(this.screens.hud).paddingTop) || 0; }
 
-  resetHud(): void {
+  resetHud(s: Session): void {
     for (const f of ['word', 'ink', 'edge']) new Image().src = `./combo/${f}.webp`; // there at once when the first is due
     this.shown = { score: -1, left: '', right: '' };
+    this.screens.hud.classList.toggle('tide', s instanceof TideSession);
     this.callEl.getAnimations().forEach((a) => a.cancel());
   }
 
@@ -1032,8 +1039,7 @@ export class UI {
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
     const promoted = r.after.rank > r.before.rank;
-    const board = r.firstWin && BOARDS.find((b) => b.win === c?.id), hoop = r.firstWin && HOOPS.find((b) => b.win === c?.id);
-    const prize = board ? `${board.name} board` : hoop ? `${hoop.name} hoop` : '';
+    const won = r.firstWin && c ? wonBy(c) : null, prize = won ? `${won[1].name} ${won[0]}` : '';
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
@@ -1045,7 +1051,7 @@ export class UI {
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
-        prize && h('div', { cls: 'up' }, this.reveal([board ? ['board', board] : ['hoop', hoop as HoopDesign]]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
+        prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         this.reveal(WARES.flatMap(([kind, items]) => items.filter((it) => it.needs === a.id).map((it): [Kind, Ware] => [kind, it])), TOYS.find((t) => t.needs === a.id)?.id),

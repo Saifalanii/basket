@@ -110,6 +110,8 @@ export const BOARDS: Board[] = [
   { id: 'gold', name: 'Gold', needs: null, win: 'long-minute', colour: '#d9a12c', frame: '#4a1a3a' },
   { id: 'chalk', name: 'Chalkboard', needs: null, win: 'no-mistakes', colour: '#24493d', frame: '#f6faf4', art: 'chalk' },
   { id: 'comic', name: 'Comic', needs: null, win: 'back-to-back', colour: '#ffb62a', frame: '#1b1230', art: 'comic' },
+  { id: 'target', name: 'Bullseye', needs: null, win: 'off-the-glass', colour: '#e8263a', frame: '#1b1230', art: 'target' },
+  { id: 'flag', name: 'Chequered flag', needs: null, win: 'rush-hour', colour: '#55555c', frame: '#ff2d3f', art: 'flag' },
   { id: 'paws', name: 'Paw prints', needs: 'scratched', colour: '#ffb03a', frame: '#7a2f12', art: 'paws' },
   { id: 'barn', name: 'Barn door', needs: 'barn', colour: '#a52a26', frame: '#fff6e6', art: 'barn' },
   { id: 'steel', name: 'Bolted steel', needs: 'metal', colour: '#8f9aa3', frame: '#ffc21f', art: 'steel' },
@@ -121,6 +123,9 @@ export interface NetDesign { id: string; name: string; needs: string | null; ran
 export const NETS: NetDesign[] = [
   { id: 'cotton', name: 'White', needs: null, colours: ['#ffffff'] },
   { id: 'tricolour', name: 'Red, white and blue', needs: null, colours: ['#f0283c', '#ffffff', '#2a5cff'] },
+  { id: 'lime', name: 'Lime', needs: null, win: 'warm-up', colours: ['#a6f02a'] },
+  { id: 'floss', name: 'Candyfloss', needs: null, win: 'soft-hands', colours: ['#ff8fc8', '#ffc4e2', '#a9e4ff', '#6fcbff'] },
+  { id: 'rainbow', name: 'Rainbow', needs: null, win: 'high-five', colours: ['#ff3b4e', '#ff9a26', '#ffe03a', '#38d46a', '#2f95ff', '#9a55ff'] },
   { id: 'black', name: 'Black', needs: 'dark', colours: ['#2b2a33'] },
   { id: 'sunset', name: 'Sunset', needs: 'sharp', colours: ['#ffc52e', '#ff9a2e', '#ff6a4a', '#ff4a86', '#d94ad0', '#9a55ff'] },
   { id: 'chain', name: 'Chain', needs: 'playground', colours: ['#cfd3dc'], chain: true },
