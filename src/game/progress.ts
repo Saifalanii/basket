@@ -127,7 +127,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'expedition', name: 'Expedition', how: 'Score 40 swishes in the forest', goal: 40, progress: (s) => s.totals.forest },
   { id: 'rooftop', name: 'Up on the Roof', how: 'Score 3,000 baskets', goal: 3000, progress: (s) => s.totals.baskets },
   { id: 'heat', name: 'Heating Up', how: 'Reach a streak of 12 on the city roof', goal: 12, progress: (s) => s.totals.roof },
-  { id: 'liftoff', name: 'Lift-Off', how: 'Score 5,000 baskets', goal: 5000, progress: (s) => s.totals.baskets },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
 ];
 

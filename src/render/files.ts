@@ -3,5 +3,4 @@ export const FILES: Record<string, string[]> = {
   beach: ['sand.jpg', 'sand-n.jpg'],
   forest: ['leaves.jpg', 'leaves-n.jpg', 'moss.jpg', 'forest.jpg', 'fern.webp'],
   roof: ['pebbles.jpg', 'pebbles-n.jpg', 'city.jpg', 'bulb.jpg'],
-  moon: ['dust.jpg', 'moon.jpg'],
 };

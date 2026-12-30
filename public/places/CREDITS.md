@@ -10,5 +10,3 @@
 | `city` | Out of focus, from https://polyhaven.com/a/shanghai_bund. CC0. |
 | `pebbles`, `pebbles-n` | A piece of https://polyhaven.com/a/clean_pebbles. CC0. |
 | `bulb` | A picture made of https://polyhaven.com/a/lightbulb_01, lit and hung in a socket. CC0. |
-| `dust` | A piece of https://polyhaven.com/a/moon_macro_01, with the light of a low sun worked in. CC0. |
-| `moon` | Out of focus. The hills are from NASA's photograph of Taurus-Littrow, Apollo 17 (public domain, `Moon-apollo17-schmitt_boulder.jpg` on Wikimedia Commons). The Earth is made of NASA's Blue Marble and a map of clouds, both as they come with https://github.com/vasturiano/three-globe (MIT). The stars are drawn. |
