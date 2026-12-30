@@ -447,7 +447,13 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     flickSamples = { values: [], onCount };
     return () => { flickSamples = null; };
   },
-  settingsChanged: applySettings,
+  settingsChanged() {
+    applySettings();
+    if (settings().openAll) return;
+    progress.takeOff();
+    progress.save();
+    stage.dress(progress.data);
+  },
   wear(kind, id) { progress.data[kind] = id; progress.save(); stage.dress(progress.data); },
   portraits: () => stage.portraits(),
   tryOn: (some, burning) => { stage.dress({ ...progress.data, ...some }); stage.fire.goal = burning ? 1 : 0; },

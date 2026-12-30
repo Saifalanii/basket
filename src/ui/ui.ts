@@ -359,7 +359,7 @@ export class UI {
     const { data } = this.progress;
     this.toyPictures ??= this.act.toyPictures();
     const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
-      const open = data.settings.allToys || this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
+      const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
       const picture = h('i', { style: `background-image:url(${this.toyPictures![t.id]})` });
       if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
       return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
@@ -498,7 +498,7 @@ export class UI {
         i.addEventListener('input', () => { s[key] = +i.value; set(); });
         return i;
       };
-      const toggle = (key: 'autoLevel' | 'slowMotion' | 'allToys', label: string) => {
+      const toggle = (key: 'autoLevel' | 'slowMotion' | 'openAll', label: string) => {
         const b = h('button', { cls: 'switch', role: 'switch', 'aria-checked': s[key], 'aria-label': label, onclick: () => {
           act.tap(); s[key] = !s[key]; b.setAttribute('aria-checked', String(s[key])); set();
         } });
@@ -531,7 +531,7 @@ export class UI {
       } }, `Version ${__APP_VERSION__}`);
       const hidden = !this.tuning ? [] : [
         h('h3', {}, 'Tuning'),
-        row('Open all toys', 'To try them before they are earned', toggle('allToys', 'Open all toys')),
+        row('Open everything', 'Toys, balls, fire and the rest', toggle('openAll', 'Open everything')),
         row('Level each round', 'Uses your pose after the countdown', toggle('autoLevel', 'Level each round')),
         row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
           act.tap(); sensing(() => this.measure(draw));

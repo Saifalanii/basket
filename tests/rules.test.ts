@@ -240,3 +240,19 @@ test('toys are won by having awards, and the awards for that do not count themse
   for (const a of usual.slice(0, 7)) p.data.achievements[a.id] = 1;
   assert.ok(finish().includes(bottle.needs));
 });
+
+test('everything can be opened to try it, and what was not earned comes off again', () => {
+  const p = new Progress(null);
+  const things = [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...TOYS];
+  const usual = things.filter((x) => p.unlocked(x));
+  p.data.settings.openAll = true;
+  assert.ok(things.every((x) => p.unlocked(x)));
+  Object.assign(p.data, { ball: 'gold', theme: 'black', board: 'painted' });
+  p.takeOff();
+  assert.equal(p.data.ball, 'gold');
+  p.data.settings.openAll = false;
+  p.takeOff();
+  assert.deepEqual([p.data.ball, p.data.theme, p.data.board], ['classic', 'purple', 'white']);
+  assert.deepEqual(things.filter((x) => p.unlocked(x)), usual);
+  assert.deepEqual(p.data.achievements, {});
+});

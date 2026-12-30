@@ -1,6 +1,6 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
-import { THEMES } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, THEMES } from '../render/themes.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
 const KEY = 'pocket-hoops:v1';
@@ -18,8 +18,8 @@ export interface Settings {
   aimHelp: AimHelp;
   effects: number;
   slowMotion: boolean;
-  /** Every toy may be taken off the shelf, to try them out. */
-  allToys: boolean;
+  /** Everything that has to be earned is open, to try it out. */
+  openAll: boolean;
 }
 
 export interface Totals {
@@ -56,7 +56,7 @@ export interface Save extends Outfit {
 const FRESH: Save = {
   settings: {
     control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
-    aimHelp: 'medium', effects: 0.8, slowMotion: true, allToys: false,
+    aimHelp: 'medium', effects: 0.8, slowMotion: true, openAll: false,
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
@@ -199,9 +199,21 @@ export class Progress {
   }
 
   unlocked(item: { needs: string | null; rank?: number; win?: string }): boolean {
+    if (this.data.settings.openAll) return true;
     if (item.win) return this.data.challenges.includes(item.win);
     if (item.rank) return this.standing.rank >= item.rank;
     return item.needs === null || item.needs in this.data.achievements;
+  }
+
+  /** Takes off whatever is worn but not open. */
+  takeOff(): void {
+    const { data } = this;
+    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS };
+    for (const [kind, items] of Object.entries(kinds) as [keyof typeof kinds, { id: string; needs: string | null }[]][]) {
+      const on = items.find((it) => it.id === data[kind]);
+      if (!on || !this.unlocked(on)) data[kind] = FRESH[kind];
+    }
+    data.flame = this.flame();
   }
 
   /** The one chosen. Before there was a choice, it was the newest one earned. */
