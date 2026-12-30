@@ -99,7 +99,7 @@ const tracker = new ShotTracker({
     const chipped = session instanceof PowerSession && session.chipped;
     const { streak } = session;
     session.miss(m);
-    if (streak > 1 && session.streak < 2 && !session.over) sound.comboOver();
+    if (streak > 1 && session.streak < 2 && !session.over) sound.comboOver(streak);
     const costly = session instanceof PowerSession && session.timeLeft! < clock;
     if (chipped) return;
     if (spared) { sound.tick(true); ui.spared(); return; }
