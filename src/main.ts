@@ -15,6 +15,7 @@ import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
 import { LAVA, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
+import { pouring } from './toys/juice.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
 import { Sound, struck } from './audio/sound.ts';
@@ -487,7 +488,9 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     levelIn = 0.7;
     stage.toys.open(id);
     stage.toys.resize(canvas.clientWidth / canvas.clientHeight);
-    ui.showToy(id);
+    const at = progress.standing;
+    ui.showToy(id, at);
+    if (id === 'juice') { stage.toys.serve(at.part, at.rank); sound.pour(pouring(at.part)); }
     void sound.ambience(id);
     void holdScreen();
   },
@@ -614,7 +617,9 @@ function playToy(dt: number): void {
   const { toys } = stage;
   toys.update(dt, scratch);
   if (toys.toy === null) return;
-  if (toys.id === 'bottle') sound.swell(toys.stirred); else if (toys.stirred > 0.12) sound.bells(toys.stirred);
+  const { id, stirred } = toys;
+  if (id === 'bottle') sound.swell(stirred);
+  else if (stirred > 0.12) { if (id === 'globe') sound.bells(stirred); else if (id === 'jungle') sound.rustle(stirred); else sound.fizz(stirred); }
   toys.render();
 }
 

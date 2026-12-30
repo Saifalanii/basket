@@ -1,5 +1,5 @@
 import type { UpdateState } from '../updates.ts';
-import { TOYS, type ToyId } from '../toys/list.ts';
+import { flavourAt, TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
@@ -371,25 +371,25 @@ export class UI {
   }
 
   /** The toy has the whole screen, and a finger anywhere on it turns it. */
-  showToy(id: ToyId): void {
+  showToy(id: ToyId, at: Standing): void {
     const { act } = this, toy = TOYS.find((t) => t.id === id)!, s = this.screens['toy-view'];
     const done = h('button', { cls: 'secondary', id: 'toy-done', onclick: () => { act.tap(); act.toyDone(); this.toys(); } }, 'Done');
     const reset = h('button', { cls: 'secondary', id: 'toy-reset', onclick: () => { act.tap(); act.toyReset(); } }, 'Reset');
-    s.replaceChildren(h('header', {}, h('h2', {}, toy.name), h('div', {}, reset, done)), h('p', {}, toy.hint));
-    let at: { id: number; x: number; y: number } | null = null;
+    s.replaceChildren(h('header', {}, h('h2', {}, toy.name), h('div', {}, reset, done)), h('p', {}, id === 'juice' ? `${flavourAt(at.rank).name} juice, ${Math.floor(at.part * 100)}% full. ${at.toNext.toLocaleString('en')} XP more takes you to rank ${at.rank + 1}, and ${flavourAt(at.rank + 1).name.toLowerCase()}.` : toy.hint));
+    let finger: { id: number; x: number; y: number } | null = null;
     s.onpointerdown = (e) => {
-      if (at || (e.target as Element).closest('button')) return;
-      at = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (finger || (e.target as Element).closest('button')) return;
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
       s.setPointerCapture(e.pointerId);
       act.toyHold(true);
     };
     s.onpointermove = (e) => {
-      if (at?.id !== e.pointerId) return;
+      if (finger?.id !== e.pointerId) return;
       const half = s.clientWidth / 2;
-      act.toyDrag((e.clientX - at.x) / half, (e.clientY - at.y) / half);
-      at.x = e.clientX; at.y = e.clientY;
+      act.toyDrag((e.clientX - finger.x) / half, (e.clientY - finger.y) / half);
+      finger.x = e.clientX; finger.y = e.clientY;
     };
-    s.onpointerup = s.onpointercancel = (e) => { if (at?.id === e.pointerId) { at = null; act.toyHold(false); } };
+    s.onpointerup = s.onpointercancel = (e) => { if (finger?.id === e.pointerId) { finger = null; act.toyHold(false); } };
     this.show('toy-view');
   }
 

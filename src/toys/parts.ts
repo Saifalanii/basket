@@ -9,6 +9,8 @@ export interface Toy {
   /** `down` is the pull on it in the room (length 1 at rest), `spin` how it turns (rad/s). */
   update(dt: number, down: Vector3, spin: Vector3, shake: number): void;
   readonly group: Group;
+  /** Its own upward direction, if it stands on a foot and goes back on it when it is let go. */
+  readonly up?: Vector3;
 }
 
 export const matte = (color: string, roughness = 0.75, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });

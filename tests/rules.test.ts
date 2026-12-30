@@ -1,5 +1,6 @@
+import { pouring } from '../src/toys/juice.ts';
 import assert from 'node:assert/strict';
-import { TOYS } from '../src/toys/list.ts';
+import { FLAVOURS, flavourAt, TOYS } from '../src/toys/list.ts';
 import { test } from 'node:test';
 import { BOARDS, FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
@@ -227,8 +228,8 @@ test('the menu opens on the mode last chosen', () => {
 
 test('toys are won by having awards, and the awards for that do not count themselves', () => {
   const p = new Progress(null);
-  const [globe, bottle] = TOYS;
-  const usual = ACHIEVEMENTS.filter((a) => !TOYS.some((t) => t.needs === a.id));
+  const toy = (id: string) => TOYS.find((t) => t.id === id)!, globe = toy('globe'), bottle = toy('bottle');
+  const usual = ACHIEVEMENTS.filter((a) => !['flurry', 'voyage', 'expedition'].includes(a.id));
   const finish = () => p.record(new Session('classic')).unlocked.map((a) => a.id);
   for (const a of usual.slice(-7)) p.data.achievements[a.id] = 1;
   assert.ok(!finish().includes(globe.needs));
@@ -239,6 +240,12 @@ test('toys are won by having awards, and the awards for that do not count themse
   assert.equal(p.unlocked(bottle), false);
   for (const a of usual.slice(0, 7)) p.data.achievements[a.id] = 1;
   assert.ok(finish().includes(bottle.needs));
+});
+
+test('the juice bottle has another flavour for every rank, and is never quite empty', () => {
+  assert.notEqual(flavourAt(1), flavourAt(2));
+  assert.equal(flavourAt(FLAVOURS.length + 1), flavourAt(1));
+  assert.ok(pouring(1) < 9.9 && pouring(0) > 0.5, 'the recording is long enough');
 });
 
 test('everything can be opened to try it, and what was not earned comes off again', () => {

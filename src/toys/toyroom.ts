@@ -2,14 +2,16 @@ import { AmbientLight, Color, DirectionalLight, Euler, Mesh, PerspectiveCamera, 
 import { GRAVITY } from '../physics/dimensions.ts';
 import { NEUTRAL_DOWN } from '../input/interpreter.ts';
 import { Bottle } from './bottle.ts';
-import { Globe } from './globe.ts';
+import { Juice } from './juice.ts';
+import { Globe, winter } from './globe.ts';
+import { jungle } from './jungle.ts';
 import type { Toy } from './parts.ts';
 
-import type { ToyId } from './list.ts';
+import { flavourAt, type ToyId } from './list.ts';
 
 const FOV = 26;
 /** How each toy stands at first. */
-const HOME: Record<ToyId, Euler> = { globe: new Euler(), bottle: new Euler(0.1, 0.42, 0.05) };
+const HOME: Record<ToyId, Euler> = { globe: new Euler(), jungle: new Euler(), bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2) };
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;
 /** This long after the finger lets go, a globe left askew goes back on its foot. */
@@ -61,13 +63,13 @@ export class ToyRoom {
 
   open(id: ToyId): void {
     this.close();
-    const toy = (this.made[id] ??= id === 'globe' ? new Globe() : new Bottle());
+    const toy = (this.made[id] ??= id === 'globe' ? new Globe(winter()) : id === 'jungle' ? new Globe(jungle()) : id === 'juice' ? new Juice() : new Bottle());
     this.toy = toy;
     toy.group.quaternion.copy(this.home.setFromEuler(HOME[id]));
     this.homing = false;
     this.id = id;
     this.scene.add(toy.group);
-    if (toy instanceof Bottle) this.scene.add(toy.sea);
+    if (toy instanceof Bottle || toy instanceof Juice) this.scene.add(toy.sea);
     this.spin.set(0, 0, 0);
     this.alone = 0;
   }
@@ -75,9 +77,12 @@ export class ToyRoom {
   close(): void {
     if (!this.toy) return;
     this.scene.remove(this.toy.group);
-    if (this.toy instanceof Bottle) this.scene.remove(this.toy.sea);
+    if (this.toy instanceof Bottle || this.toy instanceof Juice) this.scene.remove(this.toy.sea);
     this.toy = this.id = null;
   }
+
+  /** Fill the juice bottle as far as `part`, with the flavour of a rank. `now` skips the pouring. */
+  serve(part: number, rank: number, now = false): void { if (this.toy instanceof Juice) this.toy.serve(part, flavourAt(rank), now); }
 
   /** Turn it back to how it stood at first. */
   reset(): void { this.homing = true; }
@@ -94,10 +99,10 @@ export class ToyRoom {
     this.slow.lerp(this.down, 1 - Math.exp(-dt * 6));
     const shake = this.shaking = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
 
-    const { quaternion } = toy.group, up = UP.set(0, 1, 0).applyQuaternion(quaternion);
+    const { quaternion } = toy.group, up = UP.copy(toy.up ?? Y).applyQuaternion(quaternion);
     if (this.held) {
-      // The globe turns on its own foot, as on a turntable, and tips towards you or away. The bottle turns freely.
-      A.set(this.dragged.x, 0, 0).addScaledVector(this.id === 'globe' ? B.copy(up).multiplyScalar(up.y < 0 ? -1 : 1) : Y, this.dragged.y);
+      // What has a foot turns on it, as on a turntable, and tips towards you or away. The bottle turns freely.
+      A.set(this.dragged.x, 0, 0).addScaledVector(toy.up ? B.copy(up).multiplyScalar(up.y < 0 ? -1 : 1) : Y, this.dragged.y);
       this.spin.lerp(A.multiplyScalar(1 / dt), 1 - Math.exp(-dt * 30));
       this.dragged.set(0, 0, 0);
     } else if (this.homing) {
@@ -109,7 +114,7 @@ export class ToyRoom {
       this.dragged.set(0, 0, 0);
       this.alone += dt;
       this.spin.multiplyScalar(Math.exp(-dt / 0.9));
-      if (this.id === 'globe' && this.alone > ALONE) {
+      if (toy.up && this.alone > ALONE) {
         // Back on its foot, while it goes on turning round.
         const round = this.spin.dot(up), way = B.crossVectors(up, Y);
         const off = Math.acos(Math.max(-1, Math.min(1, up.y)));
@@ -140,11 +145,11 @@ export class ToyRoom {
 
   resize(aspect: number): void {
     // The toy fills the width of the screen, with some air beside it.
-    const wide = this.id === 'bottle' ? 1.3 : 1.14;
-    const z = Math.max(wide / aspect, 1.3) / Math.tan((FOV * Math.PI) / 360) + 0.4;
+    const wide = this.id === 'bottle' ? 1.3 : this.id === 'juice' ? 0.84 : 1.14;
+    const z = Math.max(wide / aspect, this.id === 'juice' ? 1.62 : 1.3) / Math.tan((FOV * Math.PI) / 360) + 0.4;
     this.camera.aspect = aspect;
     this.camera.position.set(0, z * (this.id === 'bottle' ? 0.24 : 0.13), z);
-    this.camera.lookAt(0, this.id === 'bottle' ? 0 : -0.13, 0);
+    this.camera.lookAt(0, this.id === 'bottle' ? 0 : this.id === 'juice' ? -0.12 : -0.13, 0);
     this.camera.updateProjectionMatrix();
   }
 

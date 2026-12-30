@@ -1,15 +1,13 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4,
+  BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, type Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, type Material, Matrix4,
   Mesh, MeshLambertMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { dice, fuse, glass, matte, part, picture, wood, type Toy } from './parts.ts';
 
-const FLAKES = 900;
 /** Inside of the glass ball, which has a radius of 1. */
 const INSIDE = 0.965;
 /** How strongly the water holds a flake back, and how fast it sinks. */
 const DRAG = 4;
-const SINK = 0.95;
 const CALM = 0.12;
 
 const bump = (x: number, z: number) => 0.018 * Math.sin(5.1 * x + 1.3) * Math.cos(4.3 * z - 0.6) + 0.008 * Math.sin(11 * x - 7 * z);
@@ -22,6 +20,34 @@ const manY = ground(MAN.x, MAN.z);
 const BALLS: [x: number, y: number, z: number, r: number][] = [
   [MAN.x, manY + 0.19, MAN.z, 0.24], [MAN.x, manY + 0.5, MAN.z, 0.178], [MAN.x, manY + 0.745, MAN.z, 0.132],
 ];
+
+/** What stands in a globe, and what flies about in it. */
+export interface Inside {
+  still: Group;
+  ground: (x: number, z: number) => number;
+  /** Round things that flakes land on. */
+  bumps: [x: number, y: number, z: number, r: number][];
+  flakes: { geometry: BufferGeometry; material: Material; count: number; sink: number; /** The share that has yet to come down. */ aloft: number; /** Leaves have colours, and tumble. */ tint?: (i: number) => Color };
+  alive?: { group: Group; update(dt: number, stir: number): void };
+  foot: { base: string; dark: string; plate: string; ink: string };
+}
+
+/** The ground as a mesh, a little wider than can be seen. */
+export function land(ground: Inside['ground']): BufferGeometry {
+  const rings = 26, spokes = 72, points: number[] = [], uv: number[] = [], faces: number[] = [];
+  for (let i = 0; i <= rings; i++) for (let j = 0; j < spokes; j++) {
+    const r = (i / rings) * 0.86, a = (j / spokes) * 2 * Math.PI, x = r * Math.cos(a), z = r * Math.sin(a);
+    points.push(x, i > rings - 3 ? Math.max(ground(x, z), -0.512) : ground(x, z), z); // no gap over the foot
+    uv.push(x * 0.55 + 0.5, z * 0.55 + 0.5);
+    if (i < rings) { const n = (j + 1) % spokes, p = i * spokes; faces.push(p + j, p + n, p + spokes + j, p + n, p + spokes + n, p + spokes + j); }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex(faces);
+  g.computeVertexNormals();
+  return g;
+}
 
 /** A ball of packed snow, not quite round. */
 function snowball(r: number): SphereGeometry {
@@ -57,7 +83,7 @@ function pine(tall: number, snow: MeshStandardMaterial, needles: MeshStandardMat
 }
 
 /** A little hoop, like the one in the game. */
-function hoop(): Group {
+export function hoop(): Group {
   const g = new Group();
   const pole = matte('#4b4f63', 0.5, 0.3), orange = matte('#ff5a1f', 0.5), white = matte('#fffaf5');
   const face = picture(256, 192, (c) => {
@@ -82,7 +108,7 @@ function hoop(): Group {
   return g;
 }
 
-function basketball(r: number): Group {
+export function basketball(r: number): Group {
   const g = new Group(), line = matte('#4a1a3a', 0.9);
   g.add(part(new SphereGeometry(r, 32, 22), matte('#ff7a1c', 0.8)));
   for (const turn of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) {
@@ -145,78 +171,87 @@ function snowman(snow: MeshStandardMaterial): Group {
 }
 const UP = new Vector3(0, 1, 0);
 
-/** A glass ball full of water, a snowman, and snow that swirls when it is shaken or turned. */
+/** A snowman, pines and a hoop in deep snow. */
+export function winter(): Inside {
+  const snow = new MeshStandardMaterial({ color: '#dfe6fb', roughness: 1, emissive: '#5f74c8', emissiveIntensity: 0.1 });
+  const still = new Group();
+  still.add(part(land(ground), snow));
+  const needles = matte('#0f7a55', 0.95), bark = matte('#5a3a24', 1);
+  for (const [x, z, tall] of [[-0.6, -0.2, 0.86], [-0.33, -0.55, 1.0], [0.13, -0.62, 0.74], [0.66, -0.2, 0.52]]) {
+    const tree = pine(tall, snow, needles, bark);
+    tree.position.set(x, ground(x, z) - 0.02, z);
+    tree.rotation.y = x * 9;
+    still.add(tree);
+  }
+  const net = hoop();
+  net.position.set(0.42, ground(0.42, -0.12) - 0.04, -0.12);
+  net.rotation.y = -0.34;
+  still.add(snowman(snow), net);
+  return {
+    still, ground, bumps: BALLS,
+    flakes: { geometry: new IcosahedronGeometry(0.0105, 0), material: new MeshLambertMaterial({ color: '#ffffff', emissive: '#aab6e8', emissiveIntensity: 0.35 }), count: 900, sink: 0.95, aloft: 0.2 },
+    foot: { base: '#8a4f26', dark: '#3b1c0a', plate: '#e3b04b', ink: '#5b3a0c' },
+  };
+}
+
+/** A glass ball full of water, a scene, and flakes that swirl when it is shaken or turned. */
 export class Globe implements Toy {
   readonly group = new Group();
+  readonly up = new Vector3(0, 1, 0);
   private readonly flakes: InstancedMesh;
-  private readonly pos = new Float32Array(FLAKES * 3);
-  private readonly vel = new Float32Array(FLAKES * 3);
-  private readonly size = new Float32Array(FLAKES);
+  private readonly inside: Inside;
+  private readonly pos: Float32Array;
+  private readonly vel: Float32Array;
+  private readonly size: Float32Array;
   /** How the water turns against the glass, and how stirred up it is. */
   private readonly swirl = new Vector3();
   private readonly water = new Vector3();
   private stir = 0;
   private clock = 0;
 
-  constructor() {
-    const snow = new MeshStandardMaterial({ color: '#dfe6fb', roughness: 1, emissive: '#5f74c8', emissiveIntensity: 0.1 });
-    const rings = 26, spokes = 72, points: number[] = [], faces: number[] = [];
-    for (let i = 0; i <= rings; i++) for (let j = 0; j < spokes; j++) {
-      const r = (i / rings) * 0.84, a = (j / spokes) * 2 * Math.PI, x = r * Math.cos(a), z = r * Math.sin(a);
-      points.push(x, ground(x, z), z);
-      if (i < rings) { const n = (j + 1) % spokes, p = i * spokes; faces.push(p + j, p + n, p + spokes + j, p + n, p + spokes + n, p + spokes + j); }
-    }
-    const field = new BufferGeometry();
-    field.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-    field.setIndex(faces);
-    field.computeVertexNormals();
+  constructor(inside: Inside) {
+    this.inside = inside;
+    const { flakes: { geometry, material, count, aloft, tint }, foot: { base, dark, plate: metal, ink }, ground } = inside;
+    this.pos = new Float32Array(count * 3);
+    this.vel = new Float32Array(count * 3);
+    this.size = new Float32Array(count);
     const still = new Group();
-    still.add(part(field, snow));
-
-    const needles = matte('#0f7a55', 0.95), bark = matte('#5a3a24', 1);
-    for (const [x, z, tall] of [[-0.6, -0.2, 0.86], [-0.33, -0.55, 1.0], [0.13, -0.62, 0.74], [0.66, -0.2, 0.52]]) {
-      const tree = pine(tall, snow, needles, bark);
-      tree.position.set(x, ground(x, z) - 0.02, z);
-      tree.rotation.y = x * 9;
-      still.add(tree);
-    }
-    const net = hoop();
-    net.position.set(0.42, ground(0.42, -0.12) - 0.04, -0.12);
-    net.rotation.y = -0.34;
-    still.add(snowman(snow), net);
+    still.add(inside.still);
 
     // The foot: turned wood with a brass plate.
-    const grain = wood('#8a4f26', '#3b1c0a', 11);
+    const grain = wood(base, dark, 11);
     const foot = [[0, -1.27], [1.0, -1.27], [1.03, -1.24], [1.03, -1.13], [0.99, -1.09], [0.94, -1.06], [0.91, -0.9], [0.93, -0.74], [0.96, -0.7], [0.965, -0.6], [0.95, -0.545], [0.91, -0.53], [0.87, -0.56]].map(([r, y]) => new Vector2(r * 0.9, y));
     still.add(part(new LatheGeometry(foot, 96), new MeshStandardMaterial({ map: grain, roughness: 0.5 })));
     const brass = picture(512, 128, (c) => {
-      c.fillStyle = '#e3b04b'; c.fillRect(0, 0, 512, 128);
-      c.strokeStyle = '#8f611b'; c.lineWidth = 5; c.strokeRect(12, 12, 488, 104);
-      c.fillStyle = '#5b3a0c'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = metal; c.fillRect(0, 0, 512, 128);
+      c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(12, 12, 488, 104);
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = '900 84px "Sofia Sans Extra Condensed Variable", sans-serif'; c.fillText('POCKET HOOPS', 256, 68, 440);
     });
     const plate = new CylinderGeometry(0.858, 0.858, 0.15, 24, 1, true, -0.36, 0.72);
     still.add(part(plate, new MeshStandardMaterial({ map: brass, roughness: 0.42, metalness: 0.35 }), 0, -0.9));
     this.group.add(fuse(still));
 
-    this.flakes = new InstancedMesh(new IcosahedronGeometry(0.0105, 0), new MeshLambertMaterial({ color: '#ffffff', emissive: '#aab6e8', emissiveIntensity: 0.35 }), FLAKES);
+    this.flakes = new InstancedMesh(geometry, material, count);
+    if (tint) for (let i = 0; i < count; i++) this.flakes.setColorAt(i, tint(i));
     this.flakes.instanceMatrix.setUsage(DynamicDrawUsage);
     this.flakes.frustumCulled = false;
     const r = dice(5);
-    for (let i = 0; i < FLAKES; i++) {
+    for (let i = 0; i < count; i++) {
       // Most have come down already.
       const a = r() * 2 * Math.PI, d = Math.sqrt(r()) * 0.84, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      this.pos.set([x, ground(x, z) + (i % 5 ? 0 : r() * 0.9), z], i * 3);
+      this.pos.set([x, ground(x, z) + (i % Math.round(1 / aloft) ? 0 : r() * 0.9), z], i * 3);
       this.size[i] = 0.6 + r() * 0.8;
     }
     const back = new Mesh(new SphereGeometry(1, 64, 48), glass('#dfe9ff', 1, 0.45));
     const front = new Mesh(back.geometry, glass('#eef4ff'));
     back.renderOrder = 1; this.flakes.renderOrder = 2; front.renderOrder = 5;
     this.group.add(this.flakes, back, front);
+    if (inside.alive) this.group.add(inside.alive.group);
   }
 
   update(dt: number, down: Vector3, spin: Vector3, shake: number): void {
-    const { pos, vel, size, swirl, water } = this;
+    const { pos, vel, size, swirl, water } = this, { ground, bumps, flakes: { count, sink: SINK, tint } } = this.inside;
     this.clock += dt;
     // Everything happens inside the glass, so look at it from there.
     TURN.copy(this.group.quaternion).invert();
@@ -228,7 +263,7 @@ export class Globe implements Toy {
     this.stir = Math.min(1.5, (this.stir + (shake * 2.6 + swirl.length() * 0.35) * dt) * Math.exp(-dt / 1.5));
     const { stir } = this, t = this.clock;
     const hold = 1 - Math.exp(-DRAG * dt), wakes = stir > CALM || swirl.lengthSq() > 0.15;
-    for (let i = 0, k = 0; i < FLAKES; i++, k += 3) {
+    for (let i = 0, k = 0; i < count; i++, k += 3) {
       let x = pos[k], y = pos[k + 1], z = pos[k + 2];
       const s = size[i], land = ground(x, z) + 0.006;
       const lies = y <= land + 0.002;
@@ -243,7 +278,7 @@ export class Globe implements Toy {
       vel[k + 1] += (uy + g.y * sink - vel[k + 1]) * hold;
       vel[k + 2] += (uz + g.z * sink + 0.035 * Math.cos(q * 1.3 + t) - vel[k + 2]) * hold;
       x += vel[k] * dt; y += vel[k + 1] * dt; z += vel[k + 2] * dt;
-      for (const [bx, by, bz, br] of BALLS) {
+      for (const [bx, by, bz, br] of bumps) {
         const dx = x - bx, dy = y - by, dz = z - bz, d = dx * dx + dy * dy + dz * dz, r = br + 0.006;
         if (d >= r * r || d === 0) continue;
         const n = r / Math.sqrt(d);
@@ -262,19 +297,25 @@ export class Globe implements Toy {
       if (y < floor) { y = floor; vel[k] *= 0.4; vel[k + 2] *= 0.4; vel[k + 1] = Math.max(0, vel[k + 1]); }
       pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
     }
-    for (let i = 0, k = 0; i < FLAKES; i++, k += 3) {
+    for (let i = 0, k = 0; i < count; i++, k += 3) {
       const s = size[i];
-      M.makeScale(s, s, s).setPosition(pos[k], pos[k + 1], pos[k + 2]);
+      if (tint) { // a leaf tumbles as it travels, and lies flat once it is down
+        const x = pos[k], y = pos[k + 1], z = pos[k + 2], up = Math.min(1, Math.max(0, y - ground(x, z) - 0.006) * 9);
+        LEAF.setFromEuler(LEAN.set((Math.sin(i * 3.7) * 0.3 + (x + y) * 9) * up, i * 2.4 + y * 5, (Math.cos(i * 1.9) * 0.3 + (z - y) * 8) * up));
+        M.compose(P.set(x, y + 0.004, z), LEAF, SIZE.setScalar(s));
+      } else M.makeScale(s, s, s).setPosition(pos[k], pos[k + 1], pos[k + 2]);
       this.flakes.setMatrixAt(i, M);
     }
     this.flakes.instanceMatrix.needsUpdate = true;
+    this.inside.alive?.update(dt, stir);
   }
 
   /** How many flakes are off the ground, 0 to 1. */
   get flying(): number {
     let n = 0;
+    const { ground } = this.inside;
     for (let k = 0; k < this.pos.length; k += 3) if (this.pos[k + 1] > ground(this.pos[k], this.pos[k + 2]) + 0.03) n++;
-    return n / FLAKES;
+    return n / this.inside.flakes.count;
   }
 }
-const TURN = new Quaternion(), G = new Vector3(), W = new Vector3(), M = new Matrix4();
+const TURN = new Quaternion(), G = new Vector3(), W = new Vector3(), M = new Matrix4(), P = new Vector3(), SIZE = new Vector3(), LEAF = new Quaternion(), LEAN = new Euler();

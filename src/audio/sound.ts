@@ -1,3 +1,4 @@
+import type { ToyId } from '../toys/list.ts';
 import type { ShotKind } from '../game/shot.ts';
 
 export const FILES = {
@@ -5,11 +6,13 @@ export const FILES = {
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
+  rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'],
 };
 /** Long recordings, one for each toy. `loop` is where a seamless one repeats, in seconds. */
-export const AMBIENCE: Record<'globe' | 'bottle', { file: string; level: number; loop: number }> = {
+export const AMBIENCE: Partial<Record<ToyId, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
   bottle: { file: 'waves', level: 1, loop: 36 },
+  jungle: { file: 'jungle', level: 0.8, loop: 40 },
 };
 type Clip = keyof typeof FILES;
 /** The bubbling repeats after this many seconds. */
@@ -189,8 +192,18 @@ export class Sound {
   /** Sleigh bells, for as long as the snow globe is shaken. */
   bells(k: number): void { if (this.ready('bells', 0.3)) this.clip('sleigh', 0.15 + 0.55 * k); }
 
+  /** Leaves, for as long as the jungle globe is shaken. */
+  rustle(k: number): void { if (this.ready('rustle', 0.42)) this.clip('rustle', 0.2 + 0.5 * k); }
+  /** Juice is poured for this long, and then fizzes. */
+  pour(seconds: number): void {
+    if (!this.ready('pour', 0.5)) return;
+    this.clip('pour', 0.7, { rate: 1, delay: 0.3, seconds });
+    this.clip('fizz', 0.4, { rate: 1, delay: 0.1 + seconds });
+  }
+  fizz(k: number): void { if (this.ready('fizz', 1.6)) this.clip('fizz', 0.15 + 0.4 * k, { rate: 1 }); }
+
   /** What a toy plays while it is in the hand, or nothing. It is only loaded when it is wanted. */
-  async ambience(name: keyof typeof AMBIENCE | null): Promise<void> {
+  async ambience(name: ToyId | null): Promise<void> {
     this.around = name;
     const { ctx } = this;
     if (!ctx) return;
@@ -200,8 +213,9 @@ export class Sound {
       source.stop(ctx.currentTime + 0.8);
       this.playing = null;
     }
-    if (!name) return;
-    const { file, level, loop } = AMBIENCE[name];
+    const sound = name && AMBIENCE[name];
+    if (!sound) return;
+    const { file, level, loop } = sound;
     try {
       const buffer = await ctx.decodeAudioData(await (await fetch(`./sounds/${file}.mp3`)).arrayBuffer());
       if (this.around !== name || this.playing) return; // put away again meanwhile
@@ -220,7 +234,7 @@ export class Sound {
   swell(k: number): void {
     if (this.playing && this.ctx && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
   }
-  private around: keyof typeof AMBIENCE | null = null;
+  private around: ToyId | null = null;
   private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }

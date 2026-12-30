@@ -1,9 +1,10 @@
 import {
-  BackSide, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
-  Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3, type Side,
+  BackSide, CylinderGeometry, DynamicDrawUsage, FrontSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
+  Quaternion, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { dice, fuse, glass, part, picture, type Toy } from './parts.ts';
 import { ship, SHIP_LONG } from './ship.ts';
+import { bodyOf, liquid, Slosh, surfaceOf } from './water.ts';
 
 /** The bottle lies along x: its bottom at -1, a shoulder, and a neck up to the cork. */
 const BODY = 0.56, NECK = 0.165, FLOOR = -1.02, SHOULDER = 0.52, THROAT = 0.96, CORK = 1.13, CURVE = 0.13;
@@ -28,35 +29,24 @@ const POINTS = 1800;
 const HOME = new Vector3(-0.21, 0, 0);
 const DRAFT = 0.024;
 
-/** Ripples: each a direction and length in the bottle, a speed, and its share of the height. */
-const RIPPLES: [x: number, y: number, z: number, speed: number, high: number][] = [
-  [6.2, 2.1, 3.4, 5.4, 0.42], [-4.1, 5.2, 7.3, 6.3, 0.3], [9.7, -4.4, -5.6, 7.9, 0.17], [-12.3, 8.1, 9.4, 9.6, 0.11],
-];
-const WAVES = /* glsl */ `
-uniform highp float uTime, uRough;
-float waves(vec3 p) { return uRough * (${RIPPLES.map(([x, y, z, s, h]) => `${h.toFixed(3)} * sin(dot(p, vec3(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})) + uTime * ${s.toFixed(2)})`).join(' + ')}); }
-vec3 slope(vec3 p) { return uRough * (${RIPPLES.map(([x, y, z, s, h]) => `${h.toFixed(3)} * cos(dot(p, vec3(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})) + uTime * ${s.toFixed(2)}) * vec3(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`).join(' + ')}); }`;
-
 const DROPS = 110;
 
 /** A corked bottle, half a sea inside it, and a ship that rides on whatever the sea does. */
 export class Bottle implements Toy {
   readonly group = new Group();
   readonly ship = fuse(ship());
-  /** Which way is up for the water, in the room. It swings after gravity, as water in a bottle does. */
-  readonly level = new Vector3(0, 1, 0);
-  private readonly swing = new Vector3();
+  private readonly water = new Slosh();
   /** Height of the surface above the bottle's middle, along `level`. */
   height = 0;
-  rough = 0.012;
   /** How fast the surface swings (rad/s), for the sound of it. */
-  get upset(): number { return this.swing.length(); }
-  private clock = 0;
+  get upset(): number { return this.water.upset; }
+  get level(): Vector3 { return this.water.level; }
+  get rough(): number { return this.water.rough; }
   private readonly points: Vector3[] = [];
   private readonly heights = new Float32Array(POINTS);
   private readonly heading = new Vector3(1, 0, 0);
   private readonly lean = new Vector3(0, 1, 0);
-  private readonly uniforms = { uUp: { value: new Vector3(0, 1, 0) }, uHigh: { value: 0 }, uTime: { value: 0 }, uRough: { value: 0 } };
+  private readonly uniforms = liquid();
   private readonly surface: Mesh;
   private readonly drops: InstancedMesh;
   private readonly flying = Array.from({ length: DROPS }, () => ({ p: new Vector3(), v: new Vector3(), life: 0, size: 1 }));
@@ -75,52 +65,8 @@ export class Bottle implements Toy {
     const outer = lathe([[0, FLOOR - 0.03], [BODY - CURVE, FLOOR - wall], ...xs.filter((x) => x > FLOOR + 0.02).map((x) => [radius(x) + wall, x - (x < FLOOR + CURVE ? wall * (1 - (x - FLOOR) / CURVE) : 0)]),
       [NECK + wall, 1.15], [NECK + 0.062, 1.17], [NECK + 0.072, 1.2], [NECK + 0.072, 1.25], [NECK + 0.06, 1.275], [NECK + 0.01, 1.28], [NECK, 1.26]]);
 
-    const water = (side: Side) => new ShaderMaterial({
-      side, transparent: true, depthWrite: false, uniforms: this.uniforms,
-      vertexShader: 'varying vec3 vL, vN, vP; void main(){ vL = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: /* glsl */ `
-varying vec3 vL, vN, vP; uniform vec3 uUp; uniform float uHigh; ${WAVES}
-void main() {
-  float deep = uHigh + waves(vL) - dot(vL, uUp);
-  if (deep < 0.0) discard;
-  float c = abs(dot(normalize(vN), normalize(cameraPosition - vP)));
-  // Light goes on through shallow water, and the depth is darker and bluer.
-  vec3 sea = mix(vec3(0.012, 0.29, 0.46), vec3(0.003, 0.045, 0.20), smoothstep(0.0, 0.6, deep));
-  sea += vec3(0.30, 0.62, 0.66) * exp(-deep * 60.0) * 0.6; // the bright line where water meets glass
-  gl_FragColor = vec4(sea, ${side === BackSide ? '0.9' : 'mix(0.72, 0.30, c)'});
-  #include <colorspace_fragment>
-}`,
-    });
-    const far = new Mesh(inner, water(BackSide)), near = new Mesh(inner, water(0));
-    this.surface = new Mesh(new PlaneGeometry(2.7, 2.7, 72, 72).rotateX(-Math.PI / 2), new ShaderMaterial({
-      side: DoubleSide, transparent: true, depthWrite: false, uniforms: this.uniforms,
-      vertexShader: /* glsl */ `
-uniform vec3 uUp; uniform mat4 uBottle; ${WAVES} varying vec3 vL, vP;
-void main() {
-  vec3 p = transpose(mat3(uBottle)) * ((modelMatrix * vec4(position, 1.0)).xyz - uBottle[3].xyz); // as the bottle sees it
-  p += uUp * waves(p);
-  vL = p; vec4 w = uBottle * vec4(p, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
-}`,
-      fragmentShader: /* glsl */ `
-varying vec3 vL, vP; uniform vec3 uUp; uniform mat4 uBottle; ${WAVES} ${RADIUS}
-void main() {
-  float r = radius(vL.x) - 0.004, edge = r - length(vL.yz);
-  if (edge < 0.0) discard;
-  vec3 g = slope(vL), n = normalize(mat3(uBottle) * (uUp - (g - uUp * dot(g, uUp))));
-  vec3 v = normalize(cameraPosition - vP);
-  if (dot(n, v) < 0.0) n = -n;
-  float c = max(0.0, dot(n, v)), f = 0.03 + 0.97 * pow(1.0 - c, 5.0);
-  vec3 s = reflect(-v, n);
-  vec3 sky = mix(vec3(0.22, 0.56, 0.74), vec3(0.85, 0.94, 1.0), smoothstep(-0.1, 0.8, s.y));
-  float sun = pow(max(0.0, dot(s, normalize(vec3(-0.45, 0.72, 0.52)))), 90.0);
-  vec3 sea = mix(vec3(0.005, 0.15, 0.34), vec3(0.03, 0.42, 0.56), 0.5 + waves(vL) / max(uRough, 0.004) * 0.45);
-  float foam = smoothstep(0.022, 0.0, edge) * 0.55 + smoothstep(0.55, 1.0, waves(vL) / max(uRough, 0.004)) * smoothstep(0.022, 0.06, uRough) * 0.7;
-  vec3 col = mix(mix(sea, sky, f * 0.75), vec3(1.0), foam) + vec3(1.0, 0.97, 0.9) * sun * 0.9;
-  gl_FragColor = vec4(col, 0.86);
-  #include <colorspace_fragment>
-}`,
-    }));
-    (this.surface.material as ShaderMaterial).uniforms = { ...this.uniforms, uBottle: { value: this.group.matrixWorld } };
+    const far = new Mesh(inner, bodyOf(this.uniforms, BackSide)), near = new Mesh(inner, bodyOf(this.uniforms, FrontSide));
+    this.surface = new Mesh(new PlaneGeometry(2.7, 2.7, 72, 72).rotateX(-Math.PI / 2), surfaceOf(this.uniforms, RADIUS, this.group.matrixWorld));
     this.surface.frustumCulled = false;
 
     this.drops = new InstancedMesh(new SphereGeometry(0.012, 10, 8), new MeshStandardMaterial({ color: '#8fdcec', roughness: 0.15, transparent: true, opacity: 0.85 }), DROPS);
@@ -150,12 +96,6 @@ void main() {
     return heights[Math.floor(FULL * POINTS)];
   }
 
-  private wave(p: Vector3): number {
-    let h = 0;
-    for (const [x, y, z, s, high] of RIPPLES) h += high * Math.sin(p.x * x + p.y * y + p.z * z + this.clock * s);
-    return h * this.rough;
-  }
-
   /** Turned in the hand, it goes about the middle of its whole length, cork and all. */
   private centre(): void {
     this.group.position.set(-MIDDLE, 0, 0).applyQuaternion(this.group.quaternion);
@@ -169,31 +109,15 @@ void main() {
   }
 
   update(dt: number, down: Vector3, spin: Vector3, shake: number): void {
-    this.clock += dt;
-    // The surface swings after gravity and past it, and comes to rest in a few seconds.
-    const pull = Math.max(0.3, down.length());
-    AIM.copy(down).multiplyScalar(-1 / pull);
-    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
-    for (let i = 0; i < n; i++) {
-      this.swing.addScaledVector(A.subVectors(AIM, this.level), 62 * h);
-      // Turning the bottle drags the water along with it a little.
-      this.swing.addScaledVector(A.crossVectors(spin, this.level), 5 * h);
-      this.swing.multiplyScalar(Math.exp(-1.5 * h));
-      this.swing.addScaledVector(this.level, -this.swing.dot(this.level));
-      const v = this.swing.length();
-      if (v > 7) this.swing.multiplyScalar(7 / v);
-      this.level.addScaledVector(this.swing, h).normalize();
-    }
-    const upset = this.swing.length();
-    const goal = Math.min(0.062, 0.007 + upset * 0.0085 + shake * 0.03);
-    this.rough += (goal - this.rough) * (1 - Math.exp(-dt / (goal > this.rough ? 0.12 : 1.1)));
+    this.water.step(dt, down, spin, shake);
+    const { upset } = this;
 
     this.centre();
     TURN.copy(this.group.quaternion).invert();
     const up = UP.copy(this.level).applyQuaternion(TURN); // seen from the bottle
     this.height = this.fill(up);
     const u = this.uniforms;
-    u.uUp.value.copy(up); u.uHigh.value = this.height; u.uTime.value = this.clock; u.uRough.value = this.rough;
+    u.uUp.value.copy(up); u.uHigh.value = this.height; u.uTime.value = this.water.clock; u.uRough.value = this.rough;
     this.surface.position.copy(this.level).multiplyScalar(this.height).add(this.group.position);
     this.surface.quaternion.setFromUnitVectors(Y, this.level);
 
@@ -217,8 +141,8 @@ void main() {
     at.addScaledVector(up, this.height - at.dot(up));
     // It lies on the slope of the water under its bow, its stern and its sides.
     const beam = C.crossVectors(up, this.heading), L = SHIP_LONG * 0.34, W = 0.09;
-    const fore = this.wave(A.copy(at).addScaledVector(this.heading, L)), aft = this.wave(A.copy(at).addScaledVector(this.heading, -L));
-    const left = this.wave(A.copy(at).addScaledVector(beam, W)), right = this.wave(A.copy(at).addScaledVector(beam, -W));
+    const fore = this.water.wave(A.copy(at).addScaledVector(this.heading, L)), aft = this.water.wave(A.copy(at).addScaledVector(this.heading, -L));
+    const left = this.water.wave(A.copy(at).addScaledVector(beam, W)), right = this.water.wave(A.copy(at).addScaledVector(beam, -W));
     const ups = B.copy(up).addScaledVector(this.heading, -(fore - aft) / (2 * L)).addScaledVector(beam, -(left - right) / (2 * W) * 0.55).normalize();
     this.lean.lerp(ups, 1 - Math.exp(-dt * 9)).normalize();
     const x = A.copy(this.heading).addScaledVector(this.lean, -this.heading.dot(this.lean)).normalize();
@@ -260,5 +184,5 @@ void main() {
     this.drops.instanceMatrix.needsUpdate = true;
   }
 }
-const Y = new Vector3(0, 1, 0), AIM = new Vector3(), A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3(), UP = new Vector3();
+const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3(), UP = new Vector3();
 const TURN = new Quaternion(), M = new Matrix4();

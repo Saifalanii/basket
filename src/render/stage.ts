@@ -261,6 +261,7 @@ export class Stage {
     renderer.setSize(wide, high, false);
     for (const { id } of TOYS) {
       toys.open(id);
+      toys.serve(0.7, 1, true);
       toys.settle();
       toys.resize(wide / high);
       toys.render();

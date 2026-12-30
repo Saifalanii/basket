@@ -16,6 +16,9 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `lava` | Water hissing in a hot pan: burriss, https://freesound.org/s/45579/ |
 | `musicbox` | The music box in a real snow globe, playing We Wish You a Merry Christmas (a traditional tune): mhtaylor67, https://freesound.org/s/260556/ |
 | `sleigh-1..3` | Sleigh bells: soundstack, https://freesound.org/s/255104/ |
+| `jungle` | Birds and crickets in Nagarhole Wildlife Sanctuary, India: seventhsamurai, https://freesound.org/s/644886/ |
+| `rustle-1..3` | Leaves in a forest: giddster, https://freesound.org/s/437356/ |
+| `pour`, `fizz` | A soda poured into a glass: seth-m, https://freesound.org/s/341067/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
 

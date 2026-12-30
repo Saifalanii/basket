@@ -1,6 +1,23 @@
-export type ToyId = 'globe' | 'bottle';
+export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle';
 /** Prizes to play with, won with awards from any mode. */
 export const TOYS: { id: ToyId; name: string; needs: string; hint: string }[] = [
+  { id: 'juice', name: 'Juice Bottle', needs: 'thirst', hint: 'It fills up as you get closer to your next rank.' },
   { id: 'globe', name: 'Snow Globe', needs: 'flurry', hint: 'Shake your phone to make it snow. Spin it with a finger.' },
   { id: 'bottle', name: 'Ship in a Bottle', needs: 'voyage', hint: 'Tilt your phone to make waves. Spin it with a finger.' },
+  { id: 'jungle', name: 'Jungle Globe', needs: 'expedition', hint: 'Shake your phone to make the leaves fly. Spin it with a finger.' },
 ];
+
+export interface Flavour { name: string; light: string; deep: string }
+/** What is in the juice bottle: another one with every rank. */
+export const FLAVOURS: Flavour[] = [
+  { name: 'Orange', light: '#ff9a1a', deep: '#ee5200' },
+  { name: 'Strawberry', light: '#ff5678', deep: '#c50d34' },
+  { name: 'Lime', light: '#b4ec2f', deep: '#4c9a10' },
+  { name: 'Blueberry', light: '#5f86ff', deep: '#2430b4' },
+  { name: 'Pineapple', light: '#ffe23a', deep: '#e0a400' },
+  { name: 'Watermelon', light: '#ff7a6b', deep: '#dd2440' },
+  { name: 'Kiwi', light: '#7fd64a', deep: '#2f7a1c' },
+  { name: 'Peach', light: '#ffb98a', deep: '#f0703c' },
+  { name: 'Grape', light: '#c07bff', deep: '#6a1fb8' },
+];
+export const flavourAt = (rank: number): Flavour => FLAVOURS[(rank - 1) % FLAVOURS.length];

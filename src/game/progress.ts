@@ -75,7 +75,7 @@ export interface Achievement {
 }
 
 /** Awards earned, apart from the ones that are given for having awards. */
-const others = (s: Save): number => Object.keys(s.achievements).filter((id) => id !== 'flurry' && id !== 'voyage').length;
+const others = (s: Save): number => Object.keys(s.achievements).filter((id) => !['flurry', 'voyage', 'expedition'].includes(id)).length;
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first', name: 'First Basket', how: 'Get one through the hoop', goal: 1, progress: (s) => s.totals.baskets },
@@ -101,8 +101,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'power5', name: 'High Voltage', how: 'Win 5 rounds in one Power Play run', goal: 5, progress: (s) => s.best.power },
   { id: 'power8', name: 'Full Power', how: 'Win 8 rounds in one Power Play run', goal: 8, progress: (s) => s.best.power },
   { id: 'regular', name: 'Regular', how: 'Score 1,000 baskets', goal: 1000, progress: (s) => s.totals.baskets },
+  { id: 'thirst', name: 'Thirsty Work', how: 'Play 25 rounds', goal: 25, progress: (s) => s.totals.rounds },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
   { id: 'voyage', name: 'Set Sail', how: 'Earn 14 awards', goal: 14, progress: (s) => others(s) },
+  { id: 'expedition', name: 'Expedition', how: 'Earn 20 awards', goal: 20, progress: (s) => others(s) },
 ];
 
 /** Ball pattern ids match the ones in render/ball.ts. */
