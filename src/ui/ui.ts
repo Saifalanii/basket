@@ -114,7 +114,7 @@ const coins = (n: number): HTMLElement => {
   el.insertAdjacentHTML('afterbegin', COIN);
   return el;
 };
-const COOKIE = '<path fill="#c77a2a" d="M24 7C11 7 3 17 3 29c0 7 4 12 9 12 6 0 8-6 12-13 4 7 6 13 12 13 5 0 9-5 9-12C45 17 37 7 24 7z"/><path fill="#f0b45c" d="M24 11C13 11 6 19 6 28c0 5 2 9 6 9 5 0 7-7 12-15 5 8 7 15 12 15 4 0 6-4 6-9 0-9-7-17-18-17z"/><path d="M9 23c3-6 8-9 15-9s12 3 15 9" fill="none" stroke="#a35d1c" stroke-width="2.6" stroke-linecap="round"/>';
+const COOKIE = '<path fill="#b8742a" d="M27 7C37 7 46 16 46 27c0 8-6 15-15 17z"/><path fill="#eab05a" d="M22 6C11 8 3 17 3 28c0 4 1 8 3 11 9-3 14-9 16-17 0 8-1 15 2 22 10-1 18-7 18-16C42 16 33 4 22 6z"/><path d="M22 22c0-5 1-8 3-11" fill="none" stroke="#a7641f" stroke-width="2.6" stroke-linecap="round"/><path fill="#fff3d6" d="M37 35l7 3-2 5-7-3z"/>';
 const POWER_ICONS: Record<PowerId, string> = {
   time: '<circle cx="24" cy="27" r="17" fill="#36c5ff"/><path d="M18 2h12v5h-3v4h-6V7h-3z" fill="#36c5ff"/><path d="M24 17v10l7 5" fill="none" stroke="#3d1090" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
   hot: '<path fill="#ff5a1f" d="M25 2c2 9-6 13-10 19-4-2-4-5-4-8-5 5-7 10-7 16 0 11 9 18 20 18s20-8 20-19C44 17 32 14 25 2z"/><path fill="#ffd23e" d="M25 23c0 5-8 7-8 13 0 5 3 8 7 8s7-3 7-7c0-5-5-8-6-14z"/>',

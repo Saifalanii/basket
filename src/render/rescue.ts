@@ -76,27 +76,34 @@ function coin(): Group {
 // ---- the cookie ----
 
 const REACH = 2.25;
+/** The crust, in linear light: where it bulges, and where it browned. */
+const GOLDEN = [0.86, 0.45, 0.1], BROWN = [0.36, 0.115, 0.018];
 const noise = (a: number, b: number) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 7.3 - b * 2.9 + 1) * 0.3 + Math.sin(a * 13.7 + b * 5.1 + 2) * 0.2;
+/** The line down the middle of the two legs, from tip to tip over the fold; `k` runs from -1 to 1. */
+function spine(k: number, out: Vector3): Vector3 {
+  return out.set(0.49 * Math.sin(k * 2.3), 0.54 - 1.24 * Math.abs(k) ** 1.6, 0);
+}
+const P1 = new Vector3(), P2 = new Vector3();
 /**
- * A round wafer, folded and then bent over the edge of a cup: two hollow horns that point down, a crease between
- * them, and the open lips of the fold round the outside. `a` goes from horn to horn and `f` round the hollow.
+ * A round wafer, folded in two and then bent over the edge of a cup: two plump legs that meet in a narrow ridge, each
+ * ending in a point, and the open rim of the wafer round the outside. `a` goes from tip to tip and `f` round the hollow.
  */
 function wafer(a: number, f: number, out: Vector3): Vector3 {
-  const k = Math.abs(a) / REACH, tip = Math.max(0, 1 - k ** 2.1) ** 0.62;
-  const crease = Math.exp(-((a / 0.34) ** 2));
-  const inner = 0.04 + 0.3 * k * k, outer = inner + 0.66 * (0.05 + 0.95 * tip) - 0.05 * crease;
-  const mid = (inner + outer) / 2, half = (outer - inner) / 2;
-  const c = Math.cos(f), s = Math.sin(f), off = Math.atan2(s, c);
-  // The open fold (f = 0): two lips that curl outwards, with a dark slit between them.
-  const slit = Math.exp(-((off / 0.2) ** 2)), curl = Math.exp(-(((Math.abs(off) - 0.42) / 0.2) ** 2));
-  const fat = (0.25 * (1 - 0.5 * crease) + 0.01) * (0.12 + 0.88 * tip);
-  const r = mid + half * c - slit * 0.2 * tip + curl * 0.035 * tip + 0.007 * noise(a * 1.4, f);
-  const z = fat * Math.sign(s) * Math.abs(s) ** 0.8 * (1 - 0.5 * Math.max(0, c) ** 1.5) + Math.sign(s) * curl * 0.035 * tip + 0.05 * Math.sin(a * 1.7 + 0.5) * Math.max(0, c) ** 2 + 0.008 * noise(a * 2 + 5, c * 2);
-  return out.set(Math.sin(a) * r * 1.06, Math.cos(a) * r, z);
+  const k = a / REACH, along = Math.abs(k), tip = Math.max(0, 1 - along ** 2.3) ** 0.8;
+  const leg = Math.min(1, along / 0.5), plump = leg * leg * (3 - 2 * leg);
+  const wide = (0.13 + 0.31 * plump) * tip + 0.004, fat = (0.17 + 0.17 * plump) * tip + 0.004;
+  const c = Math.cos(f), s = Math.sin(f), off = Math.atan2(s, c), up = Math.sign(s);
+  // The rim (f = 0) stays open: two edges, the one at the back a little longer, and the dark hollow between them.
+  const slit = Math.exp(-((off / 0.17) ** 2)), edge = Math.exp(-(((Math.abs(off) - 0.33) / 0.16) ** 2));
+  const r = wide * c - slit * 0.24 * tip + (off < 0 ? 0.07 : 0) * edge * tip + 0.004 * noise(a * 1.4, f);
+  const z = fat * up * Math.abs(s) ** 0.85 * (1 - 0.35 * Math.max(0, c) ** 2) + up * 0.045 * edge * tip + 0.004 * noise(a * 2 + 5, c * 2);
+  spine(k + 0.002, P1).sub(spine(k - 0.002, P2)).normalize();
+  spine(k, P2);
+  return out.set(P2.x - P1.y * r, P2.y + P1.x * r, z);
 }
 
-/** The cookie's middle, above the fold's hinge: in its own space, and as seen. */
-const MIDDLE = 0.24, SEEN = 0.2;
+/** The cookie's middle: in its own space, and as seen. */
+const MIDDLE = -0.02, SEEN = 0;
 /** Where the cut goes, in the cookie's own space, and whether there is one yet. */
 interface Cut { across: { value: Vector3 }; along: { value: Vector3 }; on: { value: number } }
 
@@ -112,7 +119,11 @@ void main() {
     float ragged = 0.022 * sin(s * 17.0 + z * 9.0 + 1.0) + 0.016 * sin(s * 41.0 - z * 23.0) + 0.012 * sin(s * 83.0 + z * 47.0 + 2.0);
     vec3 p = vCookie - vec3(0.0, ${MIDDLE.toFixed(2)}, 0.0);
     if ((dot(p, uAcross) + ragged) * uSide < 0.0) discard;
-  } else if (uSide < 0.0) discard;`);
+  } else if (uSide < 0.0) discard;`)
+      // The court's light is even. This gives the crust its shape: pale towards the light, and deep brown away from it.
+      .replace('#include <opaque_fragment>', `float lit = dot(normal, normalize(vec3(-0.45, 0.5, 0.75)));
+  outgoingLight *= mix(vec3(0.42, 0.22, 0.09), vec3(1.12, 1.08, 1.0), smoothstep(-0.25, 0.92, lit));
+  #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'cut';
   return m;
@@ -130,10 +141,12 @@ function wholeCookie(): BufferGeometry[] {
     n.crossVectors(ua, u).normalize();
     if (n.lengthSq() < 0.5) n.set(Math.sign(a), 0, 0);
     pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(a * 1.3, f * 0.45);
-    // Baked: pale where it bulges, brown along the lips, at the horns and in spots.
-    const off = Math.abs(Math.atan2(Math.sin(f), Math.cos(f))), dark = Math.exp(-((off / 0.17) ** 2));
-    const brown = Math.min(1, Math.max(0, 0.85 * Math.exp(-(((off - 0.36) / 0.34) ** 2)) + 0.9 * (Math.abs(a) / REACH) ** 3 + 0.26 * noise(a * 2.2, f * 2) + 0.16)), burnt = 1 - 0.8 * dark;
-    col.push((0.86 - 0.5 * brown) * burnt, (0.47 - 0.35 * brown) * burnt, (0.13 - 0.1 * brown) * burnt);
+    // Baked an even gold, a little browner at the rim and the tips, and dark in the hollow.
+    const off = Math.abs(Math.atan2(Math.sin(f), Math.cos(f))), dark = Math.exp(-((off / 0.15) ** 2));
+    const brown = Math.min(1, Math.max(0, 0.45 * Math.exp(-(((off - 0.3) / 0.16) ** 2)) + 0.6 * (Math.abs(a) / REACH) ** 7 + 0.08 * noise(a * 2.2, f * 2) + 0.75 * (1 - Math.abs(n.z)) ** 1.4));
+    // No light gets into the hollow, nor far into the fold between the legs.
+    const burnt = (1 - 0.8 * dark) * (1 - 0.6 * Math.max(0, -Math.cos(f)) ** 1.5 * Math.exp(-((a / 0.75) ** 2)));
+    col.push((GOLDEN[0] + (BROWN[0] - GOLDEN[0]) * brown) * burnt, (GOLDEN[1] + (BROWN[1] - GOLDEN[1]) * brown) * burnt, (GOLDEN[2] + (BROWN[2] - GOLDEN[2]) * brown) * burnt);
     if (i < N && j < M) { const q = i * (M + 1) + j; at.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); }
   }
   const make = (depth: number) => {
@@ -150,9 +163,9 @@ function wholeCookie(): BufferGeometry[] {
 
 /** One side of the cookie. Before it is cut, one of the two is all of it. */
 function half(side: 1 | -1, [outside, inside]: BufferGeometry[], crumb: CanvasTexture, cut: Cut): Group {
-  const look = { vertexColors: true, bumpMap: crumb, bumpScale: 1.6, side: DoubleSide, envMapIntensity: 1.2 };
+  const look = { vertexColors: true, bumpMap: crumb, bumpScale: 0.7, side: DoubleSide, envMapIntensity: 1 };
   const g = new Group();
-  for (const [shell, roughness] of [[outside, 0.62], [inside, 0.9]] as const) {
+  for (const [shell, roughness] of [[outside, 0.42], [inside, 0.9]] as const) {
     const m = new Mesh(shell, cutting(new MeshStandardMaterial({ ...look, roughness }), cut, side));
     m.customDepthMaterial = cutting(new MeshDepthMaterial(), cut, side);
     g.add(m);
@@ -233,6 +246,7 @@ export class RescueView {
   /** How the two halves fly once it is cut. */
   private readonly parts = [0, 1].map(() => ({ v: new Vector3(), w: new Vector3() }));
   private readonly streak = new Streak();
+  private readonly roll: Mesh;
   private finger: { x: number; y: number; at: number }[] = [];
   private readonly crumbs: InstancedMesh;
   private readonly bits: { p: Vector3; v: Vector3; q: Quaternion; w: Vector3; s: number }[] = [];
@@ -256,8 +270,15 @@ export class RescueView {
     crumb.wrapS = crumb.wrapT = RepeatWrapping;
     const shells = wholeCookie();
     this.halves = [half(-1, shells, crumb, this.cut), half(1, shells, crumb, this.cut)];
+    // The paper peeps out of the rim, rolled up.
+    this.roll = new Mesh(new LatheGeometry([[0.02, -0.16], [0.02, 0.16], [0.03, 0.16], [0.03, 0.15], [0.042, 0.15], [0.042, 0.16], [0.052, 0.16], [0.052, -0.16]].map(([x, y]) => new Vector2(x, y)), 28), new MeshStandardMaterial({ color: '#f3e6c8', roughness: 0.9, side: DoubleSide }));
+    wafer(REACH * 0.64, 0, this.roll.position);
+    this.roll.position.add(A.set(0.15, -0.05, 0));
+    this.roll.rotation.z = -1.95;
+    this.roll.scale.setScalar(1.25);
+    this.halves[1].add(this.roll);
     this.cookie.add(...this.halves);
-    this.crumbs = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ color: '#d99a45', roughness: 0.85, flatShading: true }), CRUMBS);
+    this.crumbs = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ color: '#e0a24c', roughness: 0.85, flatShading: true }), CRUMBS);
     this.crumbs.frustumCulled = false;
     const paper = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, side: DoubleSide, envMapIntensity: 0.3 });
     this.slip = new Mesh(new PlaneGeometry(1.66, 0.535, 48, 1), paper);
@@ -284,6 +305,7 @@ export class RescueView {
     this.cookie.visible = kind === 'cookie';
     this.crumbs.visible = this.slip.visible = false;
     this.cut.on.value = 0;
+    this.roll.visible = true;
     for (const h of this.halves) h.visible = true;
     this.finger = [];
     this.streak.clear();
@@ -320,7 +342,7 @@ export class RescueView {
     let on = 0;
     for (let i = 1; i < this.finger.length; i++) {
       const a = this.finger[i - 1], b = this.finger[i];
-      for (let q = 0; q < 8; q++) { const u = (q + 0.5) / 8; if (((a.x + (b.x - a.x) * u - cx) / 0.8) ** 2 + ((a.y + (b.y - a.y) * u - cy) / 0.46) ** 2 < 1) on += Math.hypot(b.x - a.x, b.y - a.y) / 8; }
+      for (let q = 0; q < 8; q++) { const u = (q + 0.5) / 8; if (((a.x + (b.x - a.x) * u - cx) / 0.78) ** 2 + ((a.y + (b.y - a.y) * u - cy) / 0.74) ** 2 < 1) on += Math.hypot(b.x - a.x, b.y - a.y) / 8; }
     }
     if (on < 0.4) return null;
     const a = this.finger[0], dx = x - a.x, dy = y - a.y, far = Math.hypot(dx, dy);
@@ -335,6 +357,7 @@ export class RescueView {
     this.cut.across.value.set(nx, ny, 0).applyQuaternion(back);
     this.cut.along.value.set(dx, dy, 0).applyQuaternion(back);
     this.cut.on.value = 1;
+    this.roll.visible = false;
     this.halves.forEach((_, i) => {
       const s = i ? 1 : -1, { v, w } = this.parts[i];
       // Each goes its own way, also when one is above the other.
@@ -445,8 +468,8 @@ export class RescueView {
     if (!fate) {
       const beat = this.idle % 1.7, itch = Math.max(0, 1 - Math.abs(beat - 1.25) / 0.22), shake = itch * 0.4;
       cookie.position.set(Math.sin(this.idle * 61) * 0.028 * shake, REST.y - 0.05 + 2.6 * (1 - fall * fall) - land + Math.sin(this.idle * 2) * 0.02, REST.z);
-      cookie.scale.setScalar(1.12);
-      for (const h of this.halves) { h.position.set(0, 0, 0); h.rotation.set(0.72, Math.sin(this.idle * 0.8) * 0.3, -0.16 + Math.sin(this.idle * 47) * 0.09 * shake); }
+      cookie.scale.setScalar(1.08);
+      for (const h of this.halves) { h.position.set(0, 0, 0); h.rotation.set(0.34, -0.55 + Math.sin(this.idle * 0.8) * 0.22, -0.12 + Math.sin(this.idle * 47) * 0.09 * shake); }
       if (itch > 0.5 && this.heard < 1) { this.heard = 1; this.onCue('rattle', 0.6); }
       if (itch === 0) this.heard = 0;
       return;
