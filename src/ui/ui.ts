@@ -556,7 +556,7 @@ export class UI {
     const done = this.progress.data.challenges;
     const d = this.sheet('Challenges', CHALLENGES.map((c) => {
       const b = h('button', { cls: 'ware goal', 'data-challenge': c.id, onclick: () => { this.act.tap(); this.challenge(c, () => d.close()); } },
-        h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), prizeOf(c, done.includes(c.id)));
+        h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), done.includes(c.id) ? h('span', { cls: 'done' }, 'Won') : null);
       b.insertAdjacentHTML('beforeend', '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg>');
       return b;
     }), { close: 'Back' });
