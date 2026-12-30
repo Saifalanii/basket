@@ -474,6 +474,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     ui.showToy(id);
     void holdScreen();
   },
+  toyReset: () => stage.toys.reset(),
   toyHold: (on) => stage.toys.hold(on),
   toyDrag: (dx, dy) => stage.toys.drag(dx, dy),
   toyDone() {

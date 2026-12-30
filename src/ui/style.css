@@ -237,5 +237,7 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .toys i svg { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; padding: 9px; border-radius: 50%; background: var(--paper); color: var(--deep); }
 #toy-view.on { pointer-events: auto; touch-action: none; }
 #toy-view header { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
-#toy-view h2 { font-size: 44px; font-weight: 900; }
+#toy-view header div { display: flex; gap: 8px; flex: none; }
+#toy-view header button { padding: 0 16px; }
+#toy-view h2 { white-space: nowrap; font-size: clamp(32px, calc(var(--w) * .1), 42px); font-weight: 900; }
 #toy-view p { margin: auto auto 12px; max-width: 280px; text-align: center; text-wrap: balance; pointer-events: none; }

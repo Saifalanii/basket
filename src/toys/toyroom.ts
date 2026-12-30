@@ -1,4 +1,4 @@
-import { AmbientLight, Color, DirectionalLight, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
+import { AmbientLight, Color, DirectionalLight, Euler, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
 import { GRAVITY } from '../physics/dimensions.ts';
 import { NEUTRAL_DOWN } from '../input/interpreter.ts';
 import { Bottle } from './bottle.ts';
@@ -8,10 +8,12 @@ import type { Toy } from './parts.ts';
 import type { ToyId } from './list.ts';
 
 const FOV = 26;
+/** How each toy stands at first. */
+const HOME: Record<ToyId, Euler> = { globe: new Euler(), bottle: new Euler(0.1, 0.42, 0.05) };
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;
-/** After this long alone, a globe left askew is put back on its foot. */
-const ALONE = 2.2;
+/** This long after the finger lets go, a globe left askew goes back on its foot. */
+const ALONE = 0.25;
 
 /** A place to hold one toy in the hand: turn it with a finger, tilt and shake it with the phone. */
 export class ToyRoom {
@@ -25,6 +27,9 @@ export class ToyRoom {
   readonly spin = new Vector3();
   private held = false;
   private alone = 0;
+  /** How the toy stood when it was taken off the shelf, and whether it is on its way back to that. */
+  private readonly home = new Quaternion();
+  private homing = false;
   private dragged = new Vector3();
   private readonly down = new Vector3(0, -1, 0);
   private readonly slow = new Vector3(0, -1, 0);
@@ -58,6 +63,8 @@ export class ToyRoom {
     this.close();
     const toy = (this.made[id] ??= id === 'globe' ? new Globe() : new Bottle());
     this.toy = toy;
+    toy.group.quaternion.copy(this.home.setFromEuler(HOME[id]));
+    this.homing = false;
     this.id = id;
     this.scene.add(toy.group);
     if (toy instanceof Bottle) this.scene.add(toy.sea);
@@ -72,7 +79,9 @@ export class ToyRoom {
     this.toy = this.id = null;
   }
 
-  hold(on: boolean): void { this.held = on; if (on) this.spin.set(0, 0, 0); this.alone = 0; }
+  /** Turn it back to how it stood at first. */
+  reset(): void { this.homing = true; }
+  hold(on: boolean): void { this.held = on; this.homing = false; if (on) this.spin.set(0, 0, 0); this.alone = 0; }
   /** The finger moved this far, in half screen widths. */
   drag(dx: number, dy: number): void { this.dragged.x += dy * TURN; this.dragged.y += dx * TURN; }
 
@@ -85,18 +94,27 @@ export class ToyRoom {
     this.slow.lerp(this.down, 1 - Math.exp(-dt * 6));
     const shake = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
 
+    const { quaternion } = toy.group, up = UP.set(0, 1, 0).applyQuaternion(quaternion);
     if (this.held) {
-      this.spin.lerp(A.copy(this.dragged).multiplyScalar(1 / dt), 1 - Math.exp(-dt * 30));
-      this.dragged.multiplyScalar(0);
+      // The globe turns on its own foot, as on a turntable, and tips towards you or away. The bottle turns freely.
+      A.set(this.dragged.x, 0, 0).addScaledVector(this.id === 'globe' ? B.copy(up).multiplyScalar(up.y < 0 ? -1 : 1) : Y, this.dragged.y);
+      this.spin.lerp(A.multiplyScalar(1 / dt), 1 - Math.exp(-dt * 30));
+      this.dragged.set(0, 0, 0);
+    } else if (this.homing) {
+      Q.copy(quaternion).invert().premultiply(this.home);
+      if (Q.w < 0) Q.set(-Q.x, -Q.y, -Q.z, -Q.w);
+      const left = 2 * Math.acos(Math.min(1, Q.w));
+      if (left < 0.004) { this.homing = false; quaternion.copy(this.home); this.spin.set(0, 0, 0); } else this.spin.lerp(A.set(Q.x, Q.y, Q.z).normalize().multiplyScalar(Math.min(7, left * 5)), 1 - Math.exp(-dt * 14));
     } else {
       this.dragged.set(0, 0, 0);
       this.alone += dt;
       this.spin.multiplyScalar(Math.exp(-dt / 0.9));
       if (this.id === 'globe' && this.alone > ALONE) {
-        const up = A.set(0, 1, 0).applyQuaternion(toy.group.quaternion), way = B.crossVectors(up, Y);
+        // Back on its foot, while it goes on turning round.
+        const round = this.spin.dot(up), way = B.crossVectors(up, Y);
         const off = Math.acos(Math.max(-1, Math.min(1, up.y)));
-        if (way.lengthSq() < 1e-6) way.set(0, 0, up.y < 0 ? 1 : 0);
-        this.spin.lerp(way.normalize().multiplyScalar(Math.min(2.4, off * 2.2)), 1 - Math.exp(-dt * 3));
+        if (way.lengthSq() < 1e-6) way.set(up.y < 0 ? 1 : 0, 0, 0);
+        this.spin.addScaledVector(up, -round).lerp(way.normalize().multiplyScalar(Math.min(4.5, off * 4)), 1 - Math.exp(-dt * 7)).addScaledVector(up, round);
       }
     }
     const speed = this.spin.length();
@@ -132,6 +150,6 @@ export class ToyRoom {
   render(): void { this.renderer.render(this.scene, this.camera); }
 }
 const REST = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
-const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), Q = new Quaternion();
+const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), UP = new Vector3(), Q = new Quaternion();
 /** How the phone is usually held counts as straight down. */
 const LEVEL = new Quaternion().setFromUnitVectors(NEUTRAL_DOWN.clone().normalize(), new Vector3(0, -1, 0));

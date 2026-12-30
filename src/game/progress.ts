@@ -18,6 +18,8 @@ export interface Settings {
   aimHelp: AimHelp;
   effects: number;
   slowMotion: boolean;
+  /** Every toy may be taken off the shelf, to try them out. */
+  allToys: boolean;
 }
 
 export interface Totals {
@@ -54,7 +56,7 @@ export interface Save extends Outfit {
 const FRESH: Save = {
   settings: {
     control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
-    aimHelp: 'medium', effects: 0.8, slowMotion: true,
+    aimHelp: 'medium', effects: 0.8, slowMotion: true, allToys: false,
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
