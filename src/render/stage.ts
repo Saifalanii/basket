@@ -24,6 +24,7 @@ import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
 import { BeachView } from './beach.ts';
+import { ForestView } from './forest.ts';
 import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
@@ -58,7 +59,8 @@ export class Stage {
   private readonly rail = new Group();
   private readonly plank = new PlankView();
   readonly cat = new CatView();
-  private beach: BeachView | null = null;
+  /** Only built for who wants them. */
+  private readonly places: Record<string, BeachView | ForestView> = {};
   private readonly water = new SeaView();
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
@@ -149,8 +151,8 @@ export class Stage {
     if (id === this.place) return;
     this.place = id;
     const place = PLACES.find((p) => p.id === id), clear = !!place?.view.length;
-    if (id === 'beach' && !this.beach) this.scene.add((this.beach = new BeachView()).group); // only built for who wants it
-    if (this.beach) this.beach.group.visible = id === 'beach';
+    if (clear && !this.places[id]) this.scene.add((this.places[id] = id === 'forest' ? new ForestView() : new BeachView()).group);
+    for (const [k, v] of Object.entries(this.places)) v.group.visible = k === id;
     this.tank.table.visible = !clear;
     this.room.setClear(clear ? place!.view : null);
   }
@@ -387,7 +389,7 @@ export class Stage {
     room.setHole(this.cat.cut, this.cat.open);
     this.tank.group.visible = this.outside > 0;
     this.tank.update();
-    this.beach?.update(dt, CASE.deep * this.outside);
+    this.places[this.place]?.update(dt, CASE.deep * this.outside);
     room.setFoot(this.outside > 0 ? ROOM.floor - CASE.deep * this.outside + 0.05 : -99);
     this.placeCamera();
     this.rubFog(b);

@@ -4,13 +4,13 @@ import {
 import { ROOM } from '../physics/dimensions.ts';
 
 /** A smooth random number between 0 and 1 for each place. */
-function noise(x: number, z: number): number {
+export function noise(x: number, z: number): number {
   const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * u * (u * (u * 6 - 15) + 10), b = v * v * v * (v * (v * 6 - 15) + 10);
   const r = (p: number, q: number) => { const n = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return n - Math.floor(n); };
   return (r(i, j) * (1 - a) + r(i + 1, j) * a) * (1 - b) + (r(i, j + 1) * (1 - a) + r(i + 1, j + 1) * a) * b;
 }
 /** How far a place is from the side of the case, less than 0 under it. */
-function beside(x: number, z: number): number {
+export function beside(x: number, z: number): number {
   const r = 0.27, hw = 1.075, hd = ROOM.depth / 2 + 0.075, qx = Math.abs(x) - hw + r, qz = Math.abs(z + ROOM.depth / 2) - hd + r;
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
 }
