@@ -57,7 +57,6 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `moon` | A low hum in space: Elektrocell, https://freesound.org/s/20705/ |
 | `roof` | A city at night from a high roof in Berlin: Yakobb1, https://freesound.org/s/495866/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
-| `plank-1..3` | A springboard: lmbubec, https://freesound.org/s/119793/, https://freesound.org/s/119794/ and https://freesound.org/s/119795/ |
 | `menu` | An original tune written for this game, played on an upright piano recorded note by note for the VSCO 2 Community Edition: sgossner, https://freesound.org/s/374303/ to https://freesound.org/s/374315/. The drums are the game's own basketball, backboard and net |
 
 Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
