@@ -833,7 +833,7 @@ export class UI {
     const draw = () => body.replaceChildren(
       h('div', { cls: 'purse' }, coins(run.coins), h('p', {}, run.bought.length === SLOTS ? 'You carry two, so you are ready.'
         : run.bought.length ? 'You can carry one more.'
-        : run.offers.some((p) => p.price <= run.coins) ? `Pick up to two for round ${run.round + 1}, or save for a second try.`
+        : run.offers.some((p) => p.price <= run.coins) ? `Pick up to two for round ${run.round + 1}${run.rescued ? '. Your second try is used' : ', or save for a second try'}.`
           : 'Not enough for these yet. You keep your coins.')),
       ...run.offers.map((p) => {
         const mine = run.bought.includes(p.id);
