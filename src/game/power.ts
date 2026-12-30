@@ -48,10 +48,10 @@ const dearer = (price: number, round: number, by = DEARER): number => Math.round
 export type Rescue = 'coin' | 'cookie';
 export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund';
 /**
- * Prices, and how much of them is added each round. Set by simulated runs, so that it is one or the other: a good
- * player who spends in the shop can hardly ever pay for a rescue, and one who saves mostly can.
+ * Prices, and how much of them is added each round. Set by simulated runs: a good player who saves can pay
+ * four times out of five, one who spends in the shop every other time.
  */
-const RESCUES: Record<Rescue, number> = { coin: 500, cookie: 750 };
+const RESCUES: Record<Rescue, number> = { coin: 200, cookie: 300 };
 const RESCUE_DEARER = 0.25;
 /** Seconds that each fate puts on the clock. The rest end the run. */
 export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5 };

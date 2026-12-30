@@ -14,6 +14,8 @@ export const FILES = {
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof';
+/** A long recording that plays, or is on its way. */
+interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; level: number; from: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
 export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
@@ -252,7 +254,10 @@ export class Sound {
   }
   /** How hard it rains, 0 to 1. */
   rain(k: number): void {
-    if (this.around === 'rain' && this.playing && this.ctx && this.ready('rain', 0.2)) this.playing.gain.gain.setTargetAtTime(this.playing.level * Math.min(1, 0.04 + 0.96 * k * k), this.ctx.currentTime, 0.5);
+    const { voice, name } = this.sky;
+    if (name !== 'rain' || !voice || !this.ctx || !this.ready('rain', 0.2)) return;
+    voice.gain.gain.setTargetAtTime(voice.level * Math.min(1, 0.04 + 0.96 * k * k), this.ctx.currentTime, 0.5);
+    this.under(1 - 0.6 * k * k);
   }
   /** The cat, its claw on the glass, and the piece that drops. */
   cat(what: 'meow' | 'scratch' | 'clink'): void { if (this.ready(what, 0.1)) this.clip(what, { meow: 0.5, scratch: 0.3, clink: 0.5 }[what], { pan: -0.5, rate: 1 }); }
@@ -268,43 +273,60 @@ export class Sound {
   /** The ball is struck by lightning. */
   shock(): void { if (this.ready('shock', 0.5)) this.clip('shock', 0.6, { rate: 1 }); }
 
-  /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
-  async ambience(name: Around | null): Promise<void> {
-    if (name && name === this.around && this.playing) return;
-    this.around = name;
+  /** What a toy or a place sounds like, or nothing. */
+  ambience(name: Around | null): Promise<void> { return this.keep(this.near, name); }
+  /** Rain or wind, heard over the place, which goes on more softly under it. */
+  weather(name: 'rain' | 'breeze' | null): Promise<void> {
+    if (name !== this.sky.name) this.under(name === 'breeze' ? 0.55 : 1);
+    return this.keep(this.sky, name);
+  }
+  /** How loud the place is under the weather. */
+  private under(k: number): void {
+    this.softer = k;
+    const { voice } = this.near;
+    if (voice && this.ctx && this.ctx.currentTime > voice.from) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, 0.6);
+  }
+  private softer = 1;
+  /** Change what is heard in a layer. A recording is only loaded when it is wanted. */
+  private async keep(layer: Layer, name: Around | null): Promise<void> {
+    if (name && name === layer.name && layer.voice) return;
+    layer.name = name;
     const { ctx } = this;
     if (!ctx) return;
-    if (this.playing) {
-      const { source, gain } = this.playing;
+    if (layer.voice) {
+      const { source, gain } = layer.voice;
+      gain.gain.cancelScheduledValues(ctx.currentTime);
       gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
       source.stop(ctx.currentTime + 0.8);
-      this.playing = null;
+      layer.voice = null;
     }
     const sound = name && AMBIENCE[name];
     if (!sound) return;
     const { file, level, loop } = sound;
     try {
       const buffer = await ctx.decodeAudioData(await (await fetch(`./sounds/${file}.mp3`)).arrayBuffer());
-      if (this.around !== name || this.playing) return; // put away again meanwhile
+      if (layer.name !== name || layer.voice) return; // put away again meanwhile
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = buffer;
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      if (name !== 'rain' && name !== 'hourglass') gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
+      if (name !== 'rain' && name !== 'hourglass') gain.gain.linearRampToValueAtTime(level * (layer === this.near ? this.softer : 1), ctx.currentTime + 0.9);
       source.connect(gain).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
-      this.playing = { source, gain, level, from: ctx.currentTime + 1 };
+      layer.voice = { source, gain, level, from: ctx.currentTime + 1 };
     } catch { /* quiet without it */ }
   }
   /** The waves grow as the bottle is shaken, 0 to 1. */
   swell(k: number): void {
     // Not before it has faded in, or the two pull the volume to and fro.
-    if (this.playing && this.ctx && this.ctx.currentTime > this.playing.from && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
+    const { voice } = this.near;
+    if (voice && this.ctx && this.ctx.currentTime > voice.from && this.ready('swell', 0.15)) voice.gain.gain.setTargetAtTime(voice.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
   }
   /** Sand is heard as long as it moves, 0 to 1. */
   trickle(k: number): void {
-    if (this.around === 'hourglass' && this.playing && this.ctx && this.ready('trickle', 0.06)) this.playing.gain.gain.setTargetAtTime(this.playing.level * k, this.ctx.currentTime, 0.09);
+    const { voice, name } = this.near;
+    if (name === 'hourglass' && voice && this.ctx && this.ready('trickle', 0.06)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, 0.09);
   }
   /** Marbles knock together, or against the glass. */
   marble(speed: number): void {
@@ -313,8 +335,8 @@ export class Sound {
   }
   /** The ink in the 8 ball, through its thick shell. */
   slosh(k: number): void { if (this.ready('slosh', 0.24)) this.clip('slosh', 0.2 + 0.25 * k, { rate: 0.75 + 0.15 * Math.random(), cutoff: 1400 }); }
-  private around: Around | null = null;
-  private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number; from: number } | null = null;
+  private readonly near: Layer = { name: null, voice: null };
+  private readonly sky: Layer = { name: null, voice: null };
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }

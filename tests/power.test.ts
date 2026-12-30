@@ -425,9 +425,9 @@ test('a rescue is paid with what the run has earned, never from the bank', () =>
   const p = new Progress(null), run = new PowerSession();
   p.data.bank = 9000;
   p.data.settings.openAll = true;
-  run.coins = 490;
+  run.coins = 190;
   assert.equal(run.payRescue('coin'), false);
-  run.coins = 540;
+  run.coins = 240;
   assert.equal(run.payRescue('cookie'), false);
   assert.ok(run.payRescue('coin'));
   assert.equal(run.coins, 40);
@@ -440,14 +440,14 @@ test('a rescue is paid with what the run has earned, never from the bank', () =>
   assert.equal(p.record(run).banked, 0);
   assert.equal(p.data.bank, 9040);
   // Deeper in, a rescue costs more.
-  assert.deepEqual([1, 2, 5].map((r) => run.rescuePrice('coin', r)), [500, 630, 1000]);
+  assert.deepEqual([1, 2, 5].map((r) => run.rescuePrice('coin', r)), [200, 250, 400]);
 });
 
 test('the cookie that gives the coins back gives back what was paid', () => {
   const run = new PowerSession(() => 0.95);
   run.coins = 800;
   assert.ok(run.payRescue('cookie'));
-  assert.equal(run.coins, 50);
+  assert.equal(run.coins, 500);
   assert.equal(run.rescue('cookie'), 'refund');
   assert.equal(run.coins, 800);
 });

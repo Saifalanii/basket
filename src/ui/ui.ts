@@ -771,9 +771,9 @@ export class UI {
       short > 0 ? `${short} coins short of ${price}` : `You can afford it. It costs ${price}`);
   }
 
-  /** The clock has run out, but there are coins. `choose` gets null for no, thanks. */
+  /** The clock has run out. Without enough coins it still shows what a second try costs. `choose` gets null for no, thanks. */
   rescue(run: PowerSession, choose: (kind: Rescue | null) => void): void {
-    const purse = run.coins;
+    const purse = run.coins, short = run.rescuePrice('coin') - purse;
     let kind: Rescue | null = null;
     const offer = (id: Rescue, icon: string, name: string, line: string) => {
       const price = run.rescuePrice(id), i = h('i');
@@ -781,11 +781,11 @@ export class UI {
       return h('button', { cls: 'ware', 'data-rescue': id, disabled: price > purse ? '' : null, onclick: () => { this.act.tap(); kind = id; d.close(); } },
         i, h('div', {}, h('b', {}, name), h('p', {}, line)), coins(price));
     };
-    const d = this.sheet('Not over yet?', [
-      h('div', { cls: 'purse' }, coins(purse), h('p', {}, `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go. You get one rescue a run.`)),
+    const d = this.sheet(short > 0 ? 'Out of time' : 'Not over yet?', [
+      h('div', { cls: 'purse' }, coins(purse), h('p', {}, short > 0 ? `${short} coins short of a second try. Save some in the shop next time.` : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go. You get one second try a run.`)),
       offer('coin', COIN, 'Coin toss', 'Flick it. Heads gives you 10 seconds'),
       offer('cookie', svg(COOKIE), 'Fortune cookie', 'Slice it. More time, a triple basket or bad luck'),
-      h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'no-rescue', onclick: () => { this.act.tap(); d.close(); } }, 'No thanks, end the run')),
+      h('div', { cls: 'stack' }, h('button', { cls: short > 0 ? 'primary' : 'secondary', id: 'no-rescue', onclick: () => { this.act.tap(); d.close(); } }, short > 0 ? 'See results' : 'No thanks, end the run')),
     ], { close: null, id: 'rescue', onclose: () => choose(kind) });
   }
 

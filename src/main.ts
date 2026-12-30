@@ -336,10 +336,11 @@ function floorFor(mode: ModeId | null): void {
   surround(mode !== null);
 }
 
-/** What is heard around the case during a game: the weather first, then the place it stands in. */
+/** What is heard around the case during a game: the place it stands in, and the weather over it. */
 function surround(playing = true): void {
   const place = settings().placeSound && (['beach', 'forest', 'roof'] as const).find((id) => id === progress.data.place) || null;
-  void sound.ambience(!playing ? null : windy ? 'breeze' : raining && !world.springy ? 'rain' : place ?? (world.springy ? 'sea' : null));
+  void sound.ambience(!playing ? null : place ?? (world.springy ? 'sea' : null));
+  void sound.weather(!playing ? null : windy ? 'breeze' : raining ? 'rain' : null);
 }
 
 let raining = false;
@@ -492,7 +493,6 @@ function openShop(run: PowerSession): void {
 // Out of time in Power Play: a coin or a cookie may bring some back, once a run.
 let chosen: Rescue | null = null;
 let fate: Fate | null = null;
-function canRescue(run: PowerSession): boolean { return !run.rescued && run.rescuePrice('coin') <= run.coins; }
 function offerRescue(run: PowerSession): void {
   state = 'rescue';
   chosen = fate = null;
@@ -775,7 +775,7 @@ function tick(real: number): number {
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
     if ((session.over || session.resting) && endingIn < 0) { if (session.resting) sound.won(); endingIn = session.mode === 'glass' || session.mode === 'smash' ? 1.9 : 1; }
-    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else if (session instanceof PowerSession && canRescue(session)) offerRescue(session); else endRound(); } }
+    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else if (session instanceof PowerSession && !session.rescued) offerRescue(session); else endRound(); } }
   }
   return alpha;
 }
