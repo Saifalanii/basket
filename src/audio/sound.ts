@@ -5,7 +5,7 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  whistle: ['whistle'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
+  whistle: ['whistle'], drums: ['drums'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
 };
@@ -196,12 +196,8 @@ export class Sound {
   wipe(): void { if (this.ready('wipe', 0.42)) this.clip('wipe', 0.4); }
   /** The referee starts a round. */
   whistle(): void { if (this.ready('whistle', 0.5)) this.clip('whistle', 0.5, { rate: 1 }); }
-  /** A round of Power Play is won: after the horn, bells that climb to a chord. */
-  won(): void {
-    if (!this.ready('won', 0.5)) return;
-    [72, 76, 79, 84].forEach((n, i) => this.note(n, 0.5, 0.45 + 0.12 * i));
-    for (const n of [79, 84, 88, 96]) this.note(n, 0.34, 0.98);
-  }
+  /** A round of Power Play is won: as the horn fades, a drum fill with a crash. No bells, which belong to baskets. */
+  won(): void { if (this.ready('won', 0.5)) this.clip('drums', 0.9, { rate: 1, delay: 0.55 }); }
 
   /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
   async ambience(name: Around | null): Promise<void> {

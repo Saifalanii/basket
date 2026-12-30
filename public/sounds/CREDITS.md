@@ -21,6 +21,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `rain` | Pouring rain through an open window: KaleidacousticsAudio, https://freesound.org/s/630424/ |
 | `thunder-1..3` | Close lightning strikes: Fission9, https://freesound.org/s/534023/ and https://freesound.org/s/505113/, bastipictures, https://freesound.org/s/243778/ |
 | `whistle` | A referee's whistle in a gymnasium: SpliceSound, https://freesound.org/s/218318/ |
+| `drums` | A drum kit, the end of a fill: RutgerMuller, https://freesound.org/s/478554/ |
 | `wipe-1..3` | Wiping a window: WolffVisuals, https://freesound.org/s/399587/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
