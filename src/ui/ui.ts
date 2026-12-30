@@ -483,10 +483,21 @@ export class UI {
       const place = () => {
         const it = find();
         if (!d.isConnected || !it) return;
-        const all = d.getBoundingClientRect(), r = it.getBoundingClientRect(), edge = 8;
-        const x = r.left - all.left - edge, y = r.top - all.top - edge, w = r.width + edge * 2;
+        const all = d.getBoundingClientRect(), r = it.getBoundingClientRect();
+        let { left, top, width, height } = r, edge = 8;
+        // In the Locker a button is as tall as the tallest in its row. The light is for the picture and its name, as far from the one as from the other.
+        const picture = it.closest('.swatches') && it.querySelector('i');
+        if (picture) {
+          const inside = document.createRange(), p = picture.getBoundingClientRect();
+          inside.selectNodeContents(it);
+          const c = inside.getBoundingClientRect(), middle = p.left + p.width / 2, ring = 6;
+          const half = Math.max(p.width / 2 + ring, middle - c.left, c.right - middle);
+          edge = 13;
+          left = middle - half; width = half * 2; top = p.top - ring; height = c.bottom - top - 4;
+        }
+        const x = left - all.left - edge, y = top - all.top - edge, w = width + edge * 2;
         const middle = Math.max(100, Math.min(all.width - 100, x + w / 2));
-        hole.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${r.height + edge * 2}px`;
+        hole.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${height + edge * 2}px${picture ? ';border-radius:32px' : ''}`;
         sign.style.cssText = `left:${middle}px;bottom:${all.height - y + 6}px;--to:${x + w / 2 - middle}px`;
         setTimeout(place, 150);
       };

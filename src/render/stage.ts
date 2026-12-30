@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
+  AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PointLight, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
 import { TOYS } from '../toys/list.ts';
@@ -40,6 +40,14 @@ const STEP_BACK = 0.33;
 
 /** How far to the right the eye goes to see the left wall: for the cat, and in the wind. */
 const ASIDE = { cat: 1.3, wind: 0.4 };
+
+/** Colour and strength of what falls on the toy: from above, from all around, and from a lamp close by. */
+interface Light { sun: [string, number]; sky: [string, number]; bulb?: [string, number]; shine: number }
+const LIGHTS: Record<string, Light> = {
+  none: { sun: ['#ffffff', 1.9], sky: ['#f4eaff', 1.45], shine: 0.22 },
+  // Gold from the nearest bulb, which fades into the blue of the night.
+  roof: { sun: ['#ffe2b8', 0.8], sky: ['#93a6f0', 1.02], bulb: ['#ffc050', 3], shine: 0.22 },
+};
 
 /**
  * The screen is the open front of the room, so the camera is built around it: the
@@ -119,7 +127,10 @@ export class Stage {
     sun.shadow.radius = 5;
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 2.8, bottom: -2.8, near: 0.5, far: 11 });
-    this.scene.add(sun, sun.target, new AmbientLight('#f4eaff', 1.45));
+    this.sun = sun;
+    this.bulb.position.set(0.9, 0.9, -1.2);
+    this.scene.add(sun, sun.target, this.sky, this.bulb);
+    this.shine('none');
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
@@ -244,8 +255,22 @@ export class Stage {
     this.shown = id;
     for (const [k, v] of Object.entries(this.places)) v.group.visible = k === id;
     this.tank.table.visible = !clear;
+    this.shine(id);
     this.room.setPlace(clear ? colours : null, this.solid);
   }
+  /** The light of the place falls on the toy as well. */
+  private shine(id: string): void {
+    const l = LIGHTS[id] ?? LIGHTS.none;
+    this.sun.color.set(l.sun[0]); this.sun.intensity = l.sun[1];
+    this.sky.color.set(l.sky[0]); this.sky.intensity = l.sky[1];
+    this.bulb.color.set(l.bulb?.[0] ?? '#ffffff'); this.bulb.intensity = l.bulb?.[1] ?? 0;
+    this.scene.environmentIntensity = l.shine;
+  }
+  private readonly sun: DirectionalLight;
+  private readonly sky = new AmbientLight();
+  /** A lamp close by. It is always there, though mostly out: lights that come and go make every shader anew. */
+  private readonly bulb = new PointLight('#ffffff', 0, 0, 1.6);
+
   /** What is chosen, what shows, and what is on its way. */
   private place = 'none';
   private shown = 'none';
