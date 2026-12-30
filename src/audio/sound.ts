@@ -13,7 +13,7 @@ export const FILES = {
   meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest';
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof';
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
 export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
@@ -22,6 +22,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   breeze: { file: 'breeze', level: 0.4, loop: 20 },
   beach: { file: 'beach', level: 0.32, loop: 44 },
   forest: { file: 'forest', level: 0.32, loop: 44 },
+  roof: { file: 'roof', level: 0.3, loop: 44 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },

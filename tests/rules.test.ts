@@ -304,3 +304,21 @@ test('the jungle globe is won with swishes in the forest', () => {
   assert.ok(round('swish').includes(globe.needs));
   assert.ok(p.unlocked(globe));
 });
+
+test('the lava lamp is won with a streak on the city roof', () => {
+  const lamp = TOYS.find((t) => t.id === 'lava')!, roof = PLACES.find((x) => x.id === 'roof')!;
+  const p = new Progress(memory('{"totals":{"baskets":3000}}'));
+  assert.ok(p.unlocked(roof));
+  const round = (streak: number) => {
+    const s = new Session('endless');
+    for (let i = 0; i < streak; i++) { s.attempt(); s.basket({ kind: 'swish', flicked: true, boardHits: 0 } as never); }
+    s.finish();
+    return p.record(s).unlocked.map((a) => a.id);
+  };
+  round(12);
+  p.data.place = 'roof';
+  round(11);
+  assert.equal(p.unlocked(lamp), false);
+  assert.ok(round(12).includes(lamp.needs));
+  assert.ok(p.unlocked(lamp));
+});

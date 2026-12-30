@@ -82,7 +82,7 @@ export class RoofView {
     this.ground.add(this.sheet);
 
     // Loose pebbles, most of them against the case.
-    const many = 620, stones = new InstancedMesh(new IcosahedronGeometry(1, 2), new MeshLambertMaterial(), many), o = new Object3D(), own = new Color();
+    const many = 620, stones = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshLambertMaterial(), many), o = new Object3D(), own = new Color();
     const kinds = ['#8c8a8c', '#a5a09a', '#6b6d75', '#c9c4bb', '#7d7068'];
     let seed = 5;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
