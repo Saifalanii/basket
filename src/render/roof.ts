@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader,
+  BufferAttribute, BufferGeometry, Color, CustomBlending, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
@@ -10,11 +10,9 @@ function heap(x: number, z: number): number {
   const far = 1 - Math.exp(-Math.max(0, d) / 0.25);
   return (0.05 + 0.06 * noise(x * 2.3 + 5, z * 2.3)) * (1 - far) + 0.09 * noise(x * 1.3 + 2, z * 1.5) * far;
 }
-/** Where the bulbs hang, measured from the ground: two strings that sag between their hooks. */
-const BULBS: [number, number, number][] = [];
-for (const [from, to, high, sag, z, n] of [[-2.6, 2.7, 3.15, 1.05, -3.3, 9], [-2.9, 2.4, 1.75, 0.6, -3.75, 10]]) {
-  for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; BULBS.push([from + (to - from) * k, high + 0.5 * (k - 0.5) * (z > -3.5 ? 1 : -1) - sag * 4 * k * (1 - k), z]); }
-}
+/** The strings of bulbs, measured from the ground: they sag between their hooks. */
+const STRINGS = [{ from: -2.6, to: 2.7, high: 3.25, tilt: 0.5, sag: 0.95, z: -3.3, bulbs: 8 }, { from: -2.9, to: 2.4, high: 1.95, tilt: -0.5, sag: 0.55, z: -3.75, bulbs: 10 }];
+const hang = (s: (typeof STRINGS)[number], k: number): [number, number, number] => [s.from + (s.to - s.from) * k, s.high + s.tilt * (k - 0.5) - s.sag * 4 * k * (1 - k), s.z];
 
 /** The case stands in the pebbles of a flat roof at night, under a string of bulbs; the city over the river is only coloured light. */
 export class RoofView {
@@ -24,6 +22,7 @@ export class RoofView {
   private readonly far = new MeshBasicMaterial({ toneMapped: false });
   private readonly sheet: Mesh;
   private readonly lights: ShaderMaterial;
+  private readonly bulbs: Mesh;
 
   constructor() {
     const vista = new Mesh(new PlaneGeometry(9, 14), this.far);
@@ -38,6 +37,8 @@ export class RoofView {
         float y = vP.y + 0.65, cap = smoothstep(0.66, 0.73, y);
         vec3 c = mix(vec3(0.05, 0.035, 0.06), vec3(0.16, 0.09, 0.085), smoothstep(0.0, 0.7, y)) * (0.8 + 0.25 * sin(vP.x * 1.9 + 0.6));
         c = mix(c, vec3(0.34, 0.19, 0.15), cap);
+        // Each bulb of the lower string lights a bit of it.
+        c += vec3(0.30, 0.13, 0.035) * (0.55 + 0.45 * cos((vP.x + 2.635) * 11.855)) * smoothstep(0.25, 0.8, y);
         gl_FragColor = vec4(c, 1.0 - smoothstep(0.80, 0.88, y));
         #include <colorspace_fragment>
       }`,
@@ -95,53 +96,71 @@ export class RoofView {
     }
     this.ground.add(stones);
 
-    // Bulbs out of focus are round discs of light with a glow; the wire is a faint line.
-    const n = BULBS.length, quad = [[-1, -1], [1, -1], [1, 1], [-1, 1]], at = new Float32Array(n * 12), q = new Float32Array(n * 8), idx: number[] = [];
-    BULBS.forEach((b, i) => {
-      quad.forEach(([u, v], k) => { at.set(b, (i * 4 + k) * 3); q.set([u, v], (i * 4 + k) * 2); });
-      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
-    });
-    const bg = new BufferGeometry();
-    bg.setIndex(idx); bg.setAttribute('position', new BufferAttribute(at, 3)); bg.setAttribute('aQ', new BufferAttribute(q, 2));
-    this.lights = new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: { value: 0 } },
-      vertexShader: `attribute vec2 aQ; uniform float uTime; varying vec2 vQ; varying float vA;
-        void main() { vQ = aQ; vA = 0.92 + 0.08 * sin(uTime * 1.3 + position.x * 7.0);
-          vec4 p = modelViewMatrix * vec4(position + vec3(0.02 * sin(uTime * 0.7 + position.x), 0.012 * sin(uTime * 0.9 + position.x * 2.0), 0.0), 1.0); p.xy += aQ * 0.34; gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `varying vec2 vQ; varying float vA; void main() {
-        float d = length(vQ), disc = smoothstep(0.25, 0.21, d) * (0.8 + 0.35 * smoothstep(0.12, 0.22, d));
-        gl_FragColor = vec4((vec3(1.0, 0.74, 0.40) * disc * 0.95 + vec3(1.0, 0.46, 0.16) * 0.26 * pow(max(0.0, 1.0 - d), 2.2)) * vA, 1.0); }`,
-    });
-    const wire = new BufferGeometry(), line: number[] = [], across: number[] = [], order: number[] = [];
-    BULBS.slice(1).forEach((b, i) => {
-      const a = BULBS[i], from = line.length / 3;
-      if (a[2] !== b[2]) return;
-      for (const [e, v] of [[a, -1], [b, -1], [b, 1], [a, 1]] as const) { line.push(e[0], e[1] + 0.055 + v * 0.03, e[2] - 0.02); across.push(0, v); }
-      order.push(from, from + 1, from + 2, from, from + 2, from + 3);
-    });
-    wire.setIndex(order); wire.setAttribute('position', new BufferAttribute(new Float32Array(line), 3)); wire.setAttribute('aQ', new BufferAttribute(new Float32Array(across), 2));
-    const cord = new Mesh(wire, new ShaderMaterial({
-      transparent: true, depthWrite: false,
-      vertexShader: 'attribute vec2 aQ; varying float vV; void main() { vV = aQ.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying float vV; void main() { gl_FragColor = vec4(0.05, 0.03, 0.07, 0.6 * smoothstep(1.0, 0.2, abs(vV))); }',
+    // Each bulb is a picture of a real one, with its glow around it. The string farther away is less in focus.
+    const at: number[] = [], q: number[] = [], trait: number[] = [], line: number[] = [], across: number[] = [], order: number[] = [], idx: number[] = [], corner = [0, 1, 2, 0, 2, 3];
+    for (const s of STRINGS) {
+      for (let i = 0; i < s.bulbs; i++) {
+        const first = at.length / 3;
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { at.push(...hang(s, (i + 0.5) / s.bulbs)); q.push(u, v); trait.push(0.86 + 0.14 * noise(i * 3.7, s.z * 5), s.z < -3.5 ? 0.034 : 0.016); }
+        idx.push(...corner.map((k) => first + k));
+      }
+      const parts = 48, first = line.length / 3;
+      for (let i = 0; i <= parts; i++) {
+        const [x, y, z] = hang(s, i / parts);
+        line.push(x, y - 0.024, z - 0.01, x, y + 0.024, z - 0.01); across.push(0, -1, 0, 1);
+        if (i < parts) order.push(...[0, 2, 3, 0, 3, 1].map((k) => first + i * 2 + k));
+      }
+    }
+    // The cable and what hangs from it move together in the wind.
+    const sway = 'uniform float uTime; vec3 sway(vec3 p) { return p + vec3(0.0, 0.012 * sin(uTime * 0.9 + p.x * 2.0), 0.0); }';
+    const uTime = { value: 0 }, make = (points: number[], edge: number[], index: number[]) => {
+      const b = new BufferGeometry();
+      b.setIndex(index); b.setAttribute('position', new BufferAttribute(new Float32Array(points), 3)); b.setAttribute('aQ', new BufferAttribute(new Float32Array(edge), 2));
+      return b;
+    };
+    const cord = new Mesh(make(line, across, order), new ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { uTime },
+      vertexShader: `attribute vec2 aQ; ${sway} varying float vV; void main() { vV = aQ.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(sway(position), 1.0); }`,
+      fragmentShader: 'varying float vV; void main() { gl_FragColor = vec4(0.06, 0.04, 0.07, 0.85 * smoothstep(1.0, 0.25, abs(vV))); }',
     }));
-    cord.renderOrder = -4.5;
-    this.ground.add(cord);
-    const bulbs = new Mesh(bg, this.lights);
-    bulbs.frustumCulled = false;
-    bulbs.renderOrder = -4;
-    this.ground.add(bulbs);
+    this.lights = new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uTime, uBulb: { value: null } },
+      vertexShader: `attribute vec2 aQ, aOwn; ${sway} varying vec2 vQ, vOwn;
+        void main() { vQ = aQ; vOwn = aOwn;
+          float a = 0.07 * sin(uTime * 1.1 + position.x * 3.1) + 0.05 * sin(position.x * 9.0);
+          vec2 d = vec2(aQ.x * 0.5, aQ.y * 0.5 - 0.24); // from where it is held
+          vec4 p = modelViewMatrix * vec4(sway(position), 1.0); p.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * d; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `uniform sampler2D uBulb; varying vec2 vQ, vOwn;
+        vec4 bulb(vec2 p) { // colour and, in the other half of the picture, what it covers
+          vec2 uv = p * vec2(4.0, 2.0) * 0.5 + 0.5; uv.y -= 0.085;
+          if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
+          return vec4(texture2D(uBulb, vec2(uv.x * 0.5, uv.y)).rgb, texture2D(uBulb, vec2(uv.x * 0.5 + 0.5, uv.y)).r); }
+        void main() {
+          vec4 c = bulb(vQ);
+          for (int i = 0; i < 10; i++) { float a = float(i) * 2.4, r = vOwn.y * sqrt((float(i) + 1.0) / 10.0); c += bulb(vQ + r * vec2(cos(a), sin(a))); }
+          c /= 11.0;
+          float d = length(vQ - vec2(0.0, -0.22)), halo = pow(max(0.0, 1.0 - d / 0.78), 2.4);
+          gl_FragColor = vec4((c.rgb * 1.12 + vec3(1.0, 0.50, 0.17) * 0.42 * halo) * vOwn.x, c.a); }`,
+    });
+    const shown = make(at, q, idx);
+    shown.setAttribute('aOwn', new BufferAttribute(new Float32Array(trait), 2));
+    this.bulbs = new Mesh(shown, this.lights);
+    this.bulbs.visible = false;
+    cord.frustumCulled = this.bulbs.frustumCulled = false;
+    cord.renderOrder = -4.5; this.bulbs.renderOrder = -4;
+    this.ground.add(cord, this.bulbs);
     this.group.add(this.ground);
     void this.load();
   }
 
   private async load(): Promise<void> {
-    const loader = new TextureLoader(), [map, normal, city] = await Promise.all(['pebbles', 'pebbles-n', 'city'].map((name) => loader.loadAsync(`./places/${name}.jpg`)));
+    const loader = new TextureLoader(), [map, normal, city, bulb] = await Promise.all(['pebbles', 'pebbles-n', 'city', 'bulb'].map((name) => loader.loadAsync(`./places/${name}.jpg`)));
     map.colorSpace = city.colorSpace = SRGBColorSpace;
     for (const t of [map, normal]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
     this.floor.map = map; this.floor.normalMap = normal; this.floor.needsUpdate = true;
     this.far.map = city; this.far.needsUpdate = true;
-    this.sheet.visible = true;
+    this.lights.uniforms.uBulb.value = bulb;
+    this.sheet.visible = this.bulbs.visible = true;
   }
 
   /** `foot` is how much lower the ground lies than the court. */
