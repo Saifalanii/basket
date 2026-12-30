@@ -21,7 +21,7 @@ import { Sound, struck } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
 import { Viewport } from './ui/viewport.ts';
 
-type State = 'menu' | 'ready' | 'play' | 'paused' | 'shop' | 'results';
+type State = 'menu' | 'ready' | 'play' | 'paused' | 'shop' | 'results' | 'toy';
 
 const query = new URLSearchParams(location.search);
 const canvas = document.getElementById('toy') as HTMLCanvasElement;
@@ -463,6 +463,24 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     showcase(mode);
     stage.cover(ui.panel());
   },
+  toyPictures: () => stage.toyPictures(),
+  toy(id) {
+    // iOS only starts the sensors from inside a tap. Without them, a finger still turns the toy.
+    if (motion.status !== 'active') void chooseMotion().then((problem) => { if (problem) ui.toyNote(problem); });
+    state = 'toy';
+    levelIn = 0.7;
+    stage.toys.open(id);
+    stage.toys.resize(canvas.clientWidth / canvas.clientHeight);
+    ui.showToy(id);
+    void holdScreen();
+  },
+  toyHold: (on) => stage.toys.hold(on),
+  toyDrag: (dx, dy) => stage.toys.drag(dx, dy),
+  toyDone() {
+    stage.toys.close();
+    releaseScreen();
+    goMenu();
+  },
   resetProgress() {
     progress.reset();
     stage.dress(progress.data);
@@ -566,11 +584,24 @@ function tick(real: number): number {
 
 let previous = performance.now();
 let alpha = 1;
+/** Seconds until the way the phone is held counts as upright for a toy. */
+let levelIn = 0;
+/** A toy in the hand: the game stands still behind it. */
+function playToy(dt: number): void {
+  if (levelIn > 0 && (levelIn -= dt) <= 0) motion.interpreter.calibrate(true);
+  if (usingMotion && levelIn <= 0) motion.sample(dt, scratch); else { motion.sample(dt, scratch); scratch.copy(neutral); }
+  const { toys } = stage;
+  toys.update(dt, scratch);
+  if (toys.slosh > 0) sound.slosh(toys.slosh);
+  toys.render();
+}
+
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const real = Math.min(0.1, Math.max(0, (now - previous) / 1000));
   previous = now;
   if (document.hidden) return;
+  if (state === 'toy') { playToy(real); if (!query.has('dpr')) stage.adapt(real); return; }
   const a = tick(real);
   if (state !== 'paused') alpha = a;
   const run = state === 'play' || state === 'ready' || state === 'paused' ? session : null;

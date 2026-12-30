@@ -1,0 +1,137 @@
+import { AmbientLight, Color, DirectionalLight, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
+import { GRAVITY } from '../physics/dimensions.ts';
+import { NEUTRAL_DOWN } from '../input/interpreter.ts';
+import { Bottle } from './bottle.ts';
+import { Globe } from './globe.ts';
+import type { Toy } from './parts.ts';
+
+import type { ToyId } from './list.ts';
+
+const FOV = 26;
+/** Radians for a finger that crosses half the screen's width. */
+const TURN = 2.6;
+/** After this long alone, a globe left askew is put back on its foot. */
+const ALONE = 2.2;
+
+/** A place to hold one toy in the hand: turn it with a finger, tilt and shake it with the phone. */
+export class ToyRoom {
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(FOV, 1, 0.5, 30);
+  toy: Toy | null = null;
+  private id: ToyId | null = null;
+  private readonly renderer: WebGLRenderer;
+  private readonly made: Partial<Record<ToyId, Toy>> = {};
+  /** How it turns (rad/s). A finger sets it, and it runs on for a while. */
+  readonly spin = new Vector3();
+  private held = false;
+  private alone = 0;
+  private dragged = new Vector3();
+  private readonly down = new Vector3(0, -1, 0);
+  private readonly slow = new Vector3(0, -1, 0);
+  private readonly wall: Mesh<PlaneGeometry, ShaderMaterial>;
+
+  constructor(renderer: WebGLRenderer, environment: Texture | null) {
+    this.renderer = renderer;
+    this.scene.environment = environment;
+    this.scene.environmentIntensity = 0.3;
+    const sun = new DirectionalLight('#fff6ea', 2.0);
+    sun.position.set(-2.4, 4.2, 3.6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.radius = 4;
+    sun.shadow.normalBias = 0.015;
+    Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 2, far: 9 });
+    const back = new DirectionalLight('#a9b8ff', 0.8);
+    back.position.set(2.5, 1.5, -2.5);
+    this.scene.add(sun, back, new AmbientLight('#d8d6ff', 0.85));
+    this.wall = new Mesh(new PlaneGeometry(14, 22), new ShaderMaterial({
+      depthWrite: false, uniforms: { uIn: { value: new Color('#8a3dff') }, uOut: { value: new Color('#3b0f97') } },
+      vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 vQ; uniform vec3 uIn, uOut; void main(){ float d = length(vQ * vec2(1.0, 0.72) - vec2(0.0, 0.35)); gl_FragColor = vec4(mix(uIn, uOut, smoothstep(0.2, 3.4, d)), 1.0);\n#include <colorspace_fragment>\n}',
+    }));
+    this.wall.position.z = -3;
+    this.wall.renderOrder = -1;
+    this.scene.add(this.wall);
+  }
+
+  open(id: ToyId): void {
+    this.close();
+    const toy = (this.made[id] ??= id === 'globe' ? new Globe() : new Bottle());
+    this.toy = toy;
+    this.id = id;
+    this.scene.add(toy.group);
+    if (toy instanceof Bottle) this.scene.add(toy.sea);
+    this.spin.set(0, 0, 0);
+    this.alone = 0;
+  }
+
+  close(): void {
+    if (!this.toy) return;
+    this.scene.remove(this.toy.group);
+    if (this.toy instanceof Bottle) this.scene.remove(this.toy.sea);
+    this.toy = this.id = null;
+  }
+
+  hold(on: boolean): void { this.held = on; if (on) this.spin.set(0, 0, 0); this.alone = 0; }
+  /** The finger moved this far, in half screen widths. */
+  drag(dx: number, dy: number): void { this.dragged.x += dy * TURN; this.dragged.y += dx * TURN; }
+
+  /** `field` is the game's own gravity-and-shake, from the phone. */
+  update(dt: number, field: Vector3): void {
+    const { toy } = this;
+    if (!toy || dt <= 0) return;
+    this.down.copy(field).multiplyScalar(1 / GRAVITY).applyQuaternion(LEVEL);
+    // A shake is whatever is too quick to be a tilt.
+    this.slow.lerp(this.down, 1 - Math.exp(-dt * 6));
+    const shake = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
+
+    if (this.held) {
+      this.spin.lerp(A.copy(this.dragged).multiplyScalar(1 / dt), 1 - Math.exp(-dt * 30));
+      this.dragged.multiplyScalar(0);
+    } else {
+      this.dragged.set(0, 0, 0);
+      this.alone += dt;
+      this.spin.multiplyScalar(Math.exp(-dt / 0.9));
+      if (this.id === 'globe' && this.alone > ALONE) {
+        const up = A.set(0, 1, 0).applyQuaternion(toy.group.quaternion), way = B.crossVectors(up, Y);
+        const off = Math.acos(Math.max(-1, Math.min(1, up.y)));
+        if (way.lengthSq() < 1e-6) way.set(0, 0, up.y < 0 ? 1 : 0);
+        this.spin.lerp(way.normalize().multiplyScalar(Math.min(2.4, off * 2.2)), 1 - Math.exp(-dt * 3));
+      }
+    }
+    const speed = this.spin.length();
+    if (speed > 14) this.spin.multiplyScalar(14 / speed);
+    if (speed > 1e-4) toy.group.quaternion.premultiply(Q.setFromAxisAngle(A.copy(this.spin).normalize(), Math.min(speed, 14) * dt)).normalize();
+    toy.update(dt, this.down, this.spin, shake);
+  }
+
+  /** The room takes the colours of the player's theme. Snow and white letters need it dark enough, so a pale wall gives way to the panel's colour. */
+  paint(light: string, dark: string, panel: string): void {
+    const { uIn, uOut } = this.wall.material.uniforms, near = uIn.value as Color, far = uOut.value as Color;
+    near.set(light);
+    if (0.2126 * near.r + 0.7152 * near.g + 0.0722 * near.b < 0.32) far.set(dark).multiplyScalar(0.42);
+    else { near.set(panel).multiplyScalar(2.6); far.set(panel).multiplyScalar(0.8); }
+  }
+
+  /** How loudly the water sloshes, 0 to 1. */
+  get slosh(): number { return this.toy instanceof Bottle ? Math.max(0, Math.min(1, (this.toy.upset - 1.2) / 4)) : 0; }
+
+  /** Lets the toy come to rest, to have its picture taken. */
+  settle(): void { for (let i = 0; i < 90; i++) this.update(1 / 60, REST); }
+
+  resize(aspect: number): void {
+    // The toy fills the width of the screen, with some air beside it.
+    const wide = this.id === 'bottle' ? 1.3 : 1.14;
+    const z = Math.max(wide / aspect, 1.3) / Math.tan((FOV * Math.PI) / 360) + 0.4;
+    this.camera.aspect = aspect;
+    this.camera.position.set(0, z * (this.id === 'bottle' ? 0.24 : 0.13), z);
+    this.camera.lookAt(0, this.id === 'bottle' ? 0 : -0.13, 0);
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(): void { this.renderer.render(this.scene, this.camera); }
+}
+const REST = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
+const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), Q = new Quaternion();
+/** How the phone is usually held counts as straight down. */
+const LEVEL = new Quaternion().setFromUnitVectors(NEUTRAL_DOWN.clone().normalize(), new Vector3(0, -1, 0));

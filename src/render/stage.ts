@@ -2,6 +2,8 @@ import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
+import { TOYS } from '../toys/list.ts';
+import { ToyRoom } from '../toys/toyroom.ts';
 import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts';
 import { FLAMES, flameOf, type Flame } from '../game/ranks.ts';
 import { BALL_R, GRAVITY, MAT, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
@@ -237,6 +239,39 @@ export class Stage {
   }
   private pictures: Record<string, string> | null = null;
 
+  // ---- toys: they share the renderer, and the game waits meanwhile ----
+
+  private toyroom: ToyRoom | null = null;
+  get toys(): ToyRoom {
+    const t = (this.toyroom ??= new ToyRoom(this.renderer, this.scene.environment));
+    const { wall, panel } = THEMES.find((x) => x.id === this.theme.split(' ')[0]) ?? THEMES[0];
+    t.paint(wall[1], wall[0], panel);
+    t.resize(this.width / this.height);
+    return t;
+  }
+
+  /** A picture of every toy, for the shelf. */
+  toyPictures(): Record<string, string> {
+    const { toys, renderer } = this, wide = 320, high = 340;
+    const out = document.createElement('canvas');
+    out.width = wide; out.height = high;
+    const pictures: Record<string, string> = {}, ratio = renderer.getPixelRatio();
+    renderer.setPixelRatio(1);
+    renderer.setSize(wide, high, false);
+    for (const { id } of TOYS) {
+      toys.open(id);
+      toys.settle();
+      toys.resize(wide / high);
+      toys.render();
+      out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+      pictures[id] = out.toDataURL('image/jpeg', 0.88);
+    }
+    toys.close();
+    renderer.setPixelRatio(ratio);
+    this.resize(this.width, this.height);
+    return pictures;
+  }
+
   /** Raise the floor onto a panel covering this many pixels; `slide` also moves the view up if that is not enough. */
   cover(pixels: number, instant = false, slide = false): void {
     const units = (pixels / this.height) * (ROOM.top - this.base);
@@ -252,6 +287,7 @@ export class Stage {
     this.base = ROOM.floor;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(this.width, this.height, false);
+    this.toyroom?.resize(this.width / this.height);
   }
 
   impact(surface: 'shell' | 'rim' | 'board', normal: Vector3, speed: number): void {

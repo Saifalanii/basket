@@ -72,6 +72,9 @@ export interface Achievement {
   progress: (s: Save) => number;
 }
 
+/** Awards earned, apart from the ones that are given for having awards. */
+const others = (s: Save): number => Object.keys(s.achievements).filter((id) => id !== 'flurry' && id !== 'voyage').length;
+
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first', name: 'First Basket', how: 'Get one through the hoop', goal: 1, progress: (s) => s.totals.baskets },
   { id: 'warm', name: 'Warm-up', how: 'Play 10 rounds', goal: 10, progress: (s) => s.totals.rounds },
@@ -96,6 +99,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'power5', name: 'High Voltage', how: 'Win 5 rounds in one Power Play run', goal: 5, progress: (s) => s.best.power },
   { id: 'power8', name: 'Full Power', how: 'Win 8 rounds in one Power Play run', goal: 8, progress: (s) => s.best.power },
   { id: 'regular', name: 'Regular', how: 'Score 1,000 baskets', goal: 1000, progress: (s) => s.totals.baskets },
+  { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
+  { id: 'voyage', name: 'Set Sail', how: 'Earn 14 awards', goal: 14, progress: (s) => others(s) },
 ];
 
 /** Ball pattern ids match the ones in render/ball.ts. */
@@ -205,8 +210,12 @@ export class Progress {
   bestFor(mode: ModeId): number { return mode === 'challenge' ? 0 : this.data.best[mode]; }
 
   private earn(): Achievement[] {
-    const earned = ACHIEVEMENTS.filter((a) => !(a.id in this.data.achievements) && a.progress(this.data) >= a.goal);
-    for (const a of earned) this.data.achievements[a.id] = Date.now();
+    const earned: Achievement[] = [];
+    // The awards for having awards come last in the list, so they count the ones just earned.
+    for (const a of ACHIEVEMENTS) if (!(a.id in this.data.achievements) && a.progress(this.data) >= a.goal) {
+      this.data.achievements[a.id] = Date.now();
+      earned.push(a);
+    }
     return earned;
   }
 

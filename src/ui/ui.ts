@@ -1,4 +1,5 @@
 import type { UpdateState } from '../updates.ts';
+import { TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
@@ -24,7 +25,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...
   return el;
 }
 
-export type ScreenName = 'menu' | 'hud' | 'results' | 'none';
+export type ScreenName = 'menu' | 'hud' | 'results' | 'toy-view' | 'none';
 
 export interface Actions {
   tap(): void;
@@ -54,6 +55,13 @@ export interface Actions {
   portraits(): Record<string, string>;
   /** Show things without choosing them, with the ball on fire or not. */
   tryOn(some: Partial<Outfit>, burning: boolean): void;
+  toyPictures(): Record<string, string>;
+  /** Take a toy off the shelf. */
+  toy(id: ToyId): void;
+  toyHold(on: boolean): void;
+  /** In half screen widths. */
+  toyDrag(dx: number, dy: number): void;
+  toyDone(): void;
   resetProgress(): void;
 }
 
@@ -169,7 +177,7 @@ export class UI {
     this.progress = progress;
     this.act = act;
     this.mode = MODES.find((m) => m.id === progress.data.mode)?.id ?? 'classic';
-    for (const id of ['menu', 'hud', 'results']) {
+    for (const id of ['menu', 'hud', 'results', 'toy-view']) {
       this.screens[id] = h('section', { cls: 'screen', id });
       root.append(this.screens[id]);
     }
@@ -332,7 +340,17 @@ export class UI {
       if (!open) icon.insertAdjacentHTML('beforeend', LOCK);
       return h('div', { cls: open ? '' : 'shut', 'aria-label': `${f.name} fire, rank ${f.rank}${open ? '' : ', locked'}` }, icon, h('span', {}, f.name), h('small', {}, `Rank ${f.rank}`));
     }));
-    this.sheet('Awards', [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
+    this.toyPictures ??= this.act.toyPictures();
+    const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
+      const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
+      const picture = h('i', { style: `background-image:url(${this.toyPictures![t.id]})` });
+      if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
+      return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
+        if (!open) return;
+        this.act.tap(); d.close(); this.act.toy(t.id);
+      } }, picture, h('b', {}, t.name), h('small', {}, open ? 'Tap to play' : `${a.how} (${a.progress(data)} so far)`));
+    }));
+    const d = this.sheet('Awards', [this.rankBar(at, at.part), h('h3', {}, 'Toys'), shelf, h('h3', {}, 'Fire'), flames, h('h3', {}, 'Awards'), ...ACHIEVEMENTS.map((a) => {
       const now = Math.min(a.goal, a.progress(data));
       const got = a.id in data.achievements;
       const prize = this.prize(a);
@@ -342,6 +360,33 @@ export class UI {
         h('span', { cls: 'done' }, got ? 'Earned' : a.goal > 1 ? `${now} / ${a.goal}` : ''));
     })]);
   }
+
+  private toyPictures: Record<string, string> | null = null;
+
+  /** The toy has the whole screen, and a finger anywhere on it turns it. */
+  showToy(id: ToyId): void {
+    const { act } = this, toy = TOYS.find((t) => t.id === id)!, s = this.screens['toy-view'];
+    const done = h('button', { cls: 'secondary', id: 'toy-done', onclick: () => { act.tap(); act.toyDone(); this.awards(); } }, 'Done');
+    s.replaceChildren(h('header', {}, h('h2', {}, toy.name), done), h('p', {}, toy.hint));
+    let at: { id: number; x: number; y: number } | null = null;
+    s.onpointerdown = (e) => {
+      if (at || done.contains(e.target as Node)) return;
+      at = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      s.setPointerCapture(e.pointerId);
+      act.toyHold(true);
+    };
+    s.onpointermove = (e) => {
+      if (at?.id !== e.pointerId) return;
+      const half = s.clientWidth / 2;
+      act.toyDrag((e.clientX - at.x) / half, (e.clientY - at.y) / half);
+      at.x = e.clientX; at.y = e.clientY;
+    };
+    s.onpointerup = s.onpointercancel = (e) => { if (at?.id === e.pointerId) { at = null; act.toyHold(false); } };
+    this.show('toy-view');
+  }
+
+  /** Says why shaking does nothing. */
+  toyNote(text: string): void { this.screens['toy-view'].querySelector('p')!.textContent = `${text} A finger still spins the toy.`; }
 
   /** Rank, how far through it, and what the next one brings. `from` is where the bar starts filling. */
   private rankBar(at: Standing, from: number, gained: string | null = null): HTMLElement {
@@ -373,6 +418,7 @@ export class UI {
 
   private prize(a: Achievement): string {
     for (const [kind, items] of WARES) for (const it of items) if (it.needs === a.id) return called(kind, it);
+    for (const t of TOYS) if (t.needs === a.id) return `the ${t.name}, a toy to play with`;
     return '';
   }
 

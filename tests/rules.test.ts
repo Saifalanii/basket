@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { TOYS } from '../src/toys/list.ts';
 import { test } from 'node:test';
 import { BOARDS, FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
@@ -121,7 +122,7 @@ test('corrupt or partial saves fall back safely', () => {
 
 test('every unlock is tied to a real achievement', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...TOYS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
 });
 
 test('ranks open floors, glass and balls, one thing each', () => {
@@ -222,4 +223,20 @@ test('the menu opens on the mode last chosen', () => {
   const store = memory('{"mode":"precision"}');
   assert.equal(new Progress(store).data.mode, 'precision');
   assert.equal(new Progress(memory('{}')).data.mode, 'classic');
+});
+
+test('toys are won by having awards, and the awards for that do not count themselves', () => {
+  const p = new Progress(null);
+  const [globe, bottle] = TOYS;
+  const usual = ACHIEVEMENTS.filter((a) => !TOYS.some((t) => t.needs === a.id));
+  const finish = () => p.record(new Session('classic')).unlocked.map((a) => a.id);
+  for (const a of usual.slice(-7)) p.data.achievements[a.id] = 1;
+  assert.ok(!finish().includes(globe.needs));
+  assert.equal(p.unlocked(globe), false);
+  p.data.achievements[usual[0].id] = 1;
+  assert.ok(finish().includes(globe.needs));
+  assert.equal(p.unlocked(globe), true);
+  assert.equal(p.unlocked(bottle), false);
+  for (const a of usual.slice(0, 7)) p.data.achievements[a.id] = 1;
+  assert.ok(finish().includes(bottle.needs));
 });

@@ -225,3 +225,17 @@ dialog .upnext { color: var(--paper); }
 .short #results h2 { font-size: 26px; }
 @media (prefers-reduced-motion: reduce) { .screen, dialog[open], .won div { transition-duration: .01s; animation-duration: .01s; } }
 dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size: 14px; color: #ffffffb3; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+
+/* Toys */
+.toys { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0 18px; }
+.toys button { text-align: left; }
+.toys i { display: block; position: relative; aspect-ratio: 320 / 340; margin-bottom: 8px; border-radius: 20px; background: center / cover; }
+.toys b { display: block; font: 750 25px/1.05 var(--big); }
+.toys small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.3; color: var(--dim); }
+.toys .shut { cursor: default; }
+.toys .shut i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #1c064cb3; }
+.toys i svg { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; padding: 9px; border-radius: 50%; background: var(--paper); color: var(--deep); }
+#toy-view.on { pointer-events: auto; touch-action: none; }
+#toy-view header { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+#toy-view h2 { font-size: 44px; font-weight: 900; }
+#toy-view p { margin: auto auto 12px; max-width: 280px; text-align: center; text-wrap: balance; pointer-events: none; }

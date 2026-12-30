@@ -4,7 +4,7 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'],
+  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Clip = keyof typeof FILES;
 /** The bubbling repeats after this many seconds. */
@@ -181,6 +181,8 @@ export class Sound {
     const notes = { clock: [79, 84], star: [84, 91], gift: [79, 84, 91, 96] }[kind];
     notes.forEach((n, i) => this.note(n, 0.5, i * 0.08));
   }
+  /** Water in the bottle, heard as if through glass. */
+  slosh(k: number): void { if (this.ready('slosh', 0.42)) this.clip('slosh', 0.12 + 0.6 * k, { rate: 0.85 + 0.25 * k, cutoff: 1600 + 5000 * k }); }
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }
