@@ -220,7 +220,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 #hud .foot .coin { width: .62em; height: .62em; margin-right: 6px; }
 .begin p span { padding: 5px 14px; border-radius: 14px; background: var(--deep); box-decoration-break: clone; -webkit-box-decoration-break: clone; text-shadow: none; line-height: 1.5; }
 .upnext { margin-top: 12px; display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 46px; font-weight: 700; }
-.upnext svg { width: 44px; } .upnext b { display: block; font: 800 25px/1 var(--big); color: var(--pop); }
+.upnext svg { width: 50px; margin: -3px 0; } .upnext b { display: block; font: 800 25px/1 var(--big); color: var(--pop); }
 dialog .upnext { color: var(--paper); }
 
 .panes { display: flex; gap: 4px; margin-bottom: 4px; } .panes svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #0f1018); }
