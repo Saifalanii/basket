@@ -1,7 +1,7 @@
 import {
   BufferGeometry, CustomBlending, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three';
-import { ROOM, sideAt } from '../physics/dimensions.ts';
+import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
 /** The swell, with the rings that something falling in sends out. */
 const SWELL = /* glsl */ `
@@ -30,6 +30,9 @@ function reach(z: number): number {
   if (z > -CORNER) return FRONT - CORNER * (1 - Math.sqrt(-z / CORNER)) ** 2;
   return z > -1 ? FRONT + ((sideAt(-1) - FRONT) * (-z - CORNER)) / (1 - CORNER) : sideAt(z);
 }
+
+/** Where the case ends and its foot begins, for the shaders. */
+const BOTTOM = (ROOM.floor - CASE.deep + 0.07).toFixed(3);
 
 function mesh(at: number[], uv: number[], across: number, down: number): BufferGeometry {
   const index: number[] = [];
@@ -112,10 +115,11 @@ export class SeaView {
     }));
     const front = new Mesh(face(), new ShaderMaterial({
       ...BLEND, uniforms: this.u,
-      vertexShader: `${SWELL} varying vec2 vQ; void main() { vQ = uv; vec3 p = position; if (uv.y == 0.0) p.y += swell(p.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      vertexShader: `${SWELL} varying vec2 vQ; varying float vY; void main() { vQ = uv; vec3 p = position; if (uv.y == 0.0) p.y += swell(p.xz); vY = (modelMatrix * vec4(p, 1.0)).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime; varying vec2 vQ; ${NET}
+        uniform float uTime; varying vec2 vQ; varying float vY; ${NET}
         void main() {
+          if (vY < ${BOTTOM}) discard; // the foot of the case
           float deep = vQ.y;
           vec3 c = mix(vec3(0.02, 0.66, 0.84), vec3(0.01, 0.44, 0.80), smoothstep(0.0, 0.42, deep));
           c = mix(c, vec3(0.02, 0.24, 0.66), smoothstep(0.3, 1.1, deep));
@@ -135,13 +139,13 @@ export class SeaView {
     const bubbles = new InstancedMesh(new PlaneGeometry(1, 1), new ShaderMaterial({
       ...BLEND, uniforms: this.u,
       vertexShader: /* glsl */ `
-        attribute vec4 aGo; uniform float uTime; varying vec2 vQ; varying float vA;
+        attribute vec4 aGo; uniform float uTime; varying vec2 vQ; varying float vA, vY;
         void main() {
           float t = fract(uTime * aGo.z + aGo.y); vQ = position.xy * 2.0; vA = smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.94, t);
           vec4 p = viewMatrix * modelMatrix * vec4(aGo.x + 0.02 * sin(uTime * 2.0 + aGo.y * 40.0), -0.9 * (1.0 - t), 0.0, 1.0);
-          p.xy += position.xy * aGo.w; gl_Position = projectionMatrix * p;
+          p.xy += position.xy * aGo.w; vY = (modelMatrix * vec4(0.0, -0.9 * (1.0 - t), 0.0, 1.0)).y; gl_Position = projectionMatrix * p;
         }`,
-      fragmentShader: 'varying vec2 vQ; varying float vA; void main() { float d = length(vQ), a = (smoothstep(1.0, 0.85, d) * (0.18 + 0.6 * smoothstep(0.45, 0.85, d)) + smoothstep(0.3, 0.1, distance(vQ, vec2(-0.35, 0.4)))) * vA * 0.8; if (d > 1.0) discard; a = min(a, 1.0); gl_FragColor = vec4(vec3(a), a); }',
+      fragmentShader: `varying vec2 vQ; varying float vA, vY; void main() { if (vY < ${BOTTOM}) discard; float d = length(vQ), a = (smoothstep(1.0, 0.85, d) * (0.18 + 0.6 * smoothstep(0.45, 0.85, d)) + smoothstep(0.3, 0.1, distance(vQ, vec2(-0.35, 0.4)))) * vA * 0.8; if (d > 1.0) discard; a = min(a, 1.0); gl_FragColor = vec4(vec3(a), a); }`,
     }), BUBBLES);
     bubbles.geometry.setAttribute('aGo', new InstancedBufferAttribute(new Float32Array(Array.from({ length: BUBBLES }, (_, i) => [(rnd(i) - 0.5) * 1.55, rnd(i + 40), 0.14 + rnd(i + 80) * 0.16, 0.014 + rnd(i + 120) * 0.028]).flat()), 4));
 

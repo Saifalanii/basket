@@ -59,7 +59,7 @@ float jag() {
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uCut, uScratch, uOpen; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uCut, uScratch, uOpen, uFoot; uniform sampler2D uWall, uCourt;
 const vec3 HOLE = vec3(${HOLE.z.toFixed(3)}, ${HOLE.y.toFixed(3)}, ${HOLE.r.toFixed(3)});
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
@@ -91,7 +91,7 @@ vec3 inside(vec3 p, vec3 r) {
 }
 ${CUT}
 void main() {
-  if (vP.z < -D) discard;
+  if (vP.z < -D || vP.y < uFoot) discard;
   float over = jag();
   if (over > 0.0) discard;
   // A circle scratched into the left wall, and then the hole it leaves.
@@ -213,9 +213,25 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
-    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uCut: { value: 99 }, uScratch: { value: 0 }, uOpen: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
+    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uCut: { value: 99 }, uScratch: { value: 0 }, uFoot: { value: -99 }, uOpen: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
+
+  /** Make the back wall of clear glass, so that a place behind it shows. The side walls then mirror its colours, given from the top down. */
+  setClear(colours: string[] | null): void {
+    this.pane.visible = !!colours;
+    this.back.visible = this.out.visible = !colours;
+    this.far = colours && paint(4, 256, (x) => {
+      const f = x.createLinearGradient(0, 0, 0, 256);
+      colours.forEach((c, i) => f.addColorStop(i / (colours.length - 1), c));
+      x.fillStyle = f; x.fillRect(0, 0, 4, 256);
+    });
+    this.glass.uWall.value = this.far ?? this.back.material.map;
+  }
+  /** Below this there is no glass, but the foot of the case. */
+  setFoot(y: number): void { this.glass.uFoot.value = y; }
+  private far: Texture | null = null;
+  private pane!: Mesh;
 
   /** The left wall: how much of a circle is scratched into it, and whether the piece is out. */
   setHole(cut: number, open: boolean): void { this.glass.uScratch.value = cut * 1.03; this.glass.uOpen.value = open ? 1 : 0; }
@@ -239,7 +255,7 @@ export class RoomView {
     put(this.out.material, shades(t.out, 300, 760));
     put(this.back.material, shades(t.wall, 0, 900));
     this.glass.uLine.value.set(t.line);
-    this.glass.uWall.value = this.back.material.map;
+    this.glass.uWall.value = this.far ?? this.back.material.map;
     this.lay(floor, t);
   }
 
@@ -281,6 +297,12 @@ export class RoomView {
     const back = new Mesh(bg, new MeshLambertMaterial());
     this.back = back;
     back.position.z = -D; back.receiveShadow = true; g.add(back);
+    // The back wall when it is clear: a breath of white, brighter where the light falls across it.
+    this.pane = new Mesh(bg, new MeshBasicMaterial({ transparent: true, depthWrite: false, map: paint(256, 512, (x) => {
+      x.fillStyle = 'rgba(255,255,255,.03)'; x.fillRect(0, 0, 256, 512);
+      for (const [at, wide] of [[70, 60], [150, 16]]) { x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.moveTo(at, 0); x.lineTo(at + wide, 0); x.lineTo(at + wide + 130, 512); x.lineTo(at + 130, 512); x.fill(); }
+    }) }));
+    this.pane.position.z = -D; this.pane.visible = false; g.add(this.pane);
 
     // One rounded pane wraps the front and both sides, with no frame. It is cut off at the back
     // panel (see the shader), so the sides run straight into it.

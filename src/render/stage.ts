@@ -23,6 +23,7 @@ import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
+import { BeachView } from './beach.ts';
 import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
@@ -57,6 +58,7 @@ export class Stage {
   private readonly rail = new Group();
   private readonly plank = new PlankView();
   readonly cat = new CatView();
+  private readonly beach = new BeachView();
   private readonly water = new SeaView();
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
@@ -113,7 +115,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cat.group, this.cat.leaves, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cat.group, this.cat.leaves, this.beach.group, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -139,6 +141,13 @@ export class Stage {
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
     this.setFlame(flameOf(o.flame));
     this.setBoard(o.board);
+  }
+
+  /** Put the case on the beach, or back in its room. */
+  setPlace(id: 'beach' | null): void {
+    this.beach.group.visible = id === 'beach';
+    this.tank.table.visible = !id;
+    this.room.setClear(id ? ['#1f8df2', '#66ccfb', '#1690de', '#22c3d6', '#ffd98f', '#ffd98f'] : null);
   }
 
   setBoard(id: string): void {
@@ -371,6 +380,8 @@ export class Stage {
     room.setHole(this.cat.cut, this.cat.open);
     this.tank.group.visible = this.outside > 0;
     this.tank.update();
+    this.beach.update(dt, CASE.deep * this.outside);
+    room.setFoot(this.outside > 0 ? ROOM.floor - CASE.deep * this.outside + 0.05 : -99);
     this.placeCamera();
     this.rubFog(b);
     this.fire.update(b, world.field, this.camera, dt);
