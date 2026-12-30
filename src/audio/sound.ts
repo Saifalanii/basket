@@ -5,7 +5,7 @@ import type { ShotKind } from '../game/shot.ts';
 
 export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
-  net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
+  net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'], applause: ['applause-1', 'applause-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
   whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
@@ -58,12 +58,12 @@ const CLIMB = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
 const SOFT = new Set<Bounce>(['beach', 'wool']);
 const LOUD: Record<Bounce, number> = { tennis: 1, plastic: 0.9, beach: 0.9, clack: 0.8, golf: 0.9, wool: 0.9, football: 1.2 };
 
-interface Voice { source: AudioBufferSourceNode; gain: GainNode; from: number }
 /** What else is going on when the ball goes in. */
 export type Moment = 'usual' | 'fire' | 'won' | 'last';
 /**
  * Only one sound leads at a time. A basket is the net, then one bell, then soft clapping. The horn has the
- * stage to itself for this long (s), and people clap after it.
+ * stage to itself for this long (s), and people clap after it. They wait for each other, but each is heard to
+ * its own end: a recording that is faded out half-way sounds cut off.
  */
 const BELL = 0.13, CLAP = 0.5, HORN = 1.5;
 
@@ -163,10 +163,10 @@ export class Sound {
     return true;
   }
 
-  private clip(name: Clip, level: number, o: { rate?: number; pan?: number; cutoff?: number; delay?: number; seconds?: number; rise?: number } = {}): Voice | null {
+  private clip(name: Clip, level: number, o: { rate?: number; pan?: number; cutoff?: number; delay?: number; seconds?: number } = {}): void {
     const ctx = this.ctx;
     const set = this.clips[name];
-    if (!ctx || !set || level < 0.004) return null;
+    if (!ctx || !set || level < 0.004) return;
     const t = ctx.currentTime + (o.delay ?? 0);
     const s = ctx.createBufferSource();
     s.buffer = set[this.turn++ % set.length];
@@ -175,7 +175,7 @@ export class Sound {
     f.type = 'lowpass';
     f.frequency.value = o.cutoff ?? 18000;
     const g = ctx.createGain();
-    if (o.rise) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + o.rise); } else g.gain.value = level;
+    g.gain.value = level;
     const p = ctx.createStereoPanner();
     p.pan.value = o.pan ?? 0;
     s.connect(f).connect(g).connect(p).connect(this.fx);
@@ -184,21 +184,6 @@ export class Sound {
       g.gain.setTargetAtTime(0, t + o.seconds * 0.5, o.seconds * 0.2);
       s.stop(t + o.seconds * 1.6);
     }
-    return { source: s, gain: g, from: t };
-  }
-
-  /** Let a sound make way for another: it fades this quickly, or does not start at all. */
-  private hush(voice: Voice | null, soft: number): void {
-    if (!voice || !this.ctx) return;
-    const t = this.ctx.currentTime, { gain } = voice.gain;
-    try {
-      if (voice.from > t) { voice.source.stop(); return; }
-      const now = gain.value;
-      gain.cancelScheduledValues(t);
-      gain.setValueAtTime(now, t);
-      gain.setTargetAtTime(0, t, soft);
-      voice.source.stop(t + soft * 6);
-    } catch { /* it has ended by itself */ }
   }
 
   /** How the ball that is worn bounces, and whether the net is of steel. */
@@ -226,11 +211,10 @@ export class Sound {
     if (this.ready('net', 0.25)) this.clip('net', Math.min(1, 0.55 + speed / 14));
   }
 
-  private claps: Voice | null = null;
-  private blast: Voice | null = null;
+  private blast = -9;
   private owed = false;
   /** Seconds until the horn is out of the way. */
-  private get horned(): number { return this.blast && this.ctx ? Math.max(0, this.blast.from + HORN - this.ctx.currentTime) : 0; }
+  private get horned(): number { return this.ctx ? Math.max(0, this.blast + HORN - this.ctx.currentTime) : 0; }
 
   /**
    * People clap softly for a basket, more for good ones and long runs, once the net and the bell have been
@@ -238,13 +222,10 @@ export class Sound {
    */
   basket(kind: ShotKind, streak: number, moment: Moment = 'usual'): void {
     if (!this.ready('basket', 0.1)) return;
-    this.hush(this.claps, 0.12);
-    this.claps = null;
-    if (this.horned) this.hush(this.blast, 0.15); // in at the buzzer: the basket is the news now
     this.owed = moment === 'last';
     if (moment !== 'usual') return;
     const fine = kind === 'swish' || kind === 'lucky';
-    this.claps = this.clip('clapping', Math.min(0.5, (fine ? 0.32 : 0.2) + streak * 0.02), { delay: CLAP, rise: 0.25, seconds: Math.min(2, (fine ? 1.5 : 1) + streak * 0.08) });
+    this.clip('clapping', Math.min(0.55, (fine ? 0.36 : 0.24) + streak * 0.02), { delay: CLAP });
   }
 
   private note(midi: number, level: number, delay = 0): void {
@@ -405,17 +386,15 @@ export class Sound {
   applause(good: boolean): void {
     if (!(good || this.owed) || !this.ready('applause', 0.5)) return;
     this.owed = false;
-    this.hush(this.claps, 0.12);
-    this.claps = this.clip('clapping', good ? 0.7 : 0.4, { delay: this.horned, rise: 0.3, seconds: good ? 2.6 : 1.8 });
+    this.clip('applause', good ? 0.75 : 0.45, { delay: this.horned });
   }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean, delay = 0): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1, delay }); }
   /** The horn of a real match. */
   horn(): void {
     if (!this.ready('horn', 0.5)) return;
-    this.hush(this.claps, 0.1);
-    this.claps = null;
-    this.blast = this.clip('horn', 0.65, { rate: 1, seconds: HORN });
+    this.blast = this.ctx!.currentTime;
+    this.clip('horn', 0.75, { rate: 1 });
   }
   tap(): void { if (this.ready('tap', 0.04)) this.clip('tick', 0.35, { rate: 1.8 }); }
 }
