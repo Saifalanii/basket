@@ -337,7 +337,7 @@ function floorFor(mode: ModeId | null): void {
 
 /** What is heard around the case during a game: the weather first, then the place it stands in. */
 function surround(playing = true): void {
-  const place = settings().placeSound && progress.data.place === 'beach' ? 'beach' : null;
+  const place = settings().placeSound && (['beach', 'forest'] as const).find((id) => id === progress.data.place) || null;
   void sound.ambience(!playing ? null : windy ? 'breeze' : raining && !world.springy ? 'rain' : place ?? (world.springy ? 'sea' : null));
 }
 

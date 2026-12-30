@@ -226,10 +226,9 @@ test('the menu opens on the mode last chosen', () => {
   assert.equal(new Progress(memory('{}')).data.mode, 'classic');
 });
 
-test('toys are won by having awards, and the awards for that do not count themselves', () => {
-  const p = new Progress(null);
-  const toy = (id: string) => TOYS.find((t) => t.id === id)!, globe = toy('globe'), jungle = toy('jungle');
-  const usual = ACHIEVEMENTS.filter((a) => !['flurry', 'expedition'].includes(a.id));
+test('the snow globe is won by having awards, and its own does not count', () => {
+  const p = new Progress(null), globe = TOYS.find((t) => t.id === 'globe')!;
+  const usual = ACHIEVEMENTS.filter((a) => a.id !== globe.needs);
   const finish = () => p.record(new Session('classic')).unlocked.map((a) => a.id);
   for (const a of usual.slice(-7)) p.data.achievements[a.id] = 1;
   assert.ok(!finish().includes(globe.needs));
@@ -237,9 +236,6 @@ test('toys are won by having awards, and the awards for that do not count themse
   p.data.achievements[usual[0].id] = 1;
   assert.ok(finish().includes(globe.needs));
   assert.equal(p.unlocked(globe), true);
-  assert.equal(p.unlocked(jungle), false);
-  for (const a of usual.slice(0, 13)) p.data.achievements[a.id] = 1;
-  assert.ok(finish().includes(jungle.needs));
 });
 
 test('the juice bottle has another flavour for every rank, and is never quite empty', () => {
@@ -289,4 +285,22 @@ test('the ship is won with baskets at the beach only, and stays with who already
   assert.ok(round().includes(ship.needs));
   assert.ok(p.unlocked(ship));
   assert.ok(new Progress(memory('{"achievements":{"voyage":1}}')).unlocked(ship));
+});
+
+test('the jungle globe is won with swishes in the forest', () => {
+  const globe = TOYS.find((t) => t.id === 'jungle')!, forest = PLACES.find((x) => x.id === 'forest')!;
+  const p = new Progress(memory('{"totals":{"baskets":1500,"forest":39}}'));
+  assert.ok(p.unlocked(forest));
+  const round = (kind: string) => {
+    const s = new Session('endless');
+    s.attempt(); s.basket({ kind, flicked: true, boardHits: 0 } as never);
+    s.finish();
+    return p.record(s).unlocked.map((a) => a.id);
+  };
+  round('swish');
+  p.data.place = 'forest';
+  round('rim');
+  assert.equal(p.unlocked(globe), false);
+  assert.ok(round('swish').includes(globe.needs));
+  assert.ok(p.unlocked(globe));
 });

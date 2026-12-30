@@ -41,6 +41,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `shatter` | Ice coming apart, from three recordings: Aurelon, https://freesound.org/s/422633/; Lynx_5969, https://freesound.org/s/422669/; RMSound, https://freesound.org/s/264420/ |
 | `wipe-1..3` | Wiping a window: WolffVisuals, https://freesound.org/s/399587/ |
 | `beach` | Waves and seagulls: suukadi, https://freesound.org/s/410323/ |
+| `forest` | Birds in a forest: katjajansen1997, https://freesound.org/s/538001/, with a little wind in autumn leaves: bruno.auzet, https://freesound.org/s/718411/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `plank-1..3` | A springboard: lmbubec, https://freesound.org/s/119793/, https://freesound.org/s/119794/ and https://freesound.org/s/119795/ |
 

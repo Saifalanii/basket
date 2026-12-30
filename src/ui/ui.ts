@@ -606,7 +606,7 @@ export class UI {
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
-        row('Environment sounds', 'Such as waves at the beach', toggle('placeSound', 'Environment sounds')),
+        row('Environment sounds', 'Waves at the beach, birds in the forest', toggle('placeSound', 'Environment sounds')),
         ...hidden,
         h('div', { cls: 'stack' }, reset),
         version,

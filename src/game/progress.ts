@@ -28,7 +28,7 @@ export interface Settings {
 export interface Totals {
   rounds: number; seconds: number; attempts: number; baskets: number;
   swish: number; rim: number; bank: number; lucky: number;
-  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number; /** Baskets at the beach. */ beach: number;
+  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number; /** Baskets at the beach, and swishes in the forest. */ beach: number; forest: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
@@ -65,7 +65,7 @@ const FRESH: Save = {
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
-    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0,
+    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
   xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
@@ -79,8 +79,8 @@ export interface Achievement {
   progress: (s: Save) => number;
 }
 
-/** Awards earned, apart from the ones that are given for having awards. */
-const others = (s: Save): number => Object.keys(s.achievements).filter((id) => !['flurry', 'expedition'].includes(id)).length;
+/** Awards earned, apart from the one that is given for having awards. */
+const others = (s: Save): number => Object.keys(s.achievements).filter((id) => id !== 'flurry').length;
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first', name: 'First Basket', how: 'Get one through the hoop', goal: 1, progress: (s) => s.totals.baskets },
@@ -118,8 +118,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'lucky', name: 'Behind the Eight', how: 'Score 88 lucky bounces', goal: 88, progress: (s) => s.totals.lucky },
   { id: 'seaside', name: 'Day at the Beach', how: 'Score 750 baskets', goal: 750, progress: (s) => s.totals.baskets },
   { id: 'voyage', name: 'Set Sail', how: 'Score 150 baskets at the beach', goal: 150, progress: (s) => s.totals.beach },
+  { id: 'woodland', name: 'Into the Woods', how: 'Score 1,500 baskets', goal: 1500, progress: (s) => s.totals.baskets },
+  { id: 'expedition', name: 'Expedition', how: 'Score 40 swishes in the forest', goal: 40, progress: (s) => s.totals.forest },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
-  { id: 'expedition', name: 'Expedition', how: 'Earn 20 awards', goal: 20, progress: (s) => others(s) },
 ];
 
 /** Ball pattern ids match the ones in render/ball.ts. */
@@ -306,6 +307,7 @@ export class Progress {
     totals.attempts += s.tally.attempts;
     totals.baskets += s.tally.baskets;
     if (this.data.place === 'beach') totals.beach += s.tally.baskets;
+    if (this.data.place === 'forest') totals.forest += s.tally.swish;
     totals.swish += s.tally.swish;
     totals.rim += s.tally.rim;
     totals.bank += s.tally.bank;

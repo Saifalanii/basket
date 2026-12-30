@@ -13,7 +13,7 @@ function earth(x: number, z: number): number {
   const d = beside(x, z);
   if (d < -0.03) return -0.25;
   const near = Math.max(0, d), far = 1 - Math.exp(-near / 0.22);
-  return (0.05 + 0.08 * noise(x * 2.4 + 3, z * 2.4)) * (1 - far) + (cushions(x, z) * (0.17 + 0.07 * noise(x * 5, z * 5) + 0.025 * noise(x * 14, z * 14)) + 0.05 * noise(x * 3, z * 3)) * far;
+  return (0.05 + 0.08 * noise(x * 2.4 + 3, z * 2.4)) * (1 - far) + (cushions(x, z) * Math.min(1, Math.max(0.35, (4.4 + z) / 1.6)) * (0.17 + 0.07 * noise(x * 5, z * 5) + 0.025 * noise(x * 14, z * 14)) + 0.05 * noise(x * 3, z * 3)) * far;
 }
 /** Where a fern grows: place, size and how it is turned. */
 const FERNS = [[-1.42, -2.95, 1.05, 0.3], [1.5, -2.85, 1.15, 2.1], [-0.95, -3.7, 0.8, 4], [1.1, -3.75, 0.85, 5.2], [-1.95, -1.9, 1, 1.4], [2.0, -1.7, 1, 3.3]];
@@ -57,7 +57,9 @@ export class ForestView {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMoss; varying float vMoss, vFar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMoss = aMoss; vFar = -position.z;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMoss; varying float vMoss, vFar; float mossy;')
         .replace('#include <map_fragment>', `float soft = 6.0 * smoothstep(2.4, 4.0, vFar);
-          vec3 litter = texture2D(map, vMapUv, soft).rgb, moss = texture2D(uMoss, vMapUv * 1.7, soft).rgb;
+          vec3 litter = texture2D(map, vMapUv).rgb, moss = texture2D(uMoss, vMapUv * 1.7).rgb;
+          // Out of focus the same way in all directions, where a slanting picture would only smear.
+          if (soft > 0.0) { float k = min(1.0, soft); litter = mix(litter, textureLod(map, vMapUv, 3.0 + soft).rgb, k); moss = mix(moss, textureLod(uMoss, vMapUv * 1.7, 3.0 + soft).rgb, k); }
           // Moss creeps in between the leaves along its edge.
           mossy = smoothstep(0.34, 0.52, vMoss + 0.35 * (moss.g - litter.g));
           diffuseColor.rgb *= mix(litter, moss * vec3(0.95, 0.92, 1.0), mossy);
