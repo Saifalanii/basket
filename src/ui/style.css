@@ -58,7 +58,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .modeline { display: flex; justify-content: center; align-items: center; gap: 18px; height: 44px; margin-bottom: 4px; font-size: 15.5px; }
 .modeline b { font-weight: 750; color: var(--pop); }
 .modeline button { min-height: 44px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #ffffff80; }
-.links { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
+.links { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; }
 .links button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 54px; font-size: 13.5px; font-weight: 650; color: #ffffffe6; }
 .links svg { width: 26px; height: 26px; fill: currentColor; }
 

@@ -132,6 +132,7 @@ const LAVA = '<path d="M3 45V33q5-4 10 0t11 0 11 0 10 0v12z" fill="#ff5a12"/><pa
 /** What the save remembers of each mode's guide. */
 const SEEN = { power: 'powerGuide', glass: 'lavaGuide', endless: 'endlessGuide' } as const;
 const ICONS = {
+  globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
   shirt: '<path d="M9 3l3 2.400L15 3l6 3.400-2.200 4.400L17 10v11H7V10l-1.800.8L3 6.400z"/>',
   cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
   bars: '<rect x="3.500" y="12" width="4.600" height="9" rx="1.200"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.200"/><rect x="15.900" y="8" width="4.600" height="13" rx="1.200"/>',
@@ -251,7 +252,7 @@ export class UI {
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           link('Locker', ICONS.shirt, () => this.locker()), link('Awards', ICONS.cup, () => this.awards()),
-          link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()))),
+          link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys()))),
     );
   }
 
@@ -340,17 +341,7 @@ export class UI {
       if (!open) icon.insertAdjacentHTML('beforeend', LOCK);
       return h('div', { cls: open ? '' : 'shut', 'aria-label': `${f.name} fire, rank ${f.rank}${open ? '' : ', locked'}` }, icon, h('span', {}, f.name), h('small', {}, `Rank ${f.rank}`));
     }));
-    this.toyPictures ??= this.act.toyPictures();
-    const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
-      const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
-      const picture = h('i', { style: `background-image:url(${this.toyPictures![t.id]})` });
-      if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
-      return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
-        if (!open) return;
-        this.act.tap(); d.close(); this.act.toy(t.id);
-      } }, picture, h('b', {}, t.name), h('small', {}, open ? 'Tap to play' : `${a.how} (${a.progress(data)} so far)`));
-    }));
-    const d = this.sheet('Awards', [this.rankBar(at, at.part), h('h3', {}, 'Toys'), shelf, h('h3', {}, 'Fire'), flames, h('h3', {}, 'Awards'), ...ACHIEVEMENTS.map((a) => {
+    this.sheet('Awards', [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
       const now = Math.min(a.goal, a.progress(data));
       const got = a.id in data.achievements;
       const prize = this.prize(a);
@@ -363,10 +354,25 @@ export class UI {
 
   private toyPictures: Record<string, string> | null = null;
 
+  private toys(): void {
+    const { data } = this.progress;
+    this.toyPictures ??= this.act.toyPictures();
+    const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
+      const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
+      const picture = h('i', { style: `background-image:url(${this.toyPictures![t.id]})` });
+      if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
+      return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
+        if (!open) return;
+        this.act.tap(); d.close(); this.act.toy(t.id);
+      } }, picture, h('b', {}, t.name), h('small', {}, open ? 'Tap to play' : `${a.how} (${a.progress(data)} so far)`));
+    }));
+    const d = this.sheet('Toys', [shelf]);
+  }
+
   /** The toy has the whole screen, and a finger anywhere on it turns it. */
   showToy(id: ToyId): void {
     const { act } = this, toy = TOYS.find((t) => t.id === id)!, s = this.screens['toy-view'];
-    const done = h('button', { cls: 'secondary', id: 'toy-done', onclick: () => { act.tap(); act.toyDone(); this.awards(); } }, 'Done');
+    const done = h('button', { cls: 'secondary', id: 'toy-done', onclick: () => { act.tap(); act.toyDone(); this.toys(); } }, 'Done');
     s.replaceChildren(h('header', {}, h('h2', {}, toy.name), done), h('p', {}, toy.hint));
     let at: { id: number; x: number; y: number } | null = null;
     s.onpointerdown = (e) => {
