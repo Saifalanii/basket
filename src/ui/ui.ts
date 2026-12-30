@@ -373,6 +373,7 @@ export class UI {
     const { data } = this.progress;
     const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
       const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
+      const place = PLACES.find((x) => x.id === t.place);
       const picture = h('i', { 'data-picture': t.id });
       if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
       // One opened from the settings to try it out has no date.
@@ -381,7 +382,7 @@ export class UI {
       return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
         if (!open) return;
         this.act.tap(); d.close(); this.act.toy(t.id);
-      } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : `${a.how} (${a.progress(data)} so far)`));
+      } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : place && !this.progress.unlocked(place) ? `Unlock the ${place.name} in the Locker first` : `${a.how} (${a.progress(data)} so far)`));
     }));
     const d = this.sheet('Toys', [shelf]);
     // One picture at a time, so that the shelf opens at once.

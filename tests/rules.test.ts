@@ -228,8 +228,8 @@ test('the menu opens on the mode last chosen', () => {
 
 test('toys are won by having awards, and the awards for that do not count themselves', () => {
   const p = new Progress(null);
-  const toy = (id: string) => TOYS.find((t) => t.id === id)!, globe = toy('globe'), bottle = toy('bottle');
-  const usual = ACHIEVEMENTS.filter((a) => !['flurry', 'voyage', 'expedition'].includes(a.id));
+  const toy = (id: string) => TOYS.find((t) => t.id === id)!, globe = toy('globe'), jungle = toy('jungle');
+  const usual = ACHIEVEMENTS.filter((a) => !['flurry', 'expedition'].includes(a.id));
   const finish = () => p.record(new Session('classic')).unlocked.map((a) => a.id);
   for (const a of usual.slice(-7)) p.data.achievements[a.id] = 1;
   assert.ok(!finish().includes(globe.needs));
@@ -237,9 +237,9 @@ test('toys are won by having awards, and the awards for that do not count themse
   p.data.achievements[usual[0].id] = 1;
   assert.ok(finish().includes(globe.needs));
   assert.equal(p.unlocked(globe), true);
-  assert.equal(p.unlocked(bottle), false);
-  for (const a of usual.slice(0, 7)) p.data.achievements[a.id] = 1;
-  assert.ok(finish().includes(bottle.needs));
+  assert.equal(p.unlocked(jungle), false);
+  for (const a of usual.slice(0, 13)) p.data.achievements[a.id] = 1;
+  assert.ok(finish().includes(jungle.needs));
 });
 
 test('the juice bottle has another flavour for every rank, and is never quite empty', () => {
@@ -272,4 +272,21 @@ test('the beach has to be earned, and without it the case stands in its plain ro
   assert.equal(p.data.place, 'none');
   assert.ok(new Progress(memory('{"totals":{"baskets":750}}')).unlocked(beach));
   assert.deepEqual([new Progress(null).data.place, new Progress(null).data.settings.placeSound], ['none', true]);
+});
+
+test('the ship is won with baskets at the beach only, and stays with who already had it', () => {
+  const ship = TOYS.find((t) => t.id === 'bottle')!;
+  const p = new Progress(memory('{"totals":{"baskets":800,"beach":148}}'));
+  const round = () => {
+    const s = new Session('endless');
+    for (let i = 0; i < 2; i++) { s.attempt(); s.basket({ kind: 'rim', flicked: true, boardHits: 0 } as never); }
+    s.finish();
+    return p.record(s).unlocked.map((a) => a.id);
+  };
+  round();
+  assert.deepEqual([p.data.totals.beach, p.unlocked(ship)], [148, false]);
+  p.data.place = 'beach';
+  assert.ok(round().includes(ship.needs));
+  assert.ok(p.unlocked(ship));
+  assert.ok(new Progress(memory('{"achievements":{"voyage":1}}')).unlocked(ship));
 });
