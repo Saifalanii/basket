@@ -25,7 +25,6 @@ import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
 import { BeachView } from './beach.ts';
 import { ForestView } from './forest.ts';
-import { MoonView } from './moon.ts';
 import { RoofView } from './roof.ts';
 import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
@@ -63,7 +62,7 @@ export class Stage {
   private cracks_: CracksView | null = null;
   private water_: SeaView | null = null;
   /** Only built for who wants them. */
-  private readonly places: Record<string, BeachView | ForestView | RoofView | MoonView> = {};
+  private readonly places: Record<string, BeachView | ForestView | RoofView> = {};
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
   private outside = 0;
@@ -228,7 +227,7 @@ export class Stage {
     if (this.arrived.has(id)) { this.showPlace(id); return; }
     let view = this.places[id];
     if (!view) {
-      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : new BeachView());
+      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : new BeachView());
       view.group.visible = false;
     }
     this.arriving = view.loaded.then(() => this.prepare(view.group)).then(() => {

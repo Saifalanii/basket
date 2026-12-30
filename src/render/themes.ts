@@ -77,7 +77,6 @@ export const PLACES: Place[] = [
   { id: 'beach', name: 'Beach', needs: 'seaside', view: ['#6fb1ea', '#a9dcf0', '#c9ecf4', '#17a3a6', '#d9efe9', '#dcab66', '#dcab66'] },
   { id: 'forest', name: 'Forest', needs: 'woodland', view: ['#e9f3c4', '#a9c46a', '#6f8a3c', '#4f6a2a', '#5c7a22', '#5a4a26'] },
   { id: 'roof', name: 'City Roof', needs: 'rooftop', view: ['#1d1b3a', '#2a2450', '#4a2f86', '#7a4a6a', '#5a3b34', '#4a3a34'] },
-  { id: 'moon', name: 'The Moon', needs: 'liftoff', view: ['#0b0b16', '#14122a', '#1c1838', '#2a2a34', '#8a8883', '#6f6c68'] },
 ];
 
 /** The wall behind the hoop, where there is something to see through it. */
