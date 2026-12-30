@@ -700,7 +700,7 @@ export class UI {
     if (this.shown.score < 0) {
       this.scoreEl.parentElement!.classList.toggle('run', !!run);
       this.scoreText.textContent = run ? 'points to go' : '';
-      this.helping = '';
+      this.helping = '-'; // so that what the last game left is cleared
     }
     const helping = run ? [...run.active].filter((id) => (id !== 'chance' || run.spareMiss) && (id !== 'gold' || run.golden || run.resting)).join() + (run.star ? ' star' : '') : '';
     if (helping !== this.helping || !run) {
