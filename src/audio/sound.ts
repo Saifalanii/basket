@@ -11,6 +11,7 @@ export const FILES = {
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
   toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], slice: ['slice'], paper: ['paper'],
   meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
+  pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof';
@@ -232,10 +233,16 @@ export class Sound {
     notes.forEach((n, i) => this.note(n, 0.5, i * 0.08));
   }
   /** The coin that is tossed, and the fortune cookie. */
-  rescue(what: 'slice' | 'toss' | 'coindrop' | 'wobble' | 'cookie' | 'paper' | 'rattle', level = 1): void {
+  rescue(what: 'pop' | 'slice' | 'toss' | 'coindrop' | 'wobble' | 'cookie' | 'paper' | 'rattle', level = 1): void {
     if (!this.ready(what, 0.08)) return;
+    if (what === 'pop') { this.clip('pop', 0.75); return; }
     if (what === 'rattle') this.clip('rustle', 0.35 * level, { rate: 1.3 }); else this.clip(what, { toss: 2, coindrop: 1.7, wobble: 1.2, cookie: 1, slice: 0.4, paper: 0.8 }[what] * level);
   }
+  /** A balloon bursts, and a new one is blown up. */
+  pop(): void { if (this.ready('pop', 0.05)) this.clip('pop', 0.75); }
+  inflate(): void { if (this.ready('inflate', 0.5)) this.clip('inflate', 0.6, { rate: 1 }); }
+  /** The cat has popped the ball, and the air goes out of it. */
+  burst(): void { this.pop(); if (this.ready('deflate', 0.5)) this.clip('deflate', 0.8, { delay: 0.08, rate: 1 }); }
   /** Sleigh bells, for as long as the snow globe is shaken. */
   bells(k: number): void { if (this.ready('bells', 0.3)) this.clip('sleigh', 0.15 + 0.55 * k); }
 
@@ -261,7 +268,7 @@ export class Sound {
     this.under(1 - 0.6 * k * k);
   }
   /** The cat, its claw on the glass, and the piece that drops. */
-  cat(what: 'meow' | 'scratch' | 'clink'): void { if (this.ready(what, 0.1)) this.clip(what, { meow: 0.5, scratch: 0.3, clink: 0.5 }[what], { pan: -0.5, rate: 1 }); }
+  cat(what: 'meow' | 'scratch' | 'clink'): void { if (this.ready(what, 0.1)) this.clip(what, { meow: 0.9, scratch: 0.45, clink: 0.5 }[what], { pan: -0.3, rate: 1 }); }
   /** A finger over wet glass. */
   wipe(): void { if (this.ready('wipe', 0.42)) this.clip('wipe', 0.4); }
   /** The referee starts a round. */

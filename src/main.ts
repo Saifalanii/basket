@@ -19,6 +19,7 @@ import { Updates } from './updates.ts';
 import { BALL_R, WATER, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
 import { pouring } from './toys/juice.ts';
 import { Hourglass } from './toys/hourglass.ts';
+import { Balloon } from './toys/balloon.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -106,7 +107,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   sound.launch(strength);
   // On the diving board the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
   const away = world.springy ? (tracker.active && tracker.flicked) || world.pos.y > RIM.y - 0.45 : world.pos.y > ROOM.floor + 1 && !world.supported;
-  if (world.frozen > 0) return;
+  if (world.frozen > 0 || world.popped !== null) return;
   if (away) {
     // Already in the air: the stroke jostles the ball but is not a new shot.
     world.kick(new Vector3(side * 1.1, 1.4 * Math.min(1.5, strength), 0));
@@ -121,6 +122,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
 world.onImpact = (hit) => {
   if (!world.launching) motion.interpreter.touched();
   tracker.impact(hit);
+  if (world.popped !== null) return;
   if (hit.speed > 1) recorder.event(now(), 'hit', struck(hit.surface, hit.normal), hit.speed);
   stage.impact(hit.surface, hit.normal, hit.speed);
   if (state === 'menu') return;
@@ -196,6 +198,7 @@ world.onStep = (w, dt) => {
   if (flung) { flung = false; w.throwBack(); }
   if (smashedIce > 0) { w.breakLid(smashedIce); smashedIce = 0; }
   if (shocked) { shocked = false; w.freeze(SHOCK_SECONDS); sound.shock(); ui.shocked(); }
+  if (w.popped !== null) return;
   tracker.step(w, dt);
   if (state === 'play' && session instanceof PowerSession) {
     const prize = session.prizes.touched(w.pos);
@@ -363,18 +366,37 @@ function changeWeather(dt: number): void {
 let windy = false;
 /** How long a windy round has been played, and when in it the cat comes. */
 let calm = 0;
-const CAT_COMES = 5;
+const CAT_COMES = 3.5;
+/** Seconds until it reaches through its hole for the ball. */
+let returns = 0;
 /** The wind of a round of Power Play, and the cat that lets it in while one plays. */
 function changeWind(dt: number): void {
   const run = session instanceof PowerSession && session.twist === 'wind' && state !== 'menu' && state !== 'results' && state !== 'shop' ? session : null, cat = run ? stage.cat : stage.catHere;
   if (!cat) return;
   if (!run) { calm = 0; if (cat.open || cat.playing) cat.stop(); }
-  else if (state === 'play' && !run.over && !run.resting && !cat.open && !cat.playing && (calm += dt) > CAT_COMES) cat.start();
-  for (let c = cat.heard(); c; c = cat.heard()) sound.cat(c);
+  else if (state === 'play' && !run.over && !run.resting && !cat.playing && world.popped === null) {
+    // First it lets the wind in. After that nobody knows when it comes back for the ball.
+    if (!cat.open) { if ((calm += dt) > CAT_COMES) { cat.start(); returns = 3.5 + Math.random() * 5; } }
+    else if ((returns -= dt) < 0) { cat.pounce(); ui.hunted(); returns = 4.5 + Math.random() * 6; }
+  }
+  for (let c = cat.heard(); c; c = cat.heard()) {
+    if (c === 'hit') popBall(); else if (c === 'miss') { sound.impact('floor', 3, cat.claw.x); if (state === 'play') ui.escaped(); } else sound.cat(c);
+  }
   cat.wind += ((cat.open ? 1 : 0) - cat.wind) * (1 - Math.exp(-dt * 1.6));
   if (!cat.open && cat.wind < 0.01) cat.wind = 0;
   world.wind = run && state === 'play' ? cat.wind : 0;
   if (cat.open !== windy) { windy = cat.open; if (windy) ui.windy(); surround(state !== 'menu'); }
+}
+
+/** The cat has got the ball. A shot that was on its way does not count. */
+function popBall(): void {
+  if (state !== 'play' || !session || session.over || session.resting) return;
+  if (tracker.shaken()) session.takeBack();
+  tracker.reset();
+  stage.fire.goal = 0;
+  world.pop();
+  sound.burst();
+  ui.popped();
 }
 
 /** The court behind the menu shows what the chosen mode is about. */
@@ -469,7 +491,7 @@ function twistLine(run: PowerSession): string {
 const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Avoid the electric rim',
   fog: 'Fog! Wipe the glass with a finger',
   ice: 'Ice! Break it with the ball',
-  wind: 'A cat lets the wind in',
+  wind: 'Watch out for the cat',
   small: 'A smaller rim', short: 'Short clock' };
 
 /** Between two rounds of Power Play. */
@@ -504,10 +526,10 @@ function offerRescue(run: PowerSession): void {
     if (kind === 'coin') sound.prize('coin');
     ui.rescuing(true);
     stage.rescue.start(kind);
-    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick the phone' : 'Tap to toss' : 'Swipe to slice');
+    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick the phone' : 'Tap to toss' : kind === 'balloon' ? 'Pop one' : 'Swipe to slice');
   });
 }
-/** A flick for the coin or a swipe for the cookie sets it off, and the last one goes on from what came of it. */
+/** A flick for the coin, a swipe for the cookie or a tap on a balloon sets it off, and the last one goes on from what came of it. */
 function tapRescue(strength = 1): void {
   if (!(session instanceof PowerSession) || !chosen) return;
   const run = session;
@@ -525,6 +547,7 @@ function tapRescue(strength = 1): void {
     if (run.twist === 'fog') stage.weather.fog.fill(0.3);
     getReady();
     ui.resetHud();
+    ui.updateHud(run, true);
     begin();
   }
 }
@@ -655,6 +678,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   toyReset: () => stage.toys.reset(),
   toyHold: (on) => stage.toys.hold(on),
   toyDrag: (dx, dy) => stage.toys.drag(dx, dy),
+  toyTouch: (what, x, y) => stage.toys.touch(what, x, y),
   toyDone() {
     stage.toys.close();
     void sound.ambience(null);
@@ -799,6 +823,7 @@ function playToy(dt: number): void {
   else if (toys.toy instanceof Hourglass) sound.trickle(Math.min(1, (toys.toy.runs ? 0.45 : 0) + toys.toy.slides));
   else if (toys.toy instanceof Marbles) { const hit = toys.toy.knock(); if (hit) sound.marble(hit); }
   else if (id === 'eight') { if (stirred > 0.12) sound.slosh(stirred); ui.toySays(toys.toy.says ?? ''); }
+  else if (toys.toy instanceof Balloon) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }
   else if (id === 'earth') sound.gust(stirred);
   else if (id !== 'lava' && stirred > 0.12) { if (id === 'globe') sound.bells(stirred); else if (id === 'jungle') sound.rustle(stirred); else sound.fizz(stirred); }
   toys.render();
@@ -867,6 +892,11 @@ function slice(e: PointerEvent, fresh: boolean): void {
     if (cut !== null) { tapRescue(cut); return; }
   }
 }
+document.addEventListener('pointerdown', (e) => {
+  if (state !== 'rescue' || chosen !== 'balloon' || fate) return;
+  const p = onGlass(e);
+  if (stage.pick(p.x, p.y)) tapRescue();
+});
 document.addEventListener('pointerdown', (e) => {
   if (state !== 'rescue' || chosen !== 'cookie' || blade !== null) return;
   blade = e.pointerId;

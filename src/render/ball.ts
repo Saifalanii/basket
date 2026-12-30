@@ -375,6 +375,18 @@ export class BallView {
     this.squashVel = -Math.min(9, speed * 1.05);
   }
 
+  /** How much of its air is gone, 0 to 1. */
+  limp = 0;
+  /** An empty skin lies flat, wide and with a dent in it, on whatever is below. */
+  private sag(position: Vector3): void {
+    const k = this.limp, flat = 1 - 0.7 * k;
+    this.align.identity(); this.inverse.identity();
+    this.group.position.copy(position);
+    this.group.position.y -= BALL_R * (1 - flat) * k;
+    this.group.quaternion.identity();
+    this.group.scale.set(1 + 0.10 * k, flat, 1 + 0.10 * k);
+  }
+
   update(position: Vector3, rotation: Quaternion, dt: number): void {
     const steps = Math.max(1, Math.ceil(dt / 0.004));
     const h = dt / steps;
@@ -390,6 +402,7 @@ export class BallView {
     this.group.position.copy(position).addScaledVector(this.normal, Math.min(0, s - 1) * BALL_R);
     this.group.quaternion.copy(this.align);
     this.group.scale.set(w, s, w);
+    if (this.limp > 0) this.sag(position);
     this.mesh.quaternion.copy(this.inverse).multiply(rotation);
     if (this.gilt?.mesh.visible) {
       this.gilt.mesh.quaternion.copy(this.mesh.quaternion);

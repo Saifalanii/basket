@@ -6,7 +6,7 @@ import type { AimHelp } from '../game/launch.ts';
 import {
   ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
 } from '../game/progress.ts';
-import { FORTUNES } from '../render/rescue.ts';
+import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
 import { BOARDS, FLOORS, GLASSES, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
@@ -67,6 +67,8 @@ export interface Actions {
   toyHold(on: boolean): void;
   /** In half screen widths. */
   toyDrag(dx: number, dy: number): void;
+  /** A finger, from -1 to 1 across and up the screen. */
+  toyTouch(what: 'down' | 'move' | 'up', x: number, y: number): void;
   toyDone(): void;
   resetProgress(): void;
 }
@@ -118,6 +120,7 @@ const coins = (n: number): HTMLElement => {
   el.insertAdjacentHTML('afterbegin', COIN);
   return el;
 };
+const BALLOON = '<path fill="#f0203c" d="M24 3c10 0 16 7 16 16 0 9-8 17-14 18l3 5H19l3-5C16 36 8 28 8 19 8 10 14 3 24 3z"/><path d="M15 18c0-4 2-7 6-8" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" opacity=".8"/><path d="M24 42c3 2-3 3 0 6" fill="none" stroke="#fff" stroke-width="2"/>';
 const COOKIE = '<path fill="#b8742a" d="M27 7C37 7 46 16 46 27c0 8-6 15-15 17z"/><path fill="#eab05a" d="M22 6C11 8 3 17 3 28c0 4 1 8 3 11 9-3 14-9 16-17 0 8-1 15 2 22 10-1 18-7 18-16C42 16 33 4 22 6z"/><path d="M22 22c0-5 1-8 3-11" fill="none" stroke="#a7641f" stroke-width="2.6" stroke-linecap="round"/><path fill="#fff3d6" d="M37 35l7 3-2 5-7-3z"/>';
 const POWER_ICONS: Record<PowerId, string> = {
   time: '<circle cx="24" cy="27" r="17" fill="#36c5ff"/><path d="M18 2h12v5h-3v4h-6V7h-3z" fill="#36c5ff"/><path d="M24 17v10l7 5" fill="none" stroke="#3d1090" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -162,11 +165,11 @@ const TWIST_ICONS: Record<Twist, string> = {
   small: '<path d="M16 25l3 17h10l3-17" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="10" ry="4.500" fill="none" stroke="#ff7a1c" stroke-width="5"/><path d="M1 22h9m0 0l-4-4m4 4l-4 4M47 22h-9m0 0l4-4m-4 4l4 4" stroke="#ffd23e" stroke-width="3.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   short: CLOCK,
   ice: '<path d="M24 3v42M6 13.500l36 21M42 13.500l-36 21" stroke="#8fe3ff" stroke-width="5" stroke-linecap="round"/><path d="M17 6l7 6 7-6M17 42l7-6 7 6M4 21l8.500-3.500L11 8M44 27l-8.500 3.500L37 40M44 21l-8.500-3.500L37 8M4 27l8.500 3.500L11 40" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>',
-  wind: '<path d="M4 17h24a6 6 0 1 0-6-6M4 26h33a6.500 6.500 0 1 1-6.500 6.500M4 35h17a5 5 0 1 1-5 5" fill="none" stroke="#9fe6ff" stroke-width="4.500" stroke-linecap="round"/>',
+  wind: '<g fill="#ff8a1f"><ellipse cx="24" cy="32" rx="12.500" ry="10.500"/><ellipse cx="8.500" cy="21" rx="4.800" ry="6.500" transform="rotate(-24 8.500 21)"/><ellipse cx="18.500" cy="12" rx="5" ry="7" transform="rotate(-8 18.500 12)"/><ellipse cx="29.500" cy="12" rx="5" ry="7" transform="rotate(8 29.500 12)"/><ellipse cx="39.500" cy="21" rx="4.800" ry="6.500" transform="rotate(24 39.500 21)"/></g>',
   fog: '<rect x="5" y="5" width="38" height="38" rx="9" fill="#e4e9f7"/><path d="M13 33C15 18 23 28 25 18S34 14 36 13" stroke="#7a35ee" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M13 34v5" stroke="#7a35ee" stroke-width="2.500" stroke-linecap="round"/>',
   storm: '<path d="M13 30a9 9 0 0 1 1-18 12 12 0 0 1 22-1 9.500 9.500 0 0 1-1 19z" fill="#a9b8ff"/><path d="M27 19l-9 13h6l-3 13 11-16h-7l4-10z" fill="#ffd23e" stroke="#3a0f8f" stroke-width="1.500" stroke-linejoin="round"/><path d="M12 35l-3 6M38 34l-3 6" stroke="#5fd0ff" stroke-width="3.500" stroke-linecap="round"/>',
 };
-const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm', fog: 'Fog', ice: 'Ice', wind: 'Wind', small: 'Smaller rim', short: 'Short clock' };
+const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm', fog: 'Fog', ice: 'Ice', wind: 'A cat is about', small: 'Smaller rim', short: 'Short clock' };
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
@@ -416,19 +419,22 @@ export class UI {
     const reset = h('button', { cls: 'secondary', id: 'toy-reset', onclick: () => { act.tap(); act.toyReset(); } }, id === 'hourglass' ? 'Turn over' : 'Reset');
     s.replaceChildren(h('header', {}, h('h2', {}, toy.name), h('div', {}, reset, done)), h('p', {}, id === 'juice' ? `${flavourAt(at.rank).name} juice, ${Math.floor(at.part * 100)}% full. ${at.toNext.toLocaleString('en')} XP more takes you to rank ${at.rank + 1}, and ${flavourAt(at.rank + 1).name.toLowerCase()}.` : toy.hint));
     let finger: { id: number; x: number; y: number } | null = null;
+    const touch = (what: 'down' | 'move' | 'up', e: PointerEvent) => act.toyTouch(what, (e.clientX / s.clientWidth) * 2 - 1, 1 - (e.clientY / s.clientHeight) * 2);
     s.onpointerdown = (e) => {
       if (finger || (e.target as Element).closest('button')) return;
       finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
       s.setPointerCapture(e.pointerId);
       act.toyHold(true);
+      touch('down', e);
     };
     s.onpointermove = (e) => {
       if (finger?.id !== e.pointerId) return;
       const half = s.clientWidth / 2;
       act.toyDrag((e.clientX - finger.x) / half, (e.clientY - finger.y) / half);
       finger.x = e.clientX; finger.y = e.clientY;
+      touch('move', e);
     };
-    s.onpointerup = s.onpointercancel = (e) => { if (finger?.id === e.pointerId) { finger = null; act.toyHold(false); } };
+    s.onpointerup = s.onpointercancel = (e) => { if (finger?.id === e.pointerId) { finger = null; act.toyHold(false); touch('up', e); } };
     this.show('toy-view');
   }
 
@@ -714,7 +720,7 @@ export class UI {
   private howPower(): void {
     this.guide('power', [
       [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
-      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, ice closes it, wind blows, the rim shrinks or the clock is short.`],
+      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, ice closes it, a cat sneaks in, the rim shrinks or the clock is short.`],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
       [COIN, 'Baskets earn coins', 'Spend them on power-ups between rounds, or save them for a second try when you lose.'],
     ]);
@@ -788,6 +794,7 @@ export class UI {
     const d = this.sheet(short > 0 ? 'Out of time' : 'Not over yet?', [
       h('div', { cls: 'purse' }, coins(purse), h('p', {}, short > 0 ? `${short} coins short of a second try. Save some in the shop next time.` : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go. You get one second try a run.`)),
       offer('coin', COIN, 'Coin toss', 'Flick it. Heads gives you 10 seconds'),
+      offer('balloon', svg(BALLOON), 'Balloons', 'Pop one of six. Four hold a prize, two are empty'),
       offer('cookie', svg(COOKIE), 'Fortune cookie', 'Slice it. More time, a triple basket or bad luck'),
       h('div', { cls: 'stack' }, h('button', { cls: short > 0 ? 'primary' : 'secondary', id: 'no-rescue', onclick: () => { this.act.tap(); d.close(); } }, short > 0 ? 'See results' : 'No thanks, end the run')),
     ], { close: null, id: 'rescue', onclose: () => choose(kind) });
@@ -801,7 +808,7 @@ export class UI {
     const good = !!FATE_SECONDS[fate], needs = `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`;
     const said = fate === 'heads' ? 'Heads! 10 more seconds' : fate === 'tails' ? 'Tails. No more seconds' : '';
     this.ready([said, good && needs].filter(Boolean).join('\n'), good ? 'Tap to play on' : 'Tap to go on');
-    if (!said) this.beginEl.append(h('span', { cls: 'unseen' }, FORTUNES[fate]!.join('. ')));
+    if (!said) this.beginEl.append(h('span', { cls: 'unseen' }, (run.popped ? PRIZES : FORTUNES)[fate]!.filter(Boolean).join('. ')));
   }
 
   private upNext(run: PowerSession): HTMLElement {
@@ -966,6 +973,9 @@ export class UI {
   iceCracked(left: number): void { this.say('Cracked', left === 1 ? 'One more hit' : `${left} more hits`, 1300, true); }
   iceBroken(): void { this.say('Ice broken', 'Score before it freezes over', 1700, true); }
   windy(): void { this.say('Wind', 'Aim a little left', 1700, true); }
+  hunted(): void { this.say('Here comes the cat', 'Keep the ball moving', 1900, true); }
+  popped(): void { this.say('Popped', 'Here comes a new ball', 1700, true); }
+  escaped(): void { this.say('Missed', '', 900, false); }
   frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
   smashed(): void { this.say('Shattered', '', 1800, true); }
   overboard(): void { this.say('Overboard', '', 1600, true); }

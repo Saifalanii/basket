@@ -19,6 +19,9 @@ export interface Toy {
   readonly beside?: Object3D;
   /** Where it wants to turn by itself. Whoever turns it there takes this away. */
   turnTo?: Quaternion | null;
+  /** It is taken hold of instead of being turned: a finger, at a point of the plane through the middle of the room. */
+  take?(what: 'down' | 'move' | 'up', x: number, y: number): void;
+  reset?(): void;
   /** What it has to say, if anything. */
   readonly says?: string;
 }

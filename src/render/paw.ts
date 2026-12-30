@@ -60,16 +60,20 @@ const PADS: [x: number, y: number, z: number, a: number, b: number, c: number][]
 ];
 
 const VERTEX = /* glsl */ `
-uniform float uBend, uInk; varying vec3 vP, vN, vW; varying float vOpen;
+uniform float uBend, uInk, uLong; varying vec3 vP, vN, vW; varying float vOpen;
 #ifdef COAT
 attribute float open;
 #endif
 void main() {
-  vP = position; vOpen = 1.0;
+  vec3 at = position;
+#ifdef COAT
+  at.x -= uLong * max(0.0, -0.6 - at.x) / 1.1; // the leg, as long as it has to be
+#endif
+  vP = at; vOpen = 1.0;
 #ifdef COAT
   vOpen = open;
 #endif
-  vec4 w = modelMatrix * vec4(position, 1.0); vec3 n = normalize(mat3(modelMatrix) * (normal / vec3(dot(modelMatrix[0].xyz, modelMatrix[0].xyz), dot(modelMatrix[1].xyz, modelMatrix[1].xyz), dot(modelMatrix[2].xyz, modelMatrix[2].xyz))));
+  vec4 w = modelMatrix * vec4(at, 1.0); vec3 n = normalize(mat3(modelMatrix) * (normal / vec3(dot(modelMatrix[0].xyz, modelMatrix[0].xyz), dot(modelMatrix[1].xyz, modelMatrix[1].xyz), dot(modelMatrix[2].xyz, modelMatrix[2].xyz))));
 #ifdef COAT
   float arm = max(0.0, -0.1 - position.x);
   w.xyz += mat3(modelMatrix) * vec3(0.0, 0.0, uBend * arm * arm / (0.25 + arm)); // the wrist
@@ -97,9 +101,9 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
-const bend = { value: 0 };
-const flat = (tone: Vector3, coat = false) => new ShaderMaterial({ uniforms: { uBend: bend, uInk: { value: 0 }, uTone: { value: tone } }, defines: coat ? { COAT: 1 } : {}, vertexShader: VERTEX, fragmentShader: PAINT });
-const line = (wide: number, coat = false) => new ShaderMaterial({ side: BackSide, uniforms: { uBend: bend, uInk: { value: wide } }, defines: coat ? { COAT: 1 } : {}, vertexShader: VERTEX,
+const bend = { value: 0 }, long = { value: 0 };
+const flat = (tone: Vector3, coat = false) => new ShaderMaterial({ uniforms: { uBend: bend, uLong: long, uInk: { value: 0 }, uTone: { value: tone } }, defines: coat ? { COAT: 1 } : {}, vertexShader: VERTEX, fragmentShader: PAINT });
+const line = (wide: number, coat = false) => new ShaderMaterial({ side: BackSide, uniforms: { uBend: bend, uLong: long, uInk: { value: wide } }, defines: coat ? { COAT: 1 } : {}, vertexShader: VERTEX,
   fragmentShader: 'void main() { gl_FragColor = vec4(0.227, 0.078, 0.212, 1.0); }' });
 
 function body(): BufferGeometry {
@@ -160,4 +164,6 @@ export class Paw {
   /** How far the claw is out, 0 to 1. It slides out of the toe. */
   unsheathe(k: number): void { const [x, , r] = TOES[SCRATCHER]; this.claw.position.x = x + r - (1 - k) * 0.24; this.claw.visible = k > 0.02; this.claw.scale.setScalar(0.4 + 0.6 * k); }
   bend(k: number): void { bend.value = k; }
+  /** How much longer the leg is than usual. */
+  reach(k: number): void { long.value = k; }
 }

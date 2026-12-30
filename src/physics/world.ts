@@ -116,6 +116,8 @@ export const CATCH_OPEN = { pull: 10, slow: 2.5 };
 const UNDER = 13;
 /** Speed at which the edge knocks it outwards. */
 const KNOCK = 1.6;
+/** A popped ball: seconds until its air is out, and until the next ball. */
+const POP = { air: 1.15, next: 2.1 };
 /** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
 export const WIND = { all: 0.32, near: 1.0, net: 24 };
 /** The speed at which water throws a ball back. */
@@ -183,6 +185,43 @@ export class World {
   /** The wind that comes in through the hole in the left wall, 0 to 1. It has breath, so it comes and goes a little. */
   wind = 0;
   get gust(): number { return this.wind * (0.8 + 0.2 * Math.sin(this.time * 1.3) * Math.sin(this.time * 0.47 + 1)); }
+
+  /** Seconds since the ball was popped, or null. Its air drives it about, then it lies there empty until a new one drops in. */
+  popped: number | null = null;
+  private readonly jet = new Vector3();
+  pop(): void {
+    this.popped = 0;
+    this.shot = false;
+    this.scoop = this.thrust = null;
+    this.jet.set(Math.random() < 0.5 ? -0.6 : 0.6, 1, 0.1);
+  }
+  /** How much of its air is gone, 0 to 1. */
+  get limp(): number { return this.popped === null ? 0 : Math.min(1, this.popped / POP.air) ** 0.8; }
+  private lose(): void {
+    const { pos, vel, spin, jet, tmp } = this, t = (this.popped! += STEP);
+    if (t > POP.next) {
+      this.popped = null;
+      this.prevPos.copy(pos.set(0, ROOM.top - BALL_R - 0.05, ROOM.homeZ));
+      vel.set(0, -1, 0); spin.set(1, 0, 0);
+      return;
+    }
+    if (t < POP.air) {
+      // It swerves as it goes, and stays below the hoop.
+      const push = 75 * (1 - 0.55 * t / POP.air);
+      jet.applyAxisAngle(tmp.set(0.2, 0.3, 1).normalize(), (9 + 7 * Math.sin(t * 9)) * STEP);
+      if (pos.y > RIM.y - 0.6) jet.y = -Math.abs(jet.y);
+      if (pos.y < ROOM.floor + BALL_R + 0.05) jet.y = Math.abs(jet.y) + 0.2;
+      if (Math.abs(pos.x) > 0.6) jet.x = -Math.sign(pos.x) * Math.abs(jet.x);
+      jet.z = (-0.5 - pos.z) * 1.5;
+      jet.normalize();
+      vel.addScaledVector(jet, push * STEP).multiplyScalar(1 - 7 * STEP);
+      spin.set(3, 9, 14);
+    } else {
+      vel.x *= 1 - 8 * STEP; vel.z *= 1 - 8 * STEP;
+      if (this.grounded) vel.y = Math.min(0, vel.y);
+      spin.multiplyScalar(1 - 9 * STEP);
+    }
+  }
 
   /** A lid of ice closes the hoop. */
   lid = false;
@@ -271,6 +310,7 @@ export class World {
   setPlank(on: boolean): void {
     const move = on || this.springy || this.open;
     this.springy = on;
+    this.popped = null;
     this.quiet = this.open = this.lost = this.afloat = this.drowned = false;
     this.water = WATER.low;
     this.sunk = 0;
@@ -362,6 +402,7 @@ export class World {
     }
     if (pos.y < ROOM.floor - 6) { vel.set(0, 0, 0); this.time += STEP; return; } // long gone
 
+    if (this.popped !== null) this.lose();
     vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
     const gust = this.wind > 0 ? this.gust : 0;

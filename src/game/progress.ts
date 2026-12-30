@@ -31,7 +31,7 @@ export interface Settings {
 export interface Totals {
   rounds: number; seconds: number; attempts: number; baskets: number;
   swish: number; rim: number; bank: number; lucky: number;
-  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number; /** Baskets at the beach, swishes in the forest, the best streak on the roof, and the most rounds of Power Play on the Moon. */ beach: number; forest: number; roof: number; moon: number;
+  buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number; /** Baskets at the beach, swishes in the forest, the best streak on the roof, the most rounds of Power Play on the Moon, and balloons popped. */ beach: number; forest: number; roof: number; moon: number; popped: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
@@ -71,7 +71,7 @@ const FRESH: Save = {
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
-    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0, moon: 0,
+    buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0, moon: 0, popped: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
   xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
@@ -129,6 +129,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'heat', name: 'Heating Up', how: 'Reach a streak of 12 on the city roof', goal: 12, progress: (s) => s.totals.roof },
   { id: 'liftoff', name: 'Lift-Off', how: 'Score 5,000 baskets', goal: 5000, progress: (s) => s.totals.baskets },
   { id: 'homesick', name: 'Homesick', how: 'Win 5 rounds of one Power Play run on the Moon', goal: 5, progress: (s) => s.totals.moon },
+  { id: 'popper', name: 'Pop Star', how: 'Pop 5 balloons in Power Play', goal: 5, progress: (s) => s.totals.popped },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
 ];
 
@@ -320,6 +321,7 @@ export class Progress {
     totals.buzzers += s.buzzerBeaters;
     if (this.data.place === 'roof') totals.roof = Math.max(totals.roof, s.bestStreak);
     if (this.data.place === 'moon' && s.mode === 'power') totals.moon = Math.max(totals.moon, s.result);
+    if (s instanceof PowerSession) totals.popped += s.popped;
     totals.bestStreak = Math.max(totals.bestStreak, s.bestStreak);
     // A Power Play run is many rounds long, so it cannot count as one.
     if (s.mode !== 'power') totals.swishRound = Math.max(totals.swishRound, s.tally.swish);

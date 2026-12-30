@@ -414,13 +414,16 @@ test('a lost run can be rescued once, and goes on where it was', () => {
   assert.ok(s.revive('big') && s.active.has('rim'));
 });
 
-test('a coin is fair, and two cookies out of three bring time', () => {
+test('a coin is fair, and two cookies out of three bring time, as do four balloons out of six', () => {
   const N = 200, s = new PowerSession();
   let at = 0;
   Object.assign(s, { random: () => (at++ % N) / N });
-  const good = (kind: 'coin' | 'cookie') => Array.from({ length: N }, () => s.rescue(kind)).filter((f) => FATE_SECONDS[f]).length / N;
+  const good = (kind: 'coin' | 'cookie' | 'balloon') => Array.from({ length: N }, () => s.rescue(kind)).filter((f) => FATE_SECONDS[f]).length / N;
   assert.equal(good('coin'), 0.5);
   assert.equal(good('cookie'), 0.66);
+  assert.ok(Math.abs(good('balloon') - 4 / 6) < 0.01);
+  assert.equal(s.popped, N);
+  assert.ok(s.rescuePrice('coin') < s.rescuePrice('balloon') && s.rescuePrice('balloon') < s.rescuePrice('cookie'));
 });
 
 test('a rescue is paid with what the run has earned, never from the bank', () => {

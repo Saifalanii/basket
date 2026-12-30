@@ -475,6 +475,7 @@ export class Stage {
     this.jolt = frozen > 0 ? 1 : Math.max(0, this.jolt - dt * 3.5);
     if (frozen > 0) { this.ballPos.x += (Math.random() - 0.5) * 0.014; this.ballPos.y += (Math.random() - 0.5) * 0.014; }
     this.weather.struck = this.jolt > 0 ? { at: this.ballPos, power: this.jolt } : null;
+    this.ball.limp = world.limp;
     this.ball.update(this.ballPos, this.ballRot, dt);
 
     // Light the rim and the floor ring while the ball is straight above the hoop.
@@ -499,7 +500,7 @@ export class Stage {
     this.shake.addScaledVector(this.shakeVel, dt);
     this.outside += (this.outsideGoal - this.outside) * (1 - Math.exp(-dt * 5));
     if (Math.abs(this.outsideGoal - this.outside) < 0.002) this.outside = this.outsideGoal;
-    this.cat_?.update(dt);
+    this.cat_?.update(dt, world.pos);
     room.setHole(this.cat_?.cut ?? 0, this.cat_?.open ?? false);
     this.tank.group.visible = this.outside > 0;
     this.tank.update();
@@ -530,6 +531,12 @@ export class Stage {
   swipe(x: number, y: number, at: number, fresh: boolean): number | null {
     const { low, high } = this.view;
     return this.rescue.trace((x - 0.5) * ((high * this.width) / this.height), low + y * high, at, fresh, this.camera.position);
+  }
+
+  /** A finger on one of the balloons, in parts of the screen from its bottom left. */
+  pick(x: number, y: number): boolean {
+    const { low, high } = this.view;
+    return this.rescue.pick((x - 0.5) * ((high * this.width) / this.height), low + y * high, this.camera.position);
   }
 
   /** What the screen shows at the front glass, from its lower edge up. */

@@ -45,18 +45,21 @@ const DEARER = 0.1;
 const dearer = (price: number, round: number, by = DEARER): number => Math.round(price * (1 + (round - 1) * by) / 10) * 10;
 
 /** When the clock has run out: one way back into the round for each run, paid with what this run has earned. */
-export type Rescue = 'coin' | 'cookie';
-export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund';
+export type Rescue = 'coin' | 'cookie' | 'balloon';
+export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund' | 'empty';
 /**
  * Prices, and how much of them is added each round. Set by simulated runs: a good player who saves can pay
  * four times out of five, one who spends in the shop every other time.
  */
-const RESCUES: Record<Rescue, number> = { coin: 200, cookie: 300 };
+const RESCUES: Record<Rescue, number> = { coin: 200, balloon: 250, cookie: 300 };
 const RESCUE_DEARER = 0.25;
 /** Seconds that each fate puts on the clock. The rest end the run. */
 export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5 };
 /** What is in the cookies, out of a hundred. */
 const COOKIES: [Fate, number][] = [['more', 28], ['big', 16], ['triple', 22], ['luck', 22], ['refund', 12]];
+
+/** What is in the balloons. Which is which is not known. */
+export const BALLOONS: Fate[] = ['more', 'more', 'big', 'triple', 'empty', 'empty'];
 
 /** What makes a round different from the one before. */
 export type Twist = 'storm' | 'fog' | 'slide' | 'ice' | 'wind' | 'small' | 'short';
@@ -91,7 +94,7 @@ export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, sto
 export const targetOf = (round: number): number =>
   round === 1 ? 8 : Math.round((15 + (round - 2) * 4 + (round - 2) * (round - 3) * 0.2) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
 /** What can be scored in such a round, against a plain one. */
-const EFFORT: Partial<Record<Twist | 'none', number>> = { storm: 1.9, fog: 0.85, slide: 0.82, ice: 0.75, wind: 0.66, small: 0.38, short: 0.55 };
+const EFFORT: Partial<Record<Twist | 'none', number>> = { storm: 1.9, fog: 0.85, slide: 0.82, ice: 0.75, wind: 0.6, small: 0.38, short: 0.55 };
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop
@@ -282,11 +285,14 @@ export class PowerSession extends Session {
   }
   private paid = 0;
 
-  /** Toss the coin, or open the cookie. */
+  /** Balloons popped in this run. */
+  popped = 0;
+  /** Toss the coin, open the cookie, or pop a balloon. */
   rescue(kind: Rescue): Fate {
     this.rescued = true;
     let at = this.random() * 100;
     if (kind === 'coin') return at < 50 ? 'heads' : 'tails';
+    if (kind === 'balloon') { this.popped++; return BALLOONS[Math.min(BALLOONS.length - 1, Math.floor((at / 100) * BALLOONS.length))]; }
     const fate = (COOKIES.find(([, share]) => (at -= share) < 0) ?? COOKIES[0])[0];
     if (fate === 'refund') { this.coins += this.paid; this.paid = 0; }
     return fate;

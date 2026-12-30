@@ -9,6 +9,7 @@ const { Hourglass, MINUTE } = await import('../src/toys/hourglass.ts');
 const { Marbles, COUNT, inside } = await import('../src/toys/marbles.ts');
 const { EightBall, ANSWERS } = await import('../src/toys/eightball.ts');
 const { Earth } = await import('../src/toys/earth.ts');
+const { Balloon } = await import('../src/toys/balloon.ts');
 const { Lava } = await import('../src/toys/lava.ts');
 
 const DOWN = new Vector3(0, -1, 0), STILL = new Vector3(), OVER = new Quaternion(0, 0, 1, 0);
@@ -110,4 +111,30 @@ test('a shake blows the clouds off the Earth, and they come back', () => {
   assert.ok(t.gone > 0.3 && t.gone < 0.7, `${t.gone}`);
   run(t, 10);
   assert.equal(t.gone, 0);
+});
+
+test('a balloon floats on its thread, follows a pull, bursts at a tap, and a new one comes', () => {
+  const t = new Balloon(), whole = () => { for (const p of [t.pos, ...t.thread]) assert.ok(Number.isFinite(p.x + p.y + p.z)); };
+  run(t, 5);
+  const rest = t.pos.clone();
+  assert.ok(rest.y > 0.2 && Math.abs(rest.x) < 0.15, `${rest.toArray()}`);
+  t.take('down', t.thread[8].x, t.thread[8].y);
+  for (let i = 0; i < 40; i++) { t.take('move', Math.min(0.6, i * 0.04), t.thread[8].y - 0.02); run(t, 1 / 60); }
+  assert.ok(t.pos.x > rest.x + 0.1 && t.pos.y < rest.y, 'it comes along, and down');
+  t.take('up', 0.6, 0);
+  run(t, 3, new Vector3(0.5, -0.8, 0));
+  assert.ok(t.pos.x < -0.2, 'it drifts uphill');
+  run(t, 3);
+  for (let i = 0; i < 300; i++) t.update(1 / 60, new Vector3(Math.sin(i * 0.9) * 3, -1 + Math.cos(i * 1.3) * 3, Math.sin(i) * 2));
+  whole();
+  run(t, 4);
+  t.heard();
+  t.take('down', t.pos.x, t.pos.y); t.take('up', t.pos.x, t.pos.y);
+  assert.equal(t.heard(), 'pop');
+  run(t, 1.5);
+  assert.ok(t.thread.every((p) => p.y < -1.6), 'the thread has fallen');
+  run(t, 9);
+  assert.equal(t.heard(), 'inflate');
+  assert.ok(t.gone === null && t.full === 1 && Math.abs(t.pos.y - rest.y) < 0.1);
+  whole();
 });

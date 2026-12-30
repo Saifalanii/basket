@@ -24,6 +24,10 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `scratch` | A razor blade on glass: y.t., https://freesound.org/s/266432/ |
 | `clink` | A tap on glass: Unicornaphobist, https://freesound.org/s/262958/ |
 | `breeze` | A gentle breeze: mario1298, https://freesound.org/s/181252/ |
+| `pop-1` | A balloon pops: Laumark, https://freesound.org/s/415125/ |
+| `pop-2` | A balloon bursts: Gniffelbaf, https://freesound.org/s/82121/ |
+| `inflate` | A balloon being blown up: d.n.audio.uk, https://freesound.org/s/263809/ |
+| `deflate` | A balloon losing its air: JuanLasso, https://freesound.org/s/491733/ |
 | `slice` | A stick swung in the air: Dalesome, https://freesound.org/s/352719/ |
 | `paper` | Paper sliding across a table: eyesonlegs, https://freesound.org/s/464302/ |
 | `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |

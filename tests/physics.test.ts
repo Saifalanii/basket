@@ -319,3 +319,18 @@ test('the wind carries a ball in the air a little to the right, most in front of
   assert.ok(far > 0.01 && near > far * 1.3 && near < 0.3, `${far} ${near}`);
   assert.ok(Math.abs(drift(1, ROOM.floor + BALL_R, -0.4, 0, 960)) < 0.03);
 });
+
+test('a popped ball stays in the case and below the hoop, lies down, and a new one drops in', () => {
+  for (let k = 0; k < 20; k++) {
+    const w = new World();
+    w.pos.set((k / 19 - 0.5) * 1.4, ROOM.floor + BALL_R, -0.3 - (k % 5) * 0.35);
+    w.pop();
+    let far = 0;
+    for (let i = 0; i < 1.1 * 240; i++) { const x = w.pos.clone(); w.step(); far += x.distanceTo(w.pos); assert.ok(Math.abs(w.pos.x) < 1.1 && w.pos.y < RIM.y && w.pos.y > ROOM.floor && w.pos.z < 0.05 && w.pos.z > -ROOM.depth); }
+    assert.ok(far > 2.5, `it flies about: ${far}`);
+    for (let i = 0; i < 0.9 * 240; i++) w.step();
+    assert.ok(w.limp === 1 && w.pos.y < ROOM.floor + BALL_R + 0.1, `${w.pos.y}`);
+    for (let i = 0; i < 0.3 * 240; i++) w.step();
+    assert.ok(w.popped === null && w.pos.y > RIM.y);
+  }
+});

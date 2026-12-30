@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, ShaderMaterial, type Material,
   PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
+import { balloon, Burst, HUES, Thread, TIE } from './balloon.ts';
 import { FATE_SECONDS, type Fate, type Rescue } from '../game/power.ts';
 import { ROOM } from '../physics/dimensions.ts';
 
@@ -12,6 +13,14 @@ export const FORTUNES: Partial<Record<Fate, [string, string]>> = {
   triple: ['One shot is worth three', '5 seconds. The next basket counts triple'],
   luck: ['Better luck next time', 'No more seconds in this one'],
   refund: ['What you give comes back', 'Your coins, but not your time'],
+};
+
+/** What comes out of a balloon, in letters of its own. */
+export const PRIZES: Partial<Record<Fate, [string, string]>> = {
+  more: ['+10 seconds', ''],
+  big: ['+15 seconds', 'and a bigger rim'],
+  triple: ['+5 seconds', 'Next basket counts triple'],
+  empty: ['Empty!', 'No more seconds'],
 };
 
 const FONT = '"Sofia Sans Extra Condensed Variable", sans-serif';
@@ -229,9 +238,12 @@ const REST = new Vector3(0, 0.1, -0.35);
 const FLOOR_Z = -0.42;
 /** The toss: how fast it goes up for a soft and a hard flick, and how it falls. Then two bounces and the wobble, in seconds. */
 const UP = [4.2, 5.7], FALL = 7.4, BOUNCE = [2.9, 1.35], WOBBLE = 1.5, RISE = 0.6;
-export type Cue = 'slice' | 'toss' | 'coindrop' | 'wobble' | 'cookie' | 'paper' | 'rattle';
+export type Cue = 'slice' | 'toss' | 'coindrop' | 'wobble' | 'cookie' | 'paper' | 'rattle' | 'pop';
 
-/** The coin and the fortune cookie that can save a run, in front of the darkened court. */
+/** Where the balloons hang, and how big they are. */
+const SPOTS = [[-0.47, 0.98], [0.42, 1.12], [-0.36, 0.06], [0.5, 0.2], [-0.52, -0.86], [0.36, -0.72]], BALLOON_R = 0.33;
+
+/** The coin, the balloons and the fortune cookie that can save a run, in front of the darkened court. */
 export class RescueView {
   readonly group = new Group();
   /** What should be heard now. */
@@ -245,12 +257,17 @@ export class RescueView {
   private readonly cut: Cut = { across: { value: new Vector3(1, 0, 0) }, along: { value: new Vector3(0, 1, 0) }, on: { value: 0 } };
   /** How the two halves fly once it is cut. */
   private readonly parts = [0, 1].map(() => ({ v: new Vector3(), w: new Vector3() }));
+  private readonly balloons: Group[];
+  private readonly burst = new Burst();
+  /** The balloon that is popped. */
+  private chosen = 0;
   private readonly streak = new Streak();
   private readonly roll: Mesh;
   private finger: { x: number; y: number; at: number }[] = [];
   private readonly crumbs: InstancedMesh;
   private readonly bits: { p: Vector3; v: Vector3; q: Quaternion; w: Vector3; s: number }[] = [];
   private readonly slip: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  private readonly word = new Mesh(new PlaneGeometry(1.9, 0.95), new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
   private kind: Rescue | null = null;
   private fate: Fate | null = null;
   private t = 0;
@@ -282,9 +299,18 @@ export class RescueView {
     this.crumbs.frustumCulled = false;
     const paper = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, side: DoubleSide, envMapIntensity: 0.3 });
     this.slip = new Mesh(new PlaneGeometry(1.66, 0.535, 48, 1), paper);
+    this.balloons = SPOTS.map((_, i) => {
+      const one = new Group(), b = balloon(HUES[i]), string = new Thread(14, 0.006 / BALLOON_R);
+      string.lay(Array.from({ length: 14 }, (_, k) => new Vector3(0.05 * Math.sin(k * 0.75 + i), -TIE - k * 0.13, 0.05 * Math.cos(k * 0.6 + i))));
+      one.add(string.mesh, b);
+      one.scale.setScalar(BALLOON_R);
+      return one;
+    });
+    this.word.renderOrder = 23;
+    this.group.add(...this.balloons, this.burst.mesh, this.word);
     this.group.add(this.shade, this.coin, this.cookie, this.crumbs, this.slip, this.streak.mesh);
     // Drawn after the shade, which darkens everything that came before.
-    for (const top of [this.coin, this.cookie, this.crumbs, this.slip]) top.traverse((o) => {
+    for (const top of [this.coin, this.cookie, this.crumbs, this.slip, this.burst.mesh, ...this.balloons]) top.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.renderOrder = 21; o.castShadow = true;
       o.material.transparent = true;
@@ -303,6 +329,9 @@ export class RescueView {
     this.group.visible = true;
     this.coin.visible = kind === 'coin';
     this.cookie.visible = kind === 'cookie';
+    for (const b of this.balloons) b.visible = kind === 'balloon';
+    this.burst.stop();
+    this.word.visible = false;
     this.crumbs.visible = this.slip.visible = false;
     this.cut.on.value = 0;
     this.roll.visible = true;
@@ -319,8 +348,27 @@ export class RescueView {
     this.fate = fate;
     this.t = this.heard = 0;
     if (this.kind === 'coin') { this.from = this.turned; this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)); this.onCue('toss'); return; }
+    if (this.kind === 'balloon') {
+      this.letter(fate);
+      const b = this.balloons[this.chosen];
+      b.visible = false;
+      this.burst.start(b.position, BALLOON_R, HUES[this.chosen]);
+      this.onCue('pop');
+      return;
+    }
     this.write(fate);
     this.halve(this.swipe.x, this.swipe.y, strength);
+  }
+
+  /** Which balloon a finger at this point of the plane z = 0 is on. */
+  pick(x: number, y: number, eye: Vector3): boolean {
+    if (this.kind !== 'balloon' || !this.waiting) return false;
+    let near = 1.25;
+    this.balloons.forEach((b, i) => {
+      const { position: p } = b, k = eye.z / (eye.z - p.z), d = Math.hypot(eye.x + (p.x - eye.x) * k - x, eye.y + (p.y - eye.y) * k - y) / (BALLOON_R * k);
+      if (d < near) { near = d; this.chosen = i; }
+    });
+    return near < 1.25;
   }
 
   /** The last swipe through the cookie, as a direction. Straight down if there was none. */
@@ -408,7 +456,7 @@ export class RescueView {
     this.dark = Math.min(1, this.dark + dt * 3);
     this.shade.material.opacity = 0.62 * this.dark;
     this.streak.update(dt);
-    if (this.kind === 'coin') this.moveCoin(); else this.moveCookie(dt);
+    if (this.kind === 'coin') this.moveCoin(); else if (this.kind === 'balloon') this.moveBalloons(dt); else this.moveCookie(dt);
   }
 
   private cue(n: number, cue: Cue, level?: number): void { if (this.heard < n) { this.heard = n; this.onCue(cue, level); } }
@@ -485,6 +533,44 @@ export class RescueView {
     slip.rotation.set(-0.06 - 0.8 * (1 - out), Math.sin(this.idle * 1.1) * 0.05, (1 - out) * 0.5 - 0.03);
     this.curl((1 - unroll) * 5 + 0.36);
     if (w > 1.25) this.done = true;
+  }
+
+  private moveBalloons(dt: number): void {
+    const { t, fate } = this;
+    this.balloons.forEach((b, i) => {
+      const [x, y] = SPOTS[i], s = this.idle + i * 1.7, come = 1 - Math.min(1, Math.max(0, this.idle - i * 0.07) / 0.75);
+      // Once one is popped the others are let go.
+      const up = fate ? Math.max(0, t - 0.25 - i * 0.05) : 0;
+      b.position.set(x + 0.035 * Math.sin(s * 0.9), y - 3.4 * come ** 2.6 + 0.045 * Math.sin(s * 1.5) + 3.4 * up ** 2, REST.z + 0.03 * Math.sin(s));
+      b.rotation.set(0.05 * Math.sin(s * 1.1), 0, 0.07 * Math.sin(s * 1.3 + 0.8));
+      if (b.position.y > 4.5) b.visible = false;
+    });
+    if (!fate) return;
+    this.burst.update(dt);
+    // What was inside jumps out, a little too big at first, and comes to the middle.
+    const k = Math.min(1, Math.max(0, (t - 0.04) / 0.5)), jump = 1 + 2.1 * (k - 1) ** 3 + 1.1 * (k - 1) ** 2, out = ease((t - 0.02) / 0.34), { word } = this, from = SPOTS[this.chosen];
+    word.visible = t > 0.04;
+    word.position.set(from[0] * (1 - out), from[1] + (REST.y + 0.42 - from[1]) * out + 0.02 * Math.sin(this.idle * 2), REST.z + 0.24);
+    word.scale.setScalar(Math.max(0.01, jump));
+    word.rotation.z = (1 - jump) * 0.35 * Math.sign(from[0]);
+    if (t > 0.95) this.done = true;
+  }
+
+  private letter(fate: Fate): void {
+    const [big, small] = PRIZES[fate]!, { material } = this.word, good = !!FATE_SECONDS[fate];
+    material.map?.dispose();
+    material.map = canvasOf(1024, 512, (c) => {
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+      const say = (text: string, y: number, size: number, colour: string) => {
+        c.font = `900 ${size}px ${FONT}`;
+        for (const [style, dy] of [['#2a0a6b', size * 0.05], ['#2a0a6b', 0]] as const) { c.strokeStyle = style; c.lineWidth = size * 0.13; c.strokeText(text, 512, y + dy, 960); }
+        c.fillStyle = colour; c.fillText(text, 512, y, 960);
+      };
+      say(big, small ? 200 : 256, 240, good ? '#ffd23e' : '#ffffff');
+      if (small) say(small, 372, 104, '#ffffff');
+    });
+    material.map.colorSpace = SRGBColorSpace;
+    material.needsUpdate = true;
   }
 
   /** Bends the paper round, by this many radians from end to end. */

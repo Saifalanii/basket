@@ -9,6 +9,7 @@ import { Hourglass } from './hourglass.ts';
 import { EightBall } from './eightball.ts';
 import { Marbles } from './marbles.ts';
 import { Earth } from './earth.ts';
+import { Balloon } from './balloon.ts';
 import { Lava } from './lava.ts';
 import type { Toy } from './parts.ts';
 
@@ -21,13 +22,13 @@ const UPRIGHT = new Euler();
 const MAKE: Record<ToyId, () => Toy> = {
   globe: () => new Globe(winter()), jungle: () => new Globe(jungle()), juice: () => new Juice(), bottle: () => new Bottle(),
   hourglass: () => new Hourglass(), eight: () => new EightBall(), marbles: () => new Marbles(), lava: () => new Lava(),
-  earth: () => new Earth(),
+  earth: () => new Earth(), balloon: () => new Balloon(),
 };
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
   globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.62, 0.13, -0.12],
   hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.7, 0.08, -0.12],
-  earth: [1.12, 1.3, 0, -0.04],
+  earth: [1.12, 1.3, 0, -0.04], balloon: [1.14, 1.3, 0, 0],
 };
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;
@@ -107,6 +108,7 @@ export class ToyRoom {
   /** Turn it back to how it stood at first. An hourglass is turned over instead. */
   reset(): void {
     if (!this.toy || !this.id) return;
+    if (this.toy.take) { this.toy.reset?.(); return; }
     this.home.setFromEuler(HOME[this.id] ?? UPRIGHT);
     if (this.toy instanceof Hourglass && this.toy.up.y > 0) this.home.copy(OVER);
     this.homing = true;
@@ -114,6 +116,14 @@ export class ToyRoom {
   hold(on: boolean): void { this.held = on; this.homing = false; if (on) this.spin.set(0, 0, 0); this.alone = 0; }
   /** The finger moved this far, in half screen widths. */
   drag(dx: number, dy: number): void { this.dragged.x += dy * TURN; this.dragged.y += dx * TURN; }
+
+  /** A finger on the screen, from -1 to 1 across and up it. */
+  touch(what: 'down' | 'move' | 'up', x: number, y: number): void {
+    if (!this.toy?.take) return;
+    A.set(x, y, 0.5).unproject(this.camera).sub(this.camera.position);
+    A.multiplyScalar(-this.camera.position.z / A.z).add(this.camera.position);
+    this.toy.take(what, A.x, A.y);
+  }
 
   /** `field` is the game's own gravity-and-shake, from the phone. */
   update(dt: number, field: Vector3): void {
@@ -124,6 +134,7 @@ export class ToyRoom {
     this.slow.lerp(this.down, 1 - Math.exp(-dt * 6));
     const shake = this.shaking = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
 
+    if (toy.take) { this.dragged.set(0, 0, 0); toy.update(dt, this.down, this.spin, shake); return; }
     if (toy.turnTo && !this.held) { this.home.copy(toy.turnTo); toy.turnTo = null; this.homing = true; }
     const { quaternion } = toy.group, up = UP.copy(toy.up ?? Y).applyQuaternion(quaternion);
     if (this.held) {
