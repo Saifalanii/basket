@@ -1,10 +1,10 @@
 import {
-  CylinderGeometry, DynamicDrawUsage, FrontSide, BackSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShaderMaterial, TorusGeometry, Vector2, Vector3,
+  CylinderGeometry, DynamicDrawUsage, FrontSide, BackSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector2, Vector3,
 } from 'three';
-import { dice, fuse, glass, matte, part, wood, type Toy } from './parts.ts';
+import { crystal, dice, matte, type Toy } from './parts.ts';
 
 /** It stands along y, with its neck in the middle. */
-const NECK = 0.036, WIDE = 0.47, END = 0.95, CURVE = 0.2, OPEN = 0.66;
+const NECK = 0.036, WIDE = 0.47, END = 0.95, CURVE = 0.2, OPEN = 0.66, WALL = 0.036, SLAB = 0.1;
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Inside radius at a height; the shader has the same. */
 export function bulb(y: number): number {
@@ -58,7 +58,6 @@ export class Hourglass implements Toy {
 
     const ys = Array.from({ length: 121 }, (_, i) => END * (i / 60 - 1));
     const inner = new LatheGeometry(ys.map((y) => new Vector2(Math.max(0.0001, bulb(y) - 0.003), y)), 72);
-    const wall = ys.map((y) => new Vector2(bulb(y) + 0.03, y * 1.02));
     const v = () => ({ value: [new Vector3(), new Vector3()] });
     this.sand = new ShaderMaterial({
       uniforms: { uEye: { value: new Vector3() }, uSun: { value: new Vector3() }, uSky: { value: new Vector3() }, uN: v(), uC: v(), uHigh: { value: [0, 0] }, uSlope: { value: [0, 0] } },
@@ -86,7 +85,7 @@ void main() {
   bool pressed = t < 0.004;
   n = normalize(pressed ? vG : n);
   // Every grain catches the light its own way.
-  vec3 cell = floor(p * 170.0); float g = hash(cell), g2 = hash(cell + 7.0);
+  vec3 cell = floor(p * 230.0); float g = hash(cell), g2 = hash(cell + 7.0);
   n = normalize(n + (vec3(g, g2, hash(cell + 19.0)) - 0.5) * 0.75);
   float sun = max(0.0, dot(n, uSun)), sky = 0.5 + 0.5 * dot(n, uSky);
   vec3 col = mix(vec3(0.80, 0.40, 0.075), vec3(1.0, 0.72, 0.27), g * 0.75 + 0.12);
@@ -113,21 +112,16 @@ void main() {
     this.grains.instanceMatrix.setUsage(DynamicDrawUsage);
     this.grains.frustumCulled = false;
 
-    // Two turned ends and three turned posts, with brass where the glass is held.
-    const still = new Group(), dark = new MeshStandardMaterial({ map: wood('#8a4a24', '#34160a', 5), roughness: 0.45 }), brass = new MeshStandardMaterial({ color: '#e6b04a', roughness: 0.3, metalness: 0.75, envMapIntensity: 3 });
-    for (const s of [1, -1]) {
-      const at = [[0, 0.99], [0.42, 0.99], [0.45, 0.965], [0.63, 0.965], [0.665, 0.985], [0.67, 1.03], [0.65, 1.05], [0.68, 1.075], [0.68, 1.12], [0.655, 1.14], [0, 1.14]].map(([x, y]) => new Vector2(x, s * y));
-      still.add(part(new LatheGeometry(s > 0 ? at : at.reverse(), 72), dark));
-      still.add(part(new TorusGeometry(0.4, 0.028, 12, 60).rotateX(Math.PI / 2), brass, 0, s * 0.955));
-      for (let i = 0; i < 3; i++) { const a = Math.PI / 6 + (i * 2 * Math.PI) / 3; still.add(part(new CylinderGeometry(0.05, 0.05, 0.022, 24), brass, Math.cos(a) * 0.572, s * 0.955, Math.sin(a) * 0.572)); }
-    }
-    const turned = Array.from({ length: 61 }, (_, i) => { const y = i / 30 - 1, h = Math.abs(y); return new Vector2(0.025 + 0.012 * Math.exp(-(((h - 0.45) / 0.22) ** 2)) + 0.02 * Math.exp(-(((h - 0.86) / 0.035) ** 2)) + 0.022 * Math.exp(-((h / 0.045) ** 2)) + 0.013 * Math.exp(-(((h - 0.1) / 0.02) ** 2)), y * 0.97); });
-    for (let i = 0; i < 3; i++) { const a = Math.PI / 6 + (i * 2 * Math.PI) / 3; still.add(part(new LatheGeometry(turned, 20), dark, Math.cos(a) * 0.572, 0, Math.sin(a) * 0.572)); }
-    still.add(part(new TorusGeometry(NECK + 0.036, 0.014, 12, 40).rotateX(Math.PI / 2), brass));
-
-    const shell = new LatheGeometry(wall, 72), back = new Mesh(shell, glass('#dfe9ff', BackSide, 0.45)), front = new Mesh(shell, glass('#f2f6ff', FrontSide));
-    back.renderOrder = 1; front.renderOrder = 5;
-    this.group.add(fuse(still), sand, this.stream, this.grains, back, front);
+    // Nothing but glass: thin at the neck, and a thick flat foot at either end.
+    const lathe = (at: number[][]) => new LatheGeometry(at.map(([x, y]) => new Vector2(x, y)), 96);
+    const half = [...ys.filter((y) => y >= 0 && y < END - CURVE).map((y) => [bulb(y) + WALL, y]), ...Array.from({ length: 15 }, (_, i) => {
+      const a = (i / 14) * (Math.PI / 2), k = 0.1;
+      return [WIDE + WALL - k + k * Math.cos(a), END + SLAB - k + k * Math.sin(a)];
+    }), [0.2, END + SLAB], [0, END + SLAB]];
+    const outer = lathe([...half.slice(1).reverse().map(([x, y]) => [x, -y]), ...half]);
+    const walls = [new Mesh(outer, crystal(BackSide, 0.5)), new Mesh(inner, crystal(BackSide, 0.35)), new Mesh(inner, crystal(FrontSide, 0.45)), new Mesh(outer, crystal())];
+    walls.forEach((w, i) => { w.renderOrder = i < 2 ? 1 + i : 3 + i; });
+    this.group.add(sand, this.stream, this.grains, ...walls);
     this.level();
   }
 

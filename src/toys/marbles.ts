@@ -1,10 +1,10 @@
 import {
-  BackSide, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3,
+  BackSide, Color, CylinderGeometry, DynamicDrawUsage, FrontSide, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
-import { dice, glass, LAMPS, part, picture, type Toy } from './parts.ts';
+import { crystal, dice, LAMPS, part, picture, type Toy } from './parts.ts';
 
 /** The bottle stands along y: a round body, a shoulder and a wide neck with a cork. */
-const BODY = 0.53, NECK = 0.24, FLOOR = -1, SHOULDER = 0.4, THROAT = 0.72, TOP = 0.96, CURVE = 0.13, WALL = 0.034;
+const BODY = 0.53, NECK = 0.24, FLOOR = -1, SHOULDER = 0.4, THROAT = 0.72, TOP = 0.96, CURVE = 0.13, WALL = 0.045, SLAB = 0.11;
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function inside(y: number): number {
   if (y < FLOOR || y > TOP) return 0;
@@ -75,16 +75,20 @@ export class Marbles implements Toy {
     this.mesh.frustumCulled = false;
 
     const ys = Array.from({ length: 90 }, (_, i) => FLOOR + ((TOP - FLOOR) * i) / 89);
-    const outer = new LatheGeometry([[0, FLOOR - 0.03], [BODY - CURVE, FLOOR - WALL], ...ys.filter((y) => y > FLOOR + 0.02).map((y) => [inside(y) + WALL, y - (y < FLOOR + CURVE ? WALL * (1 - (y - FLOOR) / CURVE) : 0)]),
-      [NECK + WALL, 0.98], [NECK + 0.062, 1.0], [NECK + 0.072, 1.03], [NECK + 0.072, 1.08], [NECK + 0.06, 1.105], [NECK + 0.01, 1.11], [NECK, 1.09]].map(([a, b]) => new Vector2(a, b)), 72);
+    // The wall has two faces, and the bottom is a slab.
+    const bend = (r: number, y: number, k: number) => Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * (Math.PI / 2); return [r - k + k * Math.sin(a), y + k - k * Math.cos(a)]; });
+    const lathe = (at: number[][]) => new LatheGeometry(at.map(([a, b]) => new Vector2(a, b)), 96);
+    const outer = lathe([[0, FLOOR - SLAB], [0.2, FLOOR - SLAB], ...bend(BODY + WALL, FLOOR - SLAB, 0.1), ...ys.filter((y) => y > FLOOR + 0.04).map((y) => [inside(y) + WALL - (y < FLOOR + CURVE ? inside(y) - BODY : 0), y]),
+      [NECK + WALL, 0.98], [NECK + 0.055, 0.99], [NECK + 0.07, 1.01], [NECK + 0.075, 1.035], [NECK + 0.075, 1.07], [NECK + 0.068, 1.092], [NECK + 0.05, 1.105], [NECK + 0.025, 1.11], [NECK + 0.008, 1.1], [NECK, 1.08]]);
+    const inner = lathe([[0, FLOOR], ...ys.map((y) => [inside(y), y]), [NECK, 1.08]]);
     const bark = picture(256, 256, (c) => {
       c.fillStyle = '#c99a62'; c.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 900; i++) { c.fillStyle = r() > 0.5 ? 'rgba(92,54,22,.35)' : 'rgba(255,226,180,.3)'; c.beginPath(); c.ellipse(r() * 256, r() * 256, 1 + r() * 5, 1 + r() * 2, r() * 3, 0, 7); c.fill(); }
     });
     const cork = part(new CylinderGeometry(NECK + 0.02, NECK - 0.004, 0.26, 48), new MeshStandardMaterial({ map: bark, roughness: 1 }), 0, TOP + 0.13);
-    const back = new Mesh(outer, glass('#cfe9ff', BackSide, 0.5)), front = new Mesh(outer, glass('#e4f4ff'));
-    back.renderOrder = 1; front.renderOrder = 5;
-    this.group.add(this.mesh, cork, back, front);
+    const walls = [new Mesh(outer, crystal(BackSide, 0.5)), new Mesh(inner, crystal(BackSide, 0.35)), new Mesh(inner, crystal(FrontSide, 0.45)), new Mesh(outer, crystal())];
+    walls.forEach((w, i) => { w.renderOrder = i < 2 ? 1 + i : 3 + i; });
+    this.group.add(this.mesh, cork, ...walls);
     for (let i = 0; i < 700; i++) this.step(G.set(0, -PULL, 0), W.set(0, 0, 0), E.set(0, 0, 0));
     this.hit = 0;
     this.draw();

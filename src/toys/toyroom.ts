@@ -24,7 +24,7 @@ const MAKE: Record<ToyId, () => Toy> = {
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
   globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.62, 0.13, -0.12],
-  hourglass: [0.84, 1.55, 0.1, -0.1], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.7, 0.08, -0.12],
+  hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.7, 0.08, -0.12],
 };
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;

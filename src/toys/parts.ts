@@ -95,11 +95,41 @@ export function glass(edge: string, side: Side = FrontSide, strength = 1): Shade
 varying vec3 vN, vP; uniform vec3 uEdge; uniform float uStrength; ${LAMPS}
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN);
-  if (!gl_FrontFacing) n = -n;
+  if (dot(n, v) < 0.0) n = -n; // gl_FrontFacing cannot tell: three.js turns it round for a back side
   float c = max(0.0, dot(n, v)), f = 0.03 + 0.97 * pow(1.0 - c, 3.6);
   float light = lamps(reflect(-v, n)) * uStrength;
   float rim = f * 0.62 * uStrength;
   gl_FragColor = vec4(sRGBTransferOETF(vec4(uEdge, 1.0)).rgb * rim + vec3(light), clamp(rim * 0.6 + light, 0.0, 1.0));
+}`,
+  });
+}
+
+/**
+ * Thick, polished glass: clear where it is seen straight on, darker where one looks along the wall, with a bright
+ * outline and long lamps mirrored in it. Used for both faces of the wall, so its thickness shows.
+ */
+export function crystal(side: Side = FrontSide, strength = 1): ShaderMaterial {
+  return new ShaderMaterial({
+    side, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { uStrength: { value: strength } },
+    vertexShader: 'varying vec3 vN, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */ `
+varying vec3 vN, vP; uniform float uStrength; ${LAMPS}
+void main() {
+  vec3 v = normalize(cameraPosition - vP), n = normalize(vN);
+  if (dot(n, v) < 0.0) n = -n;
+  float c = max(0.0, dot(n, v)), f = 0.02 + 0.98 * pow(1.0 - c, 5.0);
+  vec3 r = reflect(-v, n);
+  vec2 a = vec2(atan(r.x, r.z), r.y);
+  // The studio: a tall lamp on the left, a narrow one on the right, and the light room above a dark floor.
+  float tall = lamp(a, vec2(-1.62, 0.04), vec2(0.17, 0.62), 0.02), slim = lamp(a, vec2(1.72, 0.0), vec2(0.05, 0.7), 0.015);
+  float light = (tall * 0.5 + slim * 0.42) * (0.75 + 0.25 * r.y) + lamps(r) * 1.25;
+  vec3 room = mix(vec3(0.30, 0.16, 0.62), vec3(0.95, 0.90, 1.0), smoothstep(-0.7, 0.8, r.y));
+  // Along the wall the light has a long way through the glass.
+  float thick = smoothstep(0.62, 0.16, c) * 0.34;
+  float line = smoothstep(0.20, 0.05, c) * 0.42;
+  vec3 col = room * (f + line) + vec3(light) + vec3(0.10, 0.05, 0.30) * thick;
+  gl_FragColor = vec4(col * uStrength, clamp((f + line) * 0.8 + thick + light * 0.8, 0.0, 1.0) * uStrength);
 }`,
   });
 }
