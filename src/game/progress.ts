@@ -55,6 +55,8 @@ export interface Save extends Outfit {
   coached: boolean;
   /** What has been earned and also looked at, as kind and id. Null before this was kept. */
   seen: string[] | null;
+  /** The kinds of things whose first has been shown to the player. Null before this was kept. */
+  guided: string[] | null;
   /** The mode last chosen on the menu. */
   mode: string;
   /** Has seen how these modes work. */
@@ -79,7 +81,7 @@ const FRESH: Save = {
     saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, bought: [], achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -260,6 +262,9 @@ export interface Outcome {
   firstWin: boolean;
 }
 
+/** All that can be unlocked, the biggest things first. */
+const KINDS = { place: PLACES, toy: TOYS, theme: THEMES, flame: FLAMES, ball: BALLS, board: BOARDS, hoop: HOOPS, net: NETS, floor: FLOORS, glass: GLASSES };
+
 export class Progress {
   data: Save;
   private storage: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -283,6 +288,7 @@ export class Progress {
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
     this.data.seen ??= this.earnedWares();
+    this.data.guided ??= [...new Set(this.data.seen.filter((w) => !this.starters.has(w)).map((w) => w.split('-')[0]))];
   }
 
   save(): void {
@@ -293,6 +299,7 @@ export class Progress {
     const { settings, coached } = this.data;
     this.data = { ...structuredClone(FRESH), xp: 0, settings, coached, flame: FLAMES[0].id };
     this.data.seen = this.earnedWares();
+    this.data.guided = [];
     this.save();
   }
 
@@ -316,14 +323,34 @@ export class Progress {
     return true;
   }
 
-  private earnedWares(): string[] {
-    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, flame: FLAMES, toy: TOYS };
-    return Object.entries(kinds).flatMap(([kind, items]) => items.filter((it) => this.has(it)).map((it) => `${kind}-${it.id}`));
+  private wares(which: (it: Terms) => boolean): string[] {
+    return Object.entries(KINDS).flatMap(([kind, items]) => (items as Terms[]).filter(which).map((it) => `${kind}-${it.id}`));
+  }
+  private earnedWares(): string[] { return this.wares((it) => this.has(it)); }
+  /** What everyone has from the start. */
+  private readonly starters = new Set(this.wares((it) => !it.price && !it.win && (it.rank ? it.rank <= 1 : it.needs === null)));
+
+  /** The first thing of a new kind, which is still to be shown to the player. The biggest kind comes first. */
+  get debut(): { kind: string; id: string } | null {
+    const won = (w: string) => !this.starters.has(w), fresh = this.fresh.filter(won), earned = this.earnedWares().filter(won);
+    for (const kind of Object.keys(KINDS)) {
+      if (this.data.guided!.includes(kind)) continue;
+      const mine = (w: string) => w.startsWith(`${kind}-`), found = fresh.find(mine) ?? earned.filter(mine).pop();
+      if (found) return { kind, id: found.slice(kind.length + 1) };
+    }
+    return null;
+  }
+  guide(kind: string): void {
+    if (this.data.guided!.includes(kind)) return;
+    this.data.guided!.push(kind);
+    this.save();
   }
   /** Earned, but not looked at yet, as kind and id. */
   get fresh(): string[] { const seen = new Set(this.data.seen); return this.earnedWares().filter((w) => !seen.has(w)); }
   see(wares: Iterable<string>): void {
-    this.data.seen = [...new Set([...(this.data.seen ?? []), ...wares])];
+    const list = [...wares];
+    this.data.seen = [...new Set([...(this.data.seen ?? []), ...list])];
+    for (const w of list) if (!this.starters.has(w)) this.guide(w.split('-')[0]); // found without being shown
     this.save();
   }
 
