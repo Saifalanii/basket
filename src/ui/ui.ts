@@ -797,7 +797,7 @@ export class UI {
   private howTide(): void {
     this.guide('glass', [
       [svg(WATER), 'The water is rising', 'If it reaches the hoop, you lose. It climbs faster and faster.'],
-      [BALL, 'Score to push it down', 'The ball bounces on the water by itself. Flick while it is low. A swish pushes most.'],
+      [BALL, 'Score to push it down', 'The ball bounces once and then floats. Flick it out of the water. A swish pushes most.'],
       [svg(LEAPS), 'Don\u2019t miss', 'Every miss makes the water leap up.'],
     ]);
   }

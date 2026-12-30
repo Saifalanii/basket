@@ -39,9 +39,10 @@ export class TankView {
     const c = document.createElement('canvas'), n = 256;
     c.width = c.height = n;
     const x = c.getContext('2d')!;
-    x.filter = 'blur(14px)';
-    x.fillStyle = 'rgba(26,14,12,.75)';
-    x.fillRect(44, 44, n - 88, n - 88);
+    // Worked out point by point: Safari knows no blur on a canvas, and would leave a hard edge.
+    const soft = x.createImageData(n, n), edge = (d: number) => { const t = Math.max(0, Math.min(1, (d - 16) / 56)); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) soft.data.set([26, 14, 12, 191 * edge(Math.min(i, n - 1 - i)) * edge(Math.min(j, n - 1 - j))], (j * n + i) * 4);
+    x.putImageData(soft, 0, 0);
     const dark = new CanvasTexture(c);
     const shade = new Mesh(new PlaneGeometry(3.32, 3.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false }));
     shade.position.set(0.05, 0.004, -ROOM.depth / 2 + 0.06);

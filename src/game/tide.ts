@@ -2,17 +2,19 @@ import type { Basket, Miss } from './shot.ts';
 import { Session, type Award } from './rules.ts';
 
 /** Seconds the water takes from the bottom to the net: at first, and at its fastest. */
-const SLOWEST = 18, FASTEST = 2.2;
+const SLOWEST = 18, FASTEST = 1.5;
 /** Each basket makes it this much quicker. */
 const HOTTER = 0.945;
 /** How far a miss makes it leap. */
 export const LEAP = 0.14;
 /** The share of the way that a basket pushes it back down. */
 export const PUSH = { basket: 0.26, swish: 0.42 };
+/** What is left of that after each basket, so that no game goes on for ever. */
+const WEAKER = 0.98;
 
 /**
- * High Tide: the ball never stops bouncing on the water, and the water rises towards the hoop. Every
- * basket pushes it down, a miss makes it leap, and it climbs faster each time.
+ * High Tide: the ball lies in the water, and the water rises towards the hoop. Every basket pushes it
+ * down, a little less each time. A miss makes it leap, and it climbs faster and faster.
  */
 export class TideSession extends Session {
   /** 0 at the bottom, 1 when it is just under the net. */
@@ -40,7 +42,7 @@ export class TideSession extends Session {
     const saved = this.water >= 1;
     const award = super.basket(b);
     if (!award) return null;
-    this.water = Math.max(0, this.water - (b.kind === 'swish' ? PUSH.swish : PUSH.basket));
+    this.water = Math.max(0, this.water - (b.kind === 'swish' ? PUSH.swish : PUSH.basket) * WEAKER ** (this.tally.baskets - 1));
     if (saved) award.saved = true;
     return award;
   }

@@ -41,16 +41,13 @@ function drawNet(): DataTexture {
   return t;
 }
 const BLEND = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
-const DROPS = 44, BUBBLES = 26, DEEP = 2.3, CORNER = 0.27, FRONT = 0.985;
+const DROPS = 44, BUBBLES = 26, DEEP = 3.4, CORNER = 0.27, FRONT = 0.985;
 
 /** How far the water reaches to the side at this depth, round the corners of the glass. */
 function reach(z: number): number {
   if (z > -CORNER) return FRONT - CORNER * (1 - Math.sqrt(-z / CORNER)) ** 2;
   return z > -1 ? FRONT + ((sideAt(-1) - FRONT) * (-z - CORNER)) / (1 - CORNER) : sideAt(z);
 }
-
-/** Where the case ends and its foot begins, for the shaders. */
-const BOTTOM = (ROOM.floor - CASE.deep + 0.07).toFixed(3);
 
 function mesh(at: number[], uv: number[], across: number, down: number): BufferGeometry {
   const index: number[] = [];
@@ -96,7 +93,7 @@ function face(): BufferGeometry {
 /** A clear blue sea in place of the court. */
 export class SeaView {
   readonly group = new Group();
-  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, uNet: { value: drawNet() } };
+  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, /** Where the case ends and its foot begins. */ uFoot: { value: -9 }, uNet: { value: drawNet() } };
   private readonly drops: InstancedMesh<PlaneGeometry, ShaderMaterial>;
 
   constructor() {
@@ -137,9 +134,9 @@ export class SeaView {
       ...BLEND, uniforms: this.u,
       vertexShader: `${SWELL} varying vec2 vQ; varying float vY; void main() { vQ = uv; vec3 p = position; if (uv.y == 0.0) p.y += swell(p.xz); vY = (modelMatrix * vec4(p, 1.0)).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime; varying vec2 vQ; varying float vY; ${NET}
+        uniform float uTime, uFoot; varying vec2 vQ; varying float vY; ${NET}
         void main() {
-          if (vY < ${BOTTOM}) discard; // the foot of the case
+          if (vY < uFoot) discard;
           float deep = vQ.y;
           vec3 c = mix(vec3(0.02, 0.66, 0.84), vec3(0.01, 0.44, 0.80), smoothstep(0.0, 0.42, deep));
           c = mix(c, vec3(0.02, 0.24, 0.66), smoothstep(0.3, 1.1, deep));
@@ -165,7 +162,7 @@ export class SeaView {
           vec4 p = viewMatrix * modelMatrix * vec4(aGo.x + 0.02 * sin(uTime * 2.0 + aGo.y * 40.0), -0.9 * (1.0 - t), 0.0, 1.0);
           p.xy += position.xy * aGo.w; vY = (modelMatrix * vec4(0.0, -0.9 * (1.0 - t), 0.0, 1.0)).y; gl_Position = projectionMatrix * p;
         }`,
-      fragmentShader: `varying vec2 vQ; varying float vA, vY; void main() { if (vY < ${BOTTOM}) discard; float d = length(vQ), a = (smoothstep(1.0, 0.85, d) * (0.18 + 0.6 * smoothstep(0.45, 0.85, d)) + smoothstep(0.3, 0.1, distance(vQ, vec2(-0.35, 0.4)))) * vA * 0.8; if (d > 1.0) discard; a = min(a, 1.0); gl_FragColor = vec4(vec3(a), a); }`,
+      fragmentShader: `uniform float uFoot; varying vec2 vQ; varying float vA, vY; void main() { if (vY < uFoot) discard; float d = length(vQ), a = (smoothstep(1.0, 0.85, d) * (0.18 + 0.6 * smoothstep(0.45, 0.85, d)) + smoothstep(0.3, 0.1, distance(vQ, vec2(-0.35, 0.4)))) * vA * 0.8; if (d > 1.0) discard; a = min(a, 1.0); gl_FragColor = vec4(vec3(a), a); }`,
     }), BUBBLES);
     bubbles.geometry.setAttribute('aGo', new InstancedBufferAttribute(new Float32Array(Array.from({ length: BUBBLES }, (_, i) => [(rnd(i) - 0.5) * 1.55, rnd(i + 40), 0.14 + rnd(i + 80) * 0.16, 0.014 + rnd(i + 120) * 0.028]).flat()), 4));
 
@@ -219,6 +216,7 @@ export class SeaView {
   update(dt: number, level: number): void {
     if (!this.group.visible) return;
     this.group.position.y = ROOM.floor + level;
+    this.u.uFoot.value = ROOM.floor - CASE.deep + 0.07;
     this.u.uTime.value = (this.u.uTime.value + dt) % 600;
     this.u.uHit.value.z = Math.min(9, this.u.uHit.value.z + dt);
     this.drops.visible = this.u.uHit.value.z < 1.2;

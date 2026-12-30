@@ -118,8 +118,10 @@ export class FireView {
     this.glow = f.dark ? -GLOW * 0.6 : GLOW;
   }
 
-  update(ball: Vector3, field: Vector3, camera: Camera, dt: number): void {
-    this.level += (this.goal - this.level) * (1 - Math.exp(-dt * (this.goal > this.level ? 9 : 6)));
+  /** Under water it goes out, and it is back when the ball leaves the water. */
+  update(ball: Vector3, field: Vector3, camera: Camera, dt: number, wet = false): void {
+    const goal = wet ? 0 : this.goal;
+    this.level += (goal - this.level) * (1 - Math.exp(-dt * (wet ? 16 : goal > this.level ? 9 : 6)));
     const lit = this.level > 0.02;
     if (lit && !this.mesh.visible) this.trail.forEach((p) => p.copy(ball));
     this.mesh.visible = lit;

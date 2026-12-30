@@ -511,7 +511,7 @@ export class Stage {
     room.setFoot(this.outside > 0 ? ROOM.floor - CASE.foot * this.outside + 0.05 : -99);
     this.placeCamera();
     this.rubFog(b);
-    this.fire.update(b, world.field, this.camera, dt);
+    this.fire.update(b, world.field, this.camera, dt, world.springy && b.y < ROOM.floor + world.water + 0.1);
     this.lights?.update(this.party && !this.gilded && this.fallen === null && !this.rescue_?.showing && world.limp === 0, b, dt, this.room.walled, !world.springy);
     // The ball waits out of sight while fate decides.
     this.ball.group.visible = !this.rescue_?.showing;

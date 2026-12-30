@@ -100,21 +100,27 @@ test('there is no clock', () => assert.equal(run().timeLeft, null));
 /** The sea with the water this far up. */
 const sea = (part: number) => { const w = new World(); w.setSea(true); w.water = waterAt(part); return w; };
 
-test('on the sea the ball settles just under the net and never stops, on any phone and however high the water', () => {
+test('on the sea the ball bounces once and then lies in the water, on any phone and however high the water', () => {
   const was = ROOM.floor;
   for (const floor of [-2.17, -1.6, -1.39]) for (const part of [0, 0.5, 1]) {
     ROOM.floor = floor;
-    const w = sea(part), tops: number[] = [];
-    w.pos.set(0.3, ROOM.floor + w.water + BALL_R + 0.5, -0.9);
+    const w = sea(part), tops: number[] = [], over = () => w.pos.y - ROOM.floor - w.water;
+    w.pos.set(0.1, RIM.y + 0.3, RIM.z);
     let up = false;
-    w.onStep = () => { if (up && w.vel.y <= 0) tops.push(w.pos.y); up = w.vel.y > 0; };
-    for (let i = 0; i < 240 * 20; i++) w.step();
-    const late = tops.slice(-5);
-    assert.ok(tops.length > 15);
-    assert.ok(Math.max(...late) - Math.min(...late) < 0.1, `steady: ${late}`);
-    assert.ok(late[0] > RIM.y - 0.9 && late[0] < RIM.y - 0.2, `height ${late[0]} at ${part} on ${floor}`);
+    w.onStep = () => { if (up && w.vel.y <= 0) tops.push(over()); up = w.vel.y > 0; };
+    for (let i = 0; i < 240 * 6; i++) { w.field.set(0, -20, -6); w.step(); }
+    assert.ok(tops[0] > 0.3 && tops[0] < 1.4, `one bounce: ${tops[0]} at ${part} on ${floor}`);
+    assert.ok(Math.max(...tops.slice(1)) < BALL_R, `then it floats: ${tops}`);
+    assert.ok(Math.abs(over()) < BALL_R && w.pos.z > -0.75, `lies at ${over()}, ${w.pos.z}`);
   }
   ROOM.floor = was;
+});
+
+test('High Tide ends, even for a player who never misses', () => {
+  const s = new TideSession();
+  let time = 0;
+  for (; !s.over && time < 300; time += 0.9) { swish(s); s.tick(0.9); }
+  assert.ok(time > 25 && time < 90, `${time}`);
 });
 
 test('once the hoop has gone under, the ball floats over it', () => {

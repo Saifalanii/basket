@@ -88,8 +88,8 @@ const CLEAR_Z = -0.62;
 const SCOOP = 7;
 
 /**
- * The sea in High Tide: the ball dips in and is thrown back. How fast the water answers (rad/s), and the
- * share that is left after one bounce of any speed beyond the one it settles to.
+ * The sea in High Tide: after a shot the ball is thrown back once. How fast the water answers (rad/s), and
+ * the share that is left of any speed beyond the usual one.
  */
 const SEA_RATE = 20;
 const SEA_KEEPS = 0.45;
@@ -98,8 +98,12 @@ const SEA_HOME = 14;
 const SEA_GRIP = 4;
 /** Along the depth of the court it goes to where a shot is easy: how soon it does so (1/s), and the usual time in the air. */
 const SEA_AIM = 16, SEA_AIR = 0.75, SEA_Z = -0.6;
-/** The speed that takes the ball from the water to just under the net, however high the water stands. */
-const seaSpeed = (top: number) => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - top - BALL_R));
+/** The speed of the one bounce after a shot, to half the way up to the net, however high the water stands. */
+const seaSpeed = (top: number) => Math.sqrt(GRAVITY * Math.max(0.5, RIM.y - 0.65 - top - BALL_R));
+/** After that the ball is heavy, and lies in the water: how hard it falls (times gravity), and how firmly it drifts to where a shot is easy. */
+const SEA_HEAVY = 1.35, SEA_LIE = 0.3;
+/** The water slows it on the way down (1/s), so that it stays in sight. */
+const SEA_THICK = 9;
 /**
  * Game help, not physics: a ball coming off the hoop falls faster than a hand can answer. So it is
  * drawn a little to the middle (1/s2), out from under the hoop as well, and slowed (1/s), and a tilt has to do the rest.
@@ -231,6 +235,8 @@ export class World {
   water = 0;
   drowned = false;
   private push = 1;
+  /** It has had its one bounce, and lies in the water until the next shot. */
+  private heavy = false;
 
   private readonly n = new Vector3();
   private readonly t = new Vector3();
@@ -251,6 +257,7 @@ export class World {
       velocity = velocity(this.pos, this.vel);
     }
     this.scoop = null;
+    this.heavy = false;
     this.shot = true;
     this.steer = 0;
     this.thrust = { target: velocity.clone().clampLength(0, MAX_SPEED), left: duration };
@@ -298,6 +305,7 @@ export class World {
     this.quiet = this.open = this.drowned = false;
     this.water = waterAt(0);
     this.sunk = 0;
+    this.heavy = false;
     const { pos } = this;
     if (move) {
       pos.set(0, ROOM.floor + BALL_R + 0.6, on ? SEA_Z : ROOM.homeZ);
@@ -390,6 +398,7 @@ export class World {
     if (this.scoop) {
       vel.z += (SCOOP - vel.z) * Math.min(1, STEP / 0.03);
       vel.x *= 1 - STEP / 0.05;
+      if (this.springy) vel.y *= 1 - STEP / 0.03; // there is no floor to come out along
       if (pos.z >= CLEAR_Z) this.launch(this.scoop(pos, vel));
     }
     if (this.thrust) {
@@ -407,6 +416,7 @@ export class World {
     if (pos.y > RIM.y) this.dropped = true;
     if (this.springy && !this.drowned && !this.shot && !this.launching && this.sunk === 0) {
       const { pull, slow } = CATCH;
+      if (this.heavy) vel.y -= GRAVITY * (SEA_HEAVY - 1) * STEP;
       vel.x -= (pos.x * pull + vel.x * slow) * STEP;
       const deep = SEA_Z - pos.z;
       // Out from under the hoop it has further to come, and only once it is below the net.
@@ -536,13 +546,19 @@ export class World {
   private dip(depth: number): boolean {
     const { vel, pos } = this;
     if (this.quiet) return this.float(depth);
-    if (depth <= 0) { this.sunk = 0; return false; }
+    if (this.launching) { this.sunk = 0; return false; } // the hand is stronger than the water
+    if (depth <= 0) {
+      if (this.sunk > 0 && !this.shot) this.heavy = true;
+      this.sunk = 0;
+      return false;
+    }
+    if (this.heavy) return this.lie(depth);
     const top = ROOM.floor + this.water;
     if (this.sunk === 0) {
       if (vel.y > 0) return false; // the water has come up under a ball that is already leaving
       const closing = Math.max(0.5, -vel.y);
       this.push = (seaSpeed(top) * (1 - SEA_KEEPS) + closing * SEA_KEEPS) / closing;
-      if (!this.launching) this.shot = false;
+      this.shot = false;
       this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, top, pos.z) });
     }
     this.sunk = depth;
@@ -555,6 +571,23 @@ export class World {
     vel.z += ((SEA_Z - pos.z) / SEA_AIR - vel.z) * SEA_AIM * STEP;
     return false;
   }
+  /** Back in the water after its bounce: it goes under, comes up and bobs there, ready for the next shot. */
+  private lie(depth: number): boolean {
+    const { vel, pos } = this;
+    if (this.launching || this.shot || this.pushed === this.time) return false;
+    if (vel.y < -2) {
+      if (!this.wet) this.onImpact?.({ surface: 'shell', speed: -vel.y, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor + this.water, pos.z) });
+      this.wet = true;
+    } else if (vel.y > 0) this.wet = false;
+    this.float(depth);
+    if (vel.y < 0) vel.y -= vel.y * SEA_THICK * STEP;
+    this.dropped = false;
+    vel.x += (-pos.x * SEA_HOME - vel.x * SEA_GRIP) * STEP;
+    vel.z += ((SEA_Z + 0.1 - pos.z) / SEA_LIE - vel.z) * SEA_AIM * STEP;
+    return false;
+  }
+  /** This time under, the splash has been heard. */
+  private wet = false;
   private pushed = -1;
   /** It has been up at the hoop since it last touched the water. */
   private dropped = false;
