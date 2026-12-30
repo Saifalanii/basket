@@ -95,7 +95,7 @@ export function ship(): Group {
   back.rotateY(-Math.PI / 2);
   g.add(part(back, new MeshStandardMaterial({ map: stern, roughness: 0.7, side: DoubleSide }), along(0) - 0.0005, rail(0) / 2 - 0.01));
 
-  const spar = matte('#8d5a2e', 0.8), rope = matte('#4a3a2c', 1), cloth = new MeshStandardMaterial({ color: '#fff3dc', roughness: 1, side: DoubleSide, emissive: '#b98f5a', emissiveIntensity: 0.12 });
+  const spar = matte('#8d5a2e', 0.8), rope = matte('#4a3a2c', 1), seam = matte('#d8bf95', 1), cloth = new MeshStandardMaterial({ color: '#fff3dc', roughness: 1, side: DoubleSide, emissive: '#b98f5a', emissiveIntensity: 0.12 });
   const rod = (from: Vector3, to: Vector3, r: number, m = spar, end = r) => {
     const s = part(new CylinderGeometry(end, r, from.distanceTo(to), r > 0.003 ? 10 : 4), m);
     s.position.copy(from).lerp(to, 0.5);
@@ -141,25 +141,34 @@ export function ship(): Group {
     flag.geometry.computeVertexNormals();
     g.add(flag);
   });
-  // Bowsprit, with two jibs on its stays.
-  const bow = v(along(1) + 0.03, rail(1) - 0.01), tip = v(0.455, 0.235);
-  rod(bow.clone().add(v(-0.05, -0.012)), tip, 0.007, spar, 0.003);
-  rod(tip, v(0.19, 0.5), 0.0012, rope);
+  // Bowsprit, and two jibs. Each hangs on a stay of its own, well clear of the square sails, and is drawn over to one side.
+  const bow = v(along(1) + 0.03, rail(1) - 0.01), tip = v(0.515, 0.268);
+  rod(bow.clone().add(v(-0.05, -0.02)), tip, 0.0075, spar, 0.0032);
+  rod(tip, v(along(1) + 0.012, 0.055), 0.0012, rope);
   rod(v(0.19, 0.55), v(0.005, 0.45), 0.0012, rope);
   rod(v(0.005, 0.62), v(-0.19, 0.4), 0.0012, rope);
-  for (const [a, b, c] of [[tip, v(0.235, 0.455), v(0.24, 0.17)], [v(0.4, 0.21), v(0.225, 0.36), v(0.23, 0.15)]]) {
-    const N = 8, points: number[] = [], faces: number[] = [];
-    for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
-      const p = i / N, q = j / N, r = 1 - p - q;
-      points.push(a.x * p + b.x * q + c.x * r, a.y * p + b.y * q + c.y * r, 0.9 * p * q * r + 0.05 * r * (p + q));
+  for (const [from, to, low, high, corner] of [[tip, v(0.19, 0.545), 0.05, 0.72, v(0.345, 0.246, 0.056)], [v(0.448, 0.221), v(0.19, 0.443), 0.05, 0.68, v(0.302, 0.19, 0.040)]] as [Vector3, Vector3, number, number, Vector3][]) {
+    rod(from, to, 0.0012, rope);
+    const tack = from.clone().lerp(to, low), head = from.clone().lerp(to, high), N = 14, points: number[] = [], faces: number[] = [];
+    const at = (i: number, j: number): Vector3 => {
+      const up = i / N, back = j / N, p = tack.clone().lerp(head, up).lerp(corner.clone().lerp(head, up), back), full = 1 - up;
+      p.z += 0.03 * full ** 0.8 * Math.sin(Math.PI * back ** 0.75); // the wind in it
+      p.y -= 0.012 * full ** 6 * Math.sin(Math.PI * back); // a rounded foot
+      return p;
+    };
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+      points.push(...at(i, j).toArray());
+      if (i < N && j < N) { const a = i * (N + 1) + j, b = a + N + 1; faces.push(a, a + 1, b); if (i < N - 1) faces.push(b, a + 1, b + 1); }
     }
-    const at = (i: number, j: number) => i * (N + 1) - (i * (i - 1)) / 2 + j;
-    for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { faces.push(at(i, j), at(i + 1, j), at(i, j + 1)); if (j < N - i - 1) faces.push(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)); }
     const jib = new BufferGeometry();
     jib.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
     jib.setIndex(faces);
     jib.computeVertexNormals();
     g.add(part(jib, cloth));
+    // A rope sewn round its edge, a few seams, and the sheet that holds its corner to the rail.
+    for (let k = 0; k < N; k++) { rod(at(0, k), at(0, k + 1), 0.0011, rope); rod(at(k, N), at(k + 1, N), 0.0011, rope); }
+    for (const i of [4, 8]) for (let k = 0; k < N; k += 2) rod(at(i, k), at(i, k + 2), 0.0006, seam);
+    rod(corner, v(0.225, rail(0.8), half(0.8) * 0.97), 0.0011, rope);
   }
   // On deck: a hatch, a wheel house and a lantern.
   g.add(part(new BoxGeometry(0.07, 0.022, 0.06), spar, 0.095, 0.062), part(new BoxGeometry(0.075, 0.05, 0.095), matte('#8a4f26', 0.8), -0.285, rail(0.1) + 0.0),
