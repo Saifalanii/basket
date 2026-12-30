@@ -284,6 +284,13 @@ export class World {
     vel.set(-pos.x / time, up, (MAT.home - pos.z) / time);
   }
 
+  /** Seconds that the ball hangs where it is, struck by lightning. The hoop and the net wait with it. */
+  frozen = 0;
+  freeze(seconds: number): void {
+    this.frozen = seconds;
+    this.scoop = this.thrust = null;
+  }
+
   /** Add momentum directly. */
   kick(dv: Vector3): void { this.vel.add(dv).clampLength(0, MAX_SPEED); }
 
@@ -324,6 +331,13 @@ export class World {
     const { pos, vel, spin } = this;
     this.prevPos.copy(pos);
     this.prevRot.copy(this.rot);
+    if (this.frozen > 0) {
+      // It drops when it is let go, whatever happened to it meanwhile.
+      this.frozen = Math.max(0, this.frozen - STEP);
+      vel.set(0, 0, 0); spin.set(0, 0, 0);
+      this.time += STEP;
+      return;
+    }
     if (pos.y < ROOM.floor - 6) { vel.set(0, 0, 0); this.time += STEP; return; } // long gone
 
     vel.addScaledVector(this.field, STEP);

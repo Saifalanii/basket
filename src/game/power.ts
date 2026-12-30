@@ -39,7 +39,7 @@ const COINS_A_SECOND = 5;
 /** What a miss takes off the clock. */
 export const MISS_SECONDS = 2;
 const SHORT_SECONDS = 20;
-const STORM_SECONDS = 45;
+const STORM_SECONDS = 60;
 /** Power-ups cost this much more each round. */
 const DEARER = 0.1;
 
@@ -49,6 +49,8 @@ const TWISTS: Twist[] = ['storm', 'fog', 'slide', 'small', 'short'];
 export const FIRST_TWIST = 3;
 /** In a storm: seconds until lightning first strikes the hoop, how long the hoop stays charged, and the calm before the next. */
 export const STORM = { first: 5, charge: 5, calm: [3, 6] };
+/** Seconds that a ball hangs in the air when it touches the charged rim. The clock runs on. */
+export const SHOCK_SECONDS = 1.5;
 /** Seconds in which clean glass steams up again: when the round starts, and at its end. */
 export const FOG = { slow: 17, fast: 7 };
 /** From this round on the hoop slides as well, whatever the twist. */
@@ -67,7 +69,7 @@ export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, sto
 /** Points needed in a round. A short round and one in fog ask for less, a long one for more. */
 export const targetOf = (round: number): number =>
   round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
-const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, storm: 1.5 };
+const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, storm: 1.9 };
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. Coins
@@ -168,6 +170,13 @@ export class PowerSession extends Session {
   }
   /** How fast the glass steams up, per second. */
   get fog(): number { return this.twist === 'fog' ? 1 / (FOG.slow + (FOG.fast - FOG.slow) * this.through) : 0; }
+
+  /** The ball touched the rim. If that was charged, the charge goes into the ball. */
+  shock(): boolean {
+    if (this.charge <= 0 || this.over || this.resting) return false;
+    this.charge = 0;
+    return true;
+  }
 
   private brew(dt: number): void {
     if (this.charge > 0) { this.charge = Math.max(0, this.charge - dt); return; }

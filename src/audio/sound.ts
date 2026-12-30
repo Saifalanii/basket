@@ -5,7 +5,7 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  whistle: ['whistle'], drums: ['drums'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
+  whistle: ['whistle'], tada: ['tada'], shock: ['shock'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
 };
@@ -196,8 +196,10 @@ export class Sound {
   wipe(): void { if (this.ready('wipe', 0.42)) this.clip('wipe', 0.4); }
   /** The referee starts a round. */
   whistle(): void { if (this.ready('whistle', 0.5)) this.clip('whistle', 0.5, { rate: 1 }); }
-  /** A round of Power Play is won: as the horn fades, a drum fill with a crash. No bells, which belong to baskets. */
-  won(): void { if (this.ready('won', 0.5)) this.clip('drums', 0.9, { rate: 1, delay: 0.55 }); }
+  /** A round of Power Play is won: a soft "ta da" of brass, once the bells of the last basket have rung. */
+  won(): void { if (this.ready('won', 0.5)) this.clip('tada', 0.3, { rate: 1, delay: 0.5, cutoff: 3200 }); }
+  /** The ball is struck by lightning. */
+  shock(): void { if (this.ready('shock', 0.5)) this.clip('shock', 0.6, { rate: 1 }); }
 
   /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
   async ambience(name: Around | null): Promise<void> {
@@ -238,7 +240,7 @@ export class Sound {
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1 }); }
-/** The horn of a real match. A round won in Power Play only gets a short blast. */
-  horn(short = false): void { if (this.ready('horn', 0.5)) this.clip('horn', short ? 0.65 : 0.75, { rate: 1, seconds: short ? 0.9 : undefined }); }
+/** The horn of a real match. */
+  horn(): void { if (this.ready('horn', 0.5)) this.clip('horn', 0.75, { rate: 1 }); }
   tap(): void { if (this.ready('tap', 0.04)) this.clip('tick', 0.35, { rate: 1.8 }); }
 }

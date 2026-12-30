@@ -297,6 +297,8 @@ export class Stage {
     if (surface === 'rim') this.hoop.hit(speed);
   }
 
+  private jolt = 0;
+
   scored(perfect: boolean, big: boolean): void {
     this.hoop.scored(perfect);
     this.confetti.burst(perfect || big ? 46 : 20);
@@ -311,6 +313,11 @@ export class Stage {
 
     this.ballPos.lerpVectors(world.prevPos, world.pos, alpha);
     this.ballRot.slerpQuaternions(world.prevRot, world.rot, alpha);
+    // Struck by lightning it trembles where it hangs, and the last sparks go out as it falls.
+    const { frozen } = world;
+    this.jolt = frozen > 0 ? 1 : Math.max(0, this.jolt - dt * 3.5);
+    if (frozen > 0) { this.ballPos.x += (Math.random() - 0.5) * 0.014; this.ballPos.y += (Math.random() - 0.5) * 0.014; }
+    this.weather.struck = this.jolt > 0 ? { at: this.ballPos, power: this.jolt } : null;
     this.ball.update(this.ballPos, this.ballRot, dt);
 
     // Light the rim and the floor ring while the ball is straight above the hoop.

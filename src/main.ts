@@ -7,7 +7,7 @@ import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { GlassSession } from './game/glass.ts';
 import type { Prize } from './game/prizes.ts';
-import { MISS_SECONDS, PowerSession, type Twist } from './game/power.ts';
+import { MISS_SECONDS, SHOCK_SECONDS, PowerSession, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
@@ -100,6 +100,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   sound.launch(strength);
   // On the trampoline the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
   const away = world.springy ? (tracker.active && tracker.flicked) || world.pos.y > RIM.y - 0.45 : world.pos.y > ROOM.floor + 1 && !world.supported;
+  if (world.frozen > 0) return;
   if (away) {
     // Already in the air: the stroke jostles the ball but is not a new shot.
     world.kick(new Vector3(side * 1.1, 1.4 * Math.min(1.5, strength), 0));
@@ -118,6 +119,7 @@ world.onImpact = (hit) => {
   stage.impact(hit.surface, hit.normal, hit.speed);
   if (state === 'menu') return;
   const what = struck(hit.surface, hit.normal);
+  if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
   if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.mat(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
   if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
 };
@@ -138,6 +140,7 @@ function strain(run: GlassSession, hit: Impact): void {
   }
 }
 let shattered = false;
+let shocked = false;
 let flung = false;
 // Without glass there is no way back, even for a ball that flies out at the front and never touches the water.
 world.onLost = () => { if (state === 'play' && session instanceof GlassSession && session.broken) session.overboard(); };
@@ -168,6 +171,7 @@ function grab(run: PowerSession, prize: Prize): void {
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
   if (flung) { flung = false; w.throwBack(); }
+  if (shocked) { shocked = false; w.freeze(SHOCK_SECONDS); sound.shock(); ui.shocked(); }
   tracker.step(w, dt);
   if (state === 'play' && session instanceof PowerSession) {
     const prize = session.prizes.touched(w.pos);
@@ -372,6 +376,8 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
 
 function getReady(): void {
   tracker.reset();
+  world.frozen = 0;
+  shocked = false;
   state = 'ready';
   endingIn = -1;
   honked = false;
@@ -397,7 +403,7 @@ function twistLine(run: PowerSession): string {
   if (!twist || (twist === 'slide' && active.has('freeze')) || (twist === 'small' && active.has('rim'))) return '';
   return `${TWIST_LINES[twist]}\n`;
 }
-const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Lightning doubles points',
+const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Avoid the electric rim',
   fog: 'Fog! Wipe the glass with a finger',
   small: 'A smaller rim', short: 'Short clock' };
 
@@ -440,8 +446,8 @@ function endRound(): void {
 }
 
 /** The horn that ends a round, once. */
-function honk(short = false): void {
-  if (!honked) sound.horn(short);
+function honk(): void {
+  if (!honked) sound.horn();
   honked = true;
 }
 
@@ -557,7 +563,7 @@ function readInput(dt: number): void {
 const scratch = new Vector3();
 
 function wantsSlowMotion(): boolean {
-  if (!settings().slowMotion || !session || !tracker.active || !tracker.flicked) return false;
+  if (!settings().slowMotion || !session || world.frozen > 0 || !tracker.active || !tracker.flicked) return false;
   const { pos, vel } = world;
   const over = Math.hypot(pos.x - RIM.x, pos.z - RIM.z);
   if (vel.y > 0.4 || over > RIM_R * 0.95 || pos.y > RIM.y + 0.6 || pos.y < RIM.y - 0.5) return false;
@@ -611,7 +617,7 @@ function tick(real: number): number {
     if (session instanceof PowerSession && session.struck) { session.struck = false; stage.weather.strike(); sound.thunder(); ui.charged(); }
     // The ball drops out of sight first, and the horn comes with the results.
     if (water) { if (!water.over && water.left > 0 && water.left < 5 && Math.ceil(before!) > Math.ceil(water.left)) sound.tick(false); }
-    else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
+    else if (session.timeLeft === 0 || session.over || session.resting) { if (!session.resting) honk(); }
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
   raiseWater(dt);

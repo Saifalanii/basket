@@ -193,6 +193,19 @@ test('lightning strikes in a storm, and the charged hoop pays double for a while
   assert.ok(s.struck, 'and again');
 });
 
+test('a ball that touches the charged rim takes the charge, and the double points with it', () => {
+  const s = new PowerSession(() => 0.5);
+  assert.equal(s.shock(), false, 'an ordinary rim does nothing');
+  s.round = 3;
+  while (!s.charge) s.tick(1 / 60);
+  const clock = s.timeLeft;
+  assert.equal(s.shock(), true);
+  assert.equal(s.charge, 0);
+  assert.equal(s.shock(), false, 'once');
+  assert.equal(s.timeLeft, clock);
+  assert.equal(score(s)!.doubled, false);
+});
+
 test('the rain begins as drizzle in the round before a storm, and grows', () => {
   const s = new PowerSession(() => 0.5);
   s.tick(20);

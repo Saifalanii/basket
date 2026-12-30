@@ -266,3 +266,16 @@ test('on a level phone the ball stays where it lies sideways, and comes forward 
   tilt(3); run(w, 2);
   assert.ok(Math.abs(w.pos.x - there) < 0.03, `rolled back from ${there} to ${w.pos.x}`);
 });
+
+test('a ball struck by lightning hangs still for its time, whatever the phone does, and then drops', () => {
+  const w = new World();
+  w.field.set(0, -GRAVITY, 0);
+  w.pos.set(0, 0.5, -0.8);
+  w.vel.set(1, 3, -1);
+  w.freeze(1.5);
+  const at = w.pos.clone();
+  for (let i = 0; i < 1.4 * 240; i++) { if (i % 50 === 0) w.kick(new Vector3(5, 5, 0)); w.step(); }
+  assert.equal(w.pos.distanceTo(at), 0);
+  run(w, 0.3);
+  assert.ok(w.pos.y < at.y - 0.05 && Math.abs(w.pos.x - at.x) < 0.01);
+});

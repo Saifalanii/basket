@@ -1,8 +1,8 @@
 import {
-  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, type Camera, type WebGLRenderer,
+  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, type Camera, type Vector3, type WebGLRenderer,
 } from 'three';
 import { Fog } from './fog.ts';
-import { RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
+import { BALL_R, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
 
 /** Seconds a bolt can be seen, and how much weaker the light is for whoever asked their phone for less motion. */
 const BOLT = 0.42, GENTLE = 0.3;
@@ -168,12 +168,15 @@ export class WeatherView {
   private readonly air = new Scene();
   private readonly bolt = new Sparks();
   private readonly arcs = new Sparks();
+  private readonly skin = new Sparks();
+  /** The ball, and how strongly lightning runs over it, 0 to 1. */
+  struck: { at: Vector3; power: number } | null = null;
 
   constructor() {
     const pane = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: RAIN }));
     pane.frustumCulled = false;
     this.pane.add(pane);
-    this.air.add(this.bolt.mesh, this.arcs.mesh);
+    this.air.add(this.bolt.mesh, this.arcs.mesh, this.skin.mesh);
   }
 
   /** Have the shaders ready before they are needed. */
@@ -241,12 +244,46 @@ export class WeatherView {
     renderer.shadowMap.autoUpdate = autoUpdate;
   }
 
-  /** Sparks run round the charged rim. */
   private crackle(dt: number): void {
-    const { arcs } = this;
-    if (!this.charged) { arcs.clear(); arcs.done(); return; }
+    if (!this.charged) { this.arcs.clear(); this.arcs.done(); }
+    if (!this.struck) { this.skin.clear(); this.skin.done(); }
     if ((this.flicker -= dt) > 0) return;
     this.flicker = 0.055;
+    if (this.charged) this.ring();
+    if (this.struck) this.cage(this.struck.at, this.struck.power);
+  }
+
+  /** Lightning crawls over the front of the ball and leaps off it. */
+  private cage(at: Vector3, power: number): void {
+    const { skin } = this, any = () => Math.random() * 2 - 1, r = BALL_R * 1.03, round = 20;
+    skin.clear();
+    const spot = (a: number, out: number, wild = 0): [number, number, number] => {
+      const w = Math.min(1, out), k = r * (out + any() * wild);
+      return [at.x + Math.cos(a) * k, at.y + Math.sin(a) * k, at.z + r * Math.sqrt(1 - w * w) + 0.01];
+    };
+    for (let i = 0; i < round; i++) skin.line(...spot((i / round) * 2 * Math.PI, 1, 0.03), ...spot(((i + 1) / round) * 2 * Math.PI, 1, 0.03), 0.13, (0.3 + 0.4 * Math.random()) * power);
+    // From one side of the ball to the other, bending on the way.
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * 2 * Math.PI, b = a + Math.PI + any() * 1.1, n = 8;
+      let from = spot(a, 1);
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, x = Math.cos(a) * (1 - t) + Math.cos(b) * t + any() * 0.13, y = Math.sin(a) * (1 - t) + Math.sin(b) * t + any() * 0.13;
+        const to = spot(Math.atan2(y, x), k === n ? 1 : Math.min(1, Math.hypot(x, y)));
+        skin.line(...from, ...to, 0.09, power);
+        from = to;
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * 2 * Math.PI;
+      let from = spot(a, 1);
+      for (let k = 1; k <= 3; k++) { const to = spot(a + any() * 0.25, 1 + k * 0.16, 0.05); skin.line(...from, ...to, 0.075, power * (1.1 - k * 0.25)); from = to; }
+    }
+    skin.done();
+  }
+
+  /** Sparks run round the charged rim. */
+  private ring(): void {
+    const { arcs } = this;
     arcs.clear();
     const any = () => Math.random() * 2 - 1, r = RIM_R + RIM_TUBE * 0.9, round = 22;
     const spot = (a: number, wild: number): [number, number, number] => [RIM.x + Math.cos(a) * (r + any() * wild), RIM.y + RIM_TUBE * 0.9 + any() * wild, RIM.z + 0.03 + Math.sin(a) * (r + any() * wild)];

@@ -633,7 +633,7 @@ export class UI {
   private howPower(): void {
     this.guide('power', [
       [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
-      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm breaks, fog covers the glass, the hoop moves, the rim shrinks or the clock is short.`],
+      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, the rim shrinks or the clock is short.`],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
       [COIN, 'Baskets earn coins', 'Between rounds, buy up to two power-ups.'],
     ]);
@@ -789,7 +789,8 @@ export class UI {
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
-  charged(): void { this.say('Lightning', 'Double points while the rim glows', 1500, true); }
+  charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
+  shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
   smashed(): void { this.say('Smashed', 'Double points now. Stay dry', 2200, true); }
   overboard(): void { this.say('Overboard', '', 1600, true); }
   splashed(): void { this.say('Splash', 'The water leaps up', 1600, true); }
