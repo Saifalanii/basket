@@ -409,10 +409,16 @@ export class UI {
   private debut(after: number): void {
     clearTimeout(this.debutIn);
     this.debutIn = window.setTimeout(() => {
-      const { debut } = this.progress, on = this.root.querySelector('.screen.on')?.id;
-      if (!debut || this.touring || (on !== 'menu' && on !== 'results') || this.root.querySelector('dialog')) return;
+      const { debut } = this.progress;
+      if (!debut || this.touring || !this.idle()) return;
       void this.unveil(debut.kind as Debut, debut.id);
     }, after);
+  }
+
+  /** On the menu or the results, with nothing open over it. */
+  private idle(): boolean {
+    const on = this.root.querySelector('.screen.on')?.id;
+    return (on === 'menu' || on === 'results') && !this.root.querySelector('dialog');
   }
 
   private async unveil(kind: Debut, id: string): Promise<void> {
@@ -422,6 +428,7 @@ export class UI {
     if (kind === 'toy') {
       name = TOYS.find((t) => t.id === id)!.name;
       await Promise.race([this.act.toyReady(id as ToyId), new Promise((r) => setTimeout(r, 4000))]);
+      if (!this.idle()) { this.touring = false; return; } // the player has gone on meanwhile; it comes the next time
       picture = h('i', { cls: 'toy', style: `background-image:url(${this.act.toyPictures([id as ToyId])[id]})` });
     } else {
       const it = SHELVES.find((s) => s[1] === kind)![2].find((x) => x.id === id)!;
