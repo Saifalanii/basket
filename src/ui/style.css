@@ -273,7 +273,7 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 #locker { height: 56dvh; max-height: 56dvh; }
 #locker header h2 + span { margin-left: auto; margin-right: 14px; } #locker header .coins { font-size: 28px; }
 .tabs { flex: none; display: flex; gap: 2px; padding: 0 14px 8px; overflow-x: auto; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
-.tabs button { flex: none; position: relative; display: grid; justify-items: center; gap: 4px; width: 68px; padding: 9px 0 8px; border-radius: 17px; font-size: 13px; font-weight: 650; color: #ffffffb8; }
+.tabs button { flex: none; position: relative; display: grid; justify-items: center; gap: 4px; width: 68px; padding: 9px 0 8px; border-radius: 17px; font-size: 13px; font-weight: 650; color: color-mix(in srgb, #fff 74%, var(--deep)); }
 .tabs svg { width: 27px; height: 27px; fill: currentColor; }
 .tabs [aria-pressed=true] { background: var(--paper); color: var(--deep); }
 .tabs [data-dot]::after { content: ''; position: absolute; right: 13px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--pop); box-shadow: 0 0 0 3px var(--deep); }
