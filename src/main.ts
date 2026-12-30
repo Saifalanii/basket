@@ -125,7 +125,7 @@ world.onImpact = (hit) => {
   const what = struck(hit.surface, hit.normal);
   if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);
   if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
-  if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.plank(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
+  if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.plank(hit.speed); else sound.impact(what === 'back' && progress.data.place !== 'none' ? 'glass' : what, hit.speed, hit.point.x);
   if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
 };
 /** Glass House: a hit that the glass may not stand. */
@@ -331,8 +331,14 @@ function courtFor(mode: ModeId | null): void {
 function floorFor(mode: ModeId | null): void {
   courtFor(mode);
   stage.setBoard(progress.data.board);
-  void sound.ambience(world.springy ? 'sea' : null);
   raining = false;
+  surround(mode !== null);
+}
+
+/** What is heard around the case during a game: the weather first, then the place it stands in. */
+function surround(playing = true): void {
+  const place = settings().placeSound && progress.data.place === 'beach' ? 'beach' : null;
+  void sound.ambience(!playing ? null : windy ? 'breeze' : raining && !world.springy ? 'rain' : place ?? (world.springy ? 'sea' : null));
 }
 
 let raining = false;
@@ -345,7 +351,7 @@ function changeWeather(dt: number): void {
   weather.rain = rain;
   weather.night = storm ? 1 : rain * 0.5;
   weather.charged = !!run && run.charge > 0;
-  if (rain > 0 !== raining) { raining = rain > 0; warned = false; if (!world.springy) void sound.ambience(raining ? 'rain' : null); }
+  if (rain > 0 !== raining) { raining = rain > 0; warned = false; surround(state !== 'menu'); }
   if (raining) sound.rain(rain);
   if (!storm && rain > 0.25 && !warned) { warned = true; sound.thunder(true); }
   const foggy = run?.twist === 'fog' && !run.resting;
@@ -365,7 +371,7 @@ function changeWind(dt: number): void {
   cat.wind += ((cat.open ? 1 : 0) - cat.wind) * (1 - Math.exp(-dt * 1.6));
   if (!cat.open && cat.wind < 0.01) cat.wind = 0;
   world.wind = run && state === 'play' ? cat.wind : 0;
-  if (cat.open !== windy) { windy = cat.open; if (windy) ui.windy(); void sound.ambience(windy ? 'breeze' : null); }
+  if (cat.open !== windy) { windy = cat.open; if (windy) ui.windy(); surround(state !== 'menu'); }
 }
 
 /** The court behind the menu shows what the chosen mode is about. */
@@ -604,6 +610,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   },
   settingsChanged() {
     applySettings();
+    if (session && state !== 'menu') surround();
     if (settings().openAll) return;
     progress.takeOff();
     progress.save();

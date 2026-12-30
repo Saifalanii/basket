@@ -2,7 +2,7 @@ import { pouring } from '../src/toys/juice.ts';
 import assert from 'node:assert/strict';
 import { FLAVOURS, flavourAt, TOYS } from '../src/toys/list.ts';
 import { test } from 'node:test';
-import { BOARDS, FLOORS, GLASSES, THEMES } from '../src/render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
@@ -123,7 +123,7 @@ test('corrupt or partial saves fall back safely', () => {
 
 test('every unlock is tied to a real achievement', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...TOYS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES, ...TOYS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
 });
 
 test('ranks open floors, glass and balls, one thing each', () => {
@@ -250,7 +250,7 @@ test('the juice bottle has another flavour for every rank, and is never quite em
 
 test('everything can be opened to try it, and what was not earned comes off again', () => {
   const p = new Progress(null);
-  const things = [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...TOYS];
+  const things = [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES, ...TOYS];
   const usual = things.filter((x) => p.unlocked(x));
   p.data.settings.openAll = true;
   assert.ok(things.every((x) => p.unlocked(x)));
@@ -262,4 +262,14 @@ test('everything can be opened to try it, and what was not earned comes off agai
   assert.deepEqual([p.data.ball, p.data.theme, p.data.board], ['classic', 'purple', 'white']);
   assert.deepEqual(things.filter((x) => p.unlocked(x)), usual);
   assert.deepEqual(p.data.achievements, {});
+});
+
+test('the beach has to be earned, and without it the case stands in its plain room', () => {
+  const beach = PLACES.find((x) => x.id === 'beach')!;
+  const p = new Progress(memory('{"totals":{"baskets":749},"place":"beach"}'));
+  assert.equal(p.unlocked(beach), false);
+  p.takeOff();
+  assert.equal(p.data.place, 'none');
+  assert.ok(new Progress(memory('{"totals":{"baskets":750}}')).unlocked(beach));
+  assert.deepEqual([new Progress(null).data.place, new Progress(null).data.settings.placeSound], ['none', true]);
 });

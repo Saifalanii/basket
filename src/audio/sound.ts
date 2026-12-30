@@ -13,13 +13,14 @@ export const FILES = {
   meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze';
-/** Long recordings: one for each toy, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach';
+/** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
 export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
   bottle: { file: 'waves', level: 1, loop: 36 },
   rain: { file: 'rain', level: 0.42, loop: 36 },
   breeze: { file: 'breeze', level: 0.4, loop: 20 },
+  beach: { file: 'beach', level: 0.32, loop: 44 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
@@ -221,6 +222,7 @@ export class Sound {
 
   /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
   async ambience(name: Around | null): Promise<void> {
+    if (name && name === this.around && this.playing) return;
     this.around = name;
     const { ctx } = this;
     if (!ctx) return;

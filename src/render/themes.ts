@@ -68,6 +68,15 @@ export const GLASSES: Glass[] = [
   { id: 'green', name: 'Green', needs: 'power5', tint: '#1fdc6a' },
 ];
 
+/** Where the case stands. Without a place it is in a plain room, and its back wall is solid. */
+export interface Place { id: string; name: string; needs: string | null; rank?: number;
+  /** Its colours, from the top down. */
+  view: string[] }
+export const PLACES: Place[] = [
+  { id: 'none', name: 'None', needs: null, view: [] },
+  { id: 'beach', name: 'Beach', needs: 'seaside', view: ['#6fb1ea', '#a9dcf0', '#c9ecf4', '#17a3a6', '#d9efe9', '#dcab66', '#dcab66'] },
+];
+
 /** `win` is the challenge that brings it. `frame` is the shooter's square. */
 export interface Board {
   id: string; name: string; needs: string | null; rank?: number; win?: string;

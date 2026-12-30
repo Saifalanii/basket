@@ -7,7 +7,7 @@ import {
 } from '../game/progress.ts';
 import { FORTUNES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
-import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { GlassSession, PANES } from '../game/glass.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
@@ -67,9 +67,9 @@ export interface Actions {
   resetProgress(): void;
 }
 
-type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board) & { rank?: number; win?: string };
-const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS]];
-const called = (kind: string, it: Ware) => (it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
+type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place) & { rank?: number; win?: string };
+const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['place', PLACES]];
+const called = (kind: string, it: Ware) => (kind === 'place' ? `the ${it.name}, a new environment` : it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
 const named = (gifts: [Kind, Ware][]) => gifts.map(([kind, it]) => (kind === 'flame' ? `${it.name} fire` : called(kind, it))).join(' and ');
 /** What a rank brings, its fire first. */
 const giftsOf = (rank: number): [Kind, Ware][] => [
@@ -460,13 +460,19 @@ export class UI {
     return `background:${planks}linear-gradient(${ground} 70%,${f.zone ?? t.zone} 70%)`;
   }
 
+  /** Sky, sea, surf and sand; or the wall of the theme. */
+  private view(p: Place): string {
+    const c = p.view.length ? p.view : (THEMES.find((x) => x.id === this.progress.data.theme) ?? THEMES[0]).wall;
+    return `background:linear-gradient(${c.join()})`;
+  }
+
   /** What it looks like, small. */
   private icon(kind: Kind, it: Ware): HTMLElement {
     if ('heart' in it) return flameIcon(it);
     const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id]})`
       : 'colour' in it ? `--c:${it.colour}`
         : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
-          : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : this.floorSwatch(it as Floor);
+          : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : 'view' in it ? this.view(it) : this.floorSwatch(it as Floor);
     return h('i', { cls: 'finish' in it ? it.finish : '', style });
   }
 
@@ -521,7 +527,7 @@ export class UI {
             draw();
           } }, icon, it.name);
       }))];
-      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'));
+      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'));
     };
     body.append(grids);
     draw();
@@ -545,7 +551,7 @@ export class UI {
         i.addEventListener('input', () => { s[key] = +i.value; set(); });
         return i;
       };
-      const toggle = (key: 'autoLevel' | 'slowMotion' | 'openAll', label: string) => {
+      const toggle = (key: 'autoLevel' | 'slowMotion' | 'placeSound' | 'openAll', label: string) => {
         const b = h('button', { cls: 'switch', role: 'switch', 'aria-checked': s[key], 'aria-label': label, onclick: () => {
           act.tap(); s[key] = !s[key]; b.setAttribute('aria-checked', String(s[key])); set();
         } });
@@ -599,6 +605,7 @@ export class UI {
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
+        row('Environment sounds', 'Such as waves at the beach', toggle('placeSound', 'Environment sounds')),
         ...hidden,
         h('div', { cls: 'stack' }, reset),
         version,

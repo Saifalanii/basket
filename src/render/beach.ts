@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
+  BufferAttribute, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
 
@@ -33,9 +33,9 @@ export class BeachView {
   readonly group = new Group();
   /** What lies on the ground, which is lower where the case has a foot. */
   private readonly ground = new Group();
-  private readonly floor = new MeshStandardMaterial({ color: new Color(0.96, 1.09, 1.24), roughness: 1, envMapIntensity: 0.9, vertexColors: true, transparent: true });
+  private readonly floor = new MeshLambertMaterial({ color: new Color(0.97, 1.18, 1.22), vertexColors: true, transparent: true });
   private readonly sea: ShaderMaterial;
-  private loaded = false;
+  private readonly sheet: Mesh;
 
   constructor() {
     // Far out of focus: sky, sea, and surf that rolls up the sand and back.
@@ -49,18 +49,22 @@ export class BeachView {
         float soft(vec2 p) { return 0.6 * n(p) + 0.4 * n(p * 2.1 + 5.0); }
         void main() {
           float y = vP.y - uShore, t = uTime;
-          vec3 sky = mix(vec3(0.62, 0.86, 0.95), vec3(0.16, 0.47, 0.83), smoothstep(0.9, 5.6, y));
-          sky = mix(sky, vec3(1.0), 0.5 * smoothstep(0.5, 0.85, soft(vec2(vP.x * 0.35 + t * 0.012, y * 0.75))) * smoothstep(1.1, 2.0, y));
-          vec3 sea = mix(vec3(0.16, 0.70, 0.66), vec3(0.005, 0.40, 0.46), smoothstep(0.15, 0.95, y));
-          sea *= 0.86 + 0.3 * soft(vec2(vP.x * 0.5 - t * 0.06, y * 5.0 + t * 0.12));
-          vec3 c = mix(sea, sky, smoothstep(0.86, 1.12, y));
-          // Two lines of surf, the nearer one coming and going.
-          float roll = 0.07 * sin(t * 0.55), top = 0.36 + roll + 0.22 * (soft(vec2(vP.x * 0.8 + t * 0.05, t * 0.11)) - 0.5);
-          float foam = smoothstep(top + 0.13, top - 0.12, y) * (0.72 + 0.4 * soft(vec2(vP.x * 1.3, y * 4.0 - t * 0.25)));
-          float out2 = 0.68 + 0.03 * sin(t * 0.4 + 2.0);
-          foam = max(foam, 0.32 * exp(-pow((y - out2) / 0.05, 2.0)) * smoothstep(0.35, 0.7, soft(vec2(vP.x * 0.6 - t * 0.04, 3.0))));
-          c = mix(c, vec3(0.94, 0.98, 0.98), clamp(foam, 0.0, 1.0));
-          c = mix(vec3(0.78, 0.51, 0.25), c, smoothstep(-0.16, 0.12, y - 0.4 * roll));
+          vec3 c = vec3(0.94, 0.98, 0.98);
+          if (y > 0.8) { // sky
+            c = mix(vec3(0.62, 0.86, 0.95), vec3(0.16, 0.47, 0.83), smoothstep(0.9, 5.6, y));
+            if (y > 1.1) c = mix(c, vec3(1.0), 0.5 * smoothstep(0.5, 0.85, soft(vec2(vP.x * 0.35 + t * 0.012, y * 0.75))) * smoothstep(1.1, 2.0, y));
+          }
+          if (y < 1.12 && y > -0.2) {
+            vec3 sea = mix(vec3(0.16, 0.70, 0.66), vec3(0.005, 0.40, 0.46), smoothstep(0.15, 0.95, y));
+            sea *= 0.86 + 0.3 * n(vec2(vP.x * 0.5 - t * 0.06, y * 5.0 + t * 0.12));
+            c = mix(sea, c, smoothstep(0.86, 1.12, y));
+            // Two lines of surf, the nearer one coming and going.
+            float top = 0.36 + 0.07 * sin(t * 0.55) + 0.22 * (soft(vec2(vP.x * 0.8 + t * 0.05, t * 0.11)) - 0.5);
+            float foam = smoothstep(top + 0.13, top - 0.12, y) * (0.72 + 0.4 * n(vec2(vP.x * 1.3, y * 4.0 - t * 0.25)));
+            foam = max(foam, 0.32 * exp(-pow((y - 0.68 - 0.03 * sin(t * 0.4 + 2.0)) / 0.05, 2.0)) * smoothstep(0.35, 0.7, n(vec2(vP.x * 0.6 - t * 0.04, 3.0))));
+            c = mix(c, vec3(0.94, 0.98, 0.98), clamp(foam, 0.0, 1.0));
+          }
+          c = mix(vec3(0.78, 0.51, 0.25), c, smoothstep(-0.16, 0.12, y - 0.028 * sin(t * 0.55)));
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -69,7 +73,7 @@ export class BeachView {
     vista.position.set(0, -1, -6);
     this.group.add(vista);
 
-    const nx = 190, nz = 250, g = new PlaneGeometry(5.6, 6.4, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const nx = 130, nz = 160, g = new PlaneGeometry(5.6, 6.4, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, -2);
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = sand(x, z), drop = beside(x, z) < 0 ? y : 0, atSide = Math.abs(x) > 1 && z > -ROOM.depth - 0.02;
@@ -103,10 +107,16 @@ export class BeachView {
     };
     const ground = new Mesh(g, this.floor);
     ground.renderOrder = -5;
+    ground.visible = false;
+    this.sheet = ground;
+    // Nobody sees what lies under the case.
+    const corners = g.index!.array, kept: number[] = [];
+    for (let i = 0; i < corners.length; i += 3) if ([0, 1, 2].some((k) => beside(p.getX(corners[i + k]), p.getZ(corners[i + k])) > -0.12)) kept.push(corners[i], corners[i + 1], corners[i + 2]);
+    g.setIndex(kept);
     this.ground.add(ground);
 
     // Single grains, thrown up against the case and lying on its foot.
-    const many = 1800, grains = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ roughness: 0.6, envMapIntensity: 1.6 }), many), o = new Object3D();
+    const many = 1100, grains = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshLambertMaterial(), many), o = new Object3D();
     const colours = ['#e2b271', '#d19a55', '#f3d7a4', '#b97b40', '#fff0d2'];
     let seed = 7;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -119,17 +129,16 @@ export class BeachView {
     }
     this.ground.add(grains);
     this.group.add(this.ground);
-    this.group.visible = false;
+    void this.load();
   }
 
   /** The grains are a photograph of real sand. */
-  async load(): Promise<void> {
-    if (this.loaded) return;
-    this.loaded = true;
+  private async load(): Promise<void> {
     const loader = new TextureLoader(), [map, normal] = await Promise.all(['sand', 'sand-n'].map((name) => loader.loadAsync(`./places/${name}.jpg`)));
     map.colorSpace = SRGBColorSpace;
     for (const t of [map, normal]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
     this.floor.map = map; this.floor.normalMap = normal; this.floor.needsUpdate = true;
+    this.sheet.visible = true;
   }
 
   /** `foot` is how much lower the ground lies than the court. */

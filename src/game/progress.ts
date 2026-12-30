@@ -1,6 +1,6 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
-import { BOARDS, FLOORS, GLASSES, THEMES } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, THEMES } from '../render/themes.ts';
 import { PowerSession, type Rescue } from './power.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
@@ -19,6 +19,8 @@ export interface Settings {
   aimHelp: AimHelp;
   effects: number;
   slowMotion: boolean;
+  /** The place where the case stands is heard. */
+  placeSound: boolean;
   /** Everything that has to be earned is open, to try it out. */
   openAll: boolean;
 }
@@ -30,7 +32,7 @@ export interface Totals {
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
-export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame';
+export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame' | 'place';
 export type Outfit = Record<Kind, string>;
 
 export interface Save extends Outfit {
@@ -59,14 +61,14 @@ export interface Save extends Outfit {
 const FRESH: Save = {
   settings: {
     control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
-    aimHelp: 'medium', effects: 0.8, slowMotion: true, openAll: false,
+    aimHelp: 'medium', effects: 0.8, slowMotion: true, placeSound: true, openAll: false,
   },
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -114,6 +116,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'time', name: 'Time Well Spent', how: 'Play for 90 minutes', goal: 90, progress: (s) => Math.floor(s.totals.seconds / 60) },
   { id: 'heat', name: 'Heating Up', how: 'Reach a streak of 15', goal: 15, progress: (s) => s.totals.bestStreak },
   { id: 'lucky', name: 'Behind the Eight', how: 'Score 88 lucky bounces', goal: 88, progress: (s) => s.totals.lucky },
+  { id: 'seaside', name: 'Day at the Beach', how: 'Score 750 baskets', goal: 750, progress: (s) => s.totals.baskets },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
   { id: 'voyage', name: 'Set Sail', how: 'Earn 14 awards', goal: 14, progress: (s) => others(s) },
   { id: 'expedition', name: 'Expedition', how: 'Earn 20 awards', goal: 20, progress: (s) => others(s) },
@@ -234,7 +237,7 @@ export class Progress {
   /** Takes off whatever is worn but not open. */
   takeOff(): void {
     const { data } = this;
-    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS };
+    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, place: PLACES };
     for (const [kind, items] of Object.entries(kinds) as [keyof typeof kinds, { id: string; needs: string | null }[]][]) {
       const on = items.find((it) => it.id === data[kind]);
       if (!on || !this.unlocked(on)) data[kind] = FRESH[kind];

@@ -19,7 +19,7 @@ import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
 import { AWAY as TANK_AWAY, TABLE, TankView } from './tank.ts';
-import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
+import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
@@ -28,7 +28,7 @@ import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
 
-const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white', flame: 'orange' };
+const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white', flame: 'orange', place: 'none' };
 /** Brighter than the trophy ball, so that it shows at a glance. */
 const GOLD: BallDesign = { ...BALLS.find((b) => b.id === 'gold')!, a: '#ffc21f', b: '#ffc21f', seam: '#8a4b00', metal: 0.25 };
 const ORIGIN = new Vector3();
@@ -58,7 +58,7 @@ export class Stage {
   private readonly rail = new Group();
   private readonly plank = new PlankView();
   readonly cat = new CatView();
-  private readonly beach = new BeachView();
+  private beach: BeachView | null = null;
   private readonly water = new SeaView();
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
@@ -115,7 +115,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cat.group, this.cat.leaves, this.beach.group, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cat.group, this.cat.leaves, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -141,15 +141,20 @@ export class Stage {
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
     this.setFlame(flameOf(o.flame));
     this.setBoard(o.board);
+    this.setPlace(o.place);
   }
 
-  /** Put the case on the beach, or back in its room. */
-  setPlace(id: 'beach' | null): void {
-    this.beach.group.visible = id === 'beach';
-    if (id) void this.beach.load();
-    this.tank.table.visible = !id;
-    this.room.setClear(id ? ['#6fb1ea', '#a9dcf0', '#c9ecf4', '#17a3a6', '#d9efe9', '#d8a562', '#d8a562'] : null);
+  /** Put the case somewhere, or back in its plain room. */
+  private setPlace(id: string): void {
+    if (id === this.place) return;
+    this.place = id;
+    const place = PLACES.find((p) => p.id === id), clear = !!place?.view.length;
+    if (id === 'beach' && !this.beach) this.scene.add((this.beach = new BeachView()).group); // only built for who wants it
+    if (this.beach) this.beach.group.visible = id === 'beach';
+    this.tank.table.visible = !clear;
+    this.room.setClear(clear ? place!.view : null);
   }
+  private place = 'none';
 
   setBoard(id: string): void {
     const board = BOARDS.find((b) => b.id === id) ?? BOARDS[0];
@@ -204,7 +209,7 @@ export class Stage {
   setPlank(on: boolean): void {
     this.plank.group.visible = this.water.group.visible = on;
     this.outsideGoal = on ? 1 : 0;
-    if (on) { this.tank.load(); this.tank.group.visible = true; }
+    if (on) this.tank.group.visible = true;
     this.room.setSea(on);
     this.room.setBroken(false);
     this.cracks.reset();
@@ -229,6 +234,7 @@ export class Stage {
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
     this.plank.setColour(t.button);
+    this.tank.setColours(t.out[1], t.out[2]);
     paintPage(t);
   }
   private theme = '';
@@ -381,7 +387,7 @@ export class Stage {
     room.setHole(this.cat.cut, this.cat.open);
     this.tank.group.visible = this.outside > 0;
     this.tank.update();
-    this.beach.update(dt, CASE.deep * this.outside);
+    this.beach?.update(dt, CASE.deep * this.outside);
     room.setFoot(this.outside > 0 ? ROOM.floor - CASE.deep * this.outside + 0.05 : -99);
     this.placeCamera();
     this.rubFog(b);
