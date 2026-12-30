@@ -82,13 +82,12 @@ const tracker = new ShotTracker({
     const award = session.basket(b);
     if (!award) return;
     stage.scored(b.kind === 'swish');
-    sound.basket(b.kind, award.streak);
-    sound.combo(award.heat, b.kind === 'swish');
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
+    sound.basket(b.kind, award.streak, session.resting ? 'won' : session.over ? 'last' : lit ? 'fire' : 'usual');
+    sound.combo(award.heat, b.kind === 'swish');
     if (lit) sound.ignite();
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
-    if (award.saved) { sound.tick(true); }
-    if (award.life) sound.tick(true);
+    if (award.saved || award.life) sound.tick(true, 0.35);
     if (award.faster && session instanceof EndlessSession) world.slideHoop(...session.slide);
     ui.award(award, lit);
     if (timeScale < 0.8) slowHold = 0.22;
@@ -227,7 +226,7 @@ const motion = new MotionInput({
         Object.assign(settings(), { flickSpeed: [...values].sort((a, b) => a - b)[1], flickSlant: 0, flickShots: 5 });
         progress.save();
         applySettings();
-        sound.achievement();
+        sound.applause(true);
       } else sound.tick(false);
       onCount(values.length);
       return;
@@ -609,7 +608,7 @@ function endRound(): void {
   ui.results(session, outcome, () => sound.tick(false));
   ui.show('results');
   stage.cover(ui.panel());
-  if (outcome.unlocked.length || outcome.isBest || session.won || promoted) sound.achievement();
+  sound.applause(outcome.unlocked.length > 0 || outcome.isBest || session.won || promoted);
 }
 
 /** The horn that ends a round, once. */
