@@ -81,7 +81,7 @@ export function bend(x: number, at: number): number {
 export const CASE = { deep: 0.54, stump: 0.4 };
 
 /** The hole that the cat cuts into the left wall. The ball is a little too large for it. */
-export const HOLE = { y: -0.62, z: -0.85, r: 0.2 };
+export const HOLE = { y: -0.55, z: -1.5, r: 0.2 };
 
 /** Where the water starts, measured from the court, and where it is when it reaches the board. */
 export const WATER = { low: -0.3, high: 0.2, over: 0.36 };

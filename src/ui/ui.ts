@@ -866,6 +866,7 @@ export class UI {
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
   iceCracked(left: number): void { this.say('Cracked', left === 1 ? 'One more hit' : `${left} more hits`, 1300, true); }
   iceBroken(): void { this.say('Ice broken', 'Score before it freezes over', 1700, true); }
+  windy(): void { this.say('Wind', 'Aim a little left', 1700, true); }
   frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
   smashed(): void { this.say('Smashed', 'Double points now. Stay dry', 2200, true); }
   overboard(): void { this.say('Overboard', '', 1600, true); }

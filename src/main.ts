@@ -353,18 +353,19 @@ function changeWeather(dt: number): void {
 }
 
 let windy = false;
-/** The round waits until the cat is done. */
-let waiting = false;
-/** The wind of a round of Power Play, and the cat that lets it in. */
+/** How long a windy round has been played, and when in it the cat comes. */
+let calm = 0;
+const CAT_COMES = 5;
+/** The wind of a round of Power Play, and the cat that lets it in while one plays. */
 function changeWind(dt: number): void {
-  const { cat } = stage, here = session instanceof PowerSession && session.twist === 'wind' && state !== 'menu' && state !== 'results' && state !== 'shop';
-  if (!here && (cat.open || cat.playing)) { cat.stop(); waiting = false; }
+  const { cat } = stage, run = session instanceof PowerSession && session.twist === 'wind' && state !== 'menu' && state !== 'results' && state !== 'shop' ? session : null;
+  if (!run) { calm = 0; if (cat.open || cat.playing) cat.stop(); }
+  else if (state === 'play' && !run.over && !run.resting && !cat.open && !cat.playing && (calm += dt) > CAT_COMES) cat.start();
   for (let c = cat.heard(); c; c = cat.heard()) sound.cat(c);
-  if (waiting && !cat.playing) { waiting = false; if (state === 'ready') askReady(); }
   cat.wind += ((cat.open ? 1 : 0) - cat.wind) * (1 - Math.exp(-dt * 1.6));
   if (!cat.open && cat.wind < 0.01) cat.wind = 0;
-  world.wind = here && state === 'play' ? cat.wind : 0;
-  if (cat.open !== windy) { windy = cat.open; void sound.ambience(windy ? 'breeze' : null); }
+  world.wind = run && state === 'play' ? cat.wind : 0;
+  if (cat.open !== windy) { windy = cat.open; if (windy) ui.windy(); void sound.ambience(windy ? 'breeze' : null); }
 }
 
 /** The court behind the menu shows what the chosen mode is about. */
@@ -431,11 +432,6 @@ function getReady(): void {
   honked = false;
   startIn = 0;
   timeScale = 1;
-  // First the cat lets the wind in, once a round.
-  if (session instanceof PowerSession && session.twist === 'wind' && !stage.cat.open) { stage.cat.start(); waiting = true; ui.ready(null); }
-  else askReady();
-}
-function askReady(): void {
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'Score to push the water down'
@@ -445,7 +441,7 @@ function askReady(): void {
 function begin(byKey = false): void {
   // The cookie is for slicing. Without a finger, from a keyboard or a screen reader, pressing does it.
   if (state === 'rescue') { if (fate || chosen === 'coin' || byKey) tapRescue(); return; }
-  if (state !== 'ready' || startIn > 0 || waiting) return;
+  if (state !== 'ready' || startIn > 0) return;
   sound.unlock();
   sound.tick(true);
   ui.ready(null);
@@ -461,7 +457,7 @@ function twistLine(run: PowerSession): string {
 const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Avoid the electric rim',
   fog: 'Fog! Wipe the glass with a finger',
   ice: 'Ice! Break it with the ball',
-  wind: 'Wind! It blows from the left',
+  wind: 'A cat lets the wind in',
   small: 'A smaller rim', short: 'Short clock' };
 
 /** Between two rounds of Power Play. */

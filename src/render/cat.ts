@@ -1,38 +1,39 @@
 import {
-  CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Quaternion, Shape, ShapeGeometry, Vector3, Color,
+  CylinderGeometry, DoubleSide, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Shape, ShapeGeometry, Vector3, Color,
 } from 'three';
 import { CASE, HOLE, ROOM, sideAt } from '../physics/dimensions.ts';
 import { Paw } from './paw.ts';
 
 export type CatCue = 'meow' | 'scratch' | 'clink';
-/** When things happen, in seconds: it reaches in, scratches once round, hooks the piece out, lets it drop, and is gone. */
-const REACH = 0.75, CUT = 1.45, ROUND = 1.75, HOOK = CUT + ROUND + 0.1, LET = HOOK + 0.55, GONE = LET + 0.75, END = GONE + 0.35;
-const SIZE = 1.12, LEAVES = 9;
+/** When things happen, in seconds: it reaches in, scratches once round, hooks the piece out and lets it drop, waves through the hole, and is gone. */
+const REACH = 0.75, CUT = 1.35, ROUND = 1.7, HOOK = CUT + ROUND + 0.1, LET = HOOK + 0.4, WAVE = LET + 0.25, WAVED = WAVE + 1.25, GONE = WAVED + 0.5;
+const SIZE = 0.72, LEAVES = 9;
 const smooth = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const A = new Vector3(), B = new Vector3(), Q = new Quaternion(), E = new Euler(), M = new Matrix4(), ONE = new Vector3();
 
-/** A cat reaches in from the left, scratches a circle into that wall of the case and hooks the piece out. Then the wind has a way in. */
+/** During play a cat reaches in from the left, scratches a circle into that wall of the case and hooks the piece out. Then the wind has a way in. */
 export class CatView {
   readonly group = new Group();
   readonly leaves: InstancedMesh<ShapeGeometry, MeshLambertMaterial>;
   private readonly paw = new Paw();
-  private readonly piece: Mesh<CylinderGeometry, MeshStandardMaterial>;
+  private readonly piece: Mesh<CylinderGeometry, MeshBasicMaterial[]>;
   private time = -1;
   private fallen = 0;
   private cues: CatCue[] = [];
   /** How much of the circle is scratched, 0 to 1, and whether the piece is out. */
   cut = 0;
   open = false;
-  /** 0 to 1: how far the view has gone to where the wall can be seen. */
-  peek = 0;
+  /** 0 to 1: how far the eye has moved to the right, to see more of that wall. The view itself stays where it is. */
+  look = 0;
   /** How hard it blows, 0 to 1. */
   wind = 0;
   private blown = 0;
   private readonly fly: { t: number; long: number; y: number; z: number; turn: number; size: number }[] = [];
 
   constructor() {
-    this.piece = new Mesh(new CylinderGeometry(HOLE.r * 0.97, HOLE.r * 0.97, 0.022, 48), new MeshStandardMaterial({ color: '#d8fff6', roughness: 0.08, transparent: true, opacity: 0.45, envMapIntensity: 4, side: DoubleSide }));
-    this.piece.castShadow = true;
+    // As clear as the wall it comes from, with the same bright cut edge.
+    const face = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.13, depthWrite: false }), rim = new MeshBasicMaterial({ color: '#f1fffb', side: DoubleSide });
+    this.piece = new Mesh(new CylinderGeometry(HOLE.r * 0.97, HOLE.r * 0.97, 0.022, 48), [rim, face, face]);
     this.piece.renderOrder = 5;
     this.group.add(this.paw.group, this.piece);
     this.paw.group.scale.setScalar(SIZE);
@@ -64,9 +65,8 @@ export class CatView {
   update(dt: number): void {
     const was = this.time;
     if (was >= 0) this.play((this.time = was + dt), was, dt);
-    const away = this.playing && this.time < GONE - 0.1 ? 1 : 0;
-    this.peek += (away - this.peek) * (1 - Math.exp(-dt * 4.2));
-    if (this.peek < 0.002 && !away) { this.peek = 0; if (!this.playing) this.group.visible = false; }
+    this.look += ((this.playing && this.time < GONE - 0.3 ? 1 : 0) - this.look) * (1 - Math.exp(-dt * 3));
+    if (!this.playing && this.look < 0.002) this.look = 0;
     this.blow(dt);
   }
 
@@ -76,21 +76,22 @@ export class CatView {
     this.cut = Math.min(1, Math.max(0, (t - CUT) / ROUND));
     const wall = -sideAt(HOLE.z) * 0.99, { paw, piece } = this;
     // Round the circle once, and then to its middle to hook the piece out.
-    const a = Math.PI / 2 - this.cut * 2 * Math.PI, hook = smooth(HOOK - 0.1, HOOK + 0.12, t), out = smooth(HOOK + 0.12, LET, t);
-    const r = HOLE.r * (1 - 0.35 * hook), far = 1 - smooth(REACH - 0.35, CUT - 0.05, t) + smooth(LET + 0.1, GONE, t);
-    const tip = A.set(wall - 0.012 - 0.34 * out - 1.9 * far, HOLE.y + Math.sin(a) * r + 0.12 * far, HOLE.z + Math.cos(a) * r);
-    // Pads down, the toes against the glass, and a little to and fro as it works.
-    const busy = smooth(CUT, CUT + 0.2, t) * (1 - smooth(CUT + ROUND - 0.1, CUT + ROUND, t));
-    E.set(-Math.PI / 2 + 0.25 + 0.05 * Math.sin(t * 21) * busy, 0.42 - 0.1 * Math.cos(a) * busy, -0.24 + 0.16 * Math.sin(a) * busy - 0.35 * out, 'YZX');
+    const a = Math.PI / 2 - this.cut * 2 * Math.PI, hook = smooth(HOOK - 0.1, HOOK + 0.1, t), out = smooth(HOOK + 0.1, LET, t) * (1 - smooth(LET + 0.05, WAVE + 0.1, t));
+    const wave = smooth(WAVE, WAVE + 0.3, t) * (1 - smooth(WAVED - 0.05, WAVED + 0.2, t)), r = HOLE.r * (1 - 0.35 * hook) * (1 - smooth(LET, WAVE, t));
+    const far = 1 - smooth(REACH - 0.35, CUT - 0.05, t) + smooth(WAVED + 0.1, GONE, t);
+    const tip = A.set(wall - 0.012 - 0.26 * out + 0.5 * wave - 1.5 * far, HOLE.y + Math.sin(a) * r + 0.12 * far, HOLE.z + Math.cos(a) * r);
+    // Back of the paw up as it works, with a little to and fro. Then it turns its pads to the player and waves.
+    const busy = smooth(CUT, CUT + 0.2, t) * (1 - smooth(CUT + ROUND - 0.1, CUT + ROUND, t)), hi = Math.sin((t - WAVE) * 13) * wave;
+    E.set(-2.35 + 0.05 * Math.sin(t * 21) * busy - 0.5 * wave, (0.1 - 0.1 * Math.cos(a) * busy) * (1 - wave), -0.2 + 0.16 * Math.sin(a) * busy - 0.3 * out + (0.3 + 0.22 * hi) * wave, 'YZX');
     paw.group.quaternion.setFromEuler(E);
-    paw.unsheathe(smooth(REACH + 0.25, CUT, t) * (1 - smooth(LET + 0.05, LET + 0.3, t)));
-    paw.bend(0.1 + 0.22 * out + 0.06 * Math.sin(a) * busy);
+    paw.unsheathe(smooth(REACH + 0.25, CUT, t) * (1 - smooth(LET + 0.05, WAVE, t)));
+    paw.bend(0.1 + 0.2 * out + 0.06 * Math.sin(a) * busy);
     paw.group.position.copy(tip).sub(B.copy(paw.point).multiplyScalar(SIZE).applyQuaternion(paw.group.quaternion));
 
     if (t >= HOOK && !this.open) this.open = true;
     piece.visible = this.open;
     if (t < LET) {
-      piece.position.set(wall - 0.34 * out, HOLE.y - 0.04 * out, HOLE.z);
+      piece.position.set(wall - 0.26 * out, HOLE.y - 0.04 * out, HOLE.z);
       piece.rotation.set(0, 0, Math.PI / 2 - 0.5 * out);
     } else { // it drops onto the table
       const table = ROOM.floor - CASE.deep + 0.014;
@@ -102,10 +103,9 @@ export class CatView {
         if (this.fallen > 1) this.cues.push('clink');
         piece.position.y = table;
         this.fallen = this.fallen > 1 ? -this.fallen * 0.16 : 0;
-        if (!this.fallen) piece.rotation.z = 0;
       }
     }
-    if (t > END) { this.time = -1; paw.group.visible = false; }
+    if (t > GONE && !this.fallen) { this.time = -1; this.group.visible = false; }
   }
 
   /** Leaves come in through the hole and drift across. */
