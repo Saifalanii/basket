@@ -5,7 +5,7 @@ export type ModeId = 'classic' | 'power' | 'glass' | 'endless' | 'precision' | '
 export const MODES: { id: ModeId; name: string; line: string }[] = [
   { id: 'classic', name: 'Classic', line: '60 seconds. Each swish adds a second.' },
   { id: 'power', name: 'Power Play', line: 'Beat the clock, buy power-ups.' },
-  { id: 'glass', name: 'Glass House', line: 'The floor is lava. Stay on the trampoline.' },
+  { id: 'glass', name: 'Glass House', line: 'The lava rises. Score to push it down.' },
   { id: 'endless', name: 'Moving Target', line: '5 lives, and the hoop moves.' },
   { id: 'precision', name: 'Precision', line: 'Ten shots. Swish 3, bank 2, rim 1.' },
   { id: 'challenge', name: 'Challenge', line: 'One goal each. New ones win a backboard.' },
@@ -56,8 +56,8 @@ export interface Award {
   /** Power Play only. */
   coins: number;
   doubled?: boolean;
-  /** Glass House: this swish mended a crack. */
-  mended?: boolean;
+  /** Glass House: the lava was there, and this basket pushed it back. */
+  saved?: boolean;
   /** Endless: this basket won a life back, or made the hoop slide faster. */
   life?: boolean;
   faster?: number;
@@ -183,7 +183,7 @@ export class Session {
   finish(): void { this.over = true; }
 
   /** What a basket brings in the end. */
-  protected pay(points: number): { points: number; coins: number } { return { points, coins: 0 }; }
+  protected pay(points: number): { points: number; coins: number; doubled?: boolean } { return { points, coins: 0 }; }
 
   protected settle(): void {
     if (this.challenge && this.challenge.measure(this) >= this.challenge.target) {

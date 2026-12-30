@@ -71,6 +71,9 @@ export const NET_LENGTH = 0.42;
  */
 export const MAT = { x: 0.5, z: 0.77, mid: -0.97, stand: 0.3, home: -0.42 };
 
+/** Where the lava starts, measured from the court, and where it is when it reaches the trampoline. */
+export const LAVA = { low: -0.3, high: 0.2, over: 0.36 };
+
 /** Metres in one unit, from a size 7 basketball's 0.12 m radius. */
 export const METRES = 0.12 / BALL_R;
 /** Real gravity at that scale. */

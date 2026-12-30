@@ -14,7 +14,7 @@ import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
-import { BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
+import { LAVA, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
 import { Sound, struck } from './audio/sound.ts';
@@ -46,7 +46,6 @@ let timeScale = 1;
 let slowHold = 0;
 let demoIn = 1.6;
 /** On the menu, seconds until a ball lost in the lava is back. */
-let backIn = 1.4;
 let netHeard = false;
 let resumeTo: State = 'play';
 let flickSamples: { values: number[]; onCount: (n: number) => void } | null = null;
@@ -75,7 +74,7 @@ const tracker = new ShotTracker({
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
     if (lit) sound.ignite();
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
-    if (award.mended) stage.cracks.mend();
+    if (award.saved) { sound.tick(true); stage.confetti.burst(20); }
     if (award.life) sound.tick(true);
     if (award.faster && session instanceof EndlessSession) world.slideHoop(...session.slide);
     ui.award(award, lit);
@@ -138,16 +137,26 @@ function strain(run: GlassSession, hit: Impact): void {
   }
 }
 let shattered = false;
-world.onLost = () => {
-  if (state !== 'play' || !(session instanceof GlassSession)) return;
-  session.fell();
-};
+let spat = false;
+// Without glass there is no way back, even for a ball that flies out at the front and never touches the lava.
+world.onLost = () => { if (state === 'play' && session instanceof GlassSession && session.broken) session.burnt(); };
 world.onLava = () => {
-  stage.burn(world.pos);
-  if (state === 'menu') return;
-  sound.lava();
-  if (state === 'play') ui.burned();
+  if (state !== 'menu') sound.lava();
+  // Behind the menu it is always thrown back, and in a game only while the glass is whole.
+  spat = state === 'menu' || (state === 'play' && session instanceof GlassSession && !session.over && session.burnt());
+  if (!spat) { stage.burn(world.pos); if (state === 'play') ui.burned(); return; }
+  stage.splash(world.pos);
+  if (state === 'play') ui.spat();
 };
+/** The lava as high as the round has it, flowing there rather than jumping. */
+function raiseLava(dt: number): void {
+  if (!world.springy) return;
+  const run = session instanceof GlassSession ? session : null;
+  const part = run ? run.lava : 0.45 - 0.4 * Math.cos(clock * 0.8);
+  if (run?.drowned && !world.drowned) { world.drowned = true; sound.lava(); }
+  const goal = world.drowned ? LAVA.over : LAVA.low + (LAVA.high - LAVA.low) * part;
+  world.lava += (goal - world.lava) * (1 - Math.exp(-dt * 5));
+}
 /** Power Play: the ball has hit a prize. */
 function grab(run: PowerSession, prize: Prize): void {
   const won = run.grab(prize);
@@ -158,6 +167,7 @@ function grab(run: PowerSession, prize: Prize): void {
 }
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
+  if (spat) { spat = false; w.spit(); }
   tracker.step(w, dt);
   if (state === 'play' && session instanceof PowerSession) {
     const prize = session.prizes.touched(w.pos);
@@ -277,7 +287,7 @@ function sizeHoop(radius: number): void {
 
 /** Get the court ready for a mode, or for none. */
 function courtFor(mode: ModeId | null): void {
-  shattered = false;
+  shattered = spat = false;
   world.setMat(mode === 'glass');
   world.centreHoop();
   stage.setRail(mode === 'endless');
@@ -351,7 +361,7 @@ function getReady(): void {
   timeScale = 1;
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
-      : session?.mode === 'glass' ? 'The floor is lava'
+      : session?.mode === 'glass' ? 'Score to push the lava down'
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
 
@@ -532,6 +542,7 @@ function wantsSlowMotion(): boolean {
   return tracker.rimHits >= 2
     || session.overtime
     || (session.timeLeft !== null && session.timeLeft < 2)
+    || (session instanceof GlassSession && session.lava >= 1)
     || (session.streak > 0 && (session.streak + 1) % 5 === 0)
     || (session instanceof PowerSession && session.toGo <= 2)
     || (c !== null && c.measure(session) === c.target - 1);
@@ -567,17 +578,18 @@ function tick(real: number): number {
     }
   }
 
-  if (state === 'menu' && world.lost && (backIn -= real) <= 0) { backIn = 1.4; showcase(ui.mode); }
-
   const dt = real * timeScale;
   if (state === 'play' && session && endingIn < 0) {
-    const before = session.timeLeft;
+    const lava = session instanceof GlassSession ? session : null;
+    const before = lava ? lava.left : session.timeLeft;
     session.tick(dt);
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
-    if (session.mode === 'glass') { /* the ball drops out of sight first, and the horn comes with the results */ }
+    // The ball drops out of sight first, and the horn comes with the results.
+    if (lava) { if (!lava.over && lava.left > 0 && lava.left < 5 && Math.ceil(before!) > Math.ceil(lava.left)) sound.tick(false); }
     else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
+  raiseLava(dt);
   const alpha = world.advance(dt);
 
   if (state === 'play' && session) {
@@ -585,7 +597,7 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.7 : 1;
+    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.9 : 1;
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
   }
   return alpha;

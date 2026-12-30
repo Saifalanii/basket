@@ -131,7 +131,7 @@ const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const LAVA = '<path d="M3 45V33q5-4 10 0t11 0 11 0 10 0v12z" fill="#ff5a12"/><path d="M3 45v-6q5-3 10 0t11 0 11 0 10 0v6z" fill="#ffd23e"/><path d="M24 5c1 7 9 10 9 18a9 9 0 0 1-18 0c0-4 2-6 4-9 1 3 2 4 3 4 2-4 1-8 2-13z" fill="#ff5a12"/><path d="M24 17c1 3 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#ffd23e"/>';
 /** What the save remembers of each mode's guide. */
-const SEEN = { power: 'powerGuide', glass: 'lavaGuide', endless: 'endlessGuide' } as const;
+const SEEN = { power: 'powerGuide', glass: 'risingGuide', endless: 'endlessGuide' } as const;
 const ICONS = {
   globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
   shirt: '<path d="M9 3l3 2.400L15 3l6 3.400-2.200 4.400L17 10v11H7V10l-1.800.8L3 6.400z"/>',
@@ -646,9 +646,9 @@ export class UI {
 
   private howGlass(): void {
     this.guide('glass', [
-      [svg(LAVA), 'The floor is lava', 'Tilt to keep the ball over the trampoline. Touch the lava and you lose.'],
-      [BALL, 'The ball keeps bouncing', 'Flick while the ball is low.'],
-      [svg(CRACKED), 'The glass can save you', `It keeps the ball in, but ${PANES} hard hits break it. A swish mends one crack.`],
+      [svg(LAVA), 'The lava is rising', 'If it reaches the trampoline, you lose. It climbs faster and faster.'],
+      [BALL, 'Score to push it down', 'The ball bounces by itself. Flick while it is low. A swish pushes most.'],
+      [svg(CRACKED), 'Mind the glass', `${PANES} hard hits break it. Then points count double, but a ball in the lava is lost.`],
     ]);
   }
 
@@ -715,8 +715,7 @@ export class UI {
     }
     let left = '', leftText = '', hurry = false;
     const glass = s instanceof GlassSession ? s : null;
-    if (glass?.broken) { left = '!'; leftText = 'no glass left'; hurry = true; }
-    else if (glass) { left = String(PANES - glass.cracks); leftText = glass.cracks === PANES - 1 ? 'hard hit left' : 'hard hits left'; hurry = glass.cracks === PANES - 1; }
+    if (glass) { left = seconds(glass.over ? 0 : glass.left); leftText = glass.lava >= 1 && !glass.over ? 'Last ball' : 'until the lava'; hurry = glass.left < 5; }
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
     else if (s instanceof EndlessSession) { left = String(s.lives); leftText = s.lives === 1 ? 'last life' : 'lives'; hurry = s.lives === 1; }
@@ -727,16 +726,17 @@ export class UI {
       this.leftText.textContent = leftText;
       this.leftNum.classList.toggle('hurry', hurry);
       if (s instanceof EndlessSession) this.leftNum.innerHTML = `<span class="panes lives" role="img" aria-label="${left}">${Array.from({ length: LIVES }, (_, i) => svg(i < s.lives ? HEART : GONE)).join('')}</span>`;
-      if (glass && !glass.broken) this.leftNum.innerHTML = `<span class="panes" role="img" aria-label="${left}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
     }
     let right: string, rightText: string;
     if (c) { right = `/ ${c.target}`; rightText = c.name; }
     else if (run) { right = String(run.coins); rightText = 'coins'; }
+    else if (glass) { right = glass.broken ? '×2' : String(PANES - glass.cracks); rightText = glass.broken ? 'points' : 'glass'; }
     else { right = String(s.streak); rightText = 'in a row'; }
     if (right + rightText !== this.shown.right) {
       this.shown.right = right + rightText;
       this.rightNum.textContent = right;
       if (run) this.rightNum.insertAdjacentHTML('afterbegin', COIN);
+      if (glass && !glass.broken) this.rightNum.innerHTML = `<span class="panes" role="img" aria-label="${right}">${Array.from({ length: PANES }, (_, i) => svg(i < PANES - glass.cracks ? WHOLE : CRACKED)).join('')}</span>`;
       this.rightText.textContent = rightText;
     }
   }
@@ -759,17 +759,16 @@ export class UI {
   }
 
   award(a: Award, lit: boolean): void {
-    const name = a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
+    const name = a.saved ? 'Just in time' : a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
     const extra: string[] = [];
     if (a.bonusSeconds) this.addTime(a.bonusSeconds);
-    if (a.mended) extra.push('One crack mended');
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
     if (a.life) extra.push('One life back');
     if (a.doubled) extra.push('Double points');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
-    if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.mended || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
-    this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer);
+    if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
+    this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer || !!a.saved);
   }
 
   /** The clock runs on, so a second more is easy to miss: show it landing there. */
@@ -787,8 +786,9 @@ export class UI {
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
-  smashed(): void { this.say('Smashed', 'No glass to save you now', 2200, true); }
+  smashed(): void { this.say('Smashed', 'Double points now. Stay out of the lava', 2200, true); }
   burned(): void { this.say('Burned', '', 1600, true); }
+  spat(): void { this.say('Too hot', 'The lava leaps up', 1600, true); }
 
   spared(): void { this.say('Second chance', 'That miss cost you nothing', 2600, true); }
 

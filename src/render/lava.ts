@@ -1,6 +1,5 @@
 import {
-  CustomBlending, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3,
-  type BufferGeometry,
+  BufferGeometry, CustomBlending, Float32BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three';
 import { MAT, ROOM, sideAt } from '../physics/dimensions.ts';
 
@@ -10,6 +9,26 @@ const NOISE = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
 const LIT = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 const DROPS = 26;
+
+/** What the glass shows of its depth: a strip along the front and round both corners, going straight down. */
+function face(): BufferGeometry {
+  const r = 0.27, x = 0.985, line: [number, number][] = [[-sideAt(-1), -1], [-x, -r]];
+  for (let i = 1; i <= 8; i++) { const t = i / 8; line.push([-x + r * t * t, -r * (1 - t) ** 2]); }
+  line.push(...line.map(([a, b]): [number, number] => [-a, b]).reverse());
+  const at: number[] = [], uv: number[] = [], index: number[] = [];
+  let run = 0;
+  line.forEach(([a, b], i) => {
+    if (i) run += Math.hypot(a - line[i - 1][0], b - line[i - 1][1]);
+    at.push(a, 0, b, a, -DEEP, b); uv.push(run, 0, run, DEEP);
+    if (i) { const k = 2 * i; index.push(k - 2, k - 1, k, k, k - 1, k + 1); }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(at, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
+}
+const DEEP = 1.6;
 
 /** Lava in place of the court: plates of crust drifting on a glowing melt, with flames standing on it. */
 export class LavaView {
@@ -46,6 +65,28 @@ export class LavaView {
           vec3 c = mix(crust, vec3(0.86, 0.13, 0.03), smoothstep(0.02, 0.35, heat));
           c = mix(c, vec3(1.0, 0.44, 0.04), smoothstep(0.35, 0.72, heat));
           c = mix(c, vec3(1.0, 0.85, 0.28), smoothstep(0.78, 1.08, heat));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    }));
+
+    const front = new Mesh(face(), new ShaderMaterial({
+      side: DoubleSide, uniforms: this.u,
+      vertexShader: 'varying vec2 vQ; void main() { vQ = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float uTime; varying vec2 vQ;
+        ${NOISE}
+        void main() {
+          float deep = vQ.y;
+          vec2 q = vec2(vQ.x * 2.6, deep * 3.4 + uTime * 0.12);
+          q += 0.6 * vec2(noise(q * 0.9 + uTime * 0.10), noise(q * 1.1 - uTime * 0.08 + 5.0));
+          float n = noise(q) * 0.6 + noise(q * 2.3 + 3.0) * 0.4;
+          // Hottest just under the crust, cooling downwards.
+          float heat = 0.92 - deep * 0.62 + (n - 0.5) * 0.9;
+          vec3 c = mix(vec3(0.42, 0.05, 0.04), vec3(0.90, 0.16, 0.03), smoothstep(0.1, 0.45, heat));
+          c = mix(c, vec3(1.0, 0.46, 0.05), smoothstep(0.45, 0.8, heat));
+          c = mix(c, vec3(1.0, 0.82, 0.28), smoothstep(0.85, 1.15, heat));
+          float lip = 0.022 + 0.018 * noise(vec2(vQ.x * 9.0, 1.0));
+          c = mix(vec3(0.24, 0.04, 0.05), c, smoothstep(lip, lip + 0.02, deep));
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
@@ -114,16 +155,17 @@ export class LavaView {
     this.drops.renderOrder = 5;
 
     for (const m of [flames, this.drops]) m.frustumCulled = false;
-    this.group.add(melt, glow, flames, this.drops);
+    this.group.add(melt, front, glow, flames, this.drops);
     this.group.visible = false;
   }
 
   /** Something falls in. */
   splash(x: number, z: number): void { this.u.uHit.value.set(x, z, 0); }
 
-  update(dt: number): void {
+  /** `level` is how high it stands over the court. */
+  update(dt: number, level: number): void {
     if (!this.group.visible) return;
-    this.group.position.y = ROOM.floor;
+    this.group.position.y = ROOM.floor + level;
     this.u.uTime.value = (this.u.uTime.value + dt) % 600;
     this.u.uHit.value.z = Math.min(9, this.u.uHit.value.z + dt);
     this.drops.visible = this.u.uHit.value.z < 1.2;

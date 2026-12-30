@@ -1,9 +1,11 @@
 import {
   CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector3,
 } from 'three';
-import { BALL_R, MAT, ROOM } from '../physics/dimensions.ts';
+import { BALL_R, LAVA, MAT, ROOM } from '../physics/dimensions.ts';
 
 const STAND = MAT.stand;
+/** The legs reach down to the lowest lava. */
+const LEG = STAND - LAVA.low + 0.05;
 const HALF = MAT;
 const MID_Z = MAT.mid;
 const PAD = 0.1;
@@ -46,8 +48,8 @@ export class TrampolineView {
     along.forEach(([x, z, side], i) => springs.setMatrixAt(i, new Matrix4().compose(
       new Vector3(x, -0.012, z), new Quaternion().setFromAxisAngle(side ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0), Math.PI / 2), new Vector3(1, 1, 1))));
 
-    const legs = new InstancedMesh(new CylinderGeometry(0.028, 0.028, STAND, 10), steel, 6);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0]].forEach(([x, z], i) => legs.setMatrixAt(i, new Matrix4().makeTranslation(x * (HALF.x - 0.09), -STAND / 2 - 0.02, z * (HALF.z - 0.14))));
+    const legs = new InstancedMesh(new CylinderGeometry(0.028, 0.028, LEG, 10), steel, 6);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0]].forEach(([x, z], i) => legs.setMatrixAt(i, new Matrix4().makeTranslation(x * (HALF.x - 0.09), -LEG / 2 - 0.02, z * (HALF.z - 0.14))));
 
     this.group.add(ring, this.mat, springs, legs);
     for (const m of [ring, this.mat, springs, legs]) m.castShadow = m.receiveShadow = true;
@@ -58,10 +60,14 @@ export class TrampolineView {
 
   setColour(c: string): void { this.pad.color.set(c); }
 
-  /** `sunk` is how deep the ball is in the mat now. */
-  update(ball: Vector3, sunk: number, dt: number): void {
+  /** How far it has gone down into the lava. */
+  private under = 0;
+
+  /** `sunk` is how deep the ball is in the mat now. Drowned, the whole thing goes under. */
+  update(ball: Vector3, sunk: number, dt: number, drowned: boolean): void {
     if (!this.group.visible) return;
-    this.group.position.y = ROOM.floor + STAND;
+    this.under = drowned ? Math.min(1, this.under + dt * 0.45) : 0;
+    this.group.position.y = ROOM.floor + STAND - this.under;
     if (sunk > 0) {
       this.speed = dt > 0 ? (sunk - this.dent) / dt : 0;
       this.dent = sunk;

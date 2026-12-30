@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, MAT, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE,
+  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, LAVA, MAT, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -108,8 +108,10 @@ export const CATCH = { pull: 6, slow: 1.5 };
 export const CATCH_OPEN = { pull: 10, slow: 2.5 };
 /** Speed at which the frame knocks it outwards. */
 const KNOCK = 1.6;
+/** The speed at which lava throws a ball back. */
+const SPIT = 6;
 /** Lava is thick: how fast it stops the ball (1/s), and the speed at which the ball goes under. */
-const LAVA = { thick: 9, sink: 0.34 };
+const LAVA_FLOW = { thick: 9, sink: 0.34 };
 
 /**
  * One rigid ball in a rounded room with a hoop. Impulse-based contacts with
@@ -178,6 +180,9 @@ export class World {
   /** The ball missed the trampoline, and then the lava has it. */
   lost = false;
   burning = false;
+  /** How high the lava stands over the court, and whether the trampoline has gone under in it. */
+  lava = 0;
+  drowned = false;
   onLost: (() => void) | null = null;
   onLava: (() => void) | null = null;
   private push = 1;
@@ -244,7 +249,8 @@ export class World {
   setMat(on: boolean): void {
     const move = on || this.springy;
     this.springy = on;
-    this.quiet = this.open = this.lost = this.burning = false;
+    this.quiet = this.open = this.lost = this.burning = this.drowned = false;
+    this.lava = LAVA.low;
     this.sunk = 0;
     const { pos } = this;
     if (move) {
@@ -260,10 +266,21 @@ export class World {
     this.open = true;
     this.shot = false;
     this.scoop = this.thrust = null;
+    this.toss(Math.max(1.5, Math.min(3, this.vel.y)));
+  }
+
+  /** The lava throws the ball back over the trampoline. */
+  spit(): void {
+    this.lost = this.burning = this.shot = false;
+    this.scoop = this.thrust = null;
+    this.toss(SPIT);
+  }
+
+  /** Off with this upward speed, to come down in the middle of the trampoline. */
+  private toss(up: number): void {
     const { pos, vel } = this;
-    const up = Math.max(1.5, Math.min(3, vel.y));
-    const drop = Math.max(0.1, pos.y - (ROOM.floor + MAT.stand + BALL_R));
-    const time = (up + Math.sqrt(up * up + 2 * GRAVITY * drop)) / GRAVITY;
+    const drop = Math.max(-up * up / (2 * GRAVITY), pos.y - (ROOM.floor + MAT.stand + BALL_R));
+    const time = (up + Math.sqrt(Math.max(0, up * up + 2 * GRAVITY * drop))) / GRAVITY;
     vel.set(-pos.x / time, up, (MAT.home - pos.z) / time);
   }
 
@@ -436,10 +453,10 @@ export class World {
       const { pos } = this;
       const top = ROOM.floor + MAT.stand;
       const outX = Math.abs(pos.x) - MAT.x, outZ = pos.z - MAT.mid - MAT.z;
-      if (!this.lost && outX < MAT_EDGE && outZ < MAT_EDGE && pos.y > top - 0.15) return this.sinkIn(top + BALL_R - pos.y);
+      if (!this.lost && !this.drowned && outX < MAT_EDGE && outZ < MAT_EDGE && (this.sunk > 0 || pos.y > top - 0.15)) return this.sinkIn(top + BALL_R - pos.y);
       this.sunk = 0;
-      if (!this.lost && pos.y < top + BALL_R * 0.8) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
-      if (this.lost) this.fall(pen, outX > outZ);
+      if (!this.lost && this.vel.y <= 0 && pos.y < top + BALL_R * 0.8) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
+      if (this.lost) this.fall(pen + this.lava, outX > outZ);
       return false;
     }
     if (pen <= 0) return false;
@@ -454,16 +471,16 @@ export class World {
     this.pushed = this.time;
     const { pos, vel } = this;
     const clear = sideways ? Math.abs(pos.x) - MAT.x : pos.z - MAT.mid - MAT.z;
-    if (clear < BALL_R) {
+    if (clear < BALL_R && !this.drowned) {
       const out = sideways ? Math.sign(pos.x) || 1 : 1;
       if (sideways) vel.x = Math.max(vel.x * out, KNOCK) * out; else vel.z = Math.max(vel.z, KNOCK);
     }
     if (pen <= 0 || (!this.burning && (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z))) return;
     if (!this.burning) { this.burning = true; this.onLava?.(); }
-    const k = Math.min(1, LAVA.thick * STEP);
+    const k = Math.min(1, LAVA_FLOW.thick * STEP);
     vel.x -= vel.x * k;
     vel.z -= vel.z * k;
-    vel.y += (-LAVA.sink - vel.y) * Math.min(1, k * 2.5) + GRAVITY * STEP; // it all but floats
+    vel.y += (-LAVA_FLOW.sink - vel.y) * Math.min(1, k * 2.5) + GRAVITY * STEP; // it all but floats
     this.spin.multiplyScalar(1 - k * 0.5);
   }
 
@@ -477,6 +494,7 @@ export class World {
       return false;
     }
     if (this.sunk === 0) {
+      if (vel.y > 0) return false; // on its way up past the frame
       const closing = Math.max(0.5, -vel.y);
       this.push = (matSpeed() + (closing - matSpeed()) * MAT_KEEPS) / closing;
       if (!this.launching) this.shot = false;

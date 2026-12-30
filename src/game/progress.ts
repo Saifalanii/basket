@@ -47,7 +47,7 @@ export interface Save extends Outfit {
   powerGuide: boolean;
   /** Its best was kept under the rules with twists. */
   powerTwists: boolean;
-  lavaGuide: boolean;
+  risingGuide: boolean;
   endlessGuide: boolean;
   /** Endless is played with lives. Its best was a streak before, which does not compare. */
   endlessLives: boolean;
@@ -63,7 +63,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {

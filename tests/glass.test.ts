@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GlassSession, PANES, STRONG } from '../src/game/glass.ts';
+import { BURN, GlassSession, PANES, PUSH, STRONG } from '../src/game/glass.ts';
 import { World } from '../src/physics/world.ts';
-import { MAT, RIM, ROOM } from '../src/physics/dimensions.ts';
+import { LAVA, MAT, RIM, ROOM } from '../src/physics/dimensions.ts';
 
 const run = () => { const s = new GlassSession(); s.tick(2); return s; };
 const swish = (s: GlassSession) => { s.attempt(); return s.basket({ kind: 'swish', flicked: true } as never); };
@@ -22,27 +22,55 @@ test('one blow that strikes twice is one crack', () => {
   assert.equal(s.hit(8), 'crack');
 });
 
-test('the last crack breaks the glass and the game goes on until the ball falls off', () => {
-  const s = run();
+const smash = (s: GlassSession) => { for (let i = 0; i < PANES; i++) { s.hit(8); s.tick(1); } };
+
+test('the last crack breaks the glass, and from then on points count double', () => {
+  const s = run(), whole = run();
   for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); s.tick(1); }
   assert.equal(s.hit(8), 'smash');
   assert.equal(s.over, false);
   s.tick(1);
   assert.equal(s.hit(8), null);
-  const before = s.score;
-  assert.ok(!swish(s)?.mended, 'there is no glass left to mend');
-  assert.ok(s.score > before);
-  assert.equal(s.broken, true);
-  s.fell();
-  assert.equal(s.over, true);
+  const award = swish(s)!;
+  assert.equal(award.doubled, true);
+  assert.equal(award.points, 2 * swish(whole)!.points);
 });
 
-test('a swish mends one crack, and there is nothing to mend on whole glass', () => {
+test('whole glass gives the ball back from the lava, which leaps up; without glass that is the end', () => {
+  const s = run(), before = s.lava;
+  assert.equal(s.burnt(), true);
+  assert.ok(Math.abs(s.lava - before - BURN) < 1e-9);
+  smash(s);
+  assert.equal(s.burnt(), false);
+  assert.equal(s.over, true);
+  assert.equal(s.drowned, false);
+});
+
+test('the lava rises, faster after every basket, and a basket pushes it down', () => {
   const s = run();
-  assert.ok(!swish(s)?.mended);
-  s.hit(8);
-  assert.equal(swish(s)?.mended, true);
-  assert.equal(s.cracks, 0);
+  s.tick(8);
+  const high = s.lava, left = s.left;
+  swish(s);
+  assert.ok(Math.abs(high - s.lava - PUSH.swish) < 1e-9 || s.lava === 0);
+  s.lava = high;
+  assert.ok(s.left < left);
+});
+
+test('the round ends when the lava is there, but a ball in the air can still save it', () => {
+  const s = run();
+  s.attempt();
+  for (let i = 0; i < 40; i++) s.tick(1);
+  assert.equal(s.over, false);
+  assert.equal(s.left, 0);
+  assert.equal(s.basket({ kind: 'rim', flicked: true } as never)?.saved, true);
+  assert.equal(s.over, false);
+  for (let i = 0; i < 40; i++) s.tick(1);
+  assert.ok(s.over && s.drowned);
+  const t = run();
+  t.attempt();
+  for (let i = 0; i < 40; i++) t.tick(1);
+  t.miss({ near: false, hint: null });
+  assert.ok(t.over && t.drowned);
 });
 
 test('there is no clock', () => assert.equal(run().timeLeft, null));
@@ -100,4 +128,37 @@ test('on the trampoline the ball settles just under the net and never stops, on 
     assert.ok(late[0] > RIM.y - 0.9 && late[0] < RIM.y - 0.45, `height ${late[0]}`);
   }
   ROOM.floor = was;
+});
+
+test('the lava throws the ball back onto the trampoline from either side', () => {
+  for (const [x, z] of [[MAT.x + 0.24, -0.8], [-MAT.x - 0.24, -0.5]]) {
+    const w = new World();
+    w.setMat(true);
+    w.pos.set(x, ROOM.floor + 0.5, z);
+    let burns = 0, back = false;
+    w.onLava = () => { burns++; back = true; };
+    w.onStep = () => { if (back) { back = false; w.spit(); } };
+    for (let i = 0; i < 240 * 5; i++) w.step();
+    assert.equal(burns, 1);
+    assert.ok(!w.lost && Math.abs(w.pos.x) < MAT.x && w.pos.y > ROOM.floor + MAT.stand - 0.2);
+  }
+});
+
+test('when the trampoline goes under, the ball goes with it', () => {
+  const w = new World();
+  w.setMat(true);
+  w.lava = LAVA.over;
+  w.drowned = true;
+  for (let i = 0; i < 240 * 3; i++) w.step();
+  assert.ok(w.burning && w.pos.y < ROOM.floor);
+});
+
+test('no ball is fast enough to go through the trampoline', () => {
+  for (const speed of [6, 12, 20]) {
+    const w = new World();
+    w.setMat(true);
+    w.vel.set(0, -speed, 0);
+    for (let i = 0; i < 240 * 4; i++) w.step();
+    assert.equal(w.lost, false);
+  }
 });

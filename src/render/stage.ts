@@ -158,9 +158,10 @@ export class Stage {
     this.gild(false);
   }
 
+  splash(at: Vector3): void { this.lava.splash(at.x, at.z); }
   /** The ball goes into the lava, and up in flames. */
   burn(at: Vector3): void {
-    this.lava.splash(at.x, at.z);
+    this.splash(at);
     this.fire.setFlame(FLAMES[0]);
     this.fire.goal = 1;
   }
@@ -319,13 +320,13 @@ export class Stage {
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
     this.hoop.update(dt, this.lined, world.rim);
     const { room } = this;
-    room.raised = world.springy && Math.abs(b.x) < MAT.x && b.z < MAT.mid + MAT.z ? MAT.stand : 0;
+    room.raised = world.springy && Math.abs(b.x) < MAT.x && b.z < MAT.mid + MAT.z ? MAT.stand : world.springy ? world.lava : 0;
     room.under = !world.lost;
-    this.lava.update(dt);
-    this.ball.group.visible = !world.burning || b.y > ROOM.floor - BALL_R * 1.1;
+    this.lava.update(dt, world.lava);
+    this.ball.group.visible = !world.burning || b.y > ROOM.floor + world.lava - BALL_R * 1.1;
     if (!this.ball.group.visible) this.fire.goal = 0;
     room.update(b, this.lined, dt);
-    this.trampoline.update(b, world.sunk, dt);
+    this.trampoline.update(b, world.sunk, dt, world.drowned);
     this.cracks.update(dt, world.field);
     this.confetti.update(dt, world.field);
 
@@ -335,7 +336,7 @@ export class Stage {
     this.shake.addScaledVector(this.shakeVel, dt);
     this.placeCamera();
     // The ball goes under, but its flames stay on top of the lava.
-    if (world.burning) b.y = Math.max(b.y, ROOM.floor + BALL_R * 0.3);
+    if (world.burning) b.y = Math.max(b.y, ROOM.floor + world.lava + BALL_R * 0.3);
     this.fire.update(b, world.field, this.camera, dt);
     this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
     this.renderer.render(this.scene, this.camera);

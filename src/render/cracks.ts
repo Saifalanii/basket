@@ -59,7 +59,6 @@ const TOP = 2.17, LOW = -2.17;
 export class CracksView {
   readonly group = new Group();
   private readonly marks: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
-  private readonly going: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
   private readonly shards: Mesh<BufferGeometry, ShaderMaterial>;
 
   constructor() {
@@ -106,9 +105,6 @@ export class CracksView {
     this.group.add(m);
   }
 
-  /** The newest crack closes. */
-  mend(): void { const m = this.marks.pop(); if (m) this.going.push(m); }
-
   smash(point: Vector3): void {
     this.shards.geometry.dispose();
     this.shards.geometry = this.pane();
@@ -122,7 +118,7 @@ export class CracksView {
   /** Whole glass again. */
   reset(): void { this.wipe(); this.shards.visible = false; }
 
-  private wipe(): void { for (const m of [...this.marks.splice(0), ...this.going.splice(0)]) this.drop(m); }
+  private wipe(): void { for (const m of this.marks.splice(0)) this.drop(m); }
   private drop(m: Mesh<PlaneGeometry, MeshBasicMaterial>): void { this.group.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
 
   /** The front as loose triangles. */
@@ -151,12 +147,6 @@ export class CracksView {
 
   update(dt: number, field: Vector3): void {
     for (const m of this.marks) m.scale.setScalar(m.scale.x + (1 - m.scale.x) * (1 - Math.exp(-dt * 26))); // it runs out in a flash
-    for (let i = this.going.length - 1; i >= 0; i--) {
-      const m = this.going[i];
-      m.material.opacity -= dt * 2.2;
-      m.scale.multiplyScalar(Math.exp(-dt * 2.5));
-      if (m.material.opacity <= 0) { this.drop(m); this.going.splice(i, 1); }
-    }
     if (!this.shards.visible) return;
     const u = this.shards.material.uniforms;
     u.uTime.value += dt;
