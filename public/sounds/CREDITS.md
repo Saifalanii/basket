@@ -9,6 +9,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `glass-1..2` | A ball on a window: nome_diva, https://freesound.org/s/585100/, with a little of a knuckle on a glass door: arseniiv, https://freesound.org/s/614846/ |
 | `board-1` | A basketball hitting a backboard: PerMagnusLindborg, https://freesound.org/s/324247/ |
 | `horn` | The horn at a basketball game: True_Killian, https://freesound.org/s/845746/ |
+| `tom-low`, `tom-mid`, `tom-high` | Toms of a drum kit: mistorcaveman, https://freesound.org/s/154693/ and https://freesound.org/s/154722/, and curesforbrokenhearts, https://freesound.org/s/536874/ |
 | `crack-1` | A car windscreen cracking: Sanderboah, https://freesound.org/s/806423/ |
 | `crack-2` | Glass cracking: 13FPanska_Cerny_Jan, https://freesound.org/s/379008/ |
 | `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |
@@ -61,7 +62,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 
 Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
-Combo chimes: a recorded glockenspiel from the Versilian Community Sample Library, collected
+Chimes for prizes: a recorded glockenspiel from the Versilian Community Sample Library, collected
 from the npm package `@nice2dev/assets-audio`. The number in each name is its MIDI note.
 
 To replace a sound, keep its file name, then run `npm run pages`.

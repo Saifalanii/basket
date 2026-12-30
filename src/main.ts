@@ -84,7 +84,7 @@ const tracker = new ShotTracker({
     stage.scored(b.kind === 'swish');
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
     sound.basket(b.kind, award.streak, session.resting ? 'won' : session.over ? 'last' : lit ? 'fire' : 'usual');
-    sound.combo(award.heat, b.kind === 'swish');
+    sound.combo(award.streak);
     if (lit) sound.ignite();
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
     if (award.saved || award.life) sound.tick(true, 0.35);
@@ -97,7 +97,9 @@ const tracker = new ShotTracker({
     const spared = session instanceof PowerSession && session.spareMiss;
     const clock = session.timeLeft ?? 0;
     const chipped = session instanceof PowerSession && session.chipped;
+    const { streak } = session;
     session.miss(m);
+    if (streak > 1 && session.streak < 2 && !session.over) sound.comboOver();
     const costly = session instanceof PowerSession && session.timeLeft! < clock;
     if (chipped) return;
     if (spared) { sound.tick(true); ui.spared(); return; }

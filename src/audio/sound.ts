@@ -15,6 +15,7 @@ export const FILES = {
   tennis: ['tennis-1', 'tennis-2'], plastic: ['plastic-1', 'plastic-2'], beach: ['beach-1'], clack: ['clack-1'], golf: ['golf-1'], wool: ['wool-1', 'wool-2'], football: ['football-1', 'football-2'],
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
+  tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon';
@@ -50,9 +51,9 @@ export function struck(surface: Surface, normal: { y: number; z: number }): Stru
   return normal.y > 0.7 ? 'floor' : normal.z > 0.7 ? 'back' : 'glass';
 }
 
-/** The recorded glockenspiel notes, and the five-note scale a combo climbs. */
+/** The recorded glockenspiel notes, and how far the drums of a combo climb, in half-tones. */
 const CHIMES = [79, 84, 91, 96];
-const CLIMB = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
+const CLIMB = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** Balls that hardly knock on the glass. */
 const SOFT = new Set<Bounce>(['beach', 'wool']);
@@ -214,7 +215,7 @@ export class Sound {
   basket(kind: ShotKind, streak: number, moment: Moment = 'usual'): void {
     if (moment !== 'usual' || !this.ready('basket', 0.1)) return;
     const fine = kind === 'swish' || kind === 'lucky';
-    this.clip('clapping', Math.min(1, (fine ? 0.65 : 0.5) + streak * 0.05), { delay: 0.15, seconds: Math.min(3.2, (fine ? 2 : 1.5) + streak * 0.2) });
+    this.clip('clapping', Math.min(1, (fine ? 0.65 : 0.5) + streak * 0.05), { delay: streak > 1 ? 0.5 : 0.15, seconds: Math.min(3.2, (fine ? 2 : 1.5) + streak * 0.2) });
   }
 
   private note(midi: number, level: number, delay = 0): void {
@@ -231,14 +232,26 @@ export class Sound {
     s.start(ctx.currentTime + delay);
   }
 
-  /** Each basket in a row rings higher than the last. Swishes climb faster and ring in full. */
-  combo(heat: number, swish: boolean): void {
-    if (!this.ready('combo', 0.1)) return;
-    const i = Math.min(CLIMB.length - 1, heat - 1);
-    const level = Math.min(0.62, 0.3 + heat * 0.045);
-    this.note(CLIMB[i], level);
-    if (swish) this.note(CLIMB[i] + 12, level * 0.5, 0.07);
+  /**
+   * How many baskets in a row, on drums: three up when a combo starts, and at each one after it a short beat
+   * that has climbed a little further. Every fifth is a small roll.
+   */
+  combo(count: number): void {
+    if (count < 2 || !this.ready('combo', 0.1)) return;
+    const { drum } = this;
+    if (count === 2) { drum('tomlow', 0, 0.6); drum('tommid', 0.11, 0.7); drum('tomhigh', 0.22, 0.9); return; }
+    const up = CLIMB[Math.min(CLIMB.length, count - 2) - 1];
+    if (count % 5 === 0) { drum('tomlow', 0, 0.5, up); drum('tommid', 0.08, 0.6, up); drum('tommid', 0.16, 0.7, up); }
+    else drum('tommid', 0.13, 0.5, up);
+    drum('tomhigh', 0.24, 0.9, up);
   }
+  /** A miss ends the combo: three down, slower and softer. */
+  comboOver(): void {
+    if (!this.ready('combo', 0.1)) return;
+    const { drum } = this;
+    drum('tomhigh', 0, 0.55, -2); drum('tommid', 0.15, 0.5, -3); drum('tomlow', 0.33, 0.6, -4);
+  }
+  private readonly drum = (name: Clip, delay: number, level: number, up = 0): void => this.clip(name, level, { delay: 0.1 + delay, rate: 1.12 * 2 ** (up / 12) });
 
   crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
   /** The ball goes into the water. */
