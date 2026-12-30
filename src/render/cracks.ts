@@ -7,7 +7,7 @@ const PX = 768;
 const SIZE = 1.5;
 
 /** How a pane really cracks: rays run out from the blow, shorter cracks join them in rings, and the middle is crushed white. */
-function star(): CanvasTexture {
+export function star(): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = PX;
   const x = c.getContext('2d')!;

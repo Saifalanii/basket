@@ -167,6 +167,9 @@ export class HoopView {
     target.castShadow = false;
   }
 
+  /** Something that hangs on the ring, and moves and bends with it. */
+  hang(thing: Mesh): void { thing.position.set(0, RIM.y, RIM.z).sub(this.pivot.position); this.pivot.add(thing); }
+
   /** Draw the ring at its present size. */
   fit(): void {
     this.ring.geometry.dispose();

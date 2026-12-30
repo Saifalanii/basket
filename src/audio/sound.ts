@@ -1,11 +1,12 @@
 import type { ToyId } from '../toys/list.ts';
+import type { Surface } from '../physics/world.ts';
 import type { ShotKind } from '../game/shot.ts';
 
 export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  whistle: ['whistle'], tada: ['tada'], shock: ['shock'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
+  whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
 };
@@ -20,10 +21,10 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
 };
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
-export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board';
+export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board' | 'ice';
 
 /** The case is glass except for its floor and the panel behind the hoop. */
-export function struck(surface: 'shell' | 'rim' | 'board', normal: { y: number; z: number }): Struck {
+export function struck(surface: Surface, normal: { y: number; z: number }): Struck {
   if (surface !== 'shell') return surface;
   return normal.y > 0.7 ? 'floor' : normal.z > 0.7 ? 'back' : 'glass';
 }
@@ -119,6 +120,7 @@ export class Sound {
     else if (what === 'glass') this.clip('glass', 1.1 * k ** 1.2, { pan, cutoff, rate: 0.96 + 0.1 * k });
     else if (what === 'back') this.clip('bounce', 0.8 * k ** 1.3, { pan, cutoff: cutoff * 0.35, rate: 0.82 }); // a solid panel: duller than the floor
     else if (what === 'rim') this.clip('rim', Math.min(0.9, 0.05 + 1.1 * k), { pan, cutoff: cutoff + 2000 });
+    else if (what === 'ice') this.clip('ice', Math.min(1.9, 0.3 + 2.1 * k), { pan, rate: 0.9 + 0.2 * Math.random() });
     else this.clip('board', Math.min(1, 1.5 * k), { pan, cutoff, rate: 0.95 + 0.1 * k });
   }
 
@@ -198,6 +200,9 @@ export class Sound {
   whistle(): void { if (this.ready('whistle', 0.5)) this.clip('whistle', 0.5, { rate: 1 }); }
   /** A round of Power Play is won: a soft "ta da" of brass, once the bells of the last basket have rung. */
   won(): void { if (this.ready('won', 0.5)) this.clip('tada', 0.3, { rate: 1, delay: 0.5, cutoff: 3200 }); }
+  /** The ice on the hoop falls to pieces, or quietly closes over. */
+  shatter(): void { if (this.ready('shatter', 0.5)) this.clip('shatter', 0.9, { rate: 1 }); }
+  freeze(): void { if (this.ready('freeze', 0.5)) this.clip('ice', 0.3, { rate: 0.7, cutoff: 5000 }); }
   /** The ball is struck by lightning. */
   shock(): void { if (this.ready('shock', 0.5)) this.clip('shock', 0.6, { rate: 1 }); }
 

@@ -23,6 +23,8 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `whistle` | A referee's whistle in a gymnasium: SpliceSound, https://freesound.org/s/218318/ |
 | `tada` | A brass fanfare, played with sampled instruments: plasterbrain, https://freesound.org/s/397355/ |
 | `shock` | High voltage sparks in a large hall: Kinoton, https://freesound.org/s/499690/ |
+| `ice-1..3` | Breaking ice: Aurelon, https://freesound.org/s/422621/ |
+| `shatter` | Ice coming apart, from three recordings: Aurelon, https://freesound.org/s/422633/; Lynx_5969, https://freesound.org/s/422669/; RMSound, https://freesound.org/s/264420/ |
 | `wipe-1..3` | Wiping a window: WolffVisuals, https://freesound.org/s/399587/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |

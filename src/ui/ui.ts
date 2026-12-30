@@ -109,7 +109,7 @@ const POWER_ICONS: Record<PowerId, string> = {
   hot: '<path fill="#ff5a1f" d="M25 2c2 9-6 13-10 19-4-2-4-5-4-8-5 5-7 10-7 16 0 11 9 18 20 18s20-8 20-19C44 17 32 14 25 2z"/><path fill="#ffd23e" d="M25 23c0 5-8 7-8 13 0 5 3 8 7 8s7-3 7-7c0-5-5-8-6-14z"/>',
   double: '<circle cx="18" cy="29" r="14" fill="#d98200"/><circle cx="18" cy="27" r="14" fill="#ffd23e"/><circle cx="31" cy="20" r="14" fill="#d98200"/><circle cx="31" cy="18" r="14" fill="#ffe27a"/><path d="M27 14l8 8m0-8l-8 8" stroke="#a35f00" stroke-width="4" stroke-linecap="round"/>',
   chance: '<path fill="#ff5d8f" d="M24 44C8 33 3 25 3 16 3 9 8 4 14 4c4 0 8 2 10 6 2-4 6-6 10-6 6 0 11 5 11 12 0 9-5 17-21 28z"/><path d="M24 15v16M16 23h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
-  freeze: '<path d="M24 3v42M6 13.500l36 21M42 13.500l-36 21" stroke="#8fe3ff" stroke-width="5" stroke-linecap="round"/><path d="M17 6l7 6 7-6M17 42l7-6 7 6M4 21l8.500-3.500L11 8M44 27l-8.500 3.500L37 40M44 21l-8.500-3.500L37 8M4 27l8.500 3.500L11 40" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  freeze: '<path d="M24 10v31M11 28c1 9 6 13 13 13s12-4 13-13M15 20h18" stroke="#8fe3ff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="8" r="4.500" fill="none" stroke="#8fe3ff" stroke-width="4"/>',
   swish: '<circle cx="19" cy="27" r="16" fill="#bdeeff"/><path d="M19 18v9l6 4" stroke="#17a566" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 4v16M30 12h16" stroke="#2fce7c" stroke-width="6" stroke-linecap="round"/>',
   gold: '<circle cx="24" cy="24" r="20" fill="#ffc61a"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#a86a00" stroke-width="2.600"/><path d="M13 14c3-4 6-5 9-5" stroke="#fff6cf" stroke-width="4" fill="none" stroke-linecap="round"/>',
   rain: '<circle cx="15" cy="15" r="11" fill="#ffd23e"/><path d="M15 9v12" stroke="#a35f00" stroke-width="4" stroke-linecap="round"/><path d="M35 20l3 7 7.500.6-5.700 5 1.800 7.400-6.600-4-6.600 4 1.800-7.400-5.700-5L32 27z" fill="#ff8a3d" stroke="#ff8a3d" stroke-width="2" stroke-linejoin="round"/><path d="M9 33v9M18 34v6M33 5v7M42 7v6" stroke="#8fe3ff" stroke-width="4" stroke-linecap="round"/>',
@@ -145,10 +145,11 @@ const TWIST_ICONS: Record<Twist, string> = {
   slide: SLIDE,
   small: '<path d="M16 25l3 17h10l3-17" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="10" ry="4.500" fill="none" stroke="#ff7a1c" stroke-width="5"/><path d="M1 22h9m0 0l-4-4m4 4l-4 4M47 22h-9m0 0l4-4m-4 4l4 4" stroke="#ffd23e" stroke-width="3.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   short: CLOCK,
+  ice: '<path d="M24 3v42M6 13.500l36 21M42 13.500l-36 21" stroke="#8fe3ff" stroke-width="5" stroke-linecap="round"/><path d="M17 6l7 6 7-6M17 42l7-6 7 6M4 21l8.500-3.500L11 8M44 27l-8.500 3.500L37 40M44 21l-8.500-3.500L37 8M4 27l8.500 3.500L11 40" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>',
   fog: '<rect x="5" y="5" width="38" height="38" rx="9" fill="#e4e9f7"/><path d="M13 33C15 18 23 28 25 18S34 14 36 13" stroke="#7a35ee" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M13 34v5" stroke="#7a35ee" stroke-width="2.500" stroke-linecap="round"/>',
   storm: '<path d="M13 30a9 9 0 0 1 1-18 12 12 0 0 1 22-1 9.500 9.500 0 0 1-1 19z" fill="#a9b8ff"/><path d="M27 19l-9 13h6l-3 13 11-16h-7l4-10z" fill="#ffd23e" stroke="#3a0f8f" stroke-width="1.500" stroke-linejoin="round"/><path d="M12 35l-3 6M38 34l-3 6" stroke="#5fd0ff" stroke-width="3.500" stroke-linecap="round"/>',
 };
-const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm', fog: 'Fog', small: 'Smaller rim', short: 'Short clock' };
+const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm', fog: 'Fog', ice: 'Ice', small: 'Smaller rim', short: 'Short clock' };
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
@@ -633,7 +634,7 @@ export class UI {
   private howPower(): void {
     this.guide('power', [
       [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
-      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, the rim shrinks or the clock is short.`],
+      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, ice closes it, the rim shrinks or the clock is short.`],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
       [COIN, 'Baskets earn coins', 'Between rounds, buy up to two power-ups.'],
     ]);
@@ -791,6 +792,9 @@ export class UI {
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
   charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
+  iceCracked(left: number): void { this.say('Cracked', left === 1 ? 'One more hit' : `${left} more hits`, 1300, true); }
+  iceBroken(): void { this.say('Ice broken', 'Score before it freezes over', 1700, true); }
+  frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
   smashed(): void { this.say('Smashed', 'Double points now. Stay dry', 2200, true); }
   overboard(): void { this.say('Overboard', '', 1600, true); }
   splashed(): void { this.say('Splash', 'The water leaps up', 1600, true); }

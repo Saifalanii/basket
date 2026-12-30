@@ -18,6 +18,8 @@ import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
+import type { Surface } from '../physics/world.ts';
+import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
 import { TrampolineView } from './trampoline.ts';
 import { createStudioEnvironment } from './studio.ts';
@@ -41,6 +43,7 @@ export class Stage {
   readonly confetti = new Confetti();
   readonly fire = new FireView();
   readonly cracks = new CracksView();
+  readonly ice = new IceView();
   readonly weather = new WeatherView();
   readonly prizes = new PrizesView();
   private readonly rail = new Group();
@@ -97,7 +100,10 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.water.group, this.prizes.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.ice.group, this.water.group, this.prizes.group);
+    this.hoop.hang(this.ice.lid);
+    this.hoop.hang(this.ice.icicles);
+    this.weather.frostPhoto = this.ice.frost;
     this.ball.material.emissiveIntensity = 0;
     // Two bars across the back wall, hidden behind the board where it stands.
     const steel = new MeshStandardMaterial({ color: '#d9dbe3', roughness: 0.45, metalness: 0.35 });
@@ -290,7 +296,7 @@ export class Stage {
     this.toyroom?.resize(this.width / this.height);
   }
 
-  impact(surface: 'shell' | 'rim' | 'board', normal: Vector3, speed: number): void {
+  impact(surface: Surface, normal: Vector3, speed: number): void {
     this.ball.hit(normal, speed);
     const k = Math.min(1, speed / 11);
     this.shakeVel.addScaledVector(normal, -k * (surface === 'shell' ? 1.6 : 0.8));
@@ -332,6 +338,7 @@ export class Stage {
     room.update(b, this.lined, dt);
     this.trampoline.update(b, world.sunk, dt, world.drowned);
     this.cracks.update(dt, world.field);
+    this.ice.update(dt, world.field);
     this.confetti.update(dt, world.field);
 
     this.tilt.x += (world.field.x / GRAVITY - this.tilt.x) * ease;

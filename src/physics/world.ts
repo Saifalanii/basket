@@ -1,11 +1,11 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, WATER, MAT, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE,
+  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, LID, lidCurve, MAT, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, WATER,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
 /** 'shell' is any wall, the ceiling or the floor. */
-export type Surface = 'shell' | 'rim' | 'board';
+export type Surface = 'shell' | 'rim' | 'board' | 'ice';
 
 export interface Impact {
   surface: Surface;
@@ -28,6 +28,7 @@ const MATERIALS: Record<Surface, Material> = {
   shell: { restitution: 0.767, friction: 0.55 },
   rim: { restitution: 0.767, friction: 0.5 },
   board: { restitution: 0.75, friction: 0.6 },
+  ice: { restitution: 0.5, friction: 0.05 },
 };
 
 const STEP = PHYSICS_DT;
@@ -169,6 +170,14 @@ export class World {
   private accumulator = 0;
   private scoop: ((from: Vector3, moving: Vector3) => Vector3) | null = null;
   private thrust: { target: Vector3; left: number } | null = null;
+
+  /** A lid of ice closes the hoop. */
+  lid = false;
+  /** It breaks, and the ball that did it goes on down with half its speed. */
+  breakLid(speed: number): void {
+    this.lid = false;
+    this.vel.y = -Math.max(1.5, speed * 0.5);
+  }
 
   /** The floor is a trampoline, and how deep the ball is in it. */
   springy = false;
@@ -526,8 +535,11 @@ export class World {
   private pushed = -1;
 
   private readonly hitHoop = (): boolean => {
-    const board = this.hitBoard(), neck = this.hitNeck(), rim = this.hitRim();
-    return board || neck || rim;
+    const board = this.hitBoard(), neck = this.hitNeck(), rim = this.hitRim(), lid = this.lid && this.hitLid();
+    const any = board || neck || rim || lid, { pos, vel } = this;
+    // Off to the front, whichever way the phone leans, or a ball could lie between the ice and the board for good.
+    if (any && this.lid && pos.y > RIM.y && Math.hypot(pos.x, pos.z - RIM.z) < RIM_R + BALL_R) vel.z += ((vel.length() < 1.5 ? 22 : 4) + Math.max(0, -this.field.z)) * STEP;
+    return any;
   };
 
   private hitRim(): boolean {
@@ -544,6 +556,17 @@ export class World {
     const pen = BALL_R + RIM_TUBE - d;
     if (pen <= 0 || d < 1e-6) return false;
     this.hitGivingRim(this.n.divideScalar(d), pen, arm, cx);
+    return true;
+  }
+
+  /** The lid is the cap of a large ball, so nothing comes to rest on it. */
+  private hitLid(): boolean {
+    const curve = lidCurve(), dx = this.pos.x, dz = this.pos.z - RIM.z, arm = RIM.z - HINGE_Z;
+    this.n.set(dx, this.pos.y - (RIM.y + LID - curve - this.rim.pitch * arm), dz);
+    const d = this.n.length(), out = d - curve;
+    if (Math.abs(out) >= BALL_R || Math.hypot(dx, dz) / d > RIM_R / curve) return false;
+    this.n.multiplyScalar(Math.sign(out) / d);
+    this.hitGivingRim(this.n, BALL_R - Math.abs(out), arm, dx, 'ice');
     return true;
   }
 
@@ -587,13 +610,13 @@ export class World {
    * A blow on the ring. The hoop swings on its hinge, so it takes a share of the blow and
    * may already be moving. `arm` is the distance from the hinge, `side` from the middle.
    */
-  private hitGivingRim(n: Vector3, penetration: number, arm: number, side: number): void {
+  private hitGivingRim(n: Vector3, penetration: number, arm: number, side: number, surface: Surface = 'rim'): void {
     const { rim, vel } = this;
     const sinking = rim.pitchV * arm + rim.rollV * side;
     const give = n.y * n.y * (arm * arm / pitchInertia() + side * side / rollInertia());
     // Seen from the ring, so that one contact rule serves both still and moving things.
     vel.y += sinking;
-    const blow = this.resolve('rim', n, penetration, 1 / (1 + give));
+    const blow = this.resolve(surface, n, penetration, 1 / (1 + give));
     vel.y -= sinking;
     rim.pitchV += (blow * n.y * arm) / pitchInertia();
     rim.rollV += (blow * n.y * side) / rollInertia();

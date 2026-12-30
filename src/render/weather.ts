@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, type Camera, type Vector3, type WebGLRenderer,
+  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, type Camera, type Texture, type Vector3, type WebGLRenderer,
 } from 'three';
 import { Fog } from './fog.ts';
 import { BALL_R, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
@@ -59,7 +59,7 @@ class Sparks {
 
 const RAIN = /* glsl */ `
 varying vec2 vUv;
-uniform sampler2D uSeen, uFog; uniform vec2 uSize; uniform float uTime, uStorm, uFlash, uRain, uFoggy;
+uniform sampler2D uSeen, uFog, uFrost; uniform vec2 uSize; uniform float uTime, uStorm, uFlash, uRain, uFoggy, uCold;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float soft(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h3(i).x, h3(i + vec2(1, 0)).x, f.x), mix(h3(i + vec2(0, 1)).x, h3(i + vec2(1, 1)).x, f.x), f.y); }
@@ -143,6 +143,20 @@ void main() {
       col = mix(col, mist, thick * 0.97);
     }
   }
+  if (uCold > 0.0) {
+    // Frost grows in from the edge of the glass, furthest where its needles are.
+    vec2 e = min(vUv, 1.0 - vUv) * vec2(uSize.x / uSize.y, 1.0);
+    float g = dot(texture2D(uFrost, p * 1.35 + vec2(0.1, 0.37)).rgb, vec3(0.333)), near_ = -log(exp(-e.x * 26.0) + exp(-e.y * 26.0)) / 26.0;
+    // It leaves the score and the pause button at the top and the clock and the coins at the bottom alone.
+    vec2 q = vec2(abs(vUv.x - 0.5) * 2.0, vUv.y);
+    float words = max(smoothstep(0.62, 0.40, q.x) * smoothstep(0.80, 0.86, q.y), smoothstep(0.16, 0.10, q.y) * smoothstep(0.99, 0.90, q.x));
+    words = max(words, smoothstep(0.085, 0.05, distance(vUv * vec2(uSize.x / uSize.y, 1.0), vec2(0.062, 0.955))));
+    float ice = smoothstep(0.0, 0.03, uCold * (0.034 + (g - 0.42) * 0.075) - near_) * (1.0 - 0.9 * words);
+    if (ice > 0.0) {
+      vec3 behind = texture2D(uSeen, clamp(vUv + (g - 0.5) * 0.03, 0.002, 0.998)).rgb;
+      col = mix(col, mix(behind, vec3(0.90, 0.96, 1.0), 0.18 + 0.72 * smoothstep(0.35, 0.9, g)), ice * 0.92);
+    }
+  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -151,6 +165,9 @@ export class WeatherView {
   /** 0 to 1: how much it should rain, and how dark it should be. Both follow slowly. */
   rain = 0;
   night = 0;
+  /** 0 to 1: how much of the edge of the glass is covered in frost. */
+  frost = 0;
+  private cold = 0;
   readonly fog = new Fog();
   /** The hoop is charged. */
   charged = false;
@@ -162,7 +179,8 @@ export class WeatherView {
   private readonly gentle = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   private seen: FramebufferTexture | null = null;
   private readonly size = new Vector2();
-  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture } };
+  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture }, uCold: { value: 0 }, uFrost: { value: null as Texture | null } };
+  set frostPhoto(t: Texture) { this.u.uFrost.value = t; }
   private readonly pane = new Scene();
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly air = new Scene();
@@ -212,7 +230,8 @@ export class WeatherView {
     const ease = 1 - Math.exp(-dt * 1.4), near = (now: number, goal: number) => (Math.abs(goal - now) < 0.004 ? goal : now + (goal - now) * ease);
     this.wet = near(this.wet, this.rain);
     this.dark = near(this.dark, this.night);
-    if (!this.wet && !this.dark && !this.fog.any) { this.flash = 9; return; }
+    this.cold = near(this.cold, this.frost);
+    if (!this.wet && !this.dark && !this.fog.any && !this.cold) { this.flash = 9; return; }
     this.time = (this.time + dt) % 3600;
     this.flash += dt;
     const { u, flash: t } = this;
@@ -222,6 +241,7 @@ export class WeatherView {
     u.uTime.value = this.time;
     u.uStorm.value = this.dark;
     u.uRain.value = this.wet;
+    u.uCold.value = this.cold;
     u.uFoggy.value = this.fog.any ? 1 : 0;
 
     renderer.getDrawingBufferSize(this.size);

@@ -14,7 +14,7 @@ export const POWERS: Power[] = [
   { id: 'gold', name: 'Golden ball', line: '3 baskets count double', price: 400 },
   { id: 'swish', name: 'Swish clock', line: 'Every swish adds 2 seconds', price: 300 },
   { id: 'late', name: 'Last chance', line: '5 more seconds when time runs out', price: 350 },
-  { id: 'freeze', name: 'Frozen hoop', line: 'The hoop stands still', price: 350 },
+  { id: 'freeze', name: 'Steady hoop', line: 'The hoop stands still', price: 350 },
   { id: 'rain', name: 'Prize rain', line: 'Twice as many prizes in the air', price: 250 },
   { id: 'board', name: 'Board bonus', line: '+3 for a shot off the board', price: 150 },
 ];
@@ -44,8 +44,9 @@ const STORM_SECONDS = 60;
 const DEARER = 0.1;
 
 /** What makes a round different from the one before. */
-export type Twist = 'storm' | 'fog' | 'slide' | 'small' | 'short';
-const TWISTS: Twist[] = ['storm', 'fog', 'slide', 'small', 'short'];
+export type Twist = 'storm' | 'fog' | 'slide' | 'ice' | 'small' | 'short';
+/** Never ice right before a storm, whose first drops fall in the round before it, nor next to fog. */
+const TWISTS: Twist[] = ['storm', 'fog', 'slide', 'ice', 'small', 'short'];
 export const FIRST_TWIST = 3;
 /** In a storm: seconds until lightning first strikes the hoop, how long the hoop stays charged, and the calm before the next. */
 export const STORM = { first: 5, charge: 5, calm: [3, 6] };
@@ -53,6 +54,8 @@ export const STORM = { first: 5, charge: 5, calm: [3, 6] };
 export const SHOCK_SECONDS = 1.5;
 /** Seconds in which clean glass steams up again: when the round starts, and at its end. */
 export const FOG = { slow: 17, fast: 7 };
+/** Hits that break the ice on the hoop, the speed they need, how many seconds the hoop then stays open, and the seconds between two hits, or a ball would break it by bouncing. */
+export const ICE = { hits: [2, 3], hard: 2.2, open: 9, between: 0.9 };
 /** From this round on the hoop slides as well, whatever the twist. */
 const ALWAYS_SLIDES = 9;
 export const twistOf = (round: number): Twist | null => (round < FIRST_TWIST ? null : TWISTS[(round - FIRST_TWIST) % TWISTS.length]);
@@ -66,10 +69,10 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
-/** Points needed in a round. A short round and one in fog ask for less, a long one for more. */
+/** Points needed in a round. A short round and those in fog or ice ask for less, a long one for more. */
 export const targetOf = (round: number): number =>
   round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
-const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, storm: 1.9 };
+const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, ice: 0.7, storm: 1.9 };
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. Coins
@@ -131,7 +134,7 @@ export class PowerSession extends Session {
 
   override attempt(): boolean {
     const counts = super.attempt();
-    if (counts) this.grabbed = false;
+    if (counts) this.grabbed = this.chipped = false;
     return counts;
   }
 
@@ -156,7 +159,34 @@ export class PowerSession extends Session {
     super.tick(dt);
     if (!this.overtime && !this.over) this.prizes.tick(dt, this.active.has('rain'));
     else this.prizes.clear();
+    if (this.twist === 'ice') { this.thaw = Math.max(0, this.thaw - dt); this.bounced = Math.max(0, this.bounced - dt); }
     if (this.twist === 'storm' && !this.overtime && !this.over) this.brew(dt);
+  }
+
+  /** Hits left in the ice on the hoop; 0 when it is open, and then `thaw` seconds until it can freeze over. */
+  ice = 0;
+  thaw = 0;
+  private bounced = 0;
+  get thick(): number { return this.round < FIRST_TWIST + TWISTS.length ? ICE.hits[0] : ICE.hits[1]; }
+  /** This shot struck ice, so it is no miss. */
+  chipped = false;
+
+  /** The ball struck the ice. */
+  chip(speed: number): 'crack' | 'smash' | null {
+    if (this.ice <= 0) return null;
+    this.chipped = true;
+    if (speed < ICE.hard || this.bounced > 0) return null;
+    this.bounced = ICE.between;
+    if (--this.ice > 0) return 'crack';
+    this.thaw = ICE.open;
+    return 'smash';
+  }
+
+  /** It freezes over once it is time and nothing is in the way. */
+  refreeze(): boolean {
+    if (this.twist !== 'ice' || this.ice > 0 || this.thaw > 0 || this.over || this.resting || this.overtime) return false;
+    this.ice = this.thick;
+    return true;
   }
 
   /** 0 to 1: how far the round is, by the clock or by the points, whichever is further. */
@@ -217,6 +247,11 @@ export class PowerSession extends Session {
   }
 
   override miss(m: Miss): void {
+    if (this.chipped && this.inFlight) {
+      this.chipped = this.inFlight = false;
+      this.settle();
+      return;
+    }
     if (this.spareMiss && this.inFlight) {
       this.spareMiss = this.inFlight = false;
       this.settle();
@@ -234,6 +269,7 @@ export class PowerSession extends Session {
   protected override settle(): void {
     if (this.roundScore < this.target) { super.settle(); return; }
     this.resting = true;
+    this.ice = 0;
     this.coins += Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
     this.bought = [];
     this.star = false;
@@ -263,6 +299,9 @@ export class PowerSession extends Session {
     for (const id of this.bought) this.active.add(id);
     this.timeLeft = secondsOf(this.round) + (this.active.has('time') ? MORE_SECONDS : 0);
     this.length = this.timeLeft;
+    this.ice = this.twist === 'ice' ? this.thick : 0;
+    this.thaw = 0;
+    this.chipped = false;
     this.hot = this.spareMiss = this.saved = false;
     this.golden = this.charge = 0;
     this.calm = STORM.first;

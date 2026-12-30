@@ -88,3 +88,7 @@ export const PHYSICS_DT = 1 / 240;
 
 /** Lean of the resting pose. Zero, so tilting either way pulls the ball equally hard. */
 export const NEUTRAL_LEAN = 0;
+
+/** How far a lid of ice on the hoop bulges, and the radius of the ball it is cut from. */
+export const LID = 0.085;
+export const lidCurve = (): number => (RIM_R * RIM_R + LID * LID) / (2 * LID);

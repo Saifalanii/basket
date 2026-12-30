@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, STORM, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
+import { ICE, MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, STORM, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
 import { PrizeBox, type Prize, type PrizeKind } from '../src/game/prizes.ts';
 import { Progress } from '../src/game/progress.ts';
 import type { Basket, ShotKind } from '../src/game/shot.ts';
@@ -24,8 +24,8 @@ test('a round is won at its target, and the next one asks for more', () => {
   assert.equal(s.timeLeft, left);
   s.next();
   assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 15, 0, ROUND_SECONDS, 1]);
-  // Points asked for each second always climb, whatever the length. Only fog, which keeps a hand busy, asks for less.
-  const rate = (r: number) => targetOf(r) / secondsOf(r), clear = Array.from({ length: 24 }, (_, i) => i + 1).filter((r) => twistOf(r) !== 'fog');
+  // Points asked for each second always climb, whatever the length. Only fog and ice, which cost shots, ask for less.
+  const rate = (r: number) => targetOf(r) / secondsOf(r), clear = Array.from({ length: 24 }, (_, i) => i + 1).filter((r) => twistOf(r) !== 'fog' && twistOf(r) !== 'ice');
   for (let i = 1; i < clear.length; i++) assert.ok(rate(clear[i]) > rate(clear[i - 1]), `round ${clear[i]}`);
 });
 
@@ -168,10 +168,10 @@ test('a miss costs time, and one at the very end costs the run', () => {
 });
 
 test('from round 3 every round has a twist, and the slide gets harder up to a limit', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(twistOf), [null, null, 'storm', 'fog', 'slide', 'small', 'short', 'storm']);
-  assert.ok(secondsOf(7) < ROUND_SECONDS && secondsOf(3) > ROUND_SECONDS);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(twistOf), [null, null, 'storm', 'fog', 'slide', 'ice', 'small', 'short', 'storm']);
+  assert.ok(secondsOf(8) < ROUND_SECONDS && secondsOf(3) > ROUND_SECONDS);
   assert.equal(slideOf(6), null);
-  const [a, b] = [slideOf(5)!, slideOf(10)!];
+  const [a, b] = [slideOf(5)!, slideOf(11)!];
   assert.ok(b[0] > a[0] && b[1] < a[1]);
   for (let r = 9; r < 60; r++) { const [reach, time] = slideOf(r)!; assert.ok(reach <= 0.3 && time >= 4); }
 });
@@ -204,6 +204,29 @@ test('a ball that touches the charged rim takes the charge, and the double point
   assert.equal(s.shock(), false, 'once');
   assert.equal(s.timeLeft, clock);
   assert.equal(score(s)!.doubled, false);
+});
+
+test('ice takes hard hits, costs no miss, and comes back when it may', () => {
+  const s = new PowerSession(() => 0.5);
+  assert.equal(s.chip(9), null, 'none in other rounds');
+  for (let r = 1; r < 6; r++) { win(s); assert.equal(s.ice, 0); s.next(); }
+  assert.deepEqual([s.twist, s.ice, s.rain, s.fog], ['ice', ICE.hits[0], 0, 0]);
+  const clock = s.timeLeft;
+  s.attempt();
+  assert.equal(s.chip(ICE.hard / 2), null, 'too soft');
+  s.miss({ near: true, hint: null });
+  assert.equal(s.timeLeft, clock, 'but still no miss');
+  s.attempt();
+  s.miss({ near: true, hint: null });
+  assert.equal(s.timeLeft, clock! - MISS_SECONDS, 'a shot that never touched it is one');
+  assert.equal(s.chip(9), 'crack');
+  assert.equal(s.chip(9), null, 'a bounce is not another hit');
+  s.tick(ICE.between + 0.01);
+  assert.equal(s.chip(9), 'smash');
+  assert.equal(s.refreeze(), false, 'not yet');
+  s.tick(ICE.open + 0.1);
+  assert.equal(s.refreeze(), true);
+  assert.equal(s.ice, ICE.hits[0]);
 });
 
 test('the rain begins as drizzle in the round before a storm, and grows', () => {

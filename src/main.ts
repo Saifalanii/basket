@@ -7,14 +7,14 @@ import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { GlassSession } from './game/glass.ts';
 import type { Prize } from './game/prizes.ts';
-import { MISS_SECONDS, SHOCK_SECONDS, PowerSession, type Twist } from './game/power.ts';
+import { MISS_SECONDS, SHOCK_SECONDS, ICE, PowerSession, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
-import { WATER, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
+import { BALL_R, WATER, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
 import { pouring } from './toys/juice.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -85,8 +85,10 @@ const tracker = new ShotTracker({
     if (state !== 'play' || !session || session.over) return;
     const spared = session instanceof PowerSession && session.spareMiss;
     const clock = session.timeLeft ?? 0;
+    const chipped = session instanceof PowerSession && session.chipped;
     session.miss(m);
     const costly = session instanceof PowerSession && session.timeLeft! < clock;
+    if (chipped) return;
     if (spared) { sound.tick(true); ui.spared(); return; }
     stage.fire.goal = 0;
     ui.miss(m.near, m.hint);
@@ -119,6 +121,7 @@ world.onImpact = (hit) => {
   stage.impact(hit.surface, hit.normal, hit.speed);
   if (state === 'menu') return;
   const what = struck(hit.surface, hit.normal);
+  if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);
   if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
   if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.mat(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
   if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
@@ -141,6 +144,23 @@ function strain(run: GlassSession, hit: Impact): void {
 }
 let shattered = false;
 let shocked = false;
+/** How hard the blow was that broke the ice; the lid goes once this step is done. */
+let smashedIce = 0;
+function chip(run: PowerSession, speed: number): void {
+  const result = run.chip(speed);
+  if (result === 'smash') { smashedIce = speed; stage.ice.smash(); sound.shatter(); ui.iceBroken(); }
+  else if (result) ui.iceCracked(run.ice);
+}
+/** Ice on the hoop, as the round has it. It never closes on a ball or on a shot that is under way. */
+function changeIce(): void {
+  const run = session instanceof PowerSession && session.twist === 'ice' && state !== 'menu' && state !== 'results' ? session : null;
+  const busy = (tracker.active && tracker.flicked) || tracker.inHoop || Math.hypot(world.pos.x - RIM.x, world.pos.y - RIM.y, world.pos.z - RIM.z) < RIM_R + BALL_R + 0.15;
+  if (run && state === 'play' && !busy && run.refreeze()) { sound.freeze(); ui.frozenOver(); }
+  world.lid = !!run && (run.ice > 0 || smashedIce > 0);
+  const closed = run && run.ice > 0;
+  stage.ice.set(!run || run.resting ? 0 : closed ? 1 : Math.max(0, 0.75 * (1 - run.thaw / 2.5)), closed ? run.thick - run.ice : 0);
+  stage.weather.frost = !run || run.resting ? 0 : closed ? 1 : 0.45 + 0.55 * (1 - run.thaw / ICE.open);
+}
 let flung = false;
 // Without glass there is no way back, even for a ball that flies out at the front and never touches the water.
 world.onLost = () => { if (state === 'play' && session instanceof GlassSession && session.broken) session.overboard(); };
@@ -171,6 +191,7 @@ function grab(run: PowerSession, prize: Prize): void {
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
   if (flung) { flung = false; w.throwBack(); }
+  if (smashedIce > 0) { w.breakLid(smashedIce); smashedIce = 0; }
   if (shocked) { shocked = false; w.freeze(SHOCK_SECONDS); sound.shock(); ui.shocked(); }
   tracker.step(w, dt);
   if (state === 'play' && session instanceof PowerSession) {
@@ -287,6 +308,7 @@ function sizeHoop(radius: number): void {
   setRim(radius);
   world.net.hang();
   stage.hoop.fit();
+  stage.ice.fit();
 }
 
 /** Get the court ready for a mode, or for none. */
@@ -376,7 +398,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
 
 function getReady(): void {
   tracker.reset();
-  world.frozen = 0;
+  world.frozen = smashedIce = 0;
   shocked = false;
   state = 'ready';
   endingIn = -1;
@@ -405,6 +427,7 @@ function twistLine(run: PowerSession): string {
 }
 const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Avoid the electric rim',
   fog: 'Fog! Wipe the glass with a finger',
+  ice: 'Ice! Break it with the ball',
   small: 'A smaller rim', short: 'Short clock' };
 
 /** Between two rounds of Power Play. */
@@ -622,6 +645,7 @@ function tick(real: number): number {
   }
   raiseWater(dt);
   changeWeather(dt);
+  changeIce();
   const alpha = world.advance(dt);
 
   if (state === 'play' && session) {

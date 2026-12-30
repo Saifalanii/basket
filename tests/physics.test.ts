@@ -279,3 +279,28 @@ test('a ball struck by lightning hangs still for its time, whatever the phone do
   run(w, 0.3);
   assert.ok(w.pos.y < at.y - 0.05 && Math.abs(w.pos.x - at.x) < 0.01);
 });
+
+test('ice on the hoop keeps every ball out, lets none lie on it, and lets the one that breaks it through', () => {
+  const r = rng(3);
+  for (const lean of [0, 6, 12]) for (let k = 0; k < 40; k++) {
+    const w = new World();
+    w.lid = true;
+    w.field.set((r() - 0.5) * 4, -Math.sqrt(GRAVITY ** 2 - lean ** 2), -lean);
+    w.pos.set((r() - 0.5) * 0.5, RIM.y + 0.6 + r(), RIM.z + (r() - 0.5) * 0.5);
+    w.vel.set(0, -8 * r(), 0);
+    let inside = false;
+    for (let i = 0; i < 240 * 5; i++) { w.step(); inside ||= Math.hypot(w.pos.x, w.pos.z - RIM.z) < 0.1 && Math.abs(w.pos.y - RIM.y) < 0.1; }
+    assert.ok(!inside, 'came through');
+    assert.ok(w.pos.y < RIM.y, `stuck at ${w.pos.toArray()} leaning ${lean}`);
+  }
+  const w = new World();
+  w.lid = true;
+  w.field.set(0, -GRAVITY, 0);
+  w.pos.set(0, RIM.y + 1, RIM.z);
+  w.vel.set(0, -3, 0);
+  let hit = 0;
+  w.onImpact = (i) => { if (i.surface === 'ice') hit = i.speed; };
+  w.onStep = () => { if (hit) { w.breakLid(hit); hit = 0; } };
+  run(w, 0.6);
+  assert.ok(w.pos.y < RIM.y - 0.2 && Math.hypot(w.pos.x, w.pos.z - RIM.z) < 0.4, `${w.pos.toArray()}`);
+});
