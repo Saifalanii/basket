@@ -8,6 +8,7 @@ import { jungle } from './jungle.ts';
 import { Hourglass } from './hourglass.ts';
 import { EightBall } from './eightball.ts';
 import { Marbles } from './marbles.ts';
+import { Earth } from './earth.ts';
 import { Lava } from './lava.ts';
 import type { Toy } from './parts.ts';
 
@@ -15,16 +16,18 @@ import { flavourAt, type ToyId } from './list.ts';
 
 const FOV = 26;
 /** How each toy stands at first. */
-const HOME: Partial<Record<ToyId, Euler>> = { bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2) };
+const HOME: Partial<Record<ToyId, Euler>> = { bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2), earth: new Euler(0.35, -0.25, 0) };
 const UPRIGHT = new Euler();
 const MAKE: Record<ToyId, () => Toy> = {
   globe: () => new Globe(winter()), jungle: () => new Globe(jungle()), juice: () => new Juice(), bottle: () => new Bottle(),
   hourglass: () => new Hourglass(), eight: () => new EightBall(), marbles: () => new Marbles(), lava: () => new Lava(),
+  earth: () => new Earth(),
 };
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
   globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.62, 0.13, -0.12],
   hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.7, 0.08, -0.12],
+  earth: [1.12, 1.3, 0, -0.04],
 };
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;
@@ -88,6 +91,9 @@ export class ToyRoom {
     this.alone = 0;
   }
 
+  /** Resolves when a toy can be seen as it is. */
+  ready(id: ToyId): Promise<void> { return (this.made[id] ??= MAKE[id]()).loaded ?? Promise.resolve(); }
+
   close(): void {
     if (!this.toy) return;
     this.scene.remove(this.toy.group);
@@ -136,8 +142,8 @@ export class ToyRoom {
       this.spin.multiplyScalar(Math.exp(-dt / 0.9));
       if (toy.up && this.alone > ALONE) {
         // Back on its foot, while it goes on turning round.
-        const round = this.spin.dot(up), way = B.crossVectors(up, Y);
-        const off = Math.acos(Math.max(-1, Math.min(1, up.y)));
+        const round = this.spin.dot(up), goal = toy.leans ? C.set(0, Math.max(0.25, Math.hypot(up.x, up.y)), up.z).normalize() : Y, way = B.crossVectors(up, goal);
+        const off = Math.acos(Math.max(-1, Math.min(1, up.dot(goal))));
         if (way.lengthSq() < 1e-6) way.set(up.y < 0 ? 1 : 0, 0, 0);
         this.spin.addScaledVector(up, -round).lerp(way.normalize().multiplyScalar(Math.min(4.5, off * 4)), 1 - Math.exp(-dt * 7)).addScaledVector(up, round);
       }
@@ -177,6 +183,6 @@ export class ToyRoom {
 }
 const OVER = new Quaternion(0, 0, 1, 0);
 const REST = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
-const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), UP = new Vector3(), Q = new Quaternion();
+const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), C = new Vector3(), UP = new Vector3(), Q = new Quaternion();
 /** How the phone is usually held counts as straight down. */
 const LEVEL = new Quaternion().setFromUnitVectors(NEUTRAL_DOWN.clone().normalize(), new Vector3(0, -1, 0));

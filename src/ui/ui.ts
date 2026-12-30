@@ -59,6 +59,8 @@ export interface Actions {
   /** Sets the ball alight, to show the fire. */
   burn(on: boolean): void;
   toyPictures(ids: string[]): Record<string, string>;
+  /** Resolves when the toy's pictures have come. */
+  toyReady(id: ToyId): Promise<void>;
   /** Take a toy off the shelf. */
   toy(id: ToyId): void;
   toyReset(): void;
@@ -394,15 +396,17 @@ export class UI {
     const seen = this.watchNew(d);
     d.querySelector('[data-new]')?.scrollIntoView({ block: 'center' });
     // One picture at a time, so that the shelf opens at once.
-    const fill = (left: HTMLElement[]) => {
+    const fill = async (left: HTMLElement[]) => {
       const i = left.shift(), id = i?.dataset.picture as ToyId;
       if (!i || !d.open) return;
       const made = id in this.toyPictures;
+      if (!made) await this.act.toyReady(id);
+      if (!d.open) return;
       if (!made) this.toyPictures[id] = this.act.toyPictures([id])[id];
       i.style.backgroundImage = `url(${this.toyPictures[id]})`;
-      if (made) fill(left); else setTimeout(() => fill(left), 30);
+      if (made) void fill(left); else setTimeout(() => void fill(left), 30);
     };
-    fill([...shelf.querySelectorAll<HTMLElement>('[data-picture]')]);
+    void fill([...shelf.querySelectorAll<HTMLElement>('[data-picture]')]);
   }
 
   /** The toy has the whole screen, and a finger anywhere on it turns it. */

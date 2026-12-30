@@ -1,3 +1,4 @@
+import { PowerSession } from '../src/game/power.ts';
 import { pouring } from '../src/toys/juice.ts';
 import assert from 'node:assert/strict';
 import { FLAVOURS, flavourAt, TOYS } from '../src/toys/list.ts';
@@ -321,4 +322,23 @@ test('the lava lamp is won with a streak on the city roof', () => {
   assert.equal(p.unlocked(lamp), false);
   assert.ok(round(12).includes(lamp.needs));
   assert.ok(p.unlocked(lamp));
+});
+
+test('the Earth is won with five rounds of Power Play on the Moon', () => {
+  const earth = TOYS.find((t) => t.id === 'earth')!, moon = PLACES.find((x) => x.id === 'moon')!;
+  const p = new Progress(memory('{"totals":{"baskets":5000}}'));
+  assert.ok(p.unlocked(moon));
+  const run = (round: number) => {
+    const s = new PowerSession();
+    s.round = round;
+    s.finish();
+    return p.record(s).unlocked.map((a) => a.id);
+  };
+  run(9);
+  p.data.place = 'moon';
+  run(5);
+  assert.equal(p.data.totals.moon, 4, 'the lost round does not count');
+  assert.equal(p.unlocked(earth), false);
+  assert.ok(run(6).includes(earth.needs));
+  assert.ok(p.unlocked(earth));
 });

@@ -11,6 +11,10 @@ export interface Toy {
   readonly group: Group;
   /** Its own upward direction, if it stands on a foot and goes back on it when it is let go. */
   readonly up?: Vector3;
+  /** It has no foot: tipped towards you or away it stays so, and only comes upright sideways. */
+  readonly leans?: boolean;
+  /** Settles when its pictures have come, if it has any. */
+  readonly loaded?: Promise<void>;
   /** What belongs to it but does not turn with it. */
   readonly beside?: Object3D;
   /** Where it wants to turn by itself. Whoever turns it there takes this away. */

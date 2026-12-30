@@ -29,6 +29,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
   lava: { file: 'lava', level: 0.32, loop: 24 },
+  earth: { file: 'breeze', level: 0.9, loop: 20 },
 };
 /** Whether the menu has music at all. */
 export const MUSIC: boolean = true;
@@ -311,7 +312,7 @@ export class Sound {
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      if (name !== 'rain' && name !== 'hourglass') gain.gain.linearRampToValueAtTime(level * (layer === this.near ? this.softer : 1), ctx.currentTime + 0.9);
+      if (name !== 'rain' && name !== 'hourglass' && name !== 'earth') gain.gain.linearRampToValueAtTime(level * (layer === this.near ? this.softer : 1), ctx.currentTime + 0.9);
       source.connect(gain).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
       layer.voice = { source, gain, level, from: ctx.currentTime + 1 };
@@ -327,6 +328,11 @@ export class Sound {
   trickle(k: number): void {
     const { voice, name } = this.near;
     if (name === 'hourglass' && voice && this.ctx && this.ready('trickle', 0.06)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, 0.09);
+  }
+  /** The wind that takes the clouds off the Earth, 0 to 1. */
+  gust(k: number): void {
+    const { voice, name } = this.near;
+    if (name === 'earth' && voice && this.ctx && this.ready('gust', 0.08)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, k > 0.1 ? 0.15 : 0.9);
   }
   /** Marbles knock together, or against the glass. */
   marble(speed: number): void {

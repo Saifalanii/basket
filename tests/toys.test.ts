@@ -8,6 +8,7 @@ Object.assign(globalThis, { document: { createElement: () => ({ getContext: () =
 const { Hourglass, MINUTE } = await import('../src/toys/hourglass.ts');
 const { Marbles, COUNT, inside } = await import('../src/toys/marbles.ts');
 const { EightBall, ANSWERS } = await import('../src/toys/eightball.ts');
+const { Earth } = await import('../src/toys/earth.ts');
 const { Lava } = await import('../src/toys/lava.ts');
 
 const DOWN = new Vector3(0, -1, 0), STILL = new Vector3(), OVER = new Quaternion(0, 0, 1, 0);
@@ -93,4 +94,20 @@ test('wax in the lamp goes all the way up and all the way down again, and stays 
   }
   assert.ok(high / n > 0.12 && low / n > 0.12, `high ${(high / n).toFixed(2)} low ${(low / n).toFixed(2)}`);
   assert.ok(trips.filter((x) => x > 0).length > 7, `trips ${trips}`);
+});
+
+test('a shake blows the clouds off the Earth, and they come back', () => {
+  const t = new Earth();
+  run(t, 5);
+  assert.equal(t.gone, 0);
+  run(t, 0.6, DOWN, 1);
+  assert.ok(t.gone > 0.3 && t.gone < 0.5, `${t.gone}`);
+  run(t, 1, DOWN, 1);
+  assert.equal(t.gone, 1);
+  run(t, 2);
+  assert.equal(t.gone, 1, 'clean for a while');
+  run(t, 8);
+  assert.ok(t.gone > 0.3 && t.gone < 0.7, `${t.gone}`);
+  run(t, 10);
+  assert.equal(t.gone, 0);
 });

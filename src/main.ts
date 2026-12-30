@@ -637,6 +637,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     stage.cover(ui.panel());
   },
   toyPictures: (ids) => stage.toyPictures(ids),
+  toyReady: (id) => stage.toys.ready(id),
   toy(id) {
     // iOS only starts the sensors from inside a tap. Without them, a finger still turns the toy.
     if (motion.status !== 'active') void chooseMotion().then((problem) => { if (problem) ui.toyNote(problem); });
@@ -798,6 +799,7 @@ function playToy(dt: number): void {
   else if (toys.toy instanceof Hourglass) sound.trickle(Math.min(1, (toys.toy.runs ? 0.45 : 0) + toys.toy.slides));
   else if (toys.toy instanceof Marbles) { const hit = toys.toy.knock(); if (hit) sound.marble(hit); }
   else if (id === 'eight') { if (stirred > 0.12) sound.slosh(stirred); ui.toySays(toys.toy.says ?? ''); }
+  else if (id === 'earth') sound.gust(stirred);
   else if (id !== 'lava' && stirred > 0.12) { if (id === 'globe') sound.bells(stirred); else if (id === 'jungle') sound.rustle(stirred); else sound.fizz(stirred); }
   toys.render();
 }
