@@ -15,7 +15,7 @@ export const FILES = {
   tennis: ['tennis-1', 'tennis-2'], plastic: ['plastic-1', 'plastic-2'], beach: ['beach-1'], clack: ['clack-1'], golf: ['golf-1'], wool: ['wool-1', 'wool-2'], football: ['football-1', 'football-2'],
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
-  ooh: ['ooh'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
+  aww: ['ooh-small'], ooh: ['ooh-big'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon';
@@ -245,9 +245,9 @@ export class Sound {
     else drum('tommid', 0.13, 0.5, up);
     drum('tomhigh', 0.24, 0.9, up);
   }
-  /** A miss ends a combo of this many, and the crowd goes "ooh": the longer it was, the louder. */
+  /** A miss ends a combo of this many: a few people go "aww", louder the longer it was, and from ten on a crowd is shocked. */
   comboOver(count: number): void {
-    if (this.ready('combo', 0.1)) this.clip('ooh', Math.min(1, 0.5 + count * 0.05));
+    if (this.ready('combo', 0.1)) this.clip(count < 10 ? 'aww' : 'ooh', Math.min(1, 0.5 + count * 0.05));
   }
   private readonly drum = (name: Clip, delay: number, level: number, up = 0): void => this.clip(name, level, { delay: 0.1 + delay, rate: 1.12 * 2 ** (up / 12) });
 
