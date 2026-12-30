@@ -370,6 +370,12 @@ export class Stage {
     fog.wipe(x, y, x, y, 0.05);
   }
 
+  /** A finger on the glass, in parts of the screen from its bottom left. Gives the strength of a cut through the cookie. */
+  swipe(x: number, y: number, at: number, fresh: boolean): number | null {
+    const high = ROOM.top - this.base;
+    return this.rescue.trace((x - 0.5) * ((high * this.width) / this.height), this.base + y * high, at, fresh, this.camera.position);
+  }
+
   private placeCamera(): void {
     const mid = (ROOM.top + this.base) / 2;
     const half = (ROOM.top - this.base) / 2;

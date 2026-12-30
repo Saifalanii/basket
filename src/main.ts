@@ -418,8 +418,9 @@ function getReady(): void {
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
 
-function begin(): void {
-  if (state === 'rescue') { tapRescue(); return; }
+function begin(byKey = false): void {
+  // The cookie is for slicing. Without a finger, from a keyboard or a screen reader, pressing does it.
+  if (state === 'rescue') { if (fate || chosen === 'coin' || byKey) tapRescue(); return; }
   if (state !== 'ready' || startIn > 0) return;
   sound.unlock();
   sound.tick(true);
@@ -470,10 +471,10 @@ function offerRescue(run: PowerSession): void {
     if (kind === 'coin') sound.prize('coin');
     ui.rescuing(true);
     stage.rescue.start(kind);
-    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick to toss' : 'Tap to toss' : 'Tap to crack it');
+    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick to toss' : 'Tap to toss' : 'Swipe to slice');
   });
 }
-/** The first tap, or a flick for the coin, sets it off, and the last one goes on from what came of it. */
+/** A flick for the coin or a swipe for the cookie sets it off, and the last one goes on from what came of it. */
 function tapRescue(strength = 1): void {
   if (!(session instanceof PowerSession) || !chosen) return;
   const run = session;
@@ -796,6 +797,22 @@ for (const type of ['pointerup', 'pointercancel'] as const) document.addEventLis
   const from = fingers.get(e.pointerId);
   if (from && fingers.delete(e.pointerId) && stage.weather.fog.any) stage.weather.fog.drip(from.x, from.y);
 });
+
+// In front of the fortune cookie a finger is a blade. It is the only one that counts, until it is lifted.
+let blade: number | null = null;
+function slice(e: PointerEvent, fresh: boolean): void {
+  for (const q of fresh ? [e] : e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+    const p = onGlass(q), cut = stage.swipe(p.x, p.y, q.timeStamp / 1000, fresh);
+    if (cut !== null) { tapRescue(cut); return; }
+  }
+}
+document.addEventListener('pointerdown', (e) => {
+  if (state !== 'rescue' || chosen !== 'cookie' || blade !== null) return;
+  blade = e.pointerId;
+  slice(e, true);
+});
+document.addEventListener('pointermove', (e) => { if (e.pointerId === blade && state === 'rescue') slice(e, false); });
+for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { if (e.pointerId === blade) blade = null; });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lock = null; pause(); sound.suspend(); } else { previous = performance.now(); sound.resume(); }

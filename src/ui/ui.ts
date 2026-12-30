@@ -32,7 +32,7 @@ export interface Actions {
   tap(): void;
   play(mode: ModeId, challenge?: Challenge): void;
   pause(): void;
-  begin(): void;
+  begin(byKey?: boolean): void;
   resume(): void;
   restart(): void;
   finish(): void;
@@ -180,7 +180,7 @@ export class UI {
   private readonly leftText = h('p');
   private readonly rightNum = h('div', { cls: 'num' });
   private readonly rightText = h('p');
-  private readonly beginEl = h('button', { cls: 'begin', id: 'begin', hidden: true, onclick: () => this.act.begin() });
+  private readonly beginEl = h('button', { cls: 'begin', id: 'begin', hidden: true, onclick: (e: MouseEvent) => this.act.begin(e.detail === 0) });
   private readonly versionEl = h('p', { cls: 'version', role: 'status' }, `Version ${__APP_VERSION__}`);
   private readonly recEl = h('div', { cls: 'rec num', role: 'status' });
   private shown = { score: -1, left: '', right: '' };
@@ -733,7 +733,7 @@ export class UI {
     const d = this.sheet('Not over yet?', [
       h('div', { cls: 'purse' }, coins(purse), h('p', {}, `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go. You get one rescue a run.`)),
       offer('coin', COIN, 'Coin toss', 'Flick it. Heads gives you 10 seconds'),
-      offer('cookie', svg(COOKIE), 'Fortune cookie', 'More time, a triple basket or bad luck'),
+      offer('cookie', svg(COOKIE), 'Fortune cookie', 'Slice it. More time, a triple basket or bad luck'),
       h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'no-rescue', onclick: () => { this.act.tap(); d.close(); } }, 'No thanks, end the run')),
     ], { close: null, id: 'rescue', onclose: () => choose(kind) });
   }
