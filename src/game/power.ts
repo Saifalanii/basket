@@ -87,14 +87,19 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
+/** Points needed in the first rounds, up to the end of the second time through the twists. */
+const TARGETS = [8, 15, 36, 20, 23, 25, 23, 14, 24, 85, 26, 29, 27, 26, 16, 26];
+/** After those, how much more each further time through asks for. */
+const STEEPER = 1.25;
 /**
- * Points needed in a round. It grows a little faster each time, so that every run ends, but by what simulated players
- * can score: a good one gets past the wind more often than not, and hardly anyone past round 12.
+ * Points needed in a round, set by what simulated players scored in it, one by one: from round 10 the hoop slides all
+ * the time, so they score less there. A good player beats each of them more often than not up to round 13, a very good
+ * one can go on, and in the end nobody can.
  */
-export const targetOf = (round: number): number =>
-  round === 1 ? 8 : Math.round((15 + (round - 2) * 4 + (round - 2) * (round - 3) * 0.2) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
-/** What can be scored in such a round, against a plain one. */
-const EFFORT: Partial<Record<Twist | 'none', number>> = { storm: 1.9, fog: 0.85, slide: 0.82, ice: 0.75, wind: 0.6, small: 0.38, short: 0.55 };
+export const targetOf = (round: number): number => {
+  const lap = Math.max(0, Math.ceil((round - TARGETS.length) / TWISTS.length));
+  return Math.round(TARGETS[round - 1 - lap * TWISTS.length] * STEEPER ** lap);
+};
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop
