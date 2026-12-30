@@ -174,7 +174,8 @@ const powerIcon = (id: PowerId): HTMLElement => {
 };
 const heart = (fill: string) => `<path d="M24 42C10 32 5 25 5 17A10 10 0 0 1 24 12 10 10 0 0 1 43 17C43 25 38 32 24 42Z" fill="${fill}"/>`;
 const HEART = heart('#ff3d6e'), GONE = heart('#0f101866');
-const SLIDE = '<rect x="13" y="9" width="22" height="16" rx="5" fill="#fff"/><path d="M15 29h18" stroke="#ff5a1f" stroke-width="4" stroke-linecap="round"/><path d="M4 38h40M10 32l-6 6 6 6M38 32l6 6-6 6" stroke="#ffd23e" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+/** Board, rim and net, seen from the front. */
+const SLIDE = '<rect x="8" y="2" width="32" height="21" rx="3.500" fill="#fff"/><rect x="18" y="8.500" width="12" height="9.500" rx="1" fill="none" stroke="#ff5a1f" stroke-width="2.400"/><path d="M15 25l3.500 11h11L33 25M20.500 25l5.500 11M27.500 25L22 36M16.500 30.500h15" stroke="#e6dcff" stroke-width="1.800" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.500 24h21" stroke="#ff5a1f" stroke-width="4.200" stroke-linecap="round"/><path d="M7 41.500h34M10 37.500l-4.500 4 4.500 4M38 37.500l4.500 4-4.500 4" stroke="#ffd23e" stroke-width="3.200" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><path d="M13 24L24 13M13 33L33 13" stroke="#fff" stroke-width="4" stroke-linecap="round"/>';
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const WATER = '<path d="M3 45V29q5-5 10 0t11 0 11 0 10 0v16z" fill="#1598e0"/><path d="M3 34v-5q5-5 10 0t11 0 11 0 10 0v5q-5-5-10 0t-11 0-11 0-10 0z" fill="#7df0f0"/><path d="M24 3c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z" fill="#35c6f0"/>';
