@@ -245,7 +245,7 @@ export class Sound {
     else drum('tommid', 0.13, 0.5, up);
     drum('tomhigh', 0.24, 0.9, up);
   }
-  /** A miss ends a combo of this many: a few people go "aww", louder the longer it was, and from ten on a crowd is shocked. */
+  /** A miss ends a combo of this many: a few people go "aww", louder the longer it was, and from ten on a crowd gasps. */
   comboOver(count: number): void {
     if (this.ready('combo', 0.1)) this.clip(count < 10 ? 'aww' : 'ooh', Math.min(1, 0.5 + count * 0.05));
   }

@@ -11,7 +11,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `horn` | The horn at a basketball game: True_Killian, https://freesound.org/s/845746/ |
 | `tom-low`, `tom-mid`, `tom-high` | Toms of a drum kit: mistorcaveman, https://freesound.org/s/154693/ and https://freesound.org/s/154722/, and curesforbrokenhearts, https://freesound.org/s/536874/ |
 | `ooh-small` | A small crowd: Nox_Sound, https://freesound.org/s/752706/ |
-| `ooh-big` | A shocked crowd: https://freesound.org/s/324898/ |
+| `ooh-big` | A crowd that gasps: ShangusBurger, https://freesound.org/s/763876/ |
 | `crack-1` | A car windscreen cracking: Sanderboah, https://freesound.org/s/806423/ |
 | `crack-2` | Glass cracking: 13FPanska_Cerny_Jan, https://freesound.org/s/379008/ |
 | `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |
