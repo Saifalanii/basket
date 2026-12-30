@@ -16,6 +16,11 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `musicbox` | The music box in a real snow globe, playing We Wish You a Merry Christmas (a traditional tune): mhtaylor67, https://freesound.org/s/260556/ |
 | `sleigh-1..3` | Sleigh bells: soundstack, https://freesound.org/s/255104/ |
 | `jungle` | Birds and crickets in Nagarhole Wildlife Sanctuary, India: seventhsamurai, https://freesound.org/s/644886/ |
+| `toss` | A coin pinging as it is flipped: el_boss, https://freesound.org/s/677853/ |
+| `coindrop` | A coin falling onto a table: Diim_1, https://freesound.org/s/854261/ |
+| `wobble` | A coin spinning on a table: magion, https://freesound.org/s/617234/ |
+| `cookie` | A fortune cookie: Stervil98, https://freesound.org/s/581385/ |
+| `paper` | Paper sliding across a table: eyesonlegs, https://freesound.org/s/464302/ |
 | `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |
 | `marble-1..5` | Marbles rolling out of a glass bottle: Vampirella17, https://freesound.org/s/82424/ |
 | `slosh-1..3` | A small bottle of water being shaken: SmeckoGeck, https://freesound.org/s/852119/ |

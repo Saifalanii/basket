@@ -11,6 +11,7 @@ import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
 import type { Prize } from '../game/prizes.ts';
 import { PrizesView } from './prizes.ts';
+import { RescueView } from './rescue.ts';
 import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
@@ -29,6 +30,7 @@ const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor:
 const GOLD: BallDesign = { ...BALLS.find((b) => b.id === 'gold')!, a: '#ffc21f', b: '#ffc21f', seam: '#8a4b00', metal: 0.25 };
 const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
+const AWAY = new Vector3(0, 0, 40);
 const STEP_BACK = 0.33;
 
 /**
@@ -46,6 +48,7 @@ export class Stage {
   readonly ice = new IceView();
   readonly weather = new WeatherView();
   readonly prizes = new PrizesView();
+  readonly rescue = new RescueView();
   private readonly rail = new Group();
   private readonly trampoline = new TrampolineView();
   private readonly water = new SeaView();
@@ -100,7 +103,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.ice.group, this.water.group, this.prizes.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.ice.group, this.water.group, this.prizes.group, this.rescue.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -160,9 +163,10 @@ export class Stage {
     this.weather.prepare(this.renderer, this.camera);
     // Shown once out of sight, so that no phone has to stop and think the first time.
     this.ball.gild(true, BALLS[0]);
-    for (const g of this.prizes.group.children) g.visible = true;
+    for (const g of [...this.prizes.group.children, this.rescue.group, ...this.rescue.group.children]) g.visible = true;
     this.renderer.compile(this.scene, this.camera);
     for (const g of this.prizes.group.children) g.visible = false;
+    this.rescue.stop();
     this.gilded = null;
     this.gild(false);
   }
@@ -336,7 +340,7 @@ export class Stage {
     room.raised = world.springy && Math.abs(b.x) < MAT.x && b.z < MAT.mid + MAT.z ? MAT.stand : world.springy ? world.water : 0;
     room.under = !world.lost;
     this.water.update(dt, world.water);
-    room.update(b, this.lined, dt);
+    room.update(this.rescue.showing ? AWAY : b, this.lined, dt);
     this.trampoline.update(b, world.sunk, dt, world.drowned);
     this.cracks.update(dt, world.field);
     this.ice.update(dt, world.field);
@@ -349,6 +353,9 @@ export class Stage {
     this.placeCamera();
     this.rubFog(b);
     this.fire.update(b, world.field, this.camera, dt);
+    // The ball waits out of sight while fate decides.
+    this.ball.group.visible = !this.rescue.showing;
+    this.rescue.update(dt);
     this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
     this.renderer.render(this.scene, this.camera);
     this.weather.render(this.renderer, this.camera, dt);

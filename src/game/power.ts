@@ -42,6 +42,17 @@ const SHORT_SECONDS = 20;
 const STORM_SECONDS = 60;
 /** Power-ups cost this much more each round. */
 const DEARER = 0.1;
+const dearer = (price: number, round: number): number => Math.round(price * (1 + (round - 1) * DEARER) / 10) * 10;
+
+/** When the clock has run out: one way back into the round for each run, paid with coins from the bank. */
+export type Rescue = 'coin' | 'cookie';
+export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund';
+/** Prices, set by what runs leave over: about 240 coins for an average player, 450 to 750 for a good one. */
+const RESCUES: Record<Rescue, number> = { coin: 400, cookie: 600 };
+/** Seconds that each fate puts on the clock. The rest end the run. */
+export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5 };
+/** What is in the cookies, out of a hundred. */
+const COOKIES: [Fate, number][] = [['more', 28], ['big', 16], ['triple', 22], ['luck', 22], ['refund', 12]];
 
 /** What makes a round different from the one before. */
 export type Twist = 'storm' | 'fog' | 'slide' | 'ice' | 'small' | 'short';
@@ -75,8 +86,9 @@ export const targetOf = (round: number): number =>
 const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, ice: 0.7, storm: 1.9 };
 
 /**
- * Power Play: beat the target before the clock runs out, shop, and face a harder round. Coins
- * last only for this run, so nobody can save up and buy the mode easy.
+ * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop
+ * takes only coins of this run, so nobody can save up and buy the mode easy. What is left goes to
+ * the bank, which pays for a rescue.
  */
 export class PowerSession extends Session {
   round = 1;
@@ -123,6 +135,7 @@ export class PowerSession extends Session {
 
   protected override pay(points: number): { points: number; coins: number } {
     let won = points + (this.hot ? HOT_POINTS : 0) + (this.offBoard && this.active.has('board') ? BOARD_POINTS : 0);
+    if (this.triple) { this.triple = false; won *= 3; }
     // The golden ball goes first, and a star waits for it.
     if (this.golden > 0) { this.golden--; won *= 2; } else if (this.star) { this.star = false; won *= 2; }
     if (this.charge > 0) won *= 2;
@@ -140,11 +153,12 @@ export class PowerSession extends Session {
 
   override basket(b: Basket): Award | null {
     this.offBoard = b.boardHits > 0;
-    const doubled = this.golden > 0 || this.star || this.charge > 0;
+    const doubled = this.golden > 0 || this.star || this.charge > 0, tripled = this.triple;
     const award = super.basket(b);
     if (!award) return null;
     if (this.charge > 0) this.charged++;
     award.doubled = doubled;
+    award.tripled = tripled;
     if (b.kind === 'swish' && this.active.has('swish') && !this.resting && !award.buzzer) {
       award.bonusSeconds = SWISH_CLOCK;
       this.timeLeft! += SWISH_CLOCK;
@@ -246,6 +260,33 @@ export class PowerSession extends Session {
     if (id === 'hot') { this.hot = true; this.heat = Math.max(this.heat, FIRE); }
   }
 
+  /** The next basket counts triple. */
+  triple = false;
+  /** A run is saved only once. */
+  rescued = false;
+  rescuePrice(kind: Rescue): number { return dearer(RESCUES[kind], this.round); }
+
+  /** Toss the coin, or open the cookie. */
+  rescue(kind: Rescue): Fate {
+    this.rescued = true;
+    let at = this.random() * 100;
+    if (kind === 'coin') return at < 50 ? 'heads' : 'tails';
+    return (COOKIES.find(([, share]) => (at -= share) < 0) ?? COOKIES[0])[0];
+  }
+
+  /** Back into the round, if fate has it so. */
+  revive(fate: Fate): boolean {
+    const seconds = FATE_SECONDS[fate];
+    if (!this.over || !seconds) return false;
+    this.over = this.overtime = this.inFlight = false;
+    this.timeLeft = seconds;
+    this.charge = 0;
+    this.calm = STORM.first;
+    if (fate === 'big') this.active.add('rim');
+    if (fate === 'triple') this.triple = true;
+    return true;
+  }
+
   override miss(m: Miss): void {
     if (this.chipped && this.inFlight) {
       this.chipped = this.inFlight = false;
@@ -276,7 +317,7 @@ export class PowerSession extends Session {
     this.charge = 0;
     this.prizes.clear();
     // No use offering to stop a hoop that stands still.
-    const left = POWERS.filter((p) => p.id !== 'freeze' || slideOf(this.round + 1)).map((p) => ({ ...p, price: Math.round(p.price * (1 + (this.round - 1) * DEARER) / 10) * 10 }));
+    const left = POWERS.filter((p) => p.id !== 'freeze' || slideOf(this.round + 1)).map((p) => ({ ...p, price: dearer(p.price, this.round) }));
     this.offers = Array.from({ length: OFFERS }, () => left.splice(Math.floor(this.random() * left.length), 1)[0]);
     this.offers.sort((a, b) => a.price - b.price);
   }
@@ -303,6 +344,7 @@ export class PowerSession extends Session {
     this.thaw = 0;
     this.chipped = false;
     this.hot = this.spareMiss = this.saved = false;
+    this.triple = false;
     this.golden = this.charge = 0;
     this.calm = STORM.first;
     this.struck = false;

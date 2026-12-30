@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ICE, MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, STORM, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
+import { FATE_SECONDS, ICE, MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, STORM, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
 import { PrizeBox, type Prize, type PrizeKind } from '../src/game/prizes.ts';
 import { Progress } from '../src/game/progress.ts';
 import type { Basket, ShotKind } from '../src/game/shot.ts';
@@ -387,4 +387,60 @@ test('every gift opens, whatever the dice say', () => {
     seen.add(power!.id);
   }
   assert.equal(seen.size, 5);
+});
+
+test('a lost run can be rescued once, and goes on where it was', () => {
+  const s = new PowerSession(() => 0.1);
+  score(s);
+  const at = s.roundScore;
+  assert.equal(s.revive('heads'), false, 'not before it is lost');
+  s.tick(31);
+  assert.ok(s.over);
+  assert.equal(s.rescue('coin'), 'heads');
+  assert.ok(s.rescued);
+  assert.ok(s.revive('heads'));
+  assert.deepEqual([s.over, s.timeLeft, s.roundScore, s.round], [false, 10, at, 1]);
+  s.tick(11);
+  assert.ok(s.over);
+  for (const lost of ['tails', 'luck', 'refund'] as const) assert.equal(s.revive(lost), false);
+  assert.ok(s.revive('triple'));
+  assert.equal(s.attempt(), true);
+  const award = s.basket(shot('rim'))!;
+  assert.ok(award.tripled);
+  assert.equal(award.points, 6);
+  s.over = true;
+  assert.ok(s.revive('big') && s.active.has('rim'));
+});
+
+test('a coin is fair, and two cookies out of three bring time', () => {
+  const N = 200, s = new PowerSession();
+  let at = 0;
+  Object.assign(s, { random: () => (at++ % N) / N });
+  const good = (kind: 'coin' | 'cookie') => Array.from({ length: N }, () => s.rescue(kind)).filter((f) => FATE_SECONDS[f]).length / N;
+  assert.equal(good('coin'), 0.5);
+  assert.equal(good('cookie'), 0.66);
+});
+
+test('what a run leaves over goes to the bank once, and the bank pays for a rescue first', () => {
+  const p = new Progress(null), run = new PowerSession();
+  run.coins = 90;
+  p.data.bank = 350;
+  assert.equal(p.purse(run), 440);
+  assert.equal(p.payRescue(run, 'cookie'), false);
+  assert.deepEqual([p.data.bank, run.coins], [350, 90]);
+  assert.ok(p.payRescue(run, 'coin'));
+  assert.deepEqual([p.data.bank, run.coins], [0, 40]);
+  p.refundRescue();
+  p.refundRescue();
+  assert.equal(p.data.bank, 400);
+  run.rescued = true;
+  p.data.bank = 9000;
+  assert.equal(p.payRescue(run, 'coin'), false, 'once a run');
+  p.data.bank = 0;
+  assert.equal(p.deposit(run), 40);
+  assert.equal(p.record(run).banked, 0);
+  assert.equal(p.data.bank, 40);
+  // Deeper in, a rescue costs more.
+  run.round = 6;
+  assert.equal(run.rescuePrice('coin'), 600);
 });

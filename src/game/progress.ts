@@ -1,6 +1,7 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES } from '../render/themes.ts';
+import { PowerSession, type Rescue } from './power.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
 const KEY = 'pocket-hoops:v1';
@@ -38,6 +39,8 @@ export interface Save extends Outfit {
   best: Record<'classic' | 'power' | 'glass' | 'endless' | 'precision', number>;
   /** Null in a save from before there were ranks. */
   xp: number | null;
+  /** Coins that runs have left over. */
+  bank: number;
   achievements: Record<string, number>;
   challenges: string[];
   coached: boolean;
@@ -63,7 +66,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -175,10 +178,14 @@ function merge<T>(base: T, stored: unknown): T {
 
 /** Raise when flicks are measured differently, so old habits are learned afresh. */
 const FLICK_READING = 2;
+/** What a basket puts in the bank outside Power Play, where they are earned faster but mostly spent. */
+export const COINS_A_BASKET = 5;
 
 export interface Outcome {
   previousBest: number; isBest: boolean; unlocked: Achievement[];
   xp: number; before: Standing; after: Standing;
+  /** Coins that went into the bank. */
+  banked: number;
   /** A challenge completed for the first time. */
   firstWin: boolean;
 }
@@ -253,7 +260,40 @@ export class Progress {
   }
 
   /** Fold a finished round into the save. */
+  /** Put what a game leaves over into the bank, once. Also when the player walks out. */
+  deposit(s: Session): number {
+    if (this.paidIn.has(s)) return 0;
+    this.paidIn.add(s);
+    const coins = s instanceof PowerSession ? s.coins : s.tally.baskets * COINS_A_BASKET;
+    this.data.bank += coins;
+    this.save();
+    return coins;
+  }
+  private readonly paidIn = new WeakSet<Session>();
+
+  /** What a rescue can be paid with: the bank, and what this run still has. */
+  purse(run: PowerSession): number { return this.data.bank + run.coins; }
+  /** Nothing costs anything while all is open to try out. */
+  rescuePrice(run: PowerSession, kind: Rescue): number { return this.data.settings.openAll ? 0 : run.rescuePrice(kind); }
+  /** The bank pays first, so that the run keeps its coins for the shop. */
+  payRescue(run: PowerSession, kind: Rescue): boolean {
+    this.spent = 0;
+    const price = this.rescuePrice(run, kind);
+    if (run.rescued || price > this.purse(run)) return false;
+    const fromBank = Math.min(price, this.data.bank);
+    this.data.bank -= fromBank;
+    this.spent = price;
+    run.coins -= price - fromBank;
+    this.save();
+    return true;
+  }
+
+  /** The cookie gave the coins back. */
+  refundRescue(): void { this.data.bank += this.spent; this.spent = 0; this.save(); }
+  private spent = 0;
+
   record(s: Session): Outcome {
+    const banked = this.deposit(s);
     const before = this.standing;
     const xp = roundXp(s);
     this.data.xp = before.xp + xp;
@@ -283,6 +323,6 @@ export class Progress {
     }
     const unlocked = this.earn();
     this.save();
-    return { previousBest, isBest, unlocked, firstWin, xp, before, after: this.standing };
+    return { previousBest, isBest, unlocked, firstWin, xp, banked, before, after: this.standing };
   }
 }

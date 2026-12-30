@@ -5,11 +5,12 @@ import type { AimHelp } from '../game/launch.ts';
 import {
   ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
 } from '../game/progress.ts';
+import { FORTUNES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { GlassSession, PANES } from '../game/glass.ts';
-import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, type Grabbed, type PowerId, type Twist } from '../game/power.ts';
+import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -113,6 +114,7 @@ const coins = (n: number): HTMLElement => {
   el.insertAdjacentHTML('afterbegin', COIN);
   return el;
 };
+const COOKIE = '<path fill="#c77a2a" d="M24 7C11 7 3 17 3 29c0 7 4 12 9 12 6 0 8-6 12-13 4 7 6 13 12 13 5 0 9-5 9-12C45 17 37 7 24 7z"/><path fill="#f0b45c" d="M24 11C13 11 6 19 6 28c0 5 2 9 6 9 5 0 7-7 12-15 5 8 7 15 12 15 4 0 6-4 6-9 0-9-7-17-18-17z"/><path d="M9 23c3-6 8-9 15-9s12 3 15 9" fill="none" stroke="#a35d1c" stroke-width="2.6" stroke-linecap="round"/>';
 const POWER_ICONS: Record<PowerId, string> = {
   time: '<circle cx="24" cy="27" r="17" fill="#36c5ff"/><path d="M18 2h12v5h-3v4h-6V7h-3z" fill="#36c5ff"/><path d="M24 17v10l7 5" fill="none" stroke="#3d1090" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
   hot: '<path fill="#ff5a1f" d="M25 2c2 9-6 13-10 19-4-2-4-5-4-8-5 5-7 10-7 16 0 11 9 18 20 18s20-8 20-19C44 17 32 14 25 2z"/><path fill="#ffd23e" d="M25 23c0 5-8 7-8 13 0 5 3 8 7 8s7-3 7-7c0-5-5-8-6-14z"/>',
@@ -254,7 +256,7 @@ export class UI {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
         }, h('i')))),
         h('div', { cls: 'chooser' }, step(-1, 'M15 4l-8 8 8 8'), this.titleEl, step(1, 'M9 4l8 8-8 8')),
-        h('div', { cls: 'modeline' }, tag ? h('b', {}, tag) : null,
+        h('div', { cls: 'modeline' }, progress.data.bank ? coins(progress.data.bank) : null, tag ? h('b', {}, tag) : null,
           guide ? h('button', { id: 'how', onclick: () => { act.tap(); guide(); } }, 'How it works') : null),
         h('button', { cls: 'primary', id: 'play', onclick: () => {
           act.tap();
@@ -490,6 +492,7 @@ export class UI {
       line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
       line('Longest streak', t.bestStreak),
       line('Classic best', best.classic), line('Power Play rounds won', best.power), line('Glass House best', best.glass), line('Moving Target best', best.endless), line('Precision best', best.precision),
+      line('Coins in the bank', this.progress.data.bank),
       line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
     ]);
   }
@@ -675,7 +678,7 @@ export class UI {
       [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
       [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, ice closes it, the rim shrinks or the clock is short.`],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
-      [COIN, 'Baskets earn coins', 'Between rounds, buy up to two power-ups.'],
+      [COIN, 'Baskets earn coins', 'Buy power-ups between rounds. The rest goes in your bank and can save a lost run.'],
     ]);
   }
 
@@ -715,6 +718,35 @@ export class UI {
         `Start round ${run.round + 1}`)));
     const d = this.sheet(`Round ${run.round} won`, [body], { close: null, id: 'shop', onclose: go });
     draw();
+  }
+
+  /** The clock has run out, but there are coins. `choose` gets null for no, thanks. */
+  rescue(run: PowerSession, choose: (kind: Rescue | null) => void): void {
+    const { progress } = this, purse = progress.purse(run);
+    let kind: Rescue | null = null;
+    const offer = (id: Rescue, icon: string, name: string, line: string) => {
+      const price = progress.rescuePrice(run, id), i = h('i');
+      i.innerHTML = icon;
+      return h('button', { cls: 'ware', 'data-rescue': id, disabled: price > purse ? '' : null, onclick: () => { this.act.tap(); kind = id; d.close(); } },
+        i, h('div', {}, h('b', {}, name), h('p', {}, line)), price ? coins(price) : h('span', { cls: 'done' }, 'Free'));
+    };
+    const d = this.sheet('Not over yet?', [
+      h('div', { cls: 'purse' }, coins(purse), h('p', {}, `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go. You get one rescue a run.`)),
+      offer('coin', COIN, 'Coin toss', 'Flick it. Heads gives you 10 seconds'),
+      offer('cookie', svg(COOKIE), 'Fortune cookie', 'More time, a triple basket or bad luck'),
+      h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'no-rescue', onclick: () => { this.act.tap(); d.close(); } }, 'No thanks, end the run')),
+    ], { close: null, id: 'rescue', onclose: () => choose(kind) });
+  }
+
+  /** Clears the screen for the coin or the cookie. */
+  rescuing(on: boolean): void { this.screens.hud.classList.toggle('rescuing', on); }
+
+  /** What came of it, until the next tap. */
+  fate(fate: Fate, run: PowerSession): void {
+    const good = !!FATE_SECONDS[fate], needs = `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`;
+    const said = fate === 'heads' ? 'Heads! 10 more seconds' : fate === 'tails' ? 'Tails. No more seconds' : '';
+    this.ready([said, good && needs].filter(Boolean).join('\n'), good ? 'Tap to play on' : 'Tap to go on');
+    if (!said) this.beginEl.append(h('span', { cls: 'unseen' }, FORTUNES[fate]!.join('. ')));
   }
 
   private upNext(run: PowerSession): HTMLElement {
@@ -785,9 +817,9 @@ export class UI {
   }
 
   /** "Tap to begin", with what to do below it. Null takes it away. */
-  ready(line: string | null): void {
+  ready(line: string | null, call = 'Tap to begin'): void {
     this.beginEl.hidden = line === null;
-    if (line !== null) this.beginEl.replaceChildren(h('div', {}, h('b', {}, 'Tap to begin'), line && h('p', {}, h('span', {}, line))));
+    if (line !== null) this.beginEl.replaceChildren(h('div', {}, h('b', {}, call), line && h('p', {}, h('span', {}, line))));
   }
 
   private say(big: string, small: string, ms: number, strong: boolean): void {
@@ -807,7 +839,7 @@ export class UI {
     if (a.bonusSeconds) this.addTime(a.bonusSeconds);
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
     if (a.life) extra.push('One life back');
-    if (a.doubled) extra.push('Double points');
+    if (a.tripled) extra.push(a.doubled ? 'Six times the points' : 'Triple points'); else if (a.doubled) extra.push('Double points');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
@@ -886,6 +918,7 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
+      h('p', { cls: 'banked' }, coins(this.progress.data.bank), h('span', {}, r.banked ? `in the bank, ${r.banked} of them new` : 'in the bank')),
       (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
         prize && h('div', { cls: 'up' }, this.reveal([board ? ['board', board] : ['hoop', hoop as HoopDesign]]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),

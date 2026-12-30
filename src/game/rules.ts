@@ -63,6 +63,7 @@ export interface Award {
   /** Power Play only. */
   coins: number;
   doubled?: boolean;
+  tripled?: boolean;
   /** Glass House: the water was there, and this basket pushed it back. */
   saved?: boolean;
   /** Endless: this basket won a life back, or made the hoop slide faster. */

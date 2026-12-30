@@ -7,7 +7,7 @@ import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { GlassSession } from './game/glass.ts';
 import type { Prize } from './game/prizes.ts';
-import { MISS_SECONDS, SHOCK_SECONDS, ICE, PowerSession, type Twist } from './game/power.ts';
+import { MISS_SECONDS, SHOCK_SECONDS, FATE_SECONDS, ICE, PowerSession, type Fate, type Rescue, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
@@ -24,7 +24,7 @@ import { Sound, struck } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
 import { Viewport } from './ui/viewport.ts';
 
-type State = 'menu' | 'ready' | 'play' | 'paused' | 'shop' | 'results' | 'toy';
+type State = 'menu' | 'ready' | 'play' | 'paused' | 'shop' | 'rescue' | 'results' | 'toy';
 
 const query = new URLSearchParams(location.search);
 const canvas = document.getElementById('toy') as HTMLCanvasElement;
@@ -229,6 +229,7 @@ const motion = new MotionInput({
       onCount(values.length);
       return;
     }
+    if (state === 'rescue') { if (chosen === 'coin' && stage.rescue.waiting) tapRescue(strength); return; }
     const shots = session?.tally.attempts;
     const { flickSpeed, flickSlant, flickShots } = settings();
     habit = { flickSpeed, flickSlant, flickShots };
@@ -360,6 +361,8 @@ function showcase(mode: ModeId | null): void {
 }
 
 function goMenu(): void {
+  if (session) progress.deposit(session);
+  leaveRescue();
   sizeHoop(USUAL_RIM_R);
   floorFor(null);
   state = 'menu';
@@ -384,6 +387,8 @@ function requestPlay(mode: ModeId, challenge: Challenge | null = null): void {
 }
 
 function startRound(mode: ModeId, challenge: Challenge | null): void {
+  if (session) progress.deposit(session);
+  leaveRescue();
   if (recorder.state === 'on') recorder.arm(); // cut short: take it again in this round
   session = mode === 'power' ? new PowerSession() : mode === 'glass' ? new GlassSession() : mode === 'endless' ? new EndlessSession() : new Session(mode, challenge);
   stage.fire.goal = 0;
@@ -414,6 +419,7 @@ function getReady(): void {
 }
 
 function begin(): void {
+  if (state === 'rescue') { tapRescue(); return; }
   if (state !== 'ready' || startIn > 0) return;
   sound.unlock();
   sound.tick(true);
@@ -448,6 +454,62 @@ function openShop(run: PowerSession): void {
     ui.resetHud();
     ui.updateHud(run, true);
   });
+}
+
+// Out of time in Power Play: a coin or a cookie may bring some back, once a run.
+let chosen: Rescue | null = null;
+let fate: Fate | null = null;
+function canRescue(run: PowerSession): boolean { return !run.rescued && progress.rescuePrice(run, 'coin') <= progress.purse(run); }
+function offerRescue(run: PowerSession): void {
+  state = 'rescue';
+  chosen = fate = null;
+  stage.fire.goal = 0;
+  ui.rescue(run, (kind) => {
+    if (!kind || !progress.payRescue(run, kind)) { endRound(); return; }
+    chosen = kind;
+    if (kind === 'coin') sound.prize('coin');
+    ui.rescuing(true);
+    stage.rescue.start(kind);
+    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick to toss' : 'Tap to toss' : 'Tap to crack it');
+  });
+}
+/** The first tap, or a flick for the coin, sets it off, and the last one goes on from what came of it. */
+function tapRescue(strength = 1): void {
+  if (!(session instanceof PowerSession) || !chosen) return;
+  const run = session;
+  if (!fate) {
+    sound.unlock();
+    fate = run.rescue(chosen);
+    if (fate === 'refund') progress.refundRescue();
+    ui.ready(null);
+    stage.rescue.go(fate, strength);
+  } else if (stage.rescue.done) {
+    const back = run.revive(fate), wide = fate === 'big';
+    leaveRescue();
+    if (!back) { endRound(); return; }
+    if (wide) sizeHoop(BIG_RIM_R);
+    if (run.heat >= FIRE) stage.fire.goal = 0.4;
+    if (run.twist === 'fog') stage.weather.fog.fill(0.3);
+    getReady();
+    ui.resetHud();
+    begin();
+  }
+}
+function leaveRescue(): void {
+  chosen = fate = null;
+  toldFate = false;
+  stage.rescue.stop();
+  ui.rescuing(false);
+}
+let toldFate = false;
+stage.rescue.onCue = (cue, level) => sound.rescue(cue, level);
+/** Once it can be seen what came of it. */
+function tellFate(): void {
+  if (state !== 'rescue' || !fate || toldFate || !stage.rescue.done || !(session instanceof PowerSession)) return;
+  toldFate = true;
+  const good = !!FATE_SECONDS[fate];
+  if (good) { sound.won(); stage.confetti.burst(50); }
+  ui.fate(fate, session);
 }
 
 function endRound(): void {
@@ -645,6 +707,7 @@ function tick(real: number): number {
     else if (session.timeLeft === 0 || session.over || session.resting) { if (!session.resting) honk(); }
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
+  tellFate();
   raiseWater(dt);
   changeWeather(dt);
   changeIce();
@@ -656,7 +719,7 @@ function tick(real: number): number {
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
     if ((session.over || session.resting) && endingIn < 0) { if (session.resting) sound.won(); endingIn = session.mode === 'glass' ? 1.9 : 1; }
-    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
+    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else if (session instanceof PowerSession && canRescue(session)) offerRescue(session); else endRound(); } }
   }
   return alpha;
 }

@@ -9,6 +9,7 @@ export const FILES = {
   whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
+  toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], paper: ['paper'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain';
@@ -175,6 +176,11 @@ export class Sound {
     if (kind === 'coin') { this.clip('coin', 0.95); return; }
     const notes = { clock: [79, 84], star: [84, 91], gift: [79, 84, 91, 96] }[kind];
     notes.forEach((n, i) => this.note(n, 0.5, i * 0.08));
+  }
+  /** The coin that is tossed, and the fortune cookie. */
+  rescue(what: 'toss' | 'coindrop' | 'wobble' | 'cookie' | 'paper' | 'rattle', level = 1): void {
+    if (!this.ready(what, 0.08)) return;
+    if (what === 'rattle') this.clip('rustle', 0.35 * level, { rate: 1.3 }); else this.clip(what, { toss: 2, coindrop: 1.7, wobble: 1.2, cookie: 1, paper: 0.8 }[what] * level);
   }
   /** Sleigh bells, for as long as the snow globe is shaken. */
   bells(k: number): void { if (this.ready('bells', 0.3)) this.clip('sleigh', 0.15 + 0.55 * k); }
