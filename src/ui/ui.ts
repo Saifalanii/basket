@@ -92,9 +92,18 @@ const giftsOf = (rank: number): [Kind, Ware][] => [
   ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it): [Kind, Ware] => [kind, it])),
 ];
 
-/** The Locker from top to bottom. */
-const SHELVES: [string, Kind, Ware[]][] = [['Themes', 'theme', THEMES], ['Environment', 'place', PLACES], ['Back wall', 'wall', WALLS], ['Floors', 'floor', FLOORS], ['Glass', 'glass', GLASSES],
-  ['Backboards', 'board', BOARDS], ['Balls', 'ball', BALLS], ['Fire', 'flame', FLAMES], ['Hoops', 'hoop', HOOPS], ['Nets', 'net', NETS]];
+/** The shelves of the Locker, with plain icons that cannot be taken for things to put on. */
+const SHELVES: [string, Kind, Ware[], string][] = [
+  ['Balls', 'ball', BALLS, '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 2.100A8 8 0 0 1 16.900 5.700 9.500 9.500 0 0 0 15.100 11H13zM11 4.100V11H8.900A9.500 9.500 0 0 0 7.100 5.700 8 8 0 0 1 11 4.100zM5.700 7.100A7.500 7.500 0 0 1 6.900 11H4.100a8 8 0 0 1 1.600-3.900zm12.600 0a8 8 0 0 1 1.600 3.900h-2.800a7.500 7.500 0 0 1 1.200-3.900zM4.100 13h2.800a7.500 7.500 0 0 1-1.200 3.900A8 8 0 0 1 4.100 13zm4.800 0H11v6.900a8 8 0 0 1-3.900-1.600A9.500 9.500 0 0 0 8.900 13zm4.100 0h2.100a9.500 9.500 0 0 0 1.800 5.300 8 8 0 0 1-3.900 1.600zm4.100 0h2.800a8 8 0 0 1-1.600 3.900 7.500 7.500 0 0 1-1.200-3.900z"/>'],
+  ['Hoops', 'hoop', HOOPS, '<ellipse cx="12" cy="14" rx="9.400" ry="6.200" fill="none" stroke="currentColor" stroke-width="3"/><rect x="7.500" y="2.500" width="9" height="6" rx="1.500"/>'],
+  ['Boards', 'board', BOARDS, '<path fill-rule="evenodd" d="M2 19V11C2 6 6.500 3 12 3s10 3 10 8v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm5-9v7.500h10V10zm2.200 2.200h5.600v3.100H9.200z"/>'],
+  ['Nets', 'net', NETS, '<path d="M4 4h16M5 4l3 16M19 4l-3 16M8 20h8M9.700 4l7.600 9M14.300 4l-7.600 9M6.700 13l7 7M17.300 13l-7 7" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ['Themes', 'theme', THEMES, '<path fill-rule="evenodd" d="M12 2C6.300 2 2 6.300 2 12s4.300 10 10 10c1.500 0 2.400-1.100 2.400-2.300 0-1.500-1-1.800-1-2.900 0-.9.700-1.600 1.700-1.600H17c3 0 5-2 5-4.700C22 5.500 17.500 2 12 2zM6.500 13.500a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400zm3-5a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400zm5.200 0a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400zm3.300 4a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400z"/>'],
+  ['Floors', 'floor', FLOORS, '<path d="M6.800 5h2.500L7 19H1.500zM11 5h2l1.300 14H9.700zM14.700 5h2.500l5.300 14H17z"/>'],
+  ['Glass', 'glass', GLASSES, '<path fill-rule="evenodd" d="M6 2h12a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm-.5 2.500v15h13v-15zM7 13.500L14 6.500h2.500L7 16zM10.500 17.500L17 11v2.500l-4 4z"/>'],
+  ['Fire', 'flame', FLAMES, '<path fill-rule="evenodd" d="M12.500 1.500c.8 4-2 5.700-4 8.300-.8-.7-1.200-1.800-1.200-3C5 9 3.800 11.800 3.800 14.300 3.800 19 7.500 22.500 12 22.500s8.200-3.500 8.200-8.200c0-6-5.700-7.300-7.700-12.800zM12 20c-2.200 0-3.700-1.400-3.700-3.400 0-2.300 2.300-3.200 3.600-5.600 1.800 2 3.800 3.200 3.800 5.600 0 2-1.500 3.400-3.700 3.400z"/>'],
+  ['Places', 'place', PLACES, '<path d="M1.500 20L9 7.500l4.200 7 2.300-3.500 7 9z"/><circle cx="17.500" cy="6" r="2.800"/>'],
+];
 
 /** Draws the locker anew once a photograph has come. */
 let redraw = () => {};
@@ -286,7 +295,7 @@ export class UI {
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
       this.versionEl,
-      h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the shop`, onclick: () => { act.tap(); this.locker(true); } }, coins(progress.data.bank)),
+      h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(progress.data.bank)),
       h('div', { cls: 'foot panel' },
         h('div', { cls: 'pages', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
@@ -547,66 +556,76 @@ export class UI {
     ]);
   }
 
-  private locker(shop = false): void {
+  /** The shelf that was open last. */
+  private shelf: Kind = 'ball';
+
+  private locker(): void {
     const { progress, act } = this;
     act.locker(true);
     act.portraits(BALLS.filter((b) => b.price || progress.unlocked(b)).map((b) => b.id)); // all at once is quicker
-    const body = h('div');
-    const note = h('p', { role: 'status', cls: 'note' }, 'Tap a grey one to see how to earn it.');
-    const isNew = (kind: string, id = '') => progress.fresh.some((w) => (id ? w === `${kind}-${id}` : w.startsWith(`${kind}-`)));
-    const grids = h('div'), jump = h('nav', { cls: 'jump', 'aria-label': 'Shelves' });
+    const body = h('div'), note = h('p', { role: 'status', cls: 'note' });
+    const tabs = h('nav', { cls: 'tabs', 'aria-label': 'Shelves' }), purse = h('span');
+    const isNew = (kind: Kind, id = '') => progress.fresh.some((w) => (id ? w === `${kind}-${id}` : w.startsWith(`${kind}-`)));
+    if (!isNew(this.shelf)) this.shelf = SHELVES.find(([, kind]) => isNew(kind))?.[1] ?? this.shelf;
     let asked = '';
-    const cell = (kind: Kind, it: Ware, on: boolean, tap: () => void, icon: HTMLElement, more: Child = null) => h('button', {
-      'aria-pressed': on, 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-asked': asked === kind + it.id,
-      'aria-label': it.price && !progress.unlocked(it) ? `${it.name}, ${it.price} coins` : progress.unlocked(it) ? it.name : `${it.name}, locked`,
-      onclick: () => { act.tap(); tap(); draw(); }, 'data-new': isNew(kind, it.id) ? '' : null,
-    }, icon, it.name, more);
-    const title = (kind: string, name: string, more: Child = null) => h('h3', { 'data-kind': kind }, h('span', {}, name), more);
-    const wear = (kind: Kind, it: Ware) => { asked = ''; progress.see([`${kind}-${it.id}`]); act.wear(kind, it.id); act.burn(kind === 'flame'); note.textContent = `${it.name} is on.`; };
-    /** Put on to look at, with what it costs. It comes off again unless it is bought. */
-    const offer = (kind: Kind, it: Ware) => {
+    /** What is owned, what is for sale, and what has to be won. It stays like this while the shelf is open. */
+    let order: Ware[] = [];
+    const wear = (kind: Kind, it: Ware) => { asked = ''; progress.see([`${kind}-${it.id}`]); act.wear(kind, it.id); note.replaceChildren(); };
+    const pick = (kind: Kind, it: Ware) => {
+      if (progress.unlocked(it)) { wear(kind, it); return; }
       asked = kind + it.id;
+      if (!it.price) { act.wear(kind, progress.data[kind]); note.textContent = `${it.name} is locked. ${this.howToEarn(it)}`; return; }
+      // Put on to look at. It comes off again unless it is bought.
       act.tryOn(kind, it.id);
-      const short = it.price! - progress.data.bank;
+      const short = it.price - progress.data.bank;
       if (short > 0) { note.textContent = `${it.name} costs ${it.price}. You need ${short} more coins, and every basket brings ${COINS_A_BASKET}.`; return; }
-      note.replaceChildren(h('button', { cls: 'buy', id: 'buy', onclick: () => {
+      note.replaceChildren(h('span', {}, it.name), h('button', { cls: 'buy', id: 'buy', onclick: () => {
         act.tap();
         if (progress.buy(kind, it)) { act.bought(); wear(kind, it); note.textContent = `${it.name} is yours, and it is on.`; }
         draw();
-      } }, 'Buy for ', coins(it.price!)), h('span', {}, it.name));
+      } }, 'Buy for ', coins(it.price)));
     };
+    const cells = (kind: Kind, items: Ware[]) => h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.map((it) => {
+      const open = progress.unlocked(it), sale = !open && it.price;
+      return h('button', {
+        'aria-pressed': it.id === progress.data[kind], 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-asked': asked === kind + it.id,
+        'aria-label': open ? it.name : sale ? `${it.name}, ${it.price} coins` : `${it.name}, locked`,
+        'data-new': isNew(kind, it.id) ? '' : null, onclick: () => { act.tap(); pick(kind, it); draw(); body.querySelector('[data-asked=true]')?.scrollIntoView({ block: 'nearest' }); },
+      }, open || sale ? this.icon(kind, it) : hidden(kind === 'flame'), it.name, sale ? coins(it.price!) : null);
+    }));
     const draw = () => {
-      const { data } = progress, sale = SHELVES.flatMap(([, kind, items]) => items.filter((it) => it.price && !progress.unlocked(it)).map((it): [Kind, Ware] => [kind, it]));
-      const shelves = SHELVES.filter(([, kind]) => kind !== 'wall' || data.place !== 'none');
-      grids.replaceChildren(
-        ...(sale.length ? [title('shop', 'Shop', coins(data.bank)), h('div', { cls: 'swatches shop' }, ...sale.map(([kind, it]) =>
-          h('div', { cls: `swatches ${kind}` }, cell(kind, it, asked === kind + it.id, () => offer(kind, it), this.icon(kind, it), coins(it.price!)))))] : []),
-        ...shelves.flatMap(([name, kind, items]) => [title(kind, name), h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.filter((it) => !it.price || progress.unlocked(it)).map((it) => {
-          const open = progress.unlocked(it);
-          return cell(kind, it, it.id === data[kind], () => {
-            if (open) { wear(kind, it); return; }
-            asked = kind + it.id;
-            note.textContent = `${it.name} is locked. ${this.howToEarn(it)}`;
-          }, open ? this.icon(kind, it) : hidden(kind === 'flame'));
-        }))]));
-      // Straight to a shelf, as there are many by now. A dot says that something on it is new.
-      jump.replaceChildren(...[...(sale.length ? [['Shop', 'shop']] : []), ...shelves].map(([name, kind]) => h('button', { 'data-dot': isNew(kind as string) ? '' : null, onclick: () => {
-        act.tap();
-        grids.querySelector(`h3[data-kind=${kind}]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } }, name as string)));
+      const { shelf } = this;
+      purse.replaceChildren(coins(progress.data.bank));
+      body.replaceChildren(cells(shelf, order), ...(shelf === 'place' && progress.data.place !== 'none' ? [h('h3', {}, 'Back wall'), cells('wall', WALLS)] : []));
+      for (const b of tabs.querySelectorAll<HTMLElement>('button')) {
+        b.setAttribute('aria-pressed', String(b.dataset.shelf === shelf));
+        b.toggleAttribute('data-dot', isNew(b.dataset.shelf as Kind));
+      }
     };
-    body.append(grids);
-    draw();
-    act.onPortrait((redraw = () => { if (grids.isConnected) draw(); }));
-    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { act.locker(false); this.renderMenu(); } });
-    d.querySelector('header')!.after(note, jump);
-    d.style.maxHeight = '56dvh';
-    const fresh = progress.fresh.filter((w) => !w.startsWith('toy-')).length;
-    if (shop) { note.textContent = 'Tap one to try it on.'; grids.querySelector('h3[data-kind=shop]')?.scrollIntoView(); }
-    else if (fresh) {
-      note.textContent = `${fresh} new. Tap one to put it on.`;
-      d.querySelector('[data-new]')?.scrollIntoView({ block: 'center' });
-    }
+    const turn = (kind: Kind) => {
+      if (asked) act.wear(this.shelf, progress.data[this.shelf]); // off with what was only tried on
+      this.shelf = kind;
+      asked = '';
+      note.replaceChildren();
+      const place = (it: Ware) => (progress.unlocked(it) ? 0 : it.price ? 1 : 2);
+      order = [...SHELVES.find((s) => s[1] === kind)![2]].sort((a, b) => place(a) - place(b));
+      act.burn(kind === 'flame');
+      draw();
+      tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+      const first = body.querySelector('[data-new]');
+      if (first) first.scrollIntoView({ block: 'center' }); else if (body.parentElement) body.parentElement.scrollTop = 0;
+    };
+    tabs.append(...SHELVES.map(([name, kind, , icon]) => {
+      const b = h('button', { 'data-shelf': kind, onclick: () => { act.tap(); turn(kind); } }, name);
+      b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
+      return b;
+    }));
+    act.onPortrait((redraw = () => { if (body.isConnected) draw(); }));
+    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { act.locker(false); this.renderMenu(); }, id: 'locker' });
+    d.querySelector('header h2')!.after(purse);
+    d.querySelector('header')!.after(tabs);
+    d.append(note);
+    turn(this.shelf);
   }
 
   /** The tuning settings stay out of sight until the version line in Settings is tapped five times. */
@@ -899,7 +918,7 @@ export class UI {
   practised(go: () => void): void {
     const d = this.sheet('You\u2019ve got it', [
       ...([[BALL, 'Swishes pay best', 'More points, and in Classic an extra second.'],
-        [COIN, 'Baskets earn coins', 'Spend them in the shop, in the Locker.'],
+        [COIN, 'Baskets earn coins', 'Spend them on new looks in the Locker.'],
         [PHONE, 'Ball drifts to one side?', 'Tap Level while you play.']] as const).map(([picture, title, line]) => {
         const i = h('i');
         i.innerHTML = picture;
@@ -1104,7 +1123,7 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), run ? 'coins left over, for the shop' : 'coins for the shop'),
+      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), run ? 'coins left over, to spend in the Locker' : 'coins to spend in the Locker'),
       (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),

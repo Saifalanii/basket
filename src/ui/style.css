@@ -165,11 +165,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches.hoop svg { right: -16px; bottom: -14px; }
 .swatches.prize .hidden svg { right: -9px; bottom: -2px; width: 20px; height: 20px; padding: 2px; } .swatches.hoop.prize .hidden svg { right: -13px; bottom: -8px; }
 /* Above the part that scrolls, so nothing can show past it. */
-.jump { flex: none; display: flex; gap: 8px; padding: 2px 22px 10px; overflow-x: auto; scrollbar-width: none; }
-.jump::-webkit-scrollbar { display: none; }
-.jump button { flex: none; position: relative; padding: 0 14px; min-height: 36px; border-radius: 18px; background: #ffffff1c; font-size: 14.5px; }
-.jump button[data-dot]::after { content: ''; position: absolute; right: 2px; top: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--pop); }
-.note { flex: none; min-height: 50px; padding: 0 22px 8px; font-size: 16px; line-height: 1.3; }
 .swatches.hoop i { background: none !important; border: 9px solid var(--c); box-shadow: 0 0 0 1px #ffffff30, inset 0 0 0 1px #ffffff22; }
 .swatches.glass i { background: linear-gradient(135deg, #0000 38%, #ffffff8c 38% 47%, #0000 47% 53%, #ffffff66 53% 57%, #0000 57%), color-mix(in srgb, var(--c) 32%, #0000); border: 4px solid var(--c); border-radius: 17px; }
 .swatches.flame-pick i { width: 58px; height: 58px; border-radius: 17px; background: #ffffff17; display: grid; place-items: center; }
@@ -274,12 +269,24 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .sides { display: flex; gap: 8px; margin-top: 7px; } .sides span { padding: 3px 12px; border-radius: 11px; background: #ffffff1f; font-size: 14px; font-weight: 700; } .sides .on { background: #5dff9b; color: #0d3b20; }
 @media (prefers-reduced-motion: reduce) { .phone svg { animation: none; } }
 
+/* The Locker: its shelves in a row, one open below, and what to know about the last one tapped. */
+#locker { height: 56dvh; max-height: 56dvh; }
+#locker header h2 + span { margin-left: auto; margin-right: 14px; } #locker header .coins { font-size: 28px; }
+.tabs { flex: none; display: flex; gap: 2px; padding: 0 14px 8px; overflow-x: auto; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; position: relative; display: grid; justify-items: center; gap: 4px; width: 68px; padding: 9px 0 8px; border-radius: 17px; font-size: 13px; font-weight: 650; color: #ffffffb8; }
+.tabs svg { width: 27px; height: 27px; fill: currentColor; }
+.tabs [aria-pressed=true] { background: var(--paper); color: var(--deep); }
+.tabs [data-dot]::after { content: ''; position: absolute; right: 13px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--pop); box-shadow: 0 0 0 3px var(--deep); }
+#locker .body { flex: 1; } #locker .swatches { padding-top: 10px; } #locker h3 { margin-top: 12px; }
+.note { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 22px calc(var(--bottom) + 12px); background: #ffffff14; font-size: 16px; line-height: 1.3; }
+.note:empty { display: none; } #locker .note { color: var(--paper); } .note span { font-weight: 700; }
+/* Among the pictures an svg is a lock in the corner, but not this one. */
+.swatches .coins { justify-content: center; font-size: 21px; gap: 4px; margin-top: -2px; } .swatches .coin { position: static; width: .8em; height: .8em; padding: 0; background: none; }
+
 /* Coins to spend on looks. */
 .wallet { position: relative; display: grid; place-items: center; width: fit-content; min-height: 36px; margin: 3px auto 0; padding: 0 16px; border-radius: 18px; background: var(--deep); pointer-events: auto; } .wallet::after { content: ''; position: absolute; inset: -4px -10px; } .wallet .coins { font-size: 25px; }
 .paid { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 2px 0 12px; font-size: 15px; color: var(--dim); } .paid .coins { font-size: 25px; }
-.swatches.shop > .swatches { display: contents; } /* The icons of the shelves put every picture in their corner. */ .shop .coin, .shop .coins { position: static; } .shop .coin { width: .8em; height: .8em; padding: 0; background: none; } h3 .coins { font-size: 26px; } .body h3 { display: flex; justify-content: space-between; align-items: center; }
-.shop .coins { justify-content: center; font-size: 21px; margin-top: 2px; }
-.buy + span { margin-left: 14px; font-weight: 700; } .buy { min-height: 44px; padding: 0 20px; border-radius: 16px; background: var(--button); box-shadow: 0 4px 0 var(--edge); color: #fff; font: 800 24px/1 var(--big); } .buy .coins { font-size: 24px; vertical-align: -2px; margin-left: 4px; }
+.buy { min-height: 44px; padding: 0 20px; border-radius: 16px; background: var(--button); box-shadow: 0 4px 0 var(--edge); color: #fff; font: 800 24px/1 var(--big); } .buy .coins { font-size: 24px; vertical-align: -2px; margin-left: 4px; }
 
 /* The rescue in Power Play. */
 
