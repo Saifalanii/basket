@@ -20,7 +20,7 @@ export class ToyRoom {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(FOV, 1, 0.5, 30);
   toy: Toy | null = null;
-  private id: ToyId | null = null;
+  id: ToyId | null = null;
   private readonly renderer: WebGLRenderer;
   private readonly made: Partial<Record<ToyId, Toy>> = {};
   /** How it turns (rad/s). A finger sets it, and it runs on for a while. */
@@ -92,7 +92,7 @@ export class ToyRoom {
     this.down.copy(field).multiplyScalar(1 / GRAVITY).applyQuaternion(LEVEL);
     // A shake is whatever is too quick to be a tilt.
     this.slow.lerp(this.down, 1 - Math.exp(-dt * 6));
-    const shake = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
+    const shake = this.shaking = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
 
     const { quaternion } = toy.group, up = UP.set(0, 1, 0).applyQuaternion(quaternion);
     if (this.held) {
@@ -131,8 +131,9 @@ export class ToyRoom {
     else { near.set(panel).multiplyScalar(2.6); far.set(panel).multiplyScalar(0.8); }
   }
 
-  /** How loudly the water sloshes, 0 to 1. */
-  get slosh(): number { return this.toy instanceof Bottle ? Math.max(0, Math.min(1, (this.toy.upset - 1.2) / 4)) : 0; }
+  /** How hard the toy is being shaken, 0 to 1: for the bells, or for the size of the waves. */
+  get stirred(): number { return this.toy instanceof Bottle ? Math.max(0, Math.min(1, (this.toy.upset - 1.2) / 4)) : Math.min(1, this.shaking / 1.2); }
+  private shaking = 0;
 
   /** Lets the toy come to rest, to have its picture taken. */
   settle(): void { for (let i = 0; i < 90; i++) this.update(1 / 60, REST); }

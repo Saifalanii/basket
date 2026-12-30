@@ -14,9 +14,12 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `smash` | A window breaking: Kneeling, https://freesound.org/s/448004/ |
 | `simmer` | A hot, bubbling mud pool in New Zealand: Breviceps, https://freesound.org/s/456806/ |
 | `lava` | Water hissing in a hot pan: burriss, https://freesound.org/s/45579/ |
+| `musicbox` | The music box in a real snow globe, playing We Wish You a Merry Christmas (a traditional tune): mhtaylor67, https://freesound.org/s/260556/ |
+| `sleigh-1..3` | Sleigh bells: soundstack, https://freesound.org/s/255104/ |
+| `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
 
-Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause, campfire and `slosh-1..3` (water): OpenGameArt contributors.
+Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
 Combo chimes: a recorded glockenspiel from the Versilian Community Sample Library, collected
 from the npm package `@nice2dev/assets-audio`. The number in each name is its MIDI note.

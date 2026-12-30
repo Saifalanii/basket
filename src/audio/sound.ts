@@ -4,7 +4,12 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
+  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
+};
+/** Long recordings, one for each toy. `loop` is where a seamless one repeats, in seconds. */
+export const AMBIENCE: Record<'globe' | 'bottle', { file: string; level: number; loop: number }> = {
+  globe: { file: 'musicbox', level: 0.55, loop: 0 },
+  bottle: { file: 'waves', level: 1, loop: 36 },
 };
 type Clip = keyof typeof FILES;
 /** The bubbling repeats after this many seconds. */
@@ -181,8 +186,42 @@ export class Sound {
     const notes = { clock: [79, 84], star: [84, 91], gift: [79, 84, 91, 96] }[kind];
     notes.forEach((n, i) => this.note(n, 0.5, i * 0.08));
   }
-  /** Water in the bottle, heard as if through glass. */
-  slosh(k: number): void { if (this.ready('slosh', 0.42)) this.clip('slosh', 0.12 + 0.6 * k, { rate: 0.85 + 0.25 * k, cutoff: 1600 + 5000 * k }); }
+  /** Sleigh bells, for as long as the snow globe is shaken. */
+  bells(k: number): void { if (this.ready('bells', 0.3)) this.clip('sleigh', 0.15 + 0.55 * k); }
+
+  /** What a toy plays while it is in the hand, or nothing. It is only loaded when it is wanted. */
+  async ambience(name: keyof typeof AMBIENCE | null): Promise<void> {
+    this.around = name;
+    const { ctx } = this;
+    if (!ctx) return;
+    if (this.playing) {
+      const { source, gain } = this.playing;
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+      source.stop(ctx.currentTime + 0.8);
+      this.playing = null;
+    }
+    if (!name) return;
+    const { file, level, loop } = AMBIENCE[name];
+    try {
+      const buffer = await ctx.decodeAudioData(await (await fetch(`./sounds/${file}.mp3`)).arrayBuffer());
+      if (this.around !== name || this.playing) return; // put away again meanwhile
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
+      source.connect(gain).connect(this.fx);
+      source.start(0, loop ? 0.3 : 0);
+      this.playing = { source, gain, level };
+    } catch { /* quiet without it */ }
+  }
+  /** The waves grow as the bottle is shaken, 0 to 1. */
+  swell(k: number): void {
+    if (this.playing && this.ctx && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
+  }
+  private around: keyof typeof AMBIENCE | null = null;
+  private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }

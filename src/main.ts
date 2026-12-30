@@ -478,6 +478,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     stage.toys.open(id);
     stage.toys.resize(canvas.clientWidth / canvas.clientHeight);
     ui.showToy(id);
+    void sound.ambience(id);
     void holdScreen();
   },
   toyReset: () => stage.toys.reset(),
@@ -485,6 +486,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   toyDrag: (dx, dy) => stage.toys.drag(dx, dy),
   toyDone() {
     stage.toys.close();
+    void sound.ambience(null);
     releaseScreen();
     goMenu();
   },
@@ -599,7 +601,8 @@ function playToy(dt: number): void {
   if (usingMotion && levelIn <= 0) motion.sample(dt, scratch); else { motion.sample(dt, scratch); scratch.copy(neutral); }
   const { toys } = stage;
   toys.update(dt, scratch);
-  if (toys.slosh > 0) sound.slosh(toys.slosh);
+  if (toys.toy === null) return;
+  if (toys.id === 'bottle') sound.swell(toys.stirred); else if (toys.stirred > 0.12) sound.bells(toys.stirred);
   toys.render();
 }
 

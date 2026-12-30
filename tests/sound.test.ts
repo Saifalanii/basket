@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { FILES, struck } from '../src/audio/sound.ts';
+import { AMBIENCE, FILES, struck } from '../src/audio/sound.ts';
 import { ROOM } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
@@ -28,7 +28,7 @@ test('each side of the case is heard as what it is made of', () => {
 });
 
 test('every sound the game asks for is there and not empty', () => {
-  for (const f of Object.values(FILES).flat()) {
+  for (const f of [...Object.values(FILES).flat(), ...Object.values(AMBIENCE).map((a) => a.file)]) {
     const path = `public/sounds/${f}.mp3`;
     assert.ok(existsSync(path) && statSync(path).size > 2000, path);
   }
