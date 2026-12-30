@@ -19,12 +19,13 @@ export class Confetti {
     for (let i = 0; i < COUNT; i++) this.mesh.setColorAt(i, new Color(COLOURS[i % COLOURS.length]));
   }
 
-  burst(count: number): void {
+  /** From the hoop, or from anywhere else. */
+  burst(count: number, from: { x: number; y: number; z: number } = RIM): void {
     const r = () => Math.random() - 0.5;
     for (let i = 0; i < count; i++) {
       const b = this.bits[this.next++ % COUNT];
-      b.p.set(RIM.x + r() * 0.5, RIM.y + 0.1, RIM.z + r() * 0.5);
-      b.v.set(r() * 4.4, 3 + Math.random() * 3.4, 0.6 + Math.random() * 2.2);
+      b.p.set(from.x + r() * 0.5, from.y + 0.1, from.z + r() * 0.5);
+      b.v.set(r() * 4.4, (from === RIM ? 3 : 1) + Math.random() * 3.4, 0.6 + Math.random() * 2.2);
       b.turn.set(r() * 22, r() * 22, r() * 22);
       b.life = 1.5 + Math.random() * 0.8;
     }

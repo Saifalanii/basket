@@ -55,6 +55,7 @@ export interface Award {
   buzzer: boolean;
   /** Power Play only. */
   coins: number;
+  doubled?: boolean;
   /** Glass House: this swish mended a crack. */
   mended?: boolean;
   /** Endless: this basket won a life back, or made the hoop slide faster. */

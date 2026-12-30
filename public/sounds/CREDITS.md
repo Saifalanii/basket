@@ -16,7 +16,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `lava` | Water hissing in a hot pan: burriss, https://freesound.org/s/45579/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
 
-Net and ticks: Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
+Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
 Combo chimes: a recorded glockenspiel from the Versilian Community Sample Library, collected
 from the npm package `@nice2dev/assets-audio`. The number in each name is its MIDI note.

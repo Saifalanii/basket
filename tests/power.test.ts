@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
+import { PrizeBox, type Prize, type PrizeKind } from '../src/game/prizes.ts';
 import { Progress } from '../src/game/progress.ts';
 import type { Basket, ShotKind } from '../src/game/shot.ts';
 import { BIG_RIM_R, SMALL_RIM_R, BALL_R, BOARD, RIM, RIM_R, RIM_TUBE, setRim, USUAL_RIM_R } from '../src/physics/dimensions.ts';
@@ -63,20 +64,22 @@ test('swishes and streaks pay more coins, and a run starts with none', () => {
   assert.equal(new PowerSession().coins, 0);
 });
 
-test('the shop shows three different power-ups and sells one that can be paid for', () => {
+test('the shop shows four different power-ups and sells two that can be paid for', () => {
   const s = new PowerSession();
   win(s);
-  assert.equal(new Set(s.offers.map((p) => p.id)).size, 3);
+  assert.equal(new Set(s.offers.map((p) => p.id)).size, 4);
   s.coins = 0;
   assert.equal(s.buy(s.offers[0].id), false);
-  s.coins = 1000;
-  const [first, second] = s.offers;
+  s.coins = 3000;
+  const [first, second, third] = s.offers;
   assert.equal(s.buy(first.id), true);
-  assert.equal(s.coins, 1000 - first.price);
-  assert.equal(s.buy(second.id), false);
+  assert.equal(s.coins, 3000 - first.price);
+  assert.equal(s.buy(first.id), false);
+  assert.equal(s.buy(second.id), true);
+  assert.equal(s.buy(third.id), false);
   s.next();
-  assert.ok(s.active.has(first.id));
-  assert.equal(s.buy(second.id), false); // never during a round
+  assert.deepEqual([...s.active], [first.id, second.id]);
+  assert.equal(s.buy(third.id), false); // never during a round
   win(s);
   s.next();
   assert.equal(s.active.size, 0); // it lasted one round
@@ -194,4 +197,112 @@ test('an older best in Power Play starts again, but what it earned stays', () =>
   p.data.best.power = 4;
   p.save();
   assert.equal(new Progress(store).bestFor('power'), 4);
+});
+
+test('the newer power-ups do what they say', () => {
+  const plain = score(withPower('rim'))!.points;
+  const gold = withPower('gold');
+  assert.equal(score(gold)!.points, 2 * plain);
+  score(gold);
+  assert.equal(score(gold)!.doubled, true);
+  assert.equal(score(gold)!.doubled, false);
+
+  const clock = withPower('swish');
+  assert.equal(score(clock, 'swish')!.bonusSeconds, 2);
+  assert.equal(clock.timeLeft, ROUND_SECONDS + 2);
+  assert.equal(score(clock, 'rim')!.bonusSeconds, 0);
+
+  const board = withPower('board');
+  board.attempt();
+  assert.equal(board.basket({ ...shot('bank'), boardHits: 1 })!.points, plain + 3);
+
+  const still = withPower('freeze');
+  still.round = 3;
+  assert.equal(still.slide, null);
+  const early = new PowerSession(() => 0.99);
+  win(early); // round 2 has nothing to freeze
+  assert.ok(!early.offers.some((p) => p.id === 'freeze'));
+});
+
+test('the last chance saves a run once, from the clock or from a costly miss', () => {
+  for (const end of [(s: PowerSession) => s.tick(99), (s: PowerSession) => { s.tick(ROUND_SECONDS - 1); miss(s); }]) {
+    const s = withPower('late');
+    end(s);
+    assert.ok(!s.over && s.saved);
+    assert.ok(Math.abs(s.timeLeft! - 5) < 1e-9);
+    s.tick(6);
+    assert.ok(s.over);
+  }
+});
+
+const prizeIn = (s: PowerSession, kind: PrizeKind): Prize => {
+  const p: Prize = { id: 99, kind, x: 0.6, y: 0.75, left: 5 };
+  s.prizes.all.push(p);
+  return p;
+};
+
+test('prizes pay coins, time, a double basket or a power-up, and only once', () => {
+  const s = new PowerSession(() => 0);
+  s.tick(1);
+  const coin = prizeIn(s, 'coin');
+  assert.equal(s.grab(coin)!.coins, 100);
+  assert.equal(s.coins, 100);
+  assert.equal(s.grab(coin), null);
+  s.grab(prizeIn(s, 'clock'));
+  assert.equal(s.timeLeft, ROUND_SECONDS - 1 + 3);
+  s.grab(prizeIn(s, 'star'));
+  assert.equal(score(s)!.points, 4);
+  assert.equal(score(s)!.points, 2);
+  assert.equal(s.grab(prizeIn(s, 'gift'))!.power!.id, 'gold');
+  assert.equal(s.golden, 3);
+});
+
+test('a shot that hits a prize costs no time when it misses, but the next one does', () => {
+  const s = new PowerSession();
+  s.attempt();
+  s.grab(prizeIn(s, 'coin'));
+  s.miss({ near: false, hint: null });
+  assert.equal(s.timeLeft, ROUND_SECONDS);
+  miss(s);
+  assert.equal(s.timeLeft, ROUND_SECONDS - MISS_SECONDS);
+});
+
+test('prizes come one at a time, or two on opposite sides in the rain, and go away', () => {
+  for (const rain of [false, true]) {
+    let n = 0;
+    const box = new PrizeBox(() => (n = (n * 7 + 3) % 11) / 11);
+    let most = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      box.tick(1 / 60, rain);
+      most = Math.max(most, box.all.length);
+      if (box.all.length === 2) assert.ok(box.all[0].x * box.all[1].x < 0);
+      assert.ok(box.all.every((p) => p.left > 0));
+    }
+    assert.equal(most, rain ? 2 : 1);
+  }
+});
+
+test('a straight shot never touches a prize, and one from the side does', () => {
+  const box = new PrizeBox(() => 0.5);
+  while (!box.all.length) box.tick(0.1, false);
+  const [p] = box.all;
+  for (let y = -2; y < 2; y += 0.05) assert.equal(box.touched({ x: 0, y, z: -0.8 }), null);
+  assert.equal(box.touched({ x: p.x * 0.85, y: p.y, z: -0.8 }), p);
+  assert.equal(box.touched({ x: p.x, y: -1.9, z: -0.4 }), null); // not from the floor
+});
+
+test('a gift for a player who has everything holds coins', () => {
+  const s = new PowerSession(() => 0);
+  for (let i = 0; i < 5; i++) assert.ok(s.grab(prizeIn(s, 'gift'))!.power);
+  assert.equal(s.grab(prizeIn(s, 'gift'))!.coins, 100);
+});
+
+test('every gift opens, whatever the dice say', () => {
+  const seen = new Set<PowerId>();
+  for (let i = 0; i < 300; i++) {
+    const s = new PowerSession();
+    const { power } = s.grab(prizeIn(s, 'gift'))!;
+    seen.add(power!.id);
+  }
+  assert.equal(seen.size, 5);
 });

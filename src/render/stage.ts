@@ -2,11 +2,13 @@ import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
-import { BALLS, HOOPS, type Outfit } from '../game/progress.ts';
+import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts';
 import { FLAMES, flameOf, type Flame } from '../game/ranks.ts';
 import { BALL_R, GRAVITY, MAT, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
+import type { Prize } from '../game/prizes.ts';
+import { PrizesView } from './prizes.ts';
 import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
@@ -18,6 +20,8 @@ import { TrampolineView } from './trampoline.ts';
 import { createStudioEnvironment } from './studio.ts';
 
 const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white', flame: 'orange' };
+/** Brighter than the trophy ball, so that it shows at a glance. */
+const GOLD: BallDesign = { ...BALLS.find((b) => b.id === 'gold')!, a: '#ffc21f', b: '#ffc21f', seam: '#8a4b00', metal: 0.25 };
 const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 const STEP_BACK = 0.33;
@@ -34,6 +38,7 @@ export class Stage {
   readonly confetti = new Confetti();
   readonly fire = new FireView();
   readonly cracks = new CracksView();
+  readonly prizes = new PrizesView();
   private readonly rail = new Group();
   private readonly trampoline = new TrampolineView();
   private readonly lava = new LavaView(this.room.ground);
@@ -88,7 +93,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.lava.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.lava.group, this.prizes.group);
     this.ball.material.emissiveIntensity = 0;
     // Two bars across the back wall, hidden behind the board where it stands.
     const steel = new MeshStandardMaterial({ color: '#d9dbe3', roughness: 0.45, metalness: 0.35 });
@@ -125,6 +130,31 @@ export class Stage {
     this.room.setBall(design.a);
   }
   private setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
+
+  /** The golden ball of Power Play. */
+  gild(on: boolean): void {
+    if (on !== this.gilded) this.ball.gild(this.gilded = on, GOLD);
+  }
+  private powerReady = false;
+  private gilded: boolean | null = false;
+
+  showPrizes(prizes: readonly Prize[], dt: number): void { this.prizes.update(prizes, dt); }
+
+  /** Have everything ready that can turn up during a round of Power Play. */
+  preparePower(): void {
+    if (this.powerReady) return;
+    this.powerReady = true;
+    this.gilded = null;
+    this.gild(false);
+    this.prizes.prepare();
+    // Shown once out of sight, so that no phone has to stop and think the first time.
+    this.ball.gild(true, BALLS[0]);
+    for (const g of this.prizes.group.children) g.visible = true;
+    this.renderer.compile(this.scene, this.camera);
+    for (const g of this.prizes.group.children) g.visible = false;
+    this.gilded = null;
+    this.gild(false);
+  }
 
   /** The ball goes into the lava, and up in flames. */
   burn(at: Vector3): void {

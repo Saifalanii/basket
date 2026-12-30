@@ -187,6 +187,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .coin { width: .8em; height: .8em; }
 .purse { display: flex; align-items: center; gap: 14px; min-height: 52px; margin-bottom: 8px; } .purse .coins { font-size: 54px; } .purse p { font-size: 15.5px; line-height: 1.25; }
 .ware { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; margin-bottom: 8px; padding: 10px 16px 10px 12px; border-radius: 20px; background: #ffffff17; text-align: left; }
+#shop .ware { min-height: 70px; }
+.short #shop .ware { min-height: 60px; margin-bottom: 6px; padding-top: 5px; padding-bottom: 5px; } .short #shop .ware b { font-size: 24px; } .short #shop .ware i { width: 42px; } .short #shop .purse { min-height: 44px; margin-bottom: 4px; } .short #shop .purse .coins { font-size: 44px; } .short #shop .upnext { margin-top: 6px; }
 .ware:active { background: #ffffff2b; }
 .ware i { flex: none; width: 48px; } .ware svg { display: block; } .ware i .coin { width: 42px; height: 42px; margin: 0 3px; } .ware > div { flex: 1; min-width: 0; }
 .ware b { font: 800 27px/1 var(--big); } .ware p { font-size: 14.5px; line-height: 1.25; margin-top: 2px; }
@@ -196,7 +198,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .score.run { font-size: clamp(96px, calc(var(--w) * .275), 120px); margin-top: 0; }
 .score small { display: block; font: 800 25px/1 var(--big); margin-top: 2px; text-shadow: 0 2px 0 var(--shade); }
 .score small:empty { display: none; }
-.helping { position: absolute; right: 21px; top: calc(var(--top) + 56px); } .helping i { display: block; width: 44px; height: 44px; padding: 6px; border-radius: 14px; background: var(--deep); }
+.helping { position: absolute; right: 21px; top: calc(var(--top) + 56px); } .helping i { display: block; margin-bottom: 6px; width: 44px; height: 44px; padding: 6px; border-radius: 14px; background: var(--deep); }
 #hud .foot .coin { width: .62em; height: .62em; margin-right: 6px; }
 .begin p span { padding: 5px 14px; border-radius: 14px; background: var(--deep); box-decoration-break: clone; -webkit-box-decoration-break: clone; text-shadow: none; line-height: 1.5; }
 .upnext { margin-top: 12px; display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 46px; font-weight: 700; }

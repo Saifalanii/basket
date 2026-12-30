@@ -6,6 +6,7 @@ import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { GlassSession } from './game/glass.ts';
+import type { Prize } from './game/prizes.ts';
 import { MISS_SECONDS, PowerSession, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
@@ -85,10 +86,11 @@ const tracker = new ShotTracker({
     const spared = session instanceof PowerSession && session.spareMiss;
     const clock = session.timeLeft ?? 0;
     session.miss(m);
+    const costly = session instanceof PowerSession && session.timeLeft! < clock;
     if (spared) { sound.tick(true); ui.spared(); return; }
     stage.fire.goal = 0;
     ui.miss(m.near, m.hint);
-    if (session instanceof PowerSession && clock > 0) ui.addTime(-MISS_SECONDS);
+    if (costly) ui.addTime(-MISS_SECONDS);
   },
 });
 
@@ -146,9 +148,21 @@ world.onLava = () => {
   sound.lava();
   if (state === 'play') ui.burned();
 };
+/** Power Play: the ball has hit a prize. */
+function grab(run: PowerSession, prize: Prize): void {
+  const won = run.grab(prize);
+  if (!won) return;
+  sound.prize(prize.kind);
+  stage.confetti.burst(14, stage.prizes.at(prize, new Vector3()));
+  ui.grabbed(won);
+}
 world.onStep = (w, dt) => {
   if (shattered) { shattered = false; w.shatter(); }
   tracker.step(w, dt);
+  if (state === 'play' && session instanceof PowerSession) {
+    const prize = session.prizes.touched(w.pos);
+    if (prize) grab(session, prize);
+  }
   if (!netHeard && tracker.inHoop && w.net.touching >= 4) {
     netHeard = true;
     if (state !== 'menu') sound.net(w.vel.length());
@@ -319,6 +333,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   stage.fire.goal = 0;
   sizeHoop(USUAL_RIM_R);
   floorFor(mode);
+  if (mode === 'power') stage.preparePower();
   getReady();
   ui.resetHud();
   ui.updateHud(session, true);
@@ -335,7 +350,7 @@ function getReady(): void {
   startIn = 0;
   timeScale = 1;
   ui.ready(session?.challenge ? session.challenge.goal
-    : session instanceof PowerSession ? `${session.twist ? `${TWIST_LINES[session.twist]}\n` : ''}${session.target} points in ${session.timeLeft} seconds`
+    : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'The floor is lava'
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
@@ -348,6 +363,12 @@ function begin(): void {
   startIn = 0.3;
 }
 
+/** What the round is about, unless a power-up has seen to it. */
+function twistLine(run: PowerSession): string {
+  const { twist, active } = run;
+  if (!twist || (twist === 'slide' && active.has('freeze')) || (twist === 'small' && active.has('rim'))) return '';
+  return `${TWIST_LINES[twist]}\n`;
+}
 const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', small: 'A smaller rim', short: 'Short clock' };
 
 /** Between two rounds of Power Play. */
@@ -525,6 +546,7 @@ function tick(real: number): number {
   if (state === 'play' && session && endingIn < 0) {
     const before = session.timeLeft;
     session.tick(dt);
+    if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
     if (session.mode === 'glass') { /* the ball drops out of sight first, and the horn comes with the results */ }
     else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
@@ -551,6 +573,9 @@ function frame(now: number): void {
   if (document.hidden) return;
   const a = tick(real);
   if (state !== 'paused') alpha = a;
+  const run = state === 'play' || state === 'ready' || state === 'paused' ? session : null;
+  stage.gild(run instanceof PowerSession && run.golden > 0);
+  stage.showPrizes(run instanceof PowerSession ? run.prizes.all : [], state === 'paused' ? 0 : real);
   stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);
   if (!query.has('dpr')) stage.adapt(real);
 }

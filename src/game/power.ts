@@ -1,7 +1,8 @@
-import type { Miss } from './shot.ts';
-import { FIRE, Session } from './rules.ts';
+import type { Basket, Miss } from './shot.ts';
+import { FIRE, Session, type Award } from './rules.ts';
+import { PRIZE_SECONDS, PrizeBox, type Prize } from './prizes.ts';
 
-export type PowerId = 'time' | 'hot' | 'double' | 'chance' | 'rim' | 'magnet';
+export type PowerId = 'time' | 'hot' | 'double' | 'chance' | 'rim' | 'magnet' | 'freeze' | 'swish' | 'gold' | 'rain' | 'late' | 'board';
 export interface Power { id: PowerId; name: string; line: string; price: number }
 export const POWERS: Power[] = [
   { id: 'time', name: '+10 seconds', line: 'More time next round', price: 250 },
@@ -10,8 +11,25 @@ export const POWERS: Power[] = [
   { id: 'chance', name: 'Second chance', line: 'One miss costs you nothing', price: 150 },
   { id: 'rim', name: 'Bigger rim', line: 'A wider hoop next round', price: 500 },
   { id: 'magnet', name: 'Magnet ball', line: 'Shots bend to the hoop', price: 600 },
+  { id: 'gold', name: 'Golden ball', line: '3 baskets count double', price: 400 },
+  { id: 'swish', name: 'Swish clock', line: 'Every swish adds 2 seconds', price: 300 },
+  { id: 'late', name: 'Last chance', line: '5 more seconds when time runs out', price: 350 },
+  { id: 'freeze', name: 'Frozen hoop', line: 'The hoop stands still', price: 350 },
+  { id: 'rain', name: 'Prize rain', line: 'Twice as many prizes in the air', price: 250 },
+  { id: 'board', name: 'Board bonus', line: '+3 for a shot off the board', price: 150 },
 ];
-const OFFERS = 3;
+const OFFERS = 4;
+/** Power-ups that can be used in one round. */
+export const SLOTS = 2;
+const GOLD_BASKETS = 3;
+export const SWISH_CLOCK = 2;
+export const LATE_SECONDS = 5;
+const BOARD_POINTS = 3;
+const COIN_PRIZE = 100;
+/** What a gift can hold: whatever can start in the middle of a round. */
+const GIFTS: PowerId[] = ['gold', 'swish', 'chance', 'magnet', 'late'];
+/** What a prize that was hit brought. */
+export interface Grabbed { prize: Prize; coins?: number; seconds?: number; power?: Power }
 export const ROUND_SECONDS = 30;
 export const MORE_SECONDS = 10;
 const HOT_POINTS = 2;
@@ -57,7 +75,16 @@ export class PowerSession extends Session {
   readonly active = new Set<PowerId>();
   /** What the shop has now, and what was bought there. */
   offers: Power[] = [];
-  bought: PowerId | null = null;
+  bought: PowerId[] = [];
+  readonly prizes: PrizeBox;
+  /** Baskets that the golden ball still doubles. */
+  golden = 0;
+  /** A star was hit: the next basket counts double. */
+  star = false;
+  /** The last chance has just begun. */
+  saved = false;
+  /** This shot hit a prize, so it costs no time even if it misses the hoop. */
+  private grabbed = false;
   private hot = false;
   /** A miss that will be forgiven. */
   spareMiss = false;
@@ -66,6 +93,7 @@ export class PowerSession extends Session {
   constructor(random: () => number = Math.random) {
     super('power');
     this.random = random;
+    this.prizes = new PrizeBox(random);
     this.timeLeft = ROUND_SECONDS;
   }
 
@@ -73,16 +101,75 @@ export class PowerSession extends Session {
   get toGo(): number { return Math.max(0, this.target - this.roundScore); }
   get target(): number { return targetOf(this.round); }
   get twist(): Twist | null { return twistOf(this.round); }
-  get slide(): [reach: number, seconds: number] | null { return slideOf(this.round); }
+  get slide(): [reach: number, seconds: number] | null { return this.active.has('freeze') ? null : slideOf(this.round); }
   /** Rounds survived. */
   override get result(): number { return this.round - (this.resting ? 0 : 1); }
 
   protected override pay(points: number): { points: number; coins: number } {
-    const won = points + (this.hot ? HOT_POINTS : 0);
+    let won = points + (this.hot ? HOT_POINTS : 0) + (this.offBoard && this.active.has('board') ? BOARD_POINTS : 0);
+    // The golden ball goes first, and a star waits for it.
+    if (this.golden > 0) { this.golden--; won *= 2; } else if (this.star) { this.star = false; won *= 2; }
     const coins = won * COINS_A_POINT * (this.active.has('double') ? 2 : 1);
     this.roundScore += won;
     this.coins += coins;
     return { points: won, coins };
+  }
+
+  override attempt(): boolean {
+    const counts = super.attempt();
+    if (counts) this.grabbed = false;
+    return counts;
+  }
+
+  override basket(b: Basket): Award | null {
+    this.offBoard = b.boardHits > 0;
+    const doubled = this.golden > 0 || this.star;
+    const award = super.basket(b);
+    if (!award) return null;
+    award.doubled = doubled;
+    if (b.kind === 'swish' && this.active.has('swish') && !this.resting && !award.buzzer) {
+      award.bonusSeconds = SWISH_CLOCK;
+      this.timeLeft! += SWISH_CLOCK;
+    }
+    return award;
+  }
+  private offBoard = false;
+
+  override tick(dt: number): void {
+    if (this.over || this.resting || this.overtime) return;
+    if (this.timeLeft! <= dt) this.lastChance(dt);
+    super.tick(dt);
+    if (!this.overtime && !this.over) this.prizes.tick(dt, this.active.has('rain'));
+    else this.prizes.clear();
+  }
+
+  /** Time is about to run out, and that power-up puts more on the clock, once. */
+  private lastChance(needed: number): void {
+    if (!this.active.delete('late')) return;
+    this.timeLeft = LATE_SECONDS + needed;
+    this.saved = true;
+  }
+
+  /** The ball has hit this prize. */
+  grab(prize: Prize): Grabbed | null {
+    if (this.over || this.resting || this.overtime || !this.prizes.take(prize)) return null;
+    this.grabbed = true;
+    const left = GIFTS.filter((id) => !this.active.has(id));
+    // A gift with nothing new to give holds coins.
+    if (prize.kind === 'coin' || (prize.kind === 'gift' && !left.length)) { this.coins += COIN_PRIZE; return { prize, coins: COIN_PRIZE }; }
+    if (prize.kind === 'clock') { this.timeLeft! += PRIZE_SECONDS; return { prize, seconds: PRIZE_SECONDS }; }
+    if (prize.kind === 'star') { this.star = true; return { prize }; }
+    const id = left[Math.floor(this.random() * left.length)];
+    const power = POWERS.find((p) => p.id === id)!;
+    this.active.add(power.id);
+    this.start(power.id);
+    return { prize, power };
+  }
+
+  private start(id: PowerId): void {
+    if (id === 'chance') this.spareMiss = true;
+    if (id === 'gold') this.golden = GOLD_BASKETS;
+    if (id === 'hot') { this.hot = true; this.heat = Math.max(this.heat, FIRE); }
   }
 
   override miss(m: Miss): void {
@@ -94,7 +181,8 @@ export class PowerSession extends Session {
     this.hot = false;
     const counts = this.inFlight;
     super.miss(m);
-    if (!counts || this.over || this.resting) return;
+    if (!counts || this.over || this.resting || this.grabbed) return;
+    if (this.timeLeft! <= MISS_SECONDS) this.lastChance(MISS_SECONDS);
     this.timeLeft = Math.max(0, this.timeLeft! - MISS_SECONDS);
     if (this.timeLeft === 0) this.over = true;
   }
@@ -103,18 +191,21 @@ export class PowerSession extends Session {
     if (this.roundScore < this.target) { super.settle(); return; }
     this.resting = true;
     this.coins += Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
-    this.bought = null;
-    const left = POWERS.map((p) => ({ ...p, price: Math.round(p.price * (1 + (this.round - 1) * DEARER) / 10) * 10 }));
+    this.bought = [];
+    this.star = false;
+    this.prizes.clear();
+    // No use offering to stop a hoop that stands still.
+    const left = POWERS.filter((p) => p.id !== 'freeze' || slideOf(this.round + 1)).map((p) => ({ ...p, price: Math.round(p.price * (1 + (this.round - 1) * DEARER) / 10) * 10 }));
     this.offers = Array.from({ length: OFFERS }, () => left.splice(Math.floor(this.random() * left.length), 1)[0]);
     this.offers.sort((a, b) => a.price - b.price);
   }
 
-  /** One power-up a visit. */
+  /** Up to two power-ups a visit. */
   buy(id: PowerId): boolean {
     const p = this.offers.find((x) => x.id === id);
-    if (!this.resting || this.bought || !p || p.price > this.coins) return false;
+    if (!this.resting || this.bought.length >= SLOTS || this.bought.includes(id) || !p || p.price > this.coins) return false;
     this.coins -= p.price;
-    this.bought = id;
+    this.bought.push(id);
     return true;
   }
 
@@ -124,10 +215,11 @@ export class PowerSession extends Session {
     this.round++;
     this.roundScore = 0;
     this.active.clear();
-    if (this.bought) this.active.add(this.bought);
+    for (const id of this.bought) this.active.add(id);
     this.timeLeft = secondsOf(this.round) + (this.active.has('time') ? MORE_SECONDS : 0);
-    this.hot = this.active.has('hot');
-    this.spareMiss = this.active.has('chance');
-    if (this.hot) this.heat = Math.max(this.heat, FIRE);
+    this.hot = this.spareMiss = this.saved = false;
+    this.golden = 0;
+    this.prizes.clear();
+    for (const id of this.active) this.start(id);
   }
 }

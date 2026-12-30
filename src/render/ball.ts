@@ -217,7 +217,7 @@ export class BallView {
   readonly group = new Group();
   readonly material = lightFromBehind(new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap }));
 
-  private readonly mesh: Mesh;
+  private readonly mesh: Mesh<SphereGeometry, MeshStandardMaterial>;
   /** The printed, see-through ball; made the first time it is worn. */
   private lattice: Mesh<BufferGeometry, MeshStandardMaterial> | null = null;
   private readonly albedo: WebGLRenderTarget;
@@ -292,6 +292,20 @@ export class BallView {
     quad.geometry.dispose();
   }
 
+  /** Turn to gold and back. The gold skin is made once, ahead of play, and only shown here. */
+  gild(on: boolean, gold: BallDesign): void {
+    if (!this.gilt) {
+      this.gilt = new BallView(this.renderer, 1024);
+      this.gilt.setDesign(gold);
+      this.gilt.mesh.scale.setScalar(1.004);
+      this.group.add(this.gilt.mesh);
+    }
+    this.gilt.mesh.visible = on;
+    this.mesh.material = on ? HIDDEN : this.material;
+    if (this.lattice) this.lattice.material.visible = !on;
+  }
+  private gilt: BallView | null = null;
+
   dispose(): void {
     this.lattice?.geometry.dispose(); this.lattice?.material.dispose();
     this.albedo.dispose(); this.normals.dispose(); this.baker.dispose(); this.material.dispose(); this.mesh.geometry.dispose();
@@ -320,6 +334,11 @@ export class BallView {
     this.group.quaternion.copy(this.align);
     this.group.scale.set(w, s, w);
     this.mesh.quaternion.copy(this.inverse).multiply(rotation);
+    if (this.gilt?.mesh.visible) {
+      this.gilt.mesh.quaternion.copy(this.mesh.quaternion);
+      this.gilt.material.emissive.copy(this.material.emissive);
+      this.gilt.material.emissiveIntensity = this.material.emissiveIntensity;
+    }
     if (this.lattice?.visible) {
       this.lattice.quaternion.copy(this.mesh.quaternion);
       this.lattice.material.emissive.copy(this.material.emissive);
@@ -328,6 +347,7 @@ export class BallView {
   }
 }
 
+const HIDDEN = new MeshStandardMaterial({ visible: false });
 /** The `pattern` of the airless ball. */
 const LATTICE = 12;
 const UP = new Vector3(0, 1, 0);

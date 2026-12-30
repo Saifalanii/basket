@@ -4,7 +4,7 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
-  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'],
+  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], lava: ['lava'], simmer: ['simmer'], coin: ['coin-1', 'coin-2'],
 };
 type Clip = keyof typeof FILES;
 /** The bubbling repeats after this many seconds. */
@@ -174,6 +174,13 @@ export class Sound {
   }
   private simmering: AudioBufferSourceNode | null = null;
   private wantSimmer = false;
+  /** A prize is hit. Coins jingle, and each of the others rings two notes of its own. */
+  prize(kind: 'coin' | 'clock' | 'star' | 'gift'): void {
+    if (!this.ready('prize', 0.1)) return;
+    if (kind === 'coin') { this.clip('coin', 0.95); return; }
+    const notes = { clock: [79, 84], star: [84, 91], gift: [79, 84, 91, 96] }[kind];
+    notes.forEach((n, i) => this.note(n, 0.5, i * 0.08));
+  }
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }

@@ -8,7 +8,7 @@ import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ran
 import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { GlassSession, PANES } from '../game/glass.ts';
-import { FIRST_TWIST, MISS_SECONDS, MORE_SECONDS, POWERS, PowerSession, secondsOf, targetOf, twistOf, type PowerId, type Twist } from '../game/power.ts';
+import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, type Grabbed, type PowerId, type Twist } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -100,6 +100,12 @@ const POWER_ICONS: Record<PowerId, string> = {
   hot: '<path fill="#ff5a1f" d="M25 2c2 9-6 13-10 19-4-2-4-5-4-8-5 5-7 10-7 16 0 11 9 18 20 18s20-8 20-19C44 17 32 14 25 2z"/><path fill="#ffd23e" d="M25 23c0 5-8 7-8 13 0 5 3 8 7 8s7-3 7-7c0-5-5-8-6-14z"/>',
   double: '<circle cx="18" cy="29" r="14" fill="#d98200"/><circle cx="18" cy="27" r="14" fill="#ffd23e"/><circle cx="31" cy="20" r="14" fill="#d98200"/><circle cx="31" cy="18" r="14" fill="#ffe27a"/><path d="M27 14l8 8m0-8l-8 8" stroke="#a35f00" stroke-width="4" stroke-linecap="round"/>',
   chance: '<path fill="#ff5d8f" d="M24 44C8 33 3 25 3 16 3 9 8 4 14 4c4 0 8 2 10 6 2-4 6-6 10-6 6 0 11 5 11 12 0 9-5 17-21 28z"/><path d="M24 15v16M16 23h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  freeze: '<path d="M24 3v42M6 13.500l36 21M42 13.500l-36 21" stroke="#8fe3ff" stroke-width="5" stroke-linecap="round"/><path d="M17 6l7 6 7-6M17 42l7-6 7 6M4 21l8.500-3.500L11 8M44 27l-8.500 3.500L37 40M44 21l-8.500-3.500L37 8M4 27l8.500 3.500L11 40" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  swish: '<circle cx="19" cy="27" r="16" fill="#bdeeff"/><path d="M19 18v9l6 4" stroke="#17a566" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 4v16M30 12h16" stroke="#2fce7c" stroke-width="6" stroke-linecap="round"/>',
+  gold: '<circle cx="24" cy="24" r="20" fill="#ffc61a"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#a86a00" stroke-width="2.600"/><path d="M13 14c3-4 6-5 9-5" stroke="#fff6cf" stroke-width="4" fill="none" stroke-linecap="round"/>',
+  rain: '<circle cx="15" cy="15" r="11" fill="#ffd23e"/><path d="M15 9v12" stroke="#a35f00" stroke-width="4" stroke-linecap="round"/><path d="M35 20l3 7 7.500.6-5.700 5 1.800 7.400-6.600-4-6.600 4 1.800-7.400-5.700-5L32 27z" fill="#ff8a3d" stroke="#ff8a3d" stroke-width="2" stroke-linejoin="round"/><path d="M9 33v9M18 34v6M33 5v7M42 7v6" stroke="#8fe3ff" stroke-width="4" stroke-linecap="round"/>',
+  late: '<circle cx="24" cy="26" r="18" fill="#ff3d6e"/><path d="M19 4h10" stroke="#ff3d6e" stroke-width="5" stroke-linecap="round"/><path d="M30 17H20l-1 8c8-3 12 1 11 5-1 5-8 6-12 3" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  board: '<path d="M4 34V22C4 11 12 5 24 5s20 6 20 17v12a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#ff9d3b"/><path d="M15 18h18v13H15z" fill="none" stroke="#fff" stroke-width="4"/><circle cx="37" cy="36" r="10" fill="#17a566"/><path d="M37 31v10M32 36h10" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>',
   magnet: '<path d="M12 5v20a12 12 0 0 0 24 0V5" fill="none" stroke="#ff4d5e" stroke-width="10"/><path d="M7 5h10v8H7zM31 5h10v8H31z" fill="#fff"/>',
   rim: '<path d="M10 25l5 19h18l5-19M19 26l3 18M29 26l-3 18" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="18" ry="6.5" fill="none" stroke="#ff7a1c" stroke-width="6"/><path d="M8 8H1m0 0l4-4M1 8l4 4M40 8h7m0 0l-4-4m4 4l-4 4" stroke="#ffd23e" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
 };
@@ -124,6 +130,7 @@ const ICONS = {
   sliders: '<path d="M4 6h8.200a3 3 0 0 1 5.600 0H20v2.600h-2.200a3 3 0 0 1-5.600 0H4zM4 15.400h2.200a3 3 0 0 1 5.600 0H20V18h-8.200a3 3 0 0 1-5.600 0H4z"/>',
 };
 const CLOCK = '<circle cx="24" cy="26" r="18" fill="#fff"/><path d="M24 16v10l7 5" stroke="#ff3d6e" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4h10" stroke="#ff3d6e" stroke-width="5" stroke-linecap="round"/>';
+const PRIZE_ICON = '<path d="M24 5l5.500 12 13 1.500-9.700 8.800 2.700 12.800L24 33.500 12.500 40l2.700-12.800L5.500 18.500l13-1.500z" fill="#ffc61a" stroke="#ffc61a" stroke-width="5" stroke-linejoin="round"/><path d="M16 19l6 9m0-9l-6 9M26.500 20.500c1-3 6.500-2.500 6 1-.4 2.500-5 4-6 6.500h6.500" stroke="#a35f00" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 const TWIST_ICONS: Record<Twist, string> = {
   slide: SLIDE,
   small: '<path d="M16 25l3 17h10l3-17" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="10" ry="4.500" fill="none" stroke="#ff7a1c" stroke-width="5"/><path d="M1 22h9m0 0l-4-4m4 4l-4 4M47 22h-9m0 0l4-4m-4 4l4 4" stroke="#ffd23e" stroke-width="3.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -155,6 +162,7 @@ export class UI {
   private shown = { score: -1, left: '', right: '' };
 
   private levelled = 0;
+  private helping = '';
 
   constructor(root: HTMLElement, progress: Progress, act: Actions) {
     this.root = root;
@@ -566,10 +574,10 @@ export class UI {
 
   private howPower(): void {
     this.guide('power', [
-      [BALL, 'Bring the number to zero', 'The big number is the points you still need. You have 30 seconds.'],
-      [svg(CLOCK), `A miss costs ${MISS_SECONDS} seconds`, 'When time runs out, the game is over.'],
+      [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
       [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} the hoop moves, the rim shrinks or the clock is short.`],
-      [COIN, 'Baskets earn coins', 'Between rounds, spend them on one power-up.'],
+      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
+      [COIN, 'Baskets earn coins', 'Between rounds, buy up to two power-ups.'],
     ]);
   }
 
@@ -593,13 +601,14 @@ export class UI {
   shop(run: PowerSession, go: () => void): void {
     const body = h('div');
     const draw = () => body.replaceChildren(
-      h('div', { cls: 'purse' }, coins(run.coins), h('p', {}, run.bought ? `${POWERS.find((p) => p.id === run.bought)!.name} is ready.`
-        : run.offers.some((p) => p.price <= run.coins) ? `Tap one to use it in round ${run.round + 1}, or keep your coins.`
+      h('div', { cls: 'purse' }, coins(run.coins), h('p', {}, run.bought.length === SLOTS ? 'You carry two, so you are ready.'
+        : run.bought.length ? 'You can carry one more.'
+        : run.offers.some((p) => p.price <= run.coins) ? `Pick up to two for round ${run.round + 1}, or keep your coins.`
           : 'Not enough for these yet. You keep your coins.')),
       ...run.offers.map((p) => {
-        const mine = run.bought === p.id;
+        const mine = run.bought.includes(p.id);
         return h('button', {
-          cls: `ware${mine ? ' mine' : ''}`, 'data-power': p.id, disabled: mine || run.bought || p.price > run.coins ? '' : null,
+          cls: `ware${mine ? ' mine' : ''}`, 'data-power': p.id, disabled: mine || run.bought.length === SLOTS || p.price > run.coins ? '' : null,
           onclick: () => { if (run.buy(p.id)) { this.act.tap(); draw(); } },
         }, powerIcon(p.id), h('div', {}, h('b', {}, p.name), h('p', {}, p.line)), mine ? h('span', { cls: 'done' }, 'Bought') : coins(p.price));
       }),
@@ -613,7 +622,7 @@ export class UI {
   private upNext(run: PowerSession): HTMLElement {
     const round = run.round + 1, twist = twistOf(round);
     const p = h('p', { cls: 'upnext' }, h('span', {}, twist ? h('b', {}, TWIST_TEXT[twist]) : null,
-      `${targetOf(round)} points in ${secondsOf(round) + (run.bought === 'time' ? MORE_SECONDS : 0)} seconds`));
+      `${targetOf(round)} points in ${secondsOf(round) + (run.bought.includes('time') ? MORE_SECONDS : 0)} seconds`));
     if (twist) p.insertAdjacentHTML('afterbegin', svg(TWIST_ICONS[twist]));
     return p;
   }
@@ -633,7 +642,14 @@ export class UI {
     if (this.shown.score < 0) {
       this.scoreEl.parentElement!.classList.toggle('run', !!run);
       this.scoreText.textContent = run ? 'points to go' : '';
-      this.helpEl.replaceChildren(...(run ? [...run.active].map(powerIcon) : []));
+      this.helping = '';
+    }
+    const helping = run ? [...run.active].filter((id) => (id !== 'chance' || run.spareMiss) && (id !== 'gold' || run.golden || run.resting)).join() + (run.star ? ' star' : '') : '';
+    if (helping !== this.helping || !run) {
+      this.helping = helping;
+      const icons = helping.split(' ')[0].split(',').filter(Boolean).map((id) => powerIcon(id as PowerId));
+      if (run?.star) { const i = h('i'); i.innerHTML = svg(PRIZE_ICON); icons.push(i); }
+      this.helpEl.replaceChildren(...icons);
     }
     this.scoreText.style.opacity = hidden ? '0' : '1';
     if (headline !== this.shown.score) {
@@ -694,6 +710,7 @@ export class UI {
     if (a.mended) extra.push('One crack mended');
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
     if (a.life) extra.push('One life back');
+    if (a.doubled) extra.push('Double points');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (a.streak >= 3) extra.push(`${a.streak} in a row`);
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.mended || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
@@ -718,7 +735,17 @@ export class UI {
   smashed(): void { this.say('Smashed', 'No glass to save you now', 2200, true); }
   burned(): void { this.say('Burned', '', 1600, true); }
 
-  spared(): void { this.helpEl.replaceChildren(); this.say('Second chance', 'That miss cost you nothing', 2600, true); }
+  spared(): void { this.say('Second chance', 'That miss cost you nothing', 2600, true); }
+
+  /** A prize was hit. */
+  grabbed(g: Grabbed): void {
+    if (g.seconds) this.addTime(g.seconds);
+    if (g.power) { this.say(g.power.name, `Yours for this round. ${g.power.line}`, 2800, true); return; }
+    this.say(g.coins ? `${g.coins} coins` : g.seconds ? `${g.seconds} more seconds` : 'Star', g.coins || g.seconds ? '' : 'Your next basket counts double', 1900, true);
+  }
+
+  /** The power-up that comes to the rescue when the clock runs out. */
+  lastChance(): void { this.addTime(LATE_SECONDS); this.say('Last chance', `${LATE_SECONDS} more seconds`, 2200, true); }
 
   shakenIn(points: number): void {
     this.say(points ? `Shaken in +${points}` : 'Shaken in', points ? '' : 'Just for fun', 2000, true);
