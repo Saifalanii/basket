@@ -152,6 +152,24 @@ const coins = (n: number): HTMLElement => {
 };
 const BALLOON = '<path fill="#f0203c" d="M24 3c10 0 16 7 16 16 0 9-8 17-14 18l3 5H19l3-5C16 36 8 28 8 19 8 10 14 3 24 3z"/><path d="M15 18c0-4 2-7 6-8" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" opacity=".8"/><path d="M24 42c3 2-3 3 0 6" fill="none" stroke="#fff" stroke-width="2"/>';
 const COOKIE = '<path fill="#b8742a" d="M27 7C37 7 46 16 46 27c0 8-6 15-15 17z"/><path fill="#eab05a" d="M22 6C11 8 3 17 3 28c0 4 1 8 3 11 9-3 14-9 16-17 0 8-1 15 2 22 10-1 18-7 18-16C42 16 33 4 22 6z"/><path d="M22 22c0-5 1-8 3-11" fill="none" stroke="#a7641f" stroke-width="2.6" stroke-linecap="round"/><path fill="#fff3d6" d="M37 35l7 3-2 5-7-3z"/>';
+/** A rim that one can look into, with a knotted net below it: half as wide as `wide`, from the middle of the rim at `top` down to `foot`. */
+function hoopIcon(wide: number, top: number, foot: number, strands: number): string {
+  const flat = wide * 0.34, waist = wide * 0.56, thick = 4.8;
+  // Where a strand is, from side to side (-1 to 1) and from the rim (0) to the foot (1).
+  const at = (x: number, y: number) => {
+    const half = wide - (wide - waist) * (1 - (1 - y) ** 1.6);
+    return `${(24 + x * half).toFixed(1)} ${(top + flat * Math.sqrt(Math.max(0, 1 - x * x)) * (1 - y * 0.6) + (foot - top - flat * 0.4) * y).toFixed(1)}`;
+  };
+  let net = '';
+  for (let i = 0; i <= strands; i++) for (const way of [1, -1]) {
+    let x = -1 + (2 * i) / strands, go = way, line = `M${at(x, 0)}`;
+    for (let k = 1; k <= 3; k++) { if (Math.abs(x + go / strands) > 1.001) go = -go; x += go / strands; line += `L${at(x, k / 3)}`; }
+    net += line;
+  }
+  const rim = (sweep: 0 | 1) => `<path d="M${24 - wide} ${top}a${wide} ${flat} 0 0 ${sweep} ${wide * 2} 0" fill="none" stroke="${sweep ? '#c94a0c' : '#ff7a1c'}" stroke-width="${thick}" stroke-linecap="round"/>`;
+  return `${rim(1)}<path d="${net}" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>${rim(0)}`;
+}
+const arrows = (d: string) => `<path d="${d}" stroke="#ffd23e" stroke-width="3.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
 const POWER_ICONS: Record<PowerId, string> = {
   time: '<circle cx="24" cy="27" r="17" fill="#36c5ff"/><path d="M18 2h12v5h-3v4h-6V7h-3z" fill="#36c5ff"/><path d="M24 17v10l7 5" fill="none" stroke="#3d1090" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
   hot: '<path fill="#ff5a1f" d="M25 2c2 9-6 13-10 19-4-2-4-5-4-8-5 5-7 10-7 16 0 11 9 18 20 18s20-8 20-19C44 17 32 14 25 2z"/><path fill="#ffd23e" d="M25 23c0 5-8 7-8 13 0 5 3 8 7 8s7-3 7-7c0-5-5-8-6-14z"/>',
@@ -160,11 +178,11 @@ const POWER_ICONS: Record<PowerId, string> = {
   freeze: '<path d="M24 10v31M11 28c1 9 6 13 13 13s12-4 13-13M15 20h18" stroke="#8fe3ff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="8" r="4.500" fill="none" stroke="#8fe3ff" stroke-width="4"/>',
   swish: '<circle cx="19" cy="27" r="16" fill="#bdeeff"/><path d="M19 18v9l6 4" stroke="#17a566" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 4v16M30 12h16" stroke="#2fce7c" stroke-width="6" stroke-linecap="round"/>',
   gold: '<circle cx="24" cy="24" r="20" fill="#ffc61a"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#a86a00" stroke-width="2.600"/><path d="M13 14c3-4 6-5 9-5" stroke="#fff6cf" stroke-width="4" fill="none" stroke-linecap="round"/>',
-  rain: '<circle cx="15" cy="15" r="11" fill="#ffd23e"/><path d="M15 9v12" stroke="#a35f00" stroke-width="4" stroke-linecap="round"/><path d="M35 20l3 7 7.500.6-5.700 5 1.800 7.400-6.600-4-6.600 4 1.800-7.400-5.700-5L32 27z" fill="#ff8a3d" stroke="#ff8a3d" stroke-width="2" stroke-linejoin="round"/><path d="M9 33v9M18 34v6M33 5v7M42 7v6" stroke="#8fe3ff" stroke-width="4" stroke-linecap="round"/>',
+  rain: '<path d="M13 22.500a7 7 0 0 1-.500-14 10.500 10.500 0 0 1 20-.500A7.300 7.300 0 0 1 35.500 22.500z" fill="#fff"/><path d="M13 25.500v2M35 25.500v2M24 26v5.500" stroke="#8fe3ff" stroke-width="3.200" stroke-linecap="round"/><circle cx="12.500" cy="38.500" r="8.500" fill="#d98200"/><circle cx="12.500" cy="37.300" r="8.500" fill="#ffd23e"/><circle cx="12.500" cy="37.300" r="4.800" fill="none" stroke="#d98200" stroke-width="1.800"/><path d="M36 30.500l2.700 5.500 6.100.900-4.400 4.300 1 6.100-5.400-2.900-5.400 2.900 1-6.100-4.400-4.300 6.100-.900z" fill="#ff8a3d" stroke="#ff8a3d" stroke-width="1.600" stroke-linejoin="round"/>',
   late: '<circle cx="24" cy="26" r="18" fill="#ff3d6e"/><path d="M19 4h10" stroke="#ff3d6e" stroke-width="5" stroke-linecap="round"/><path d="M30 17H20l-1 8c8-3 12 1 11 5-1 5-8 6-12 3" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>',
   board: '<path d="M4 34V22C4 11 12 5 24 5s20 6 20 17v12a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#ff9d3b"/><path d="M15 18h18v13H15z" fill="none" stroke="#fff" stroke-width="4"/><circle cx="37" cy="36" r="10" fill="#17a566"/><path d="M37 31v10M32 36h10" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>',
   magnet: '<path d="M12 5v20a12 12 0 0 0 24 0V5" fill="none" stroke="#ff4d5e" stroke-width="10"/><path d="M7 5h10v8H7zM31 5h10v8H31z" fill="#fff"/>',
-  rim: '<path d="M10 25l5 19h18l5-19M19 26l3 18M29 26l-3 18" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="18" ry="6.5" fill="none" stroke="#ff7a1c" stroke-width="6"/><path d="M8 8H1m0 0l4-4M1 8l4 4M40 8h7m0 0l-4-4m4 4l-4 4" stroke="#ffd23e" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+  rim: hoopIcon(19, 11, 42, 4) + arrows('M9 36H2.500m0 0l3.800-3.800M2.500 36l3.800 3.800M39 36h6.500m0 0l-3.800-3.800M45.500 36l-3.800 3.800'),
 };
 
 const powerIcon = (id: PowerId): HTMLElement => {
@@ -194,7 +212,7 @@ const CLOCK = '<circle cx="24" cy="26" r="18" fill="#fff"/><path d="M24 16v10l7 
 const PRIZE_ICON = '<path d="M24 5l5.500 12 13 1.500-9.700 8.800 2.700 12.800L24 33.500 12.500 40l2.700-12.800L5.500 18.500l13-1.500z" fill="#ffc61a" stroke="#ffc61a" stroke-width="5" stroke-linejoin="round"/><path d="M16 19l6 9m0-9l-6 9M26.500 20.500c1-3 6.500-2.500 6 1-.4 2.500-5 4-6 6.500h6.500" stroke="#a35f00" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 const TWIST_ICONS: Record<Twist, string> = {
   slide: SLIDE,
-  small: '<path d="M16 25l3 17h10l3-17" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="10" ry="4.500" fill="none" stroke="#ff7a1c" stroke-width="5"/><path d="M1 22h9m0 0l-4-4m4 4l-4 4M47 22h-9m0 0l4-4m-4 4l4 4" stroke="#ffd23e" stroke-width="3.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  small: hoopIcon(10, 14, 40, 3) + arrows('M2.500 14H8m0 0L4.200 10.200M8 14l-3.800 3.800M45.500 14H40m0 0l3.800-3.800M40 14l3.800 3.800'),
   short: CLOCK,
   ice: '<path d="M24 3v42M6 13.500l36 21M42 13.500l-36 21" stroke="#8fe3ff" stroke-width="5" stroke-linecap="round"/><path d="M17 6l7 6 7-6M17 42l7-6 7 6M4 21l8.500-3.500L11 8M44 27l-8.500 3.500L37 40M44 21l-8.500-3.500L37 8M4 27l8.500 3.500L11 40" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>',
   wind: '<image href="./paw.webp" width="48" height="48"/>', // the cat's own paw, as in render/paw.ts
