@@ -65,6 +65,8 @@ export interface Award {
   coins: number;
   doubled?: boolean;
   tripled?: boolean;
+  /** The same shot had hit a prize, which now counts twice. */
+  again?: { coins?: number; seconds?: number; star?: boolean };
   /** High Tide: the water was there, and this basket pushed it back. */
   saved?: boolean;
   /** Endless: this basket won a life back, or made the hoop slide faster. */

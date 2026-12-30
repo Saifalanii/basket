@@ -314,6 +314,8 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 /* High Tide has a smaller case, so the board is nearer to the edge. */
 .tide .combo { transform-origin: 0 0; scale: .8; }
 .short .combo { transform-origin: 0 0; scale: .9; top: calc(var(--top) + 96px); }
+/* In Power Play prizes drift where it usually is, so it hangs beside the net. */
+.power .combo { top: calc(var(--w, 100vw) * .84); }
 .short .tide .combo { scale: .74; }
 #hud.rescuing > .combo, #hud.rescuing > .stars { visibility: hidden; }
 .saving { margin: 14px 2px 0; font-size: 16px; color: var(--dim); } .saving b { color: var(--paper); font-weight: 750; }

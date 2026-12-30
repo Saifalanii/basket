@@ -23,7 +23,7 @@ test('a round is won at its target, and the next one asks for more', () => {
   s.tick(5);
   assert.equal(s.timeLeft, left);
   s.next();
-  assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 15, 0, ROUND_SECONDS, 1]);
+  assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 16, 0, ROUND_SECONDS, 1]);
   // The same kind of round asks for more each time it comes round. Kinds that cost shots ask for less than a plain one.
   assert.ok(targetOf(1) < targetOf(2));
   for (let r = 3; r < 40; r++) assert.ok(targetOf(r + 7) > targetOf(r) && secondsOf(r + 7) === secondsOf(r), `round ${r}`);
@@ -335,7 +335,7 @@ test('prizes pay coins, time, a double basket or a power-up, and only once', () 
   assert.equal(s.coins, 100);
   assert.equal(s.grab(coin), null);
   s.grab(prizeIn(s, 'clock'));
-  assert.equal(s.timeLeft, ROUND_SECONDS - 1 + 3);
+  assert.equal(s.timeLeft, ROUND_SECONDS - 1 + 5);
   s.grab(prizeIn(s, 'star'));
   assert.equal(score(s)!.points, 4);
   assert.equal(score(s)!.points, 2);
@@ -353,7 +353,7 @@ test('a shot that hits a prize costs no time when it misses, but the next one do
   assert.equal(s.timeLeft, ROUND_SECONDS - MISS_SECONDS);
 });
 
-test('prizes come one at a time, or two on opposite sides in the rain, and go away', () => {
+test('prizes come one at a time, or two at different heights in the rain, and go away', () => {
   for (const rain of [false, true]) {
     let n = 0;
     const box = new PrizeBox(() => (n = (n * 7 + 3) % 11) / 11);
@@ -361,20 +361,41 @@ test('prizes come one at a time, or two on opposite sides in the rain, and go aw
     for (let i = 0; i < 60 * 60; i++) {
       box.tick(1 / 60, rain);
       most = Math.max(most, box.all.length);
-      if (box.all.length === 2) assert.ok(box.all[0].x * box.all[1].x < 0);
+      if (box.all.length === 2) assert.ok(Math.abs(box.all[0].y - box.all[1].y) > 0.35);
       assert.ok(box.all.every((p) => p.left > 0));
     }
     assert.equal(most, rain ? 2 : 1);
   }
 });
 
-test('a straight shot never touches a prize, and one from the side does', () => {
-  const box = new PrizeBox(() => 0.5);
-  while (!box.all.length) box.tick(0.1, false);
-  const [p] = box.all;
-  for (let y = -2; y < 2; y += 0.05) assert.equal(box.touched({ x: 0, y, z: -0.8 }), null);
-  assert.equal(box.touched({ x: p.x * 0.85, y: p.y, z: -0.8 }), p);
-  assert.equal(box.touched({ x: p.x, y: -1.9, z: -0.4 }), null); // not from the floor
+test('a prize drifts across the way to the hoop, and a gift stays out at the side', () => {
+  for (const [dice, gift] of [[0.5, false], [0.95, true]] as const) {
+    const box = new PrizeBox(() => dice);
+    while (!box.all.length) box.tick(0.05, false);
+    const [p] = box.all;
+    let met = 0, n = 0;
+    for (; box.all.length && p.left > 0.1; n++) { box.tick(1 / 60, false); if (box.touched({ x: 0, y: p.y, z: -0.8 })) met++; }
+    assert.equal(p.kind === 'gift', gift);
+    if (gift) assert.equal(met, 0); else assert.ok(met / n > 0.2 && met / n < 0.6, `${met / n}`);
+  }
+});
+
+test('a shot that hits a prize and scores gets it twice', () => {
+  const pay = (kind: PrizeKind, scored = true) => {
+    const s = new PowerSession(() => 0);
+    s.attempt();
+    s.grab(prizeIn(s, kind));
+    if (scored) s.basket(shot('rim')); else s.miss({ near: false, hint: null });
+    return s;
+  };
+  assert.equal(pay('coin', false).coins, 100);
+  assert.equal(pay('coin').coins, 200 + 2 * 15);
+  assert.equal(pay('clock').timeLeft, ROUND_SECONDS + 10);
+  const star = pay('star');
+  assert.equal(star.roundScore, 4, 'the shot itself counts double');
+  assert.ok(star.star, 'and so does the next');
+  star.attempt(); star.basket(shot('rim'));
+  assert.ok(!star.star);
 });
 
 test('a gift for a player who has everything holds coins', () => {

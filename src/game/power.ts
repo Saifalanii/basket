@@ -88,7 +88,7 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
 /** Points needed in the first rounds, up to the end of the second time through the twists. */
-const TARGETS = [8, 15, 36, 20, 23, 25, 23, 14, 24, 85, 26, 29, 27, 26, 16, 26];
+const TARGETS = [8, 16, 42, 24, 27, 29, 27, 17, 28, 89, 30, 34, 32, 30, 19, 29];
 /** After those, how much more each further time through asks for. */
 const STEEPER = 1.25;
 /**
@@ -129,6 +129,8 @@ export class PowerSession extends Session {
   saved = false;
   /** This shot hit a prize, so it costs no time even if it misses the hoop. */
   private grabbed = false;
+  /** What it brought, to be given once more if the shot scores as well. */
+  private inHand: NonNullable<Award['again']> | null = null;
   private hot = false;
   /** A miss that will be forgiven. */
   spareMiss = false;
@@ -163,18 +165,26 @@ export class PowerSession extends Session {
 
   override attempt(): boolean {
     const counts = super.attempt();
-    if (counts) this.grabbed = this.chipped = false;
+    if (counts) { this.grabbed = this.chipped = false; this.inHand = null; }
     return counts;
   }
 
   override basket(b: Basket): Award | null {
     this.offBoard = b.boardHits > 0;
+    const again = this.inHand;
+    this.inHand = null;
     const doubled = this.golden > 0 || this.star || this.charge > 0, tripled = this.triple;
     const award = super.basket(b);
     if (!award) return null;
     if (this.charge > 0) this.charged++;
     award.doubled = doubled;
     award.tripled = tripled;
+    if (again) {
+      this.coins += again.coins ?? 0;
+      if (!this.resting && !award.buzzer) { this.timeLeft! += again.seconds ?? 0; this.star ||= !!again.star; }
+      // Once the round is won, more time or a star is no use.
+      if (again.coins || (!this.resting && !award.buzzer)) award.again = again;
+    }
     if (b.kind === 'swish' && this.active.has('swish') && !this.resting && !award.buzzer) {
       award.bonusSeconds = SWISH_CLOCK;
       this.timeLeft! += SWISH_CLOCK;
@@ -261,9 +271,9 @@ export class PowerSession extends Session {
     this.grabbed = true;
     const left = GIFTS.filter((id) => !this.active.has(id));
     // A gift with nothing new to give holds coins.
-    if (prize.kind === 'coin' || (prize.kind === 'gift' && !left.length)) { this.coins += COIN_PRIZE; return { prize, coins: COIN_PRIZE }; }
-    if (prize.kind === 'clock') { this.timeLeft! += PRIZE_SECONDS; return { prize, seconds: PRIZE_SECONDS }; }
-    if (prize.kind === 'star') { this.star = true; return { prize }; }
+    if (prize.kind === 'coin' || (prize.kind === 'gift' && !left.length)) { this.coins += COIN_PRIZE; if (prize.kind === 'coin') this.inHand = { coins: COIN_PRIZE }; return { prize, coins: COIN_PRIZE }; }
+    if (prize.kind === 'clock') { this.timeLeft! += PRIZE_SECONDS; this.inHand = { seconds: PRIZE_SECONDS }; return { prize, seconds: PRIZE_SECONDS }; }
+    if (prize.kind === 'star') { this.star = true; this.inHand = { star: true }; return { prize }; }
     const id = left[Math.floor(this.random() * left.length)];
     const power = POWERS.find((p) => p.id === id)!;
     this.active.add(power.id);

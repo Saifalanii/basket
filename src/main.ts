@@ -191,7 +191,6 @@ function grab(run: PowerSession, prize: Prize): void {
   const won = run.grab(prize);
   if (!won) return;
   sound.prize(prize.kind);
-  stage.confetti.burst(14, stage.prizes.at(prize, new Vector3()));
   ui.grabbed(won);
 }
 world.onStep = (w, dt) => {

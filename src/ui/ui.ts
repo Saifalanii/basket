@@ -955,7 +955,7 @@ export class UI {
     this.guide('power', [
       [BALL, 'Bring the number to zero', 'It shows the points you still need.', chips('30 seconds', `Miss: \u2212${MISS_SECONDS} seconds`)],
       [svg(TWIST_ICONS.slide), `From round ${FIRST_TWIST} it gets harder`, '', dangers],
-      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'A miss costs no time then.', chips('Coins', 'Time', 'Double points')],
+      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Score too: prize \u00d72', 'Miss: free')],
       [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'A second try')],
     ]);
   }
@@ -1064,6 +1064,7 @@ export class UI {
     for (const f of ['word', 'ink', 'edge']) new Image().src = `./combo/${f}.webp`; // there at once when the first is due
     this.shown = { score: -1, left: '', right: '' };
     this.screens.hud.classList.toggle('tide', s instanceof TideSession);
+    this.screens.hud.classList.toggle('power', s instanceof PowerSession);
     this.screens.hud.classList.toggle('practice', s instanceof PracticeSession);
     this.coachEl.hidden = !(s instanceof PracticeSession) || !this.beginEl.hidden;
     this.coached = '';
@@ -1222,7 +1223,12 @@ export class UI {
     if (a.bonusSeconds) this.addTime(a.bonusSeconds);
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
     if (a.life) extra.push('One life back');
+    if (a.again) {
+      if (!a.again.star) extra.push(a.again.seconds ? 'Time doubled' : 'Prize doubled');
+      if (a.again.seconds) this.addTime(a.again.seconds);
+    }
     if (a.tripled) extra.push(a.doubled ? 'Six times the points' : 'Triple points'); else if (a.doubled) extra.push('Double points');
+    if (a.again?.star) extra.push('Next one too');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer || !!a.saved);

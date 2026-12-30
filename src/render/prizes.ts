@@ -1,8 +1,8 @@
 import {
-  BoxGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Shape, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
+  BoxGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Shape, SRGBColorSpace, TorusGeometry, Vector2,
   type BufferGeometry, type Material,
 } from 'three';
-import { PRIZE_R, PRIZE_STAYS, PRIZE_Z, type Prize, type PrizeKind } from '../game/prizes.ts';
+import { PRIZE_R, PRIZE_SECONDS, PRIZE_STAYS, PRIZE_Z, type Prize, type PrizeKind } from '../game/prizes.ts';
 
 const R = PRIZE_R;
 const FACE = 256;
@@ -65,7 +65,7 @@ function clock(): Group {
       c.lineWidth = i % 3 ? 6 : 10;
       c.beginPath(); c.moveTo(Math.sin(a) * from, -Math.cos(a) * from); c.lineTo(Math.sin(a) * 117, -Math.cos(a) * 117); c.stroke();
     }
-    print(c, '+3', 0, 158, '#e8263f'); print(c, 'sec', 72, 48, '#1b1430');
+    print(c, `+${PRIZE_SECONDS}`, 0, 158, '#e8263f'); print(c, 'sec', 72, 48, '#1b1430');
   });
   g.add(
     part(new TorusGeometry(R * 0.86, 0.026, 16, 56), shell), part(disc(R * 0.88, 0.05), shell, 0, 0, -0.012),
@@ -147,9 +147,6 @@ export class PrizesView {
     this.group.add(g);
     return g;
   }
-
-  /** Where a prize that was hit used to be, for the confetti. */
-  at(p: Prize, out: Vector3): Vector3 { return out.set(p.x, p.y, PRIZE_Z); }
 
   update(prizes: readonly Prize[], dt: number): void {
     for (const p of prizes) {
