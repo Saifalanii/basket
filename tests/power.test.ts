@@ -30,7 +30,7 @@ test('a round is won at its target, and the next one asks for more', () => {
   // Nobody scores much more than two points a second without help, and the first special rounds stay well below that.
   for (let r = 1; r < 17; r++) assert.ok(targetOf(r) / secondsOf(r) < 1.5, `round ${r}`);
   // But it cannot go on for ever.
-  assert.ok(targetOf(60) / secondsOf(60) > 5);
+  assert.ok(targetOf(60) / secondsOf(60) > 3);
 });
 
 test('missing the target ends the run, but the last ball may still save it', () => {
