@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, type Camera, type WebGLRenderer,
 } from 'three';
+import { Fog } from './fog.ts';
 import { RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
 
 /** Seconds a bolt can be seen, and how much weaker the light is for whoever asked their phone for less motion. */
@@ -58,9 +59,10 @@ class Sparks {
 
 const RAIN = /* glsl */ `
 varying vec2 vUv;
-uniform sampler2D uSeen; uniform vec2 uSize; uniform float uTime, uStorm, uFlash;
+uniform sampler2D uSeen, uFog; uniform vec2 uSize; uniform float uTime, uStorm, uFlash, uRain, uFoggy;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+float soft(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h3(i).x, h3(i + vec2(1, 0)).x, f.x), mix(h3(i + vec2(0, 1)).x, h3(i + vec2(1, 1)).x, f.x), f.y); }
 /** A drop: the way from its middle in radii, and how much of it covers this point. */
 void drop(vec2 d, float r, inout vec3 best) {
   float l = length(d) / max(r, 1e-4), a = smoothstep(1.0, 0.86, l);
@@ -70,37 +72,41 @@ void drop(vec2 d, float r, inout vec3 best) {
 void still(vec2 p, float size, float seed, float share, inout vec3 best) {
   vec2 q = p / size, c = floor(q);
   vec3 h = h3(c + seed);
-  if (h.z > share) return;
+  float room = smoothstep(0.0, 0.07, share - h.z); // the more it rains, the more of them there are
+  if (room <= 0.0) return;
   float t = fract(uTime * (0.05 + 0.07 * h.x) + h.y), turn = floor(uTime * (0.05 + 0.07 * h.x) + h.y);
   vec3 k = h3(c + seed + turn * 7.3);
   vec2 d = q - c - 0.5 - (k.xy - 0.5) * 0.5;
   d.y *= 0.9 - 0.12 * k.z; d.x += 0.05 * sin(d.y * 14.0 + k.x * 6.0);
-  drop(d, (0.09 + 0.17 * k.z * k.z) * smoothstep(0.0, 0.015, t) * (1.0 - smoothstep(0.6, 1.0, t)), best);
+  drop(d, room * (0.09 + 0.17 * k.z * k.z) * smoothstep(0.0, 0.015, t) * (1.0 - smoothstep(0.6, 1.0, t)), best);
 }
 /** Drops that run down in fits and starts, and leave beads behind. */
-void running(vec2 p, float wide, float seed, inout vec3 best) {
+void running(vec2 p, float wide, float seed, float share, inout vec3 best) {
   float col = floor(p.x / wide), a = h1(col + seed), b = h1(col * 1.7 + seed + 4.0);
   float t = uTime * (0.10 + 0.09 * b) + a * 9.0, turn = floor(t), f = fract(t);
   float gone = f + 0.055 * sin(f * 6.283 * 3.0) * smoothstep(0.0, 0.2, f) * smoothstep(1.0, 0.8, f);
   float c = h1(col + turn * 3.1 + seed), y = 1.12 - 1.3 * gone;
-  if (c > 0.72) return;
+  float room = smoothstep(0.0, 0.1, share - c);
+  if (room <= 0.0) return;
   float bend = 0.08 * sin(p.y * 17.0 + c * 40.0) + 0.04 * sin(p.y * 41.0 + c * 11.0);
   vec2 d = vec2(p.x / wide - col - 0.5 - (c - 0.36) * 0.34 - bend, (p.y - y) / wide);
   float up = d.y;
-  drop(vec2(d.x, d.y * (d.y > 0.0 ? 0.62 : 0.95)), 0.18 + 0.06 * b, best);
+  drop(vec2(d.x, d.y * (d.y > 0.0 ? 0.62 : 0.95)), room * (0.18 + 0.06 * b), best);
   if (up > 0.2) {
     float step_ = 0.42, n = floor((p.y / wide) / step_);
     vec3 k = h3(vec2(col + seed, n));
     float left = 1.0 - smoothstep(0.0, 5.5, up);
-    drop(vec2(d.x - (k.x - 0.5) * 0.12, p.y / wide - (n + 0.5 + (k.y - 0.5) * 0.4) * step_), (0.05 + 0.09 * k.z) * left, best);
+    drop(vec2(d.x - (k.x - 0.5) * 0.12, p.y / wide - (n + 0.5 + (k.y - 0.5) * 0.4) * step_), (0.05 + 0.09 * k.z) * left * room, best);
   }
 }
 void main() {
   vec2 p = vec2(vUv.x * uSize.x / uSize.y, vUv.y);
   vec3 b = vec3(0.0);
-  still(p, 0.030, 3.0, 0.45, b); still(p + 0.013, 0.052, 17.0, 0.42, b); still(p + 0.031, 0.095, 41.0, 0.34, b);
-  running(p, 0.062, 5.0, b); running(p + 0.023, 0.088, 29.0, b);
-  b.z *= uStorm;
+  if (uRain > 0.0) {
+    float mid = smoothstep(0.1, 0.9, uRain), big = smoothstep(0.4, 1.0, uRain);
+    still(p, 0.030, 3.0, 0.52 * smoothstep(0.0, 0.6, uRain), b); still(p + 0.013, 0.052, 17.0, 0.49 * mid, b); still(p + 0.031, 0.095, 41.0, 0.41 * big, b);
+    running(p, 0.062, 5.0, 0.8 * big, b); running(p + 0.023, 0.088, 29.0, 0.8 * big, b);
+  }
   vec3 seen = texture2D(uSeen, vUv).rgb;
   // The night, deepest at the edges. Lightning turns it into day.
   vec2 e = vUv - vec2(0.5, 0.55);
@@ -118,22 +124,47 @@ void main() {
     lens += vec3(0.95) * smoothstep(0.26, 0.12, distance(b.xy, vec2(-0.32, 0.44)));
     col = mix(col, lens, b.z);
   }
+  if (uFoggy > 0.0) {
+    // Breath on cold glass: a million tiny drops that blur what is behind them and glow a little.
+    float f = texture2D(uFog, vUv).r;
+    vec2 q = p * 9.0;
+    float cloud = soft(q) * 0.6 + soft(q * 2.7 + 4.0) * 0.4, thick = smoothstep(0.02, 0.98, f * 1.25 + (cloud - 0.5) * 0.5 * smoothstep(0.0, 0.15, f) * (1.4 - f));
+    if (thick > 0.0) {
+      vec3 sum = vec3(0.0); float turn = h1(dot(floor(gl_FragCoord.xy), vec2(0.0711, 0.1131))) * 6.283;
+      for (int i = 0; i < 12; i++) {
+        float a = turn + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 12.0) * 0.045 * thick;
+        sum += texture2D(uSeen, clamp(vUv + r * vec2(cos(a) * uSize.y / uSize.x, sin(a)), 0.002, 0.998)).rgb;
+      }
+      float fine = soft(p * 420.0);
+      vec3 mist = mix(sum / 12.0, vec3(0.86, 0.89, 0.95), 0.66 + 0.05 * cloud) + (fine - 0.5) * 0.05;
+      col = mix(col, mist, thick * 0.97);
+      // Where it has been wiped, the edge is wet and catches the light.
+      vec2 e1 = vec2(0.006 * uSize.y / uSize.x, 0.0), e2 = vec2(0.0, 0.006);
+      vec2 g = vec2(texture2D(uFog, vUv + e1).r - texture2D(uFog, vUv - e1).r, texture2D(uFog, vUv + e2).r - texture2D(uFog, vUv - e2).r);
+      float rim_ = clamp(length(g) * 1.6, 0.0, 1.0) * smoothstep(0.0, 0.25, thick) * smoothstep(1.0, 0.55, thick);
+      col += rim_ * (0.16 * dot(normalize(g + 1e-5), vec2(0.5, -0.86)));
+    }
+  }
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-/** A thunderstorm: night, rain on the glass, and lightning that charges the hoop. */
-export class StormView {
-  /** Whether there is one, and whether the hoop is charged. */
-  on = false;
+/** What the weather does to the glass and the light: rain, a dark sky, lightning that charges the hoop, and fog. */
+export class WeatherView {
+  /** 0 to 1: how much it should rain, and how dark it should be. Both follow slowly. */
+  rain = 0;
+  night = 0;
+  readonly fog = new Fog();
+  /** The hoop is charged. */
   charged = false;
-  private strength = 0;
+  private wet = 0;
+  private dark = 0;
   private flash = 9;
   private time = 0;
   private flicker = 0;
   private readonly gentle = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   private seen: FramebufferTexture | null = null;
   private readonly size = new Vector2();
-  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 } };
+  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture } };
   private readonly pane = new Scene();
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly air = new Scene();
@@ -177,8 +208,10 @@ export class StormView {
 
   /** Draws over what has just been drawn. */
   render(renderer: WebGLRenderer, camera: Camera, dt: number): void {
-    this.strength += ((this.on ? 1 : 0) - this.strength) * (1 - Math.exp(-dt * 2.6));
-    if (!this.on && this.strength < 0.01) { this.strength = 0; this.flash = 9; return; }
+    const ease = 1 - Math.exp(-dt * 1.4), near = (now: number, goal: number) => (Math.abs(goal - now) < 0.004 ? goal : now + (goal - now) * ease);
+    this.wet = near(this.wet, this.rain);
+    this.dark = near(this.dark, this.night);
+    if (!this.wet && !this.dark && !this.fog.any) { this.flash = 9; return; }
     this.time = (this.time + dt) % 3600;
     this.flash += dt;
     const { u, flash: t } = this;
@@ -186,7 +219,9 @@ export class StormView {
     const light = Math.exp(-t * 11) + (t > 0.13 ? 0.8 * Math.exp(-(t - 0.13) * 5.5) : 0);
     u.uFlash.value = Math.min(1, light) * (this.gentle ? GENTLE : 1);
     u.uTime.value = this.time;
-    u.uStorm.value = this.strength;
+    u.uStorm.value = this.dark;
+    u.uRain.value = this.wet;
+    u.uFoggy.value = this.fog.any ? 1 : 0;
 
     renderer.getDrawingBufferSize(this.size);
     if (!this.seen || this.seen.image.width !== this.size.x || this.seen.image.height !== this.size.y) {

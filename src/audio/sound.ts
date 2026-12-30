@@ -5,6 +5,7 @@ export const FILES = {
   bounce: ['bounce-1', 'bounce-2', 'bounce-3'], rim: ['rim-1', 'rim-2', 'rim-3'], board: ['board-1'], glass: ['glass-1', 'glass-2'], horn: ['horn'],
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
+  whistle: ['whistle'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
 };
@@ -183,8 +184,24 @@ export class Sound {
   }
   fizz(k: number): void { if (this.ready('fizz', 1.6)) this.clip('fizz', 0.15 + 0.4 * k, { rate: 1 }); }
 
-  /** It follows the light by a moment. */
-  thunder(): void { if (this.ready('thunder', 2)) this.clip('thunder', 1.1, { delay: 0.12 + Math.random() * 0.25 }); }
+  /** It follows the light by a moment. From far away only the rumble is left. */
+  thunder(far = false): void {
+    if (this.ready('thunder', 2)) this.clip('thunder', far ? 0.5 : 1.1, { delay: 0.12 + Math.random() * 0.25, cutoff: far ? 420 : undefined, rate: far ? 0.8 : 1 });
+  }
+  /** How hard it rains, 0 to 1. */
+  rain(k: number): void {
+    if (this.around === 'rain' && this.playing && this.ctx && this.ready('rain', 0.2)) this.playing.gain.gain.setTargetAtTime(this.playing.level * Math.min(1, 0.04 + 0.96 * k * k), this.ctx.currentTime, 0.5);
+  }
+  /** A finger over wet glass. */
+  wipe(): void { if (this.ready('wipe', 0.42)) this.clip('wipe', 0.4); }
+  /** The referee starts a round. */
+  whistle(): void { if (this.ready('whistle', 0.5)) this.clip('whistle', 0.5, { rate: 1 }); }
+  /** A round of Power Play is won: after the horn, bells that climb to a chord. */
+  won(): void {
+    if (!this.ready('won', 0.5)) return;
+    [72, 76, 79, 84].forEach((n, i) => this.note(n, 0.5, 0.45 + 0.12 * i));
+    for (const n of [79, 84, 88, 96]) this.note(n, 0.34, 0.98);
+  }
 
   /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
   async ambience(name: Around | null): Promise<void> {
@@ -208,7 +225,7 @@ export class Sound {
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
+      if (name !== 'rain') gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
       source.connect(gain).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
       this.playing = { source, gain, level };
@@ -226,6 +243,6 @@ export class Sound {
   launch(strength: number): void { if (this.ready('launch', 0.1)) this.clip('net', 0.1 * Math.min(1.5, strength), { rate: 0.7, cutoff: 2500 }); }
   tick(last: boolean): void { if (this.ready('tick', 0.09)) this.clip('tick', 0.6, { rate: last ? 1.5 : 1 }); }
 /** The horn of a real match. A round won in Power Play only gets a short blast. */
-  horn(short = false): void { if (this.ready('horn', 0.5)) this.clip('horn', short ? 0.5 : 0.75, { rate: 1, seconds: short ? 0.9 : undefined }); }
+  horn(short = false): void { if (this.ready('horn', 0.5)) this.clip('horn', short ? 0.65 : 0.75, { rate: 1, seconds: short ? 0.9 : undefined }); }
   tap(): void { if (this.ready('tap', 0.04)) this.clip('tick', 0.35, { rate: 1.8 }); }
 }

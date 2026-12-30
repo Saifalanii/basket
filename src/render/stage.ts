@@ -14,7 +14,7 @@ import { PrizesView } from './prizes.ts';
 import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
-import { StormView } from './storm.ts';
+import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
@@ -41,7 +41,7 @@ export class Stage {
   readonly confetti = new Confetti();
   readonly fire = new FireView();
   readonly cracks = new CracksView();
-  readonly storm = new StormView();
+  readonly weather = new WeatherView();
   readonly prizes = new PrizesView();
   private readonly rail = new Group();
   private readonly trampoline = new TrampolineView();
@@ -151,7 +151,7 @@ export class Stage {
     this.gilded = null;
     this.gild(false);
     this.prizes.prepare();
-    this.storm.prepare(this.renderer, this.camera);
+    this.weather.prepare(this.renderer, this.camera);
     // Shown once out of sight, so that no phone has to stop and think the first time.
     this.ball.gild(true, BALLS[0]);
     for (const g of this.prizes.group.children) g.visible = true;
@@ -332,10 +332,20 @@ export class Stage {
     this.shakeVel.addScaledVector(this.shake, -420 * dt).multiplyScalar(Math.exp(-dt * 17));
     this.shake.addScaledVector(this.shakeVel, dt);
     this.placeCamera();
+    this.rubFog(b);
     this.fire.update(b, world.field, this.camera, dt);
     this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
     this.renderer.render(this.scene, this.camera);
-    this.storm.render(this.renderer, this.camera, dt);
+    this.weather.render(this.renderer, this.camera, dt);
+  }
+
+  /** A ball that rolls on the front glass wipes it. That plane is the screen itself. */
+  private rubFog(b: Vector3): void {
+    const { fog } = this.weather;
+    if (!fog.any || b.z < -BALL_R - 0.03) return;
+    fog.shape = this.height / this.width;
+    const high = ROOM.top - this.base, x = b.x / ((high * this.width) / this.height) + 0.5, y = (b.y - this.base) / high;
+    fog.wipe(x, y, x, y, 0.05);
   }
 
   private placeCamera(): void {

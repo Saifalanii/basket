@@ -299,13 +299,24 @@ function floorFor(mode: ModeId | null): void {
   courtFor(mode);
   stage.setBoard(progress.data.board);
   void sound.ambience(world.springy ? 'sea' : null);
-  stage.storm.on = false;
+  raining = false;
 }
 
-function setStorm(on: boolean): void {
-  if (on === stage.storm.on) return;
-  stage.storm.on = on;
-  void sound.ambience(on ? 'rain' : null);
+let raining = false;
+/** Far thunder has announced the storm. */
+let warned = false;
+/** Rain, darkness and fog, as the round of Power Play has them. */
+function changeWeather(dt: number): void {
+  const run = session instanceof PowerSession && (state === 'ready' || state === 'play' || state === 'shop') ? session : null;
+  const { weather } = stage, rain = run ? run.rain : 0, storm = run?.twist === 'storm' && !run.resting;
+  weather.rain = rain;
+  weather.night = storm ? 1 : rain * 0.5;
+  weather.charged = !!run && run.charge > 0;
+  if (rain > 0 !== raining) { raining = rain > 0; warned = false; if (!world.springy) void sound.ambience(raining ? 'rain' : null); }
+  if (raining) sound.rain(rain);
+  if (!storm && rain > 0.25 && !warned) { warned = true; sound.thunder(true); }
+  const foggy = run?.twist === 'fog' && !run.resting;
+  if (foggy) { if (state === 'play') weather.fog.update(dt, run.fog); } else weather.fog.update(dt, -1.2);
 }
 
 /** The court behind the menu shows what the chosen mode is about. */
@@ -387,19 +398,19 @@ function twistLine(run: PowerSession): string {
   return `${TWIST_LINES[twist]}\n`;
 }
 const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Lightning doubles points',
+  fog: 'Fog! Wipe the glass with a finger',
   small: 'A smaller rim', short: 'Short clock' };
 
 /** Between two rounds of Power Play. */
 function openShop(run: PowerSession): void {
   state = 'shop';
-  setStorm(false);
   ui.shop(run, () => {
     run.next();
     // The hoop is hung anew in the middle, and only then starts to slide.
     world.centreHoop();
     sizeHoop(run.active.has('rim') ? BIG_RIM_R : run.twist === 'small' ? SMALL_RIM_R : USUAL_RIM_R);
     stage.setRail(!!run.slide);
-    setStorm(run.twist === 'storm');
+    if (run.twist === 'fog') stage.weather.fog.fill(0.3);
     world.slideHoop(...(run.slide ?? [0, 0]));
     if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
     getReady();
@@ -412,7 +423,6 @@ function endRound(): void {
   if (!session) return;
   sizeHoop(USUAL_RIM_R);
   world.slideHoop(0, 0);
-  setStorm(false);
   world.quiet = true; // the results panel lifts the floor, so let the ball rest
   honk();
   state = 'results';
@@ -570,6 +580,7 @@ function tick(real: number): number {
     if (settings().autoLevel) motion.interpreter.calibrate(true);
     tracker.reset();
     state = 'play';
+    sound.whistle();
     if (!progress.data.coached) ui.hint('Flick at the hoop to shoot');
   }
 
@@ -597,13 +608,14 @@ function tick(real: number): number {
     const before = water ? water.left : session.timeLeft;
     session.tick(dt);
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
-    if (session instanceof PowerSession && session.struck) { session.struck = false; stage.storm.strike(); sound.thunder(); ui.charged(); }
+    if (session instanceof PowerSession && session.struck) { session.struck = false; stage.weather.strike(); sound.thunder(); ui.charged(); }
     // The ball drops out of sight first, and the horn comes with the results.
     if (water) { if (!water.over && water.left > 0 && water.left < 5 && Math.ceil(before!) > Math.ceil(water.left)) sound.tick(false); }
     else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
   raiseWater(dt);
+  changeWeather(dt);
   const alpha = world.advance(dt);
 
   if (state === 'play' && session) {
@@ -611,7 +623,7 @@ function tick(real: number): number {
     ui.updateHud(session, false);
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
-    if ((session.over || session.resting) && endingIn < 0) endingIn = session.mode === 'glass' ? 1.9 : 1;
+    if ((session.over || session.resting) && endingIn < 0) { if (session.resting) sound.won(); endingIn = session.mode === 'glass' ? 1.9 : 1; }
     if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else endRound(); } }
   }
   return alpha;
@@ -643,7 +655,6 @@ function frame(now: number): void {
   const a = tick(real);
   if (state !== 'paused') alpha = a;
   const run = state === 'play' || state === 'ready' || state === 'paused' ? session : null;
-  stage.storm.charged = run instanceof PowerSession && run.charge > 0;
   stage.gild(run instanceof PowerSession && run.golden > 0);
   stage.showPrizes(run instanceof PowerSession ? run.prizes.all : [], state === 'paused' ? 0 : real);
   stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);
@@ -663,6 +674,31 @@ const resize = () => {
   stage.resize(canvas.clientWidth, canvas.clientHeight);
   if (state === 'menu' || state === 'results') stage.cover(ui.panel(), true);
 };
+// Fingers wipe the fog off the glass, and do nothing else during play.
+const fingers = new Map<number, { x: number; y: number; far: number }>();
+const onGlass = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: 1 - (e.clientY - r.top) / r.height }; };
+document.addEventListener('pointerdown', (e) => {
+  const { fog } = stage.weather;
+  if (!fog.any || (state !== 'play' && state !== 'ready') || (e.target as Element).closest?.('button, dialog')) return;
+  const p = onGlass(e);
+  fingers.set(e.pointerId, { ...p, far: 0 });
+  fog.shape = canvas.clientHeight / canvas.clientWidth;
+  fog.wipe(p.x, p.y, p.x, p.y);
+});
+document.addEventListener('pointermove', (e) => {
+  const from = fingers.get(e.pointerId);
+  if (!from || state === 'paused') return;
+  const { fog } = stage.weather, to = onGlass(e);
+  // Only wet glass makes a sound.
+  if (fog.wipe(from.x, from.y, to.x, to.y)) from.far += Math.hypot(to.x - from.x, to.y - from.y);
+  if (from.far > 0.12) { from.far = 0; sound.wipe(); }
+  from.x = to.x; from.y = to.y;
+});
+for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => {
+  const from = fingers.get(e.pointerId);
+  if (from && fingers.delete(e.pointerId) && stage.weather.fog.any) stage.weather.fog.drip(from.x, from.y);
+});
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lock = null; pause(); sound.suspend(); } else { previous = performance.now(); sound.resume(); }
 });

@@ -24,8 +24,9 @@ test('a round is won at its target, and the next one asks for more', () => {
   assert.equal(s.timeLeft, left);
   s.next();
   assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 15, 0, ROUND_SECONDS, 1]);
-  // Points asked for each second always climb, though a short round asks for fewer in all.
-  for (let r = 1; r < 20; r++) assert.ok(targetOf(r + 1) / secondsOf(r + 1) > targetOf(r) / secondsOf(r));
+  // Points asked for each second always climb, whatever the length. Only fog, which keeps a hand busy, asks for less.
+  const rate = (r: number) => targetOf(r) / secondsOf(r), clear = Array.from({ length: 24 }, (_, i) => i + 1).filter((r) => twistOf(r) !== 'fog');
+  for (let i = 1; i < clear.length; i++) assert.ok(rate(clear[i]) > rate(clear[i - 1]), `round ${clear[i]}`);
 });
 
 test('missing the target ends the run, but the last ball may still save it', () => {
@@ -167,10 +168,10 @@ test('a miss costs time, and one at the very end costs the run', () => {
 });
 
 test('from round 3 every round has a twist, and the slide gets harder up to a limit', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(twistOf), [null, null, 'storm', 'slide', 'small', 'short', 'storm']);
-  assert.ok(secondsOf(6) < ROUND_SECONDS);
-  assert.equal(slideOf(5), null);
-  const [a, b] = [slideOf(4)!, slideOf(8)!];
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(twistOf), [null, null, 'storm', 'fog', 'slide', 'small', 'short', 'storm']);
+  assert.ok(secondsOf(7) < ROUND_SECONDS && secondsOf(3) > ROUND_SECONDS);
+  assert.equal(slideOf(6), null);
+  const [a, b] = [slideOf(5)!, slideOf(10)!];
   assert.ok(b[0] > a[0] && b[1] < a[1]);
   for (let r = 9; r < 60; r++) { const [reach, time] = slideOf(r)!; assert.ok(reach <= 0.3 && time >= 4); }
 });
@@ -190,6 +191,34 @@ test('lightning strikes in a storm, and the charged hoop pays double for a while
   assert.equal(score(s)!.doubled, false);
   for (let i = 0; i < 60 * STORM.calm[1]; i++) s.tick(1 / 60);
   assert.ok(s.struck, 'and again');
+});
+
+test('the rain begins as drizzle in the round before a storm, and grows', () => {
+  const s = new PowerSession(() => 0.5);
+  s.tick(20);
+  assert.equal(s.rain, 0, 'dry in round 1');
+  win(s); s.next();
+  assert.equal(s.rain, 0, 'round 2 starts dry');
+  s.tick(15);
+  const some = s.rain;
+  assert.ok(some > 0 && some < 0.5);
+  s.tick(10);
+  assert.ok(s.rain > some && s.rain <= 0.5);
+  win(s);
+  assert.equal(s.rain, 0.5, 'it goes on in the shop');
+  s.next();
+  assert.ok(Math.abs(s.rain - 0.5) < 0.01, 'the storm takes over where the drizzle was');
+  s.tick(20);
+  assert.equal(s.rain, 1);
+});
+
+test('fog comes back faster through its round, and in no other', () => {
+  const s = new PowerSession(() => 0.5);
+  assert.equal(s.fog, 0);
+  s.round = 4;
+  const slow = s.fog;
+  s.tick(20);
+  assert.ok(slow > 0 && s.fog > slow);
 });
 
 test('power-ups get dearer each round, and the list itself stays as it is', () => {

@@ -39,15 +39,18 @@ const COINS_A_SECOND = 5;
 /** What a miss takes off the clock. */
 export const MISS_SECONDS = 2;
 const SHORT_SECONDS = 20;
+const STORM_SECONDS = 45;
 /** Power-ups cost this much more each round. */
 const DEARER = 0.1;
 
 /** What makes a round different from the one before. */
-export type Twist = 'storm' | 'slide' | 'small' | 'short';
-const TWISTS: Twist[] = ['storm', 'slide', 'small', 'short'];
+export type Twist = 'storm' | 'fog' | 'slide' | 'small' | 'short';
+const TWISTS: Twist[] = ['storm', 'fog', 'slide', 'small', 'short'];
 export const FIRST_TWIST = 3;
 /** In a storm: seconds until lightning first strikes the hoop, how long the hoop stays charged, and the calm before the next. */
-export const STORM = { first: 3, charge: 5, calm: [3, 6] };
+export const STORM = { first: 5, charge: 5, calm: [3, 6] };
+/** Seconds in which clean glass steams up again: when the round starts, and at its end. */
+export const FOG = { slow: 17, fast: 7 };
 /** From this round on the hoop slides as well, whatever the twist. */
 const ALWAYS_SLIDES = 9;
 export const twistOf = (round: number): Twist | null => (round < FIRST_TWIST ? null : TWISTS[(round - FIRST_TWIST) % TWISTS.length]);
@@ -59,11 +62,12 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
   return [Math.min(0.3, 0.1 + step * 0.05), Math.max(4, 8 - step)];
 }
 
-export const secondsOf = (round: number): number => (twistOf(round) === 'short' ? SHORT_SECONDS : ROUND_SECONDS);
+export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
-/** Points needed in a round. A short round asks for less. */
+/** Points needed in a round. A short round and one in fog ask for less, a long one for more. */
 export const targetOf = (round: number): number =>
-  round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (twistOf(round) === 'short' ? 0.67 : 1));
+  round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
+const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, storm: 1.5 };
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. Coins
@@ -153,6 +157,18 @@ export class PowerSession extends Session {
     if (this.twist === 'storm' && !this.overtime && !this.over) this.brew(dt);
   }
 
+  /** 0 to 1: how far the round is, by the clock or by the points, whichever is further. */
+  get through(): number { return Math.min(1, Math.max(1 - (this.timeLeft ?? 0) / this.length, this.roundScore / this.target)); }
+  private length = ROUND_SECONDS;
+  /** 0 to 1: how hard it rains. It begins with a few drops in the round before a storm. */
+  get rain(): number {
+    if (this.twist === 'storm') return this.resting ? 0 : Math.min(1, 0.5 + 1.6 * this.through);
+    if (twistOf(this.round + 1) !== 'storm') return 0;
+    return this.resting ? 0.5 : 0.5 * Math.max(0, this.through * 1.25 - 0.25);
+  }
+  /** How fast the glass steams up, per second. */
+  get fog(): number { return this.twist === 'fog' ? 1 / (FOG.slow + (FOG.fast - FOG.slow) * this.through) : 0; }
+
   private brew(dt: number): void {
     if (this.charge > 0) { this.charge = Math.max(0, this.charge - dt); return; }
     if ((this.calm -= dt) > 0) return;
@@ -237,6 +253,7 @@ export class PowerSession extends Session {
     this.active.clear();
     for (const id of this.bought) this.active.add(id);
     this.timeLeft = secondsOf(this.round) + (this.active.has('time') ? MORE_SECONDS : 0);
+    this.length = this.timeLeft;
     this.hot = this.spareMiss = this.saved = false;
     this.golden = this.charge = 0;
     this.calm = STORM.first;
