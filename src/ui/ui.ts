@@ -263,7 +263,7 @@ export class UI {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
         }, h('i')))),
         h('div', { cls: 'chooser' }, step(-1, 'M15 4l-8 8 8 8'), this.titleEl, step(1, 'M9 4l8 8-8 8')),
-        h('div', { cls: 'modeline' }, progress.data.bank ? coins(progress.data.bank) : null, tag ? h('b', {}, tag) : null,
+        h('div', { cls: 'modeline' }, tag ? h('b', {}, tag) : null,
           guide ? h('button', { id: 'how', onclick: () => { act.tap(); guide(); } }, 'How it works') : null),
         h('button', { cls: 'primary', id: 'play', onclick: () => {
           act.tap();
@@ -508,7 +508,6 @@ export class UI {
       line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
       line('Longest streak', t.bestStreak),
       line('Classic best', best.classic), line('Power Play rounds won', best.power), line('High Tide best', best.glass), line('Shatter best', best.smash), line('Moving Target best', best.endless), line('Precision best', best.precision),
-      line('Coins in the bank', this.progress.data.bank),
       line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
     ]);
   }
@@ -1016,7 +1015,6 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      h('p', { cls: 'banked' }, coins(this.progress.data.bank), h('span', {}, r.banked ? `in the bank, ${r.banked} of them new` : 'in the bank')),
       (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
         prize && h('div', { cls: 'up' }, this.reveal([board ? ['board', board] : ['hoop', hoop as HoopDesign]]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
