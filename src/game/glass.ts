@@ -1,17 +1,22 @@
 import { Session } from './rules.ts';
 
 /** The glass breaks at this many cracks. */
-export const PANES = 3;
-/** Hits at this speed crack new glass. It gets thinner with every basket, down to the second. */
-export const STRONG = 3.4;
-const THINNEST = 2.2, THINNER = 0.97;
-/** One blow often strikes twice, round a corner say. That is still one crack. */
-const PAUSE = 0.5;
+export const PANES = 5;
+/** A shot that hits this hard cracks new glass. It gets thinner with every basket, down to the second. */
+export const STRONG = 5;
+/** Only this far above the court. Lower down, a ball that was still rolling when it was shot meets the wall at once. */
+export const HIGH = 0.9;
+const THINNEST = 3, THINNER = 0.98;
 
-/** Shatter: a case of thin glass, and no clock. Hard hits crack it, and at the last crack everything comes down and the game is over. */
+/**
+ * Shatter: a case of thin glass, and no clock. A wild shot cracks it, and at the last crack everything
+ * comes down and the game is over. Only shots count: a ball that rolls into the glass because the phone
+ * is tilted hits it just as hard, and nobody could line up a shot without that.
+ */
 export class ShatterSession extends Session {
   cracks = 0;
-  private last = -1;
+  /** The last shot that cracked it. However often it bounces, that is one crack. */
+  private last = 0;
 
   constructor() { super('smash'); }
 
@@ -22,8 +27,8 @@ export class ShatterSession extends Session {
   get stands(): number { return Math.max(THINNEST, STRONG * THINNER ** this.tally.baskets); }
 
   hit(speed: number): 'crack' | 'smash' | null {
-    if (this.over || speed < this.stands || this.elapsed - this.last < PAUSE) return null;
-    this.last = this.elapsed;
+    if (this.over || !this.inFlight || speed < this.stands || this.last === this.tally.attempts) return null;
+    this.last = this.tally.attempts;
     this.cracks++;
     this.over = this.broken;
     return this.broken ? 'smash' : 'crack';

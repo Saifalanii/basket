@@ -6,7 +6,7 @@ import { fetchPlace } from './render/pictures.ts';
 import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
-import { ShatterSession } from './game/glass.ts';
+import { HIGH, ShatterSession } from './game/glass.ts';
 import { TideSession } from './game/tide.ts';
 import type { Prize } from './game/prizes.ts';
 import { MISS_SECONDS, SHOCK_SECONDS, FATE_SECONDS, ICE, PowerSession, type Fate, type Rescue, type Twist } from './game/power.ts';
@@ -132,7 +132,7 @@ world.onImpact = (hit) => {
 };
 /** Shatter: a hit that the glass may not stand. */
 function strain(run: ShatterSession, hit: Impact): void {
-  const result = run.hit(hit.speed);
+  const result = hit.point.y > ROOM.floor + HIGH && run.hit(hit.speed);
   if (!result) return;
   if (result === 'smash') {
     shattered = true; // once this step is done, as the ball is in the middle of its bounce
@@ -443,7 +443,7 @@ function getReady(): void {
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'Score to push the water down'
-        : session?.mode === 'smash' ? 'Hard hits crack the glass'
+        : session?.mode === 'smash' ? 'Wild shots crack the glass'
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
 

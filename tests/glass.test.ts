@@ -6,7 +6,9 @@ import { World } from '../src/physics/world.ts';
 import { BALL_R, CASE, WATER, PLANK, RIM, ROOM } from '../src/physics/dimensions.ts';
 
 const run = () => { const s = new TideSession(); s.tick(2); return s; };
-const thin = () => { const s = new ShatterSession(); s.tick(2); return s; };
+/** One more shot, so that it can crack the glass. */
+const shoot = (s: ShatterSession) => { s.miss({ near: false, hint: null }); s.tick(1); s.attempt(); };
+const thin = () => { const s = new ShatterSession(); s.attempt(); return s; };
 const swish = (s: TideSession | ShatterSession) => { s.attempt(); return s.basket({ kind: 'swish', flicked: true } as never); };
 
 test('soft hits leave the glass whole and hard ones crack it', () => {
@@ -16,17 +18,20 @@ test('soft hits leave the glass whole and hard ones crack it', () => {
   assert.equal(s.cracks, 1);
 });
 
-test('one blow that strikes twice is one crack', () => {
+test('however often a shot strikes, that is one crack, and a ball that only rolls about cracks nothing', () => {
   const s = thin();
-  s.hit(8);
-  assert.equal(s.hit(8), null);
+  assert.equal(s.hit(8), 'crack');
   s.tick(1);
+  assert.equal(s.hit(8), null);
+  s.miss({ near: false, hint: null });
+  assert.equal(s.hit(20), null);
+  s.attempt();
   assert.equal(s.hit(8), 'crack');
 });
 
 test('the last crack brings it all down and ends the game', () => {
   const s = thin();
-  for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); s.tick(1); assert.equal(s.over, false); }
+  for (let i = 1; i < PANES; i++) { assert.equal(s.hit(8), 'crack'); assert.equal(s.over, false); shoot(s); }
   assert.equal(s.hit(8), 'smash');
   assert.equal(s.over, true);
   assert.equal(s.hit(8), null);

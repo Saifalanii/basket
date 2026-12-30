@@ -711,7 +711,7 @@ export class UI {
 
   private howShatter(): void {
     this.guide('smash', [
-      [svg(WHOLE), 'Hard hits crack the glass', 'Soft shots are safe. There is no clock.'],
+      [svg(WHOLE), 'Wild shots crack the glass', 'Tilting and rolling never do. There is no clock.'],
       [svg(CRACKED), `${PANES} cracks and it breaks`, 'Everything comes down, and the game is over.'],
       [BALL, 'Score before that', 'The glass gets a little thinner with every basket.'],
     ]);
@@ -879,7 +879,7 @@ export class UI {
     this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: less ? '#ff5470' : '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
   }
 
-  cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
+  cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} more and it breaks`, 1800, true); }
   charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
   iceCracked(left: number): void { this.say('Cracked', left === 1 ? 'One more hit' : `${left} more hits`, 1300, true); }
