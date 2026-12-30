@@ -873,13 +873,34 @@ export class UI {
     }
   }
 
-  /** The one place that tells how many baskets in a row, from the second on. At a miss it drops off. */
+  /** It swells and bursts into the stars of its own picture. */
+  private popCombo(): void {
+    const el = this.comboEl, SWELL = 110;
+    el.getAnimations().forEach((a) => a.cancel());
+    el.animate([{ transform: 'none' }, { transform: 'scale(1.2) rotate(-3deg)', opacity: 1, offset: 0.7, easing: 'ease-in' }, { transform: 'scale(1.34)', opacity: 0 }], { duration: SWELL * 1.5, fill: 'forwards' })
+      .onfinish = (e) => { if (this.combo < 2) el.replaceChildren(); (e.target as Animation).cancel(); };
+    const stars = Array.from({ length: 9 }, (_, i) => {
+      const star = h('i'), a = (i / 9) * Math.PI * 2 + 0.3, far = 44 + ((i * 29) % 34), x = Math.cos(a) * far * 1.15, y = Math.sin(a) * far, big = 0.55 + ((i * 7) % 5) * 0.16;
+      star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c1.200 7.500 3 10 12 12-9 2-10.800 4.500-12 12-1.200-7.500-3-10-12-12 9-2 10.800-4.500 12-12z"/></svg>';
+      star.animate([
+        { transform: `scale(${big * 0.4})`, opacity: 1, easing: 'cubic-bezier(.1,.8,.3,1)' },
+        { transform: `translate(${x}px, ${y}px) scale(${big}) rotate(${60 + i * 20}deg)`, opacity: 1, offset: 0.55, easing: 'ease-in' },
+        { transform: `translate(${x * 1.15}px, ${y * 1.15 + 16}px) scale(0) rotate(${150 + i * 20}deg)`, opacity: 1 },
+      ], { duration: 520 + (i % 3) * 70, delay: SWELL, fill: 'backwards' });
+      return star;
+    });
+    const box = h('div', { cls: 'stars', 'aria-hidden': 'true' }, ...stars);
+    el.after(box);
+    setTimeout(() => box.remove(), 900);
+  }
+
+  /** The one place that tells how many baskets in a row, from the second on. At a miss it pops. */
   private showCombo(n: number): void {
     if (n === this.combo) return;
     const up = n > this.combo, el = this.comboEl;
     this.combo = n;
     if (n < 2) {
-      if (el.firstChild) el.animate([{ opacity: 1 }, { opacity: 1, transform: 'translateY(-10px) rotate(8deg)', offset: 0.25, easing: 'ease-in' }, { opacity: 0, transform: 'translateY(150px) rotate(50deg)' }], { duration: 520 }).onfinish = () => { if (this.combo < 2) el.replaceChildren(); };
+      if (el.firstChild) this.popCombo();
       return;
     }
     el.getAnimations().forEach((a) => a.cancel());

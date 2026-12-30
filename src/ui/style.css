@@ -265,17 +265,21 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Baskets in a row: below the score and left of the board, where nothing else is written. */
-.combo { position: absolute; left: 3px; top: calc(var(--top) + 119px); width: 140px; }
+.combo { position: absolute; left: 3px; top: calc(var(--top) + 122px); width: 106px; }
 .combo:empty { display: none; }
 .combo span { display: block; aspect-ratio: 447 / 211; background: url('/combo/word.webp') center / 100% 100%; }
+/* From the middle of the sign. */
+.stars { position: absolute; left: 44px; top: calc(var(--top) + 158px); }
+.stars i { position: absolute; width: 22px; height: 22px; margin: -11px; }
+.stars svg { display: block; fill: #ffc22e; stroke: #1b0f38; stroke-width: 1.6; overflow: visible; }
 /* Eleven square cells: the x and ten digits. The pale edges of all go behind the ink of all. */
-.combo b { position: relative; isolation: isolate; display: flex; margin: -21px 0 0 16px; transform-origin: 40% 50%; }
-.combo i { --cell: 66px; position: relative; width: var(--cell); height: var(--cell); margin-right: -30px; }
+.combo b { position: relative; isolation: isolate; display: flex; margin: -16px 0 0 12px; transform-origin: 40% 50%; }
+.combo i { --cell: 50px; position: relative; width: var(--cell); height: var(--cell); margin-right: -23px; }
 .combo i::before, .combo i::after { content: ''; position: absolute; inset: 0; background: url('/combo/ink.webp') calc(var(--at) * -1 * var(--cell)) 0 / calc(var(--cell) * 11) 100%; }
 .combo i::before { z-index: -1; background-image: url('/combo/edge.webp'); }
 .combo .long { margin-left: 0; }
-.short .combo { transform-origin: 0 0; scale: .82; top: calc(var(--top) + 96px); }
-#hud.rescuing > .combo { visibility: hidden; }
+.short .combo { transform-origin: 0 0; scale: .9; top: calc(var(--top) + 96px); }
+#hud.rescuing > .combo, #hud.rescuing > .stars { visibility: hidden; }
 .saving { margin: 14px 2px 0; font-size: 16px; color: var(--dim); } .saving b { color: var(--paper); font-weight: 750; }
 .saving span { display: block; height: 8px; margin: 7px 0 6px; border-radius: 4px; background: linear-gradient(var(--pop), var(--pop)) 0 0 / calc(var(--k) * 100%) 100% no-repeat #ffffff24; }
 .saving.enough { color: #7dffb0; }

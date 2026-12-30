@@ -31,7 +31,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
 /** Whether the menu has music at all. */
 export const MUSIC: boolean = true;
 /** The menu's tune. It repeats without a gap after this many seconds. */
-export const MENU = { file: 'menu', level: 1.1, loop: 65.0847 };
+export const MENU = { file: 'menu', level: 0.9, loop: 63.2967 };
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
 export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board' | 'ice';
