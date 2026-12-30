@@ -42,7 +42,9 @@ export interface Save extends Outfit {
   /** The mode last chosen on the menu. */
   mode: string;
   /** Has seen how these modes work. */
-  powerSeen: boolean;
+  powerGuide: boolean;
+  /** Its best was kept under the rules with twists. */
+  powerTwists: boolean;
   lavaGuide: boolean;
   endlessGuide: boolean;
   /** Endless is played with lives. Its best was a streak before, which does not compare. */
@@ -59,7 +61,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0,
   },
   best: { classic: 0, power: 0, glass: 0, endless: 0, precision: 0 },
-  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerSeen: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, lavaGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -168,6 +170,11 @@ export class Progress {
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
     if (!THEMES.some((t) => t.id === this.data.theme)) this.data.theme = FRESH.theme; // some have been taken out
     if (!this.data.endlessLives) { this.data.best.endless = 0; this.data.endlessLives = true; }
+    if (!this.data.powerTwists) {
+      this.earn(); // what the old, easier rounds won is kept
+      this.data.best.power = 0;
+      this.data.powerTwists = true;
+    }
     this.data.flame = this.flame();
     const s = this.data.settings;
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });

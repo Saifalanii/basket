@@ -6,14 +6,14 @@ import { flickVelocity } from './game/launch.ts';
 import { Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { GlassSession } from './game/glass.ts';
-import { PowerSession } from './game/power.ts';
+import { MISS_SECONDS, PowerSession, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
 import { MotionInput, now } from './input/motion.ts';
 import { Recorder } from './input/recorder.ts';
 import { Updates } from './updates.ts';
-import { BIG_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
+import { BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUAL_RIM_R } from './physics/dimensions.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
 import { Sound, struck } from './audio/sound.ts';
@@ -83,10 +83,12 @@ const tracker = new ShotTracker({
   miss(m) {
     if (state !== 'play' || !session || session.over) return;
     const spared = session instanceof PowerSession && session.spareMiss;
+    const clock = session.timeLeft ?? 0;
     session.miss(m);
     if (spared) { sound.tick(true); ui.spared(); return; }
     stage.fire.goal = 0;
     ui.miss(m.near, m.hint);
+    if (session instanceof PowerSession && clock > 0) ui.addTime(-MISS_SECONDS);
   },
 });
 
@@ -333,7 +335,7 @@ function getReady(): void {
   startIn = 0;
   timeScale = 1;
   ui.ready(session?.challenge ? session.challenge.goal
-    : session instanceof PowerSession ? `Score ${session.target} points in ${session.timeLeft} seconds`
+    : session instanceof PowerSession ? `${session.twist ? `${TWIST_LINES[session.twist]}\n` : ''}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'The floor is lava'
         : progress.data.coached ? '' : 'Tilt to line the ball up. Flick at the hoop to shoot.');
 }
@@ -346,12 +348,18 @@ function begin(): void {
   startIn = 0.3;
 }
 
+const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', small: 'A smaller rim', short: 'Short clock' };
+
 /** Between two rounds of Power Play. */
 function openShop(run: PowerSession): void {
   state = 'shop';
   ui.shop(run, () => {
     run.next();
-    sizeHoop(run.active.has('rim') ? BIG_RIM_R : USUAL_RIM_R);
+    // The hoop is hung anew in the middle, and only then starts to slide.
+    world.centreHoop();
+    sizeHoop(run.active.has('rim') ? BIG_RIM_R : run.twist === 'small' ? SMALL_RIM_R : USUAL_RIM_R);
+    stage.setRail(!!run.slide);
+    world.slideHoop(...(run.slide ?? [0, 0]));
     if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
     getReady();
     ui.resetHud();

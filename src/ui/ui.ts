@@ -8,7 +8,7 @@ import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ran
 import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { GlassSession, PANES } from '../game/glass.ts';
-import { MORE_SECONDS, POWERS, PowerSession, ROUND_SECONDS, targetOf, type PowerId } from '../game/power.ts';
+import { FIRST_TWIST, MISS_SECONDS, MORE_SECONDS, POWERS, PowerSession, secondsOf, targetOf, twistOf, type PowerId, type Twist } from '../game/power.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -116,13 +116,20 @@ const WHOLE = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#bdeeff"/><
 const CRACKED = '<rect x="6" y="6" width="36" height="36" rx="7" fill="#ff5470"/><path d="M24 22L9 10M24 22l17-9M24 22l-6 19M24 22l14 16M24 22L8 28M16 16l-3 10M31 18l2 12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
 const LAVA = '<path d="M3 45V33q5-4 10 0t11 0 11 0 10 0v12z" fill="#ff5a12"/><path d="M3 45v-6q5-3 10 0t11 0 11 0 10 0v6z" fill="#ffd23e"/><path d="M24 5c1 7 9 10 9 18a9 9 0 0 1-18 0c0-4 2-6 4-9 1 3 2 4 3 4 2-4 1-8 2-13z" fill="#ff5a12"/><path d="M24 17c1 3 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#ffd23e"/>';
 /** What the save remembers of each mode's guide. */
-const SEEN = { power: 'powerSeen', glass: 'lavaGuide', endless: 'endlessGuide' } as const;
+const SEEN = { power: 'powerGuide', glass: 'lavaGuide', endless: 'endlessGuide' } as const;
 const ICONS = {
   shirt: '<path d="M9 3l3 2.400L15 3l6 3.400-2.200 4.400L17 10v11H7V10l-1.800.8L3 6.400z"/>',
   cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
   bars: '<rect x="3.500" y="12" width="4.600" height="9" rx="1.200"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.200"/><rect x="15.900" y="8" width="4.600" height="13" rx="1.200"/>',
   sliders: '<path d="M4 6h8.200a3 3 0 0 1 5.600 0H20v2.600h-2.200a3 3 0 0 1-5.600 0H4zM4 15.400h2.200a3 3 0 0 1 5.600 0H20V18h-8.200a3 3 0 0 1-5.600 0H4z"/>',
 };
+const CLOCK = '<circle cx="24" cy="26" r="18" fill="#fff"/><path d="M24 16v10l7 5" stroke="#ff3d6e" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4h10" stroke="#ff3d6e" stroke-width="5" stroke-linecap="round"/>';
+const TWIST_ICONS: Record<Twist, string> = {
+  slide: SLIDE,
+  small: '<path d="M16 25l3 17h10l3-17" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="10" ry="4.500" fill="none" stroke="#ff7a1c" stroke-width="5"/><path d="M1 22h9m0 0l-4-4m4 4l-4 4M47 22h-9m0 0l4-4m-4 4l4 4" stroke="#ffd23e" stroke-width="3.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  short: CLOCK,
+};
+const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', small: 'Smaller rim', short: 'Short clock' };
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
@@ -560,8 +567,9 @@ export class UI {
   private howPower(): void {
     this.guide('power', [
       [BALL, 'Bring the number to zero', 'The big number is the points you still need. You have 30 seconds.'],
+      [svg(CLOCK), `A miss costs ${MISS_SECONDS} seconds`, 'When time runs out, the game is over.'],
+      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} the hoop moves, the rim shrinks or the clock is short.`],
       [COIN, 'Baskets earn coins', 'Between rounds, spend them on one power-up.'],
-      [svg(POWER_ICONS.time), 'Every round needs more points', 'Run out of time and the game is over.'],
     ]);
   }
 
@@ -595,11 +603,19 @@ export class UI {
           onclick: () => { if (run.buy(p.id)) { this.act.tap(); draw(); } },
         }, powerIcon(p.id), h('div', {}, h('b', {}, p.name), h('p', {}, p.line)), mine ? h('span', { cls: 'done' }, 'Bought') : coins(p.price));
       }),
-      h('p', { cls: 'upnext' }, `Next: ${targetOf(run.round + 1)} points in ${ROUND_SECONDS + (run.bought === 'time' ? MORE_SECONDS : 0)} seconds`),
+      this.upNext(run),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: 'next-round', onclick: () => { this.act.tap(); d.close(); } },
         `Start round ${run.round + 1}`)));
     const d = this.sheet(`Round ${run.round} won`, [body], { close: null, id: 'shop', onclose: go });
     draw();
+  }
+
+  private upNext(run: PowerSession): HTMLElement {
+    const round = run.round + 1, twist = twistOf(round);
+    const p = h('p', { cls: 'upnext' }, h('span', {}, twist ? h('b', {}, TWIST_TEXT[twist]) : null,
+      `${targetOf(round)} points in ${secondsOf(round) + (run.bought === 'time' ? MORE_SECONDS : 0)} seconds`));
+    if (twist) p.insertAdjacentHTML('afterbegin', svg(TWIST_ICONS[twist]));
+    return p;
   }
 
   // ---- play ------------------------------------------------------------
@@ -685,8 +701,9 @@ export class UI {
   }
 
   /** The clock runs on, so a second more is easy to miss: show it landing there. */
-  private addTime(n: number): void {
-    const plus = h('b', { cls: 'plus', 'aria-label': `${n} second more` }, `+${n} sec`);
+  addTime(n: number): void {
+    const less = n < 0;
+    const plus = h('b', { cls: less ? 'plus less' : 'plus', 'aria-label': `${Math.abs(n)} second${less ? 's less' : ' more'}` }, `${less ? '−' : '+'}${Math.abs(n)} sec`);
     this.leftNum.parentElement!.append(plus);
     plus.animate([
       { opacity: 0, transform: 'translateY(14px) scale(.6)', easing: 'cubic-bezier(.2,1.5,.4,1)' },
@@ -694,14 +711,14 @@ export class UI {
       { opacity: 1, transform: 'none', offset: 0.75, easing: 'ease-in' },
       { opacity: 0, transform: 'translateY(30px) scale(.7)' },
     ], { duration: 1500 }).onfinish = () => plus.remove();
-    this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
+    this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: less ? '#ff5470' : '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
   smashed(): void { this.say('Smashed', 'No glass to save you now', 2200, true); }
   burned(): void { this.say('Burned', '', 1600, true); }
 
-  spared(): void { this.helpEl.replaceChildren(); this.say('Second chance', 'That miss did not count. Streak kept', 2600, true); }
+  spared(): void { this.helpEl.replaceChildren(); this.say('Second chance', 'That miss cost you nothing', 2600, true); }
 
   shakenIn(points: number): void {
     this.say(points ? `Shaken in +${points}` : 'Shaken in', points ? '' : 'Just for fun', 2000, true);

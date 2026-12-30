@@ -83,6 +83,8 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #hud .foot > div { position: relative; }
 #hud .foot .num { transform-origin: 0 100%; }
 .plus { position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; font: 900 36px/1 var(--big); color: #5dff9b; white-space: nowrap; text-shadow: 0 3px 0 #0f1018; }
+.plus.less { padding: 5px 12px; border-radius: 12px; background: #e0174a; color: #fff; font-size: 30px; text-shadow: none; }
+.begin span { white-space: pre-line; }
 #hud .foot .hurry { color: #fff34d; animation: beat 1s infinite; }
 @keyframes beat { 0% { transform: scale(1.12); } 40% { transform: none; } }
 /* Waits for a tap anywhere but on Pause and Level, which lie above it. */
@@ -149,13 +151,13 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches.floor i { border-radius: 17px; }
 .swatches svg { position: absolute; right: -7px; bottom: -5px; width: 27px; height: 27px; padding: 3px; border-radius: 50%; background: var(--paper); color: var(--deep); }
 .swatches.board i { width: 70px; height: 54px; border-radius: 27px 27px 13px 13px; background: var(--c); }
-.swatches.board i.wood { background: repeating-linear-gradient(174deg, #0000 0 3px, #8a552938 3px 4px, #0000 4px 9px, #ffe0a855 9px 10px), var(--c); }
+.swatches.board i.wood { background: repeating-linear-gradient(180deg, #0000 0 3px, #8a552938 3px 4px, #0000 4px 9px, #ffe0a855 9px 10px), var(--c); }
 .swatches.board i.glass { background: linear-gradient(135deg, #0000 38%, #ffffff66 38% 47%, #0000 47%), var(--c); border: 3px solid #fff; }
-.swatches.board i::after { content: ''; position: absolute; left: 50%; bottom: 9px; width: 28px; height: 21px; margin-left: -14px; border: 3px solid var(--f); }
+.swatches.board i::after { content: ''; position: absolute; left: 50%; bottom: 9px; box-sizing: border-box; width: 34px; height: 27px; margin-left: -17px; border: 3px solid var(--f); }
 .swatches.board i.glass::after { bottom: 6px; }
 .prize { display: grid; grid-template-columns: none; justify-items: center; gap: 3px; flex: none; min-width: 62px; padding: 0; font-size: 13px; line-height: 1.1; color: var(--dim); }
 .swatches.prize i { width: 44px; height: 34px; border-radius: 17px 17px 8px 8px; }
-.swatches.prize i::after { width: 18px; height: 13px; margin-left: -9px; bottom: 5px; border-width: 2px; }
+.swatches.prize i::after { width: 22px; height: 17px; margin-left: -11px; bottom: 5px; border-width: 2px; }
 .swatches.hoop svg { right: -16px; bottom: -14px; }
 /* Above the part that scrolls, so nothing can show past it. */
 .note { flex: none; min-height: 50px; padding: 0 22px 8px; font-size: 16px; line-height: 1.3; }
@@ -197,7 +199,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .helping { position: absolute; right: 21px; top: calc(var(--top) + 56px); } .helping i { display: block; width: 44px; height: 44px; padding: 6px; border-radius: 14px; background: var(--deep); }
 #hud .foot .coin { width: .62em; height: .62em; margin-right: 6px; }
 .begin p span { padding: 5px 14px; border-radius: 14px; background: var(--deep); box-decoration-break: clone; -webkit-box-decoration-break: clone; text-shadow: none; line-height: 1.5; }
-.upnext { margin-top: 12px; text-align: center; font-weight: 700; }
+.upnext { margin-top: 12px; display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 46px; font-weight: 700; }
+.upnext svg { width: 44px; } .upnext b { display: block; font: 800 25px/1 var(--big); color: var(--pop); }
 dialog .upnext { color: var(--paper); }
 
 .panes { display: flex; gap: 4px; margin-bottom: 4px; } .panes svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 #0f1018); }

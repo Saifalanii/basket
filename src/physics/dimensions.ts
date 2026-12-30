@@ -37,6 +37,7 @@ export let RIM_R = USUAL_RIM_R;
  * The prize in Power Play. Any wider, and its front would be in the way of the ball going up.
  */
 export const BIG_RIM_R = 0.4;
+export const SMALL_RIM_R = 0.31;
 export function setRim(radius: number): void {
   RIM.z = -1.48 + (radius - USUAL_RIM_R) * 0.4; // just clear of the board
   RIM_R = radius;

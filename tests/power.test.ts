@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { POWERS, PowerSession, ROUND_SECONDS, targetOf, type PowerId } from '../src/game/power.ts';
+import { MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
 import { Progress } from '../src/game/progress.ts';
 import type { Basket, ShotKind } from '../src/game/shot.ts';
-import { BIG_RIM_R, BALL_R, BOARD, RIM, RIM_R, RIM_TUBE, setRim, USUAL_RIM_R } from '../src/physics/dimensions.ts';
+import { BIG_RIM_R, SMALL_RIM_R, BALL_R, BOARD, RIM, RIM_R, RIM_TUBE, setRim, USUAL_RIM_R } from '../src/physics/dimensions.ts';
 import { Net } from '../src/physics/net.ts';
 
 const shot = (kind: ShotKind): Basket => ({ kind, rimHits: 0, boardHits: 0, ceiling: false, flicked: true });
@@ -13,7 +13,7 @@ const miss = (s: PowerSession) => { s.attempt(); s.miss({ near: false, hint: nul
 
 test('a round is won at its target, and the next one asks for more', () => {
   const s = new PowerSession();
-  assert.equal(s.target, 10);
+  assert.equal(s.target, 8);
   win(s);
   assert.ok(s.resting && !s.over);
   assert.equal(s.result, 1);
@@ -23,7 +23,8 @@ test('a round is won at its target, and the next one asks for more', () => {
   assert.equal(s.timeLeft, left);
   s.next();
   assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 15, 0, ROUND_SECONDS, 1]);
-  for (let r = 1; r < 20; r++) assert.ok(targetOf(r + 1) > targetOf(r));
+  // Points asked for each second always climb, though a short round asks for fewer in all.
+  for (let r = 1; r < 20; r++) assert.ok(targetOf(r + 1) / secondsOf(r + 1) > targetOf(r) / secondsOf(r));
 });
 
 test('missing the target ends the run, but the last ball may still save it', () => {
@@ -144,4 +145,53 @@ test('the bigger rim is wider, stays clear of the board, takes its net along and
     assert.ok(Math.abs(Math.hypot(net.pos[0] - RIM.x, net.pos[2] - RIM.z) - (RIM_R - RIM_TUBE)) < 1e-6);
   } finally { setRim(USUAL_RIM_R); net.hang(); }
   assert.deepEqual([...net.rest], usual);
+});
+
+test('a miss costs time, and one at the very end costs the run', () => {
+  const s = new PowerSession();
+  s.tick(5);
+  miss(s);
+  assert.equal(s.timeLeft, ROUND_SECONDS - 5 - MISS_SECONDS);
+  s.miss({ near: false, hint: null }); // no shot was under way
+  assert.equal(s.timeLeft, ROUND_SECONDS - 5 - MISS_SECONDS);
+  s.tick(s.timeLeft! - 1);
+  miss(s);
+  assert.deepEqual([s.timeLeft, s.over], [0, true]);
+
+  const spared = withPower('chance');
+  miss(spared);
+  assert.equal(spared.timeLeft, ROUND_SECONDS);
+});
+
+test('from round 3 every round has a twist, and the slide gets harder up to a limit', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(twistOf), [null, null, 'slide', 'small', 'short', 'slide']);
+  assert.ok(secondsOf(5) < ROUND_SECONDS);
+  assert.equal(slideOf(4), null);
+  const [a, b] = [slideOf(3)!, slideOf(6)!];
+  assert.ok(b[0] > a[0] && b[1] < a[1]);
+  for (let r = 9; r < 60; r++) { const [reach, time] = slideOf(r)!; assert.ok(reach <= 0.3 && time >= 4); }
+});
+
+test('power-ups get dearer each round, and the list itself stays as it is', () => {
+  const s = new PowerSession(() => 0);
+  win(s);
+  const first = s.offers.find((p) => p.id === 'time')!.price;
+  s.next();
+  win(s);
+  assert.ok(s.offers.find((p) => p.id === 'time')!.price > first);
+  assert.equal(POWERS.find((p) => p.id === 'time')!.price, first);
+});
+
+test('the small rim still lets the ball through', () => {
+  assert.ok(SMALL_RIM_R - RIM_TUBE > BALL_R * 1.15 && SMALL_RIM_R < USUAL_RIM_R);
+});
+
+test('an older best in Power Play starts again, but what it earned stays', () => {
+  const store = { v: '{"best":{"power":12}}', getItem() { return this.v; }, setItem(_: string, v: string) { this.v = v; } };
+  const p = new Progress(store);
+  assert.equal(p.bestFor('power'), 0);
+  assert.ok(p.data.achievements.power8);
+  p.data.best.power = 4;
+  p.save();
+  assert.equal(new Progress(store).bestFor('power'), 4);
 });

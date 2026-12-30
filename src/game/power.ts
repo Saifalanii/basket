@@ -7,7 +7,7 @@ export const POWERS: Power[] = [
   { id: 'time', name: '+10 seconds', line: 'More time next round', price: 250 },
   { id: 'hot', name: 'Hot start', line: '+2 a basket until you miss', price: 200 },
   { id: 'double', name: 'Double coins', line: 'Every basket pays twice', price: 200 },
-  { id: 'chance', name: 'Second chance', line: 'One free miss: streak kept', price: 150 },
+  { id: 'chance', name: 'Second chance', line: 'One miss costs you nothing', price: 150 },
   { id: 'rim', name: 'Bigger rim', line: 'A wider hoop next round', price: 500 },
   { id: 'magnet', name: 'Magnet ball', line: 'Shots bend to the hoop', price: 600 },
 ];
@@ -18,11 +18,35 @@ const HOT_POINTS = 2;
 const COINS_A_POINT = 15;
 const COINS_A_SECOND = 5;
 
-/** Points needed in a round: 10, 15, 22, 30, and 6 more each round from there. */
-export const targetOf = (round: number): number => [10, 15, 22, 30][round - 1] ?? 30 + (round - 4) * 6;
+/** What a miss takes off the clock. */
+export const MISS_SECONDS = 2;
+const SHORT_SECONDS = 20;
+/** Power-ups cost this much more each round. */
+const DEARER = 0.1;
+
+/** What makes a round different from the one before. */
+export type Twist = 'slide' | 'small' | 'short';
+const TWISTS: Twist[] = ['slide', 'small', 'short'];
+export const FIRST_TWIST = 3;
+/** From this round on the hoop slides as well, whatever the twist. */
+const ALWAYS_SLIDES = 9;
+export const twistOf = (round: number): Twist | null => (round < FIRST_TWIST ? null : TWISTS[(round - FIRST_TWIST) % TWISTS.length]);
+
+/** The hoop's slide in a round, or null while it stands still. Each time it goes further and faster. */
+export function slideOf(round: number): [reach: number, seconds: number] | null {
+  if (twistOf(round) !== 'slide' && round < ALWAYS_SLIDES) return null;
+  const step = Math.floor((round - FIRST_TWIST) / TWISTS.length);
+  return [Math.min(0.3, 0.1 + step * 0.05), Math.max(4, 8 - step)];
+}
+
+export const secondsOf = (round: number): number => (twistOf(round) === 'short' ? SHORT_SECONDS : ROUND_SECONDS);
+
+/** Points needed in a round. A short round asks for less. */
+export const targetOf = (round: number): number =>
+  round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (twistOf(round) === 'short' ? 0.67 : 1));
 
 /**
- * Power Play: beat the target before the clock runs out, shop, and face a higher one. Coins
+ * Power Play: beat the target before the clock runs out, shop, and face a harder round. Coins
  * last only for this run, so nobody can save up and buy the mode easy.
  */
 export class PowerSession extends Session {
@@ -48,6 +72,8 @@ export class PowerSession extends Session {
   /** Points still needed. */
   get toGo(): number { return Math.max(0, this.target - this.roundScore); }
   get target(): number { return targetOf(this.round); }
+  get twist(): Twist | null { return twistOf(this.round); }
+  get slide(): [reach: number, seconds: number] | null { return slideOf(this.round); }
   /** Rounds survived. */
   override get result(): number { return this.round - (this.resting ? 0 : 1); }
 
@@ -66,7 +92,11 @@ export class PowerSession extends Session {
       return;
     }
     this.hot = false;
+    const counts = this.inFlight;
     super.miss(m);
+    if (!counts || this.over || this.resting) return;
+    this.timeLeft = Math.max(0, this.timeLeft! - MISS_SECONDS);
+    if (this.timeLeft === 0) this.over = true;
   }
 
   protected override settle(): void {
@@ -74,7 +104,7 @@ export class PowerSession extends Session {
     this.resting = true;
     this.coins += Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
     this.bought = null;
-    const left = [...POWERS];
+    const left = POWERS.map((p) => ({ ...p, price: Math.round(p.price * (1 + (this.round - 1) * DEARER) / 10) * 10 }));
     this.offers = Array.from({ length: OFFERS }, () => left.splice(Math.floor(this.random() * left.length), 1)[0]);
     this.offers.sort((a, b) => a.price - b.price);
   }
@@ -95,7 +125,7 @@ export class PowerSession extends Session {
     this.roundScore = 0;
     this.active.clear();
     if (this.bought) this.active.add(this.bought);
-    this.timeLeft = ROUND_SECONDS + (this.active.has('time') ? MORE_SECONDS : 0);
+    this.timeLeft = secondsOf(this.round) + (this.active.has('time') ? MORE_SECONDS : 0);
     this.hot = this.active.has('hot');
     this.spareMiss = this.active.has('chance');
     if (this.hot) this.heat = Math.max(this.heat, FIRE);
