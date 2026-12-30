@@ -28,10 +28,10 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
   lava: { file: 'lava', level: 0.32, loop: 24 },
 };
-/** Off until there is a tune worth hearing. */
-export const MUSIC: boolean = false;
+/** Whether the menu has music at all. */
+export const MUSIC: boolean = true;
 /** The menu's tune. It repeats without a gap after this many seconds. */
-export const MENU = { file: 'menu', level: 0.9, loop: 65.4545 };
+export const MENU = { file: 'menu', level: 1.1, loop: 65.0847 };
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
 export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board' | 'ice';
