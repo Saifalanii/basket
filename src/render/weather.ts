@@ -129,20 +129,18 @@ void main() {
     float f = texture2D(uFog, vUv).r;
     vec2 q = p * 9.0;
     float cloud = soft(q) * 0.6 + soft(q * 2.7 + 4.0) * 0.4, thick = smoothstep(0.02, 0.98, f * 1.25 + (cloud - 0.5) * 0.5 * smoothstep(0.0, 0.15, f) * (1.4 - f));
+    // It is only a film, so a wiped edge has no depth: the mist just thins out into finer and fewer drops.
+    float speck = soft(p * 430.0) * 0.55 + soft(p * 190.0 + 7.0) * 0.45;
+    thick *= mix(smoothstep(speck - 0.65, speck + 0.5, thick * 1.2), 1.0, smoothstep(0.6, 1.0, thick));
     if (thick > 0.0) {
-      vec3 sum = vec3(0.0); float turn = h1(dot(floor(gl_FragCoord.xy), vec2(0.0711, 0.1131))) * 6.283;
+      vec3 sum = vec3(0.0); float turn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) * 6.283;
       for (int i = 0; i < 12; i++) {
         float a = turn + float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 12.0) * 0.045 * thick;
         sum += texture2D(uSeen, clamp(vUv + r * vec2(cos(a) * uSize.y / uSize.x, sin(a)), 0.002, 0.998)).rgb;
       }
       float fine = soft(p * 420.0);
-      vec3 mist = mix(sum / 12.0, vec3(0.86, 0.89, 0.95), 0.66 + 0.05 * cloud) + (fine - 0.5) * 0.05;
+      vec3 mist = mix(sum / 12.0, vec3(0.86, 0.89, 0.95), 0.66 + 0.05 * cloud) + (fine - 0.5) * 0.018;
       col = mix(col, mist, thick * 0.97);
-      // Where it has been wiped, the edge is wet and catches the light.
-      vec2 e1 = vec2(0.006 * uSize.y / uSize.x, 0.0), e2 = vec2(0.0, 0.006);
-      vec2 g = vec2(texture2D(uFog, vUv + e1).r - texture2D(uFog, vUv - e1).r, texture2D(uFog, vUv + e2).r - texture2D(uFog, vUv - e2).r);
-      float rim_ = clamp(length(g) * 1.6, 0.0, 1.0) * smoothstep(0.0, 0.25, thick) * smoothstep(1.0, 0.55, thick);
-      col += rim_ * (0.16 * dot(normalize(g + 1e-5), vec2(0.5, -0.86)));
     }
   }
   gl_FragColor = vec4(col, 1.0);

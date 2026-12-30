@@ -2,7 +2,7 @@ import { DataTexture, LinearFilter, RedFormat, UnsignedByteType } from 'three';
 
 const W = 112, H = 240;
 /** How wide a finger wipes, in screen widths, and how much of that is a clean edge. */
-const FINGER = 0.12, SOFT = 0.35;
+const FINGER = 0.12, SOFT = 0.5;
 interface Drip { x: number; y: number; speed: number; left: number }
 
 /** How much the glass is steamed up, spot by spot, and what wipes it clean. Places are 0 to 1, from the lower left. */
