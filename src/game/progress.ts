@@ -198,10 +198,10 @@ export const BALLS: BallDesign[] = [
   { id: 'stained', name: 'Stained glass', pattern: 25, a: '#ffffff', b: '#ffffff', seam: '#15151a', gloss: 1.6, metal: 0, needs: null, rank: 17 },
   { id: 'nebula', name: 'Nebula', pattern: 21, a: '#3a2352', b: '#3a2352', seam: '#120a24', gloss: 0.4, metal: 0, needs: 'stars', photo: true },
   { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
-  { id: 'tiger', name: 'Tiger', pattern: 8, a: '#1a120c', b: '#ff8a1c', seam: '#fff3dc', gloss: 0.2, metal: 0, needs: null, price: 900 },
-  { id: 'snow', name: 'Snow leopard', pattern: 7, a: '#eef1f4', b: '#aab3bf', seam: '#2a2d35', gloss: 0.2, metal: 0, needs: null, price: 900 },
-  { id: 'nero', name: 'Black marble', pattern: 4, a: '#121216', b: '#e8bd62', seam: '#d9a441', gloss: 0.9, metal: 0, needs: null, price: 1500 },
-  { id: 'mintcandy', name: 'Mint swirl', pattern: 17, a: '#12b886', b: '#f4fffa', seam: '#f4fffa', gloss: 1.8, metal: 0, needs: null, price: 1200 },
+  { id: 'tiger', name: 'Tiger', pattern: 8, a: '#1a120c', b: '#ff8a1c', seam: '#fff3dc', gloss: 0.2, metal: 0, needs: null, price: 5000 },
+  { id: 'snow', name: 'Snow leopard', pattern: 7, a: '#eef1f4', b: '#aab3bf', seam: '#2a2d35', gloss: 0.2, metal: 0, needs: null, price: 6000 },
+  { id: 'nero', name: 'Black marble', pattern: 4, a: '#121216', b: '#e8bd62', seam: '#d9a441', gloss: 0.9, metal: 0, needs: null, price: 10000 },
+  { id: 'mintcandy', name: 'Mint swirl', pattern: 17, a: '#12b886', b: '#f4fffa', seam: '#f4fffa', gloss: 1.8, metal: 0, needs: null, price: 2500 },
 ];
 
 export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string; price?: number;
@@ -225,9 +225,9 @@ export const HOOPS: HoopDesign[] = [
   { id: 'rope', name: 'Ship\u2019s rope', colour: '#d8b078', metal: 0, needs: 'hands', art: 'rope' },
   { id: 'rainbow', name: 'Rainbow', colour: '#ff8a1c', metal: 0, needs: 'spectrum', art: 'rainbow' },
   { id: 'neon', name: 'Neon', colour: '#ff2fa8', metal: 0, needs: 'neon', art: 'neon' },
-  { id: 'chrome', name: 'Chrome', colour: '#dfe6ee', metal: 1, needs: null, price: 800 },
-  { id: 'rose', name: 'Rose gold', colour: '#f0a08c', metal: 1, needs: null, price: 800 },
-  { id: 'amethyst', name: 'Amethyst', colour: '#7a35ee', metal: 0, needs: null, price: 400 },
+  { id: 'chrome', name: 'Chrome', colour: '#dfe6ee', metal: 1, needs: null, price: 3500 },
+  { id: 'rose', name: 'Rose gold', colour: '#f0a08c', metal: 1, needs: null, price: 8000 },
+  { id: 'amethyst', name: 'Amethyst', colour: '#7a35ee', metal: 0, needs: null, price: 1500 },
 ];
 
 /** Deep-merge stored data over defaults, so old saves survive new fields. */

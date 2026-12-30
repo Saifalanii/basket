@@ -609,7 +609,7 @@ export class UI {
       asked = '';
       note.replaceChildren();
       const place = (it: Ware) => (progress.unlocked(it) ? 0 : it.price ? 1 : 2);
-      order = [...SHELVES.find((s) => s[1] === kind)![2]].sort((a, b) => place(a) - place(b));
+      order = [...SHELVES.find((s) => s[1] === kind)![2]].sort((a, b) => place(a) - place(b) || (place(a) === 1 ? a.price! - b.price! : 0)); // the dearest last
       act.burn(kind === 'flame');
       draw();
       tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
