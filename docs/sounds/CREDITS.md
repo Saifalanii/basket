@@ -37,7 +37,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `shatter` | Ice coming apart, from three recordings: Aurelon, https://freesound.org/s/422633/; Lynx_5969, https://freesound.org/s/422669/; RMSound, https://freesound.org/s/264420/ |
 | `wipe-1..3` | Wiping a window: WolffVisuals, https://freesound.org/s/399587/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
-| `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
+| `plank-1..3` | A springboard: lmbubec, https://freesound.org/s/119793/, https://freesound.org/s/119794/ and https://freesound.org/s/119795/ |
 
 Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.

@@ -692,7 +692,7 @@ export class UI {
 
   private howGlass(): void {
     this.guide('glass', [
-      [svg(WATER), 'The water is rising', 'If it reaches the trampoline, you lose. It climbs faster and faster.'],
+      [svg(WATER), 'The water is rising', 'If it reaches the diving board, you lose. It climbs faster and faster.'],
       [BALL, 'Score to push it down', 'The ball bounces by itself. Flick while it is low. A swish pushes most.'],
       [svg(CRACKED), 'Mind the glass', `${PANES} hard hits break it. Then points count double, but a ball that falls in is lost.`],
     ]);

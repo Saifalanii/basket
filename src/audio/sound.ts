@@ -7,7 +7,7 @@ export const FILES = {
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
   whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
-  mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
+  plank: ['plank-1', 'plank-2', 'plank-3'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
   toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], slice: ['slice'], paper: ['paper'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
@@ -165,8 +165,8 @@ export class Sound {
     if (swish) this.note(CLIMB[i] + 12, level * 0.5, (run + 1) * 0.065);
   }
 
-  /** The ball lands on the trampoline. */
-  mat(speed: number): void { if (this.ready('mat', 0.1)) { const k = Math.min(1, speed / 11); this.clip('mat', 0.2 + 0.6 * k, { rate: 0.9 + 0.2 * k }); } }
+  /** The ball lands on the diving board. */
+  plank(speed: number): void { if (this.ready('plank', 0.1)) { const k = Math.min(1, speed / 11); this.clip('plank', 0.12 + 0.6 * k, { rate: 0.9 + 0.2 * k, cutoff: 1800 + 5000 * k }); } }
   crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
   /** The ball goes into the water. */
   splash(): void { if (this.ready('splash', 0.3)) this.clip('splash', 0.75); }

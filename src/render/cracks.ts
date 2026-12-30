@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector3,
 } from 'three';
-import { ROOM, sideAt } from '../physics/dimensions.ts';
+import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
 const PX = 768;
 const SIZE = 1.5;
@@ -53,7 +53,7 @@ export function star(): CanvasTexture {
 
 /** Cells of the pane as it falls apart. */
 const NX = 9, NY = 19;
-const TOP = 2.17, LOW = -2.17;
+const TOP = 2.17;
 
 /** The marks that hard hits leave on the glass, and the pane coming down after the last one. */
 export class CracksView {
@@ -123,7 +123,7 @@ export class CracksView {
 
   /** The front as loose triangles. */
   private pane(): BufferGeometry {
-    const r = () => Math.random() - 0.5;
+    const r = () => Math.random() - 0.5, LOW = ROOM.floor + CASE.stump;
     const grid = Array.from({ length: NY + 1 }, (_, j) => Array.from({ length: NX + 1 }, (_, i): [number, number] => [
       ((i + (i % NX ? r() * 0.8 : 0)) / NX) * 2 - 1, LOW + ((j + (j % NY ? r() * 0.8 : 0)) / NY) * (TOP - LOW)]));
     const at: number[] = [], mid: number[] = [], way: number[] = [], spin: number[] = [], edge: number[] = [], index: number[] = [];

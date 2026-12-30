@@ -4,7 +4,7 @@ import {
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
-import { BALL_R, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
+import { BALL_R, CASE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -44,6 +44,14 @@ const GLASS_VERTEX = /* glsl */ `
 varying vec3 vN, vP;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
+/** Broken glass ends in teeth at `uCut`. Gives how far this place is above them. */
+const CUT = /* glsl */ `
+float jag() {
+  float s = vP.x * 1.9 - vP.z * 1.7 + 9.0, a = floor(s * 2.3), b = floor(s * 5.1 + 0.4);
+  float t = abs(fract(s * 2.3) - fract(sin(a * 91.7) * 437.5)), u = abs(fract(s * 5.1 + 0.4) - 0.5);
+  return vP.y - uCut - 0.17 * t * (0.4 + fract(sin(a * 12.9) * 758.5)) + 0.09 * u * fract(sin(b * 78.2) * 337.1);
+}`;
+
 /**
  * Glass as it behaves: seen straight on it reflects about 4% and is all but invisible; seen along
  * its surface it is a mirror (Schlick's approximation). So the front stays clear, and the sides
@@ -51,7 +59,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = norma
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uCut; uniform sampler2D uWall, uCourt;
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
 float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
@@ -80,8 +88,11 @@ vec3 inside(vec3 p, vec3 r) {
   }
   return c;
 }
+${CUT}
 void main() {
   if (vP.z < -D) discard;
+  float over = jag();
+  if (over > 0.0) discard;
   vec3 n = normalize(vN), d = normalize(vP - cameraPosition);
 #ifndef OUTSIDE
   n = -n;
@@ -118,6 +129,8 @@ void main() {
 #endif
   add = mix(add, edge, bright * 0.7); a = mix(a, 1.0, bright * 0.7);
   add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
+  float chip = smoothstep(-0.03, -0.008, over);
+  add = mix(add, edge, chip * 0.85); a = mix(a, 1.0, chip * 0.85);
   a = clamp(max(a, max(add.r, max(add.g, add.b))), 0.0, 1.0); // a lamp hides what is behind it
   vec3 c = add / max(a, 1e-3);
   gl_FragColor = vec4(sRGBTransferOETF(vec4(min(c, vec3(1.0)), 1.0)).rgb * a, a);
@@ -135,9 +148,12 @@ const TRACK_LIFE = 1.1;
  */
 const FRONT_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec4 uBall; uniform vec3 uDye; uniform float uDyed; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
+uniform vec4 uBall; uniform vec3 uDye; uniform float uDyed, uCut; uniform vec3 uTrack[${TRACK}]; uniform float uTracked;
+${CUT}
 float band(float x, float c, float w) { return smoothstep(c - w, c - w + 0.03, x) * (1.0 - smoothstep(c + w - 0.03, c + w, x)); }
 void main() {
+  float over = jag();
+  if (over > 0.0) discard;
   vec2 p = vP.xy;
   vec2 e = abs(p - vec2(0.0, -8.0)) - vec2(0.97, 10.11) + 0.27; // the rounded outline
   float inside = 1.0 - smoothstep(-0.05, 0.0, length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.27);
@@ -156,7 +172,7 @@ void main() {
     float k = clamp(dot(a, l) / max(dot(l, l), 1e-5), 0.0, 1.0);
     mist = max(mist, mix(s.z, t.z, k) * (1.0 - smoothstep(0.03, 0.10, length(a - l * k))));
   }
-  float white = (light + 0.20 * mist) * inside;
+  float white = (light + 0.20 * mist + 0.75 * smoothstep(-0.03, -0.008, over)) * inside;
   gl_FragColor = vec4(white * mix(vec3(1.0), uDye * 1.3, 0.7 * uDyed), clamp(white + shade * inside, 0.0, 1.0));
 }`;
 
@@ -167,8 +183,6 @@ void main() {
 export class RoomView {
   readonly group = new Group();
   private readonly floor = new Group();
-  /** The glass itself, which can be gone. */
-  private readonly panes: Mesh[] = [];
   /** What lies there instead of the court when there is a sea. */
   setSea(on: boolean): void {
     this.floorMesh.visible = !on;
@@ -191,11 +205,13 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
-    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
+    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uCut: { value: 99 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
 
-  setBroken(broken: boolean): void { for (const p of this.panes) p.visible = !broken; }
+  /** Broken, only a jagged foot is left standing, which holds the water. */
+  setBroken(broken: boolean): void { this.broken = broken; }
+  private broken = false;
 
   setGlass(g: Glass): void {
     this.glass.uDyed.value = g.tint ? 1 : 0;
@@ -277,12 +293,12 @@ export class RoomView {
         defines: side === FrontSide ? { OUTSIDE: '' } : {},
         uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT,
       }));
-      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m); this.panes.push(m);
+      m.position.set(0, mid - 0.25, -L / 2); m.renderOrder = side === FrontSide ? 6 : 1; g.add(m);
     }
     const front = new Mesh(new PlaneGeometry(2 * 0.985, H + 0.5), new ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true, uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: FRONT_FRAGMENT,
     }));
-    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front); this.panes.push(front);
+    front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front);
     return g;
   }
 
@@ -381,6 +397,7 @@ export class RoomView {
     this.track(ball, dt);
     this.floor.position.y = this.glass.uFloor.value = ROOM.floor;
     this.glass.uHoop.value = RIM.x;
+    this.glass.uCut.value = this.broken ? ROOM.floor + CASE.stump - 0.05 : 99;
     this.marker.visible = this.under;
     this.glass.uBall.value.set(ball.x, ball.y, ball.z, BALL_R);
     this.marker.position.set(ball.x, this.raised + 0.012, ball.z);

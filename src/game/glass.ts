@@ -8,7 +8,7 @@ export const STRONG = 3;
 /** One blow often strikes twice, round a corner say. That is still one crack. */
 const PAUSE = 0.5;
 
-/** Seconds the water takes from the bottom to the trampoline: at first, and at its fastest. */
+/** Seconds the water takes from the bottom to the diving board: at first, and at its fastest. */
 const SLOWEST = 18, FASTEST = 2.2;
 /** Each basket makes it this much quicker. */
 const HOTTER = 0.955;
@@ -19,13 +19,13 @@ export const PUSH = { basket: 0.3, swish: 0.5 };
 
 /**
  * Glass House: the ball never stops bouncing and the water rises towards it. Every basket pushes
- * the water down, and it climbs faster each time. A ball that misses the trampoline is thrown back,
+ * the water down, and it climbs faster each time. A ball that misses the diving board is thrown back,
  * but the water leaps up. Hard hits break the glass. From then on points count double, and a ball
  * in the water is lost.
  */
 export class GlassSession extends Session {
   cracks = 0;
-  /** 0 at the bottom, 1 when it reaches the trampoline. */
+  /** 0 at the bottom, 1 when it reaches the diving board. */
   water = 0;
   /** The water got there, rather than the ball falling off. */
   drowned = false;

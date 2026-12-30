@@ -1,10 +1,10 @@
 import {
   BoxGeometry, CanvasTexture, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, Shape, SRGBColorSpace,
 } from 'three';
-import { ROOM, sideAt } from '../physics/dimensions.ts';
+import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
-/** How far the case goes down below the court, and how much table there is to see in front of it. */
-export const DEEP = 0.42, TABLE = 0.34;
+/** How much table there is to see in front of the case. */
+export const TABLE = 0.22;
 /** How much further away the case is seen from. */
 export const AWAY = 1.19;
 const CORNER = 0.27;
@@ -70,5 +70,5 @@ export class TankView {
     image.src = './floors/planks.jpg';
   }
 
-  update(): void { this.lower.position.y = ROOM.floor - DEEP - 0.12; }
+  update(): void { this.lower.position.y = ROOM.floor - CASE.deep; }
 }

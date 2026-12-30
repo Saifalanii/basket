@@ -102,7 +102,7 @@ function shoot(strength: number, side: number, aim: Vector3): void {
   if (flickSamples || (state !== 'play' && state !== 'menu')) return;
   if (state === 'play' && (!session || session.over || session.resting || session.overtime || session.shotsLeft === 0)) return;
   sound.launch(strength);
-  // On the trampoline the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
+  // On the diving board the ball is always in the air, so there only a shot under way, or a ball up at the rim, cannot be shot.
   const away = world.springy ? (tracker.active && tracker.flicked) || world.pos.y > RIM.y - 0.45 : world.pos.y > ROOM.floor + 1 && !world.supported;
   if (world.frozen > 0) return;
   if (away) {
@@ -125,7 +125,7 @@ world.onImpact = (hit) => {
   const what = struck(hit.surface, hit.normal);
   if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);
   if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
-  if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.mat(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
+  if (what === 'floor' && world.springy && hit.point.y > ROOM.floor + 0.1) sound.plank(hit.speed); else sound.impact(what, hit.speed, hit.point.x);
   if (what === 'glass' && state === 'play' && session instanceof GlassSession) strain(session, hit);
 };
 /** Glass House: a hit that the glass may not stand. */
@@ -317,10 +317,10 @@ function sizeHoop(radius: number): void {
 /** Get the court ready for a mode, or for none. */
 function courtFor(mode: ModeId | null): void {
   shattered = flung = false;
-  world.setMat(mode === 'glass');
+  world.setPlank(mode === 'glass');
   world.centreHoop();
   stage.setRail(mode === 'endless');
-  stage.setTrampoline(world.springy);
+  stage.setPlank(world.springy);
   stage.setFlame(flameOf(progress.data.flame));
 }
 
@@ -688,7 +688,7 @@ function tick(real: number): number {
 
   if ((state === 'menu' && !usingMotion) || (state === 'results' && session?.mode !== 'glass')) {
     demoIn -= real;
-    // A ball on the trampoline is never at rest.
+    // A ball on the diving board is never at rest.
     if (demoIn <= 0 && (world.springy ? !world.lost && world.pos.y < RIM.y - 0.45 : world.pos.y < ROOM.floor + 0.6)) {
       demoIn = 3.4 + Math.random() * 1.6;
       tracker.launched();

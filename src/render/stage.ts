@@ -6,7 +6,7 @@ import { TOYS } from '../toys/list.ts';
 import { ToyRoom } from '../toys/toyroom.ts';
 import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts';
 import { flameOf, type Flame } from '../game/ranks.ts';
-import { BALL_R, GRAVITY, MAT, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
+import { BALL_R, CASE, GRAVITY, PLANK, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView } from './ball.ts';
 import type { Prize } from '../game/prizes.ts';
@@ -18,12 +18,12 @@ import { HoopView } from './hoop.ts';
 import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
-import { AWAY as TANK_AWAY, DEEP, TABLE, TankView } from './tank.ts';
+import { AWAY as TANK_AWAY, TABLE, TankView } from './tank.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
-import { TrampolineView } from './trampoline.ts';
+import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
 
 const PLAIN: Outfit = { ball: 'classic', hoop: 'orange', theme: 'purple', floor: 'match', glass: 'clear', board: 'white', flame: 'orange' };
@@ -51,9 +51,12 @@ export class Stage {
   readonly prizes = new PrizesView();
   readonly rescue = new RescueView();
   private readonly rail = new Group();
-  private readonly trampoline = new TrampolineView();
+  private readonly plank = new PlankView();
   private readonly water = new SeaView();
-  readonly tank = new TankView();
+  private readonly tank = new TankView();
+  /** How far the view has stepped back to show the case, 0 to 1. */
+  private outside = 0;
+  private outsideGoal = 0;
   private readonly world: World;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -105,7 +108,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.trampoline.group, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -179,9 +182,11 @@ export class Stage {
   /** The rail the hoop slides along. */
   setRail(on: boolean): void { this.rail.visible = on; }
 
-  /** Set up, or take down, the trampoline and the water round it. Either way the glass is whole again. */
-  setTrampoline(on: boolean): void {
-    this.trampoline.group.visible = this.water.group.visible = on;
+  /** Set up, or take down, the diving board and the water under it, in a case on a table. Either way the glass is whole again. */
+  setPlank(on: boolean): void {
+    this.plank.group.visible = this.water.group.visible = on;
+    this.outsideGoal = on ? 1 : 0;
+    if (on) { this.tank.load(); this.tank.group.visible = true; }
     this.room.setSea(on);
     this.room.setBroken(false);
     this.cracks.reset();
@@ -205,7 +210,7 @@ export class Stage {
     if (`${t.id} ${floor.id}` === this.theme) return;
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
-    this.trampoline.setColour(t.button);
+    this.plank.setColour(t.button);
     paintPage(t);
   }
   private theme = '';
@@ -339,11 +344,11 @@ export class Stage {
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
     this.hoop.update(dt, this.lined, world.rim);
     const { room } = this;
-    room.raised = world.springy && Math.abs(b.x) < MAT.x && b.z < MAT.mid + MAT.z ? MAT.stand : world.springy ? world.water : 0;
+    room.raised = world.springy && b.x < PLANK.tip && Math.abs(b.z - PLANK.mid) < PLANK.z ? PLANK.stand + 0.03 - this.plank.dip(b.x) : world.springy ? world.water : 0;
     room.under = !world.lost;
     this.water.update(dt, world.water);
     room.update(this.rescue.showing ? AWAY : b, this.lined, dt);
-    this.trampoline.update(b, world.sunk, dt, world.drowned);
+    this.plank.update(b.x, world.sunk, dt, world.drowned);
     this.cracks.update(dt, world.field);
     this.ice.update(dt, world.field);
     this.confetti.update(dt, world.field);
@@ -352,6 +357,10 @@ export class Stage {
     this.tilt.y += (world.field.z / GRAVITY - this.tilt.y) * ease;
     this.shakeVel.addScaledVector(this.shake, -420 * dt).multiplyScalar(Math.exp(-dt * 17));
     this.shake.addScaledVector(this.shakeVel, dt);
+    this.outside += (this.outsideGoal - this.outside) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(this.outsideGoal - this.outside) < 0.002) this.outside = this.outsideGoal;
+    this.tank.group.visible = this.outside > 0;
+    this.tank.update();
     this.placeCamera();
     this.rubFog(b);
     this.fire.update(b, world.field, this.camera, dt);
@@ -379,33 +388,21 @@ export class Stage {
   }
 
   private placeCamera(): void {
-    const mid = (ROOM.top + this.base) / 2;
-    const half = (ROOM.top - this.base) / 2;
+    const out = this.outside, back = 1 + (TANK_AWAY - 1) * out;
+    const half = ((ROOM.top - this.base) / 2) * back;
     const wide = (half * this.width) / this.height;
     const dist = half / TAN;
     const eyeX = this.tilt.x * 1.1 + this.shake.x;
     const eyeY = 1.8 + this.tilt.y * 0.8 + this.shake.y;
     const near = 0.5;
     const k = near / dist;
-    if (this.tank.group.visible) { this.placeOutside(); return; }
     const cam = this.camera;
     cam.position.set(eyeX, eyeY, dist);
     cam.updateMatrixWorld();
     // While the view is moved up it also steps back, so the hoop stays below the phone's clock.
     const zoom = 1 + this.slide * STEP_BACK;
-    const low = mid - half - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
+    const low = this.base - (CASE.deep + TABLE) * out - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
     cam.projectionMatrix.makePerspective((-wide * zoom - eyeX) * k, (wide * zoom - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  }
-
-  /** The case seen from a step back, with the table it stands on. */
-  private placeOutside(): void {
-    this.tank.update();
-    const cam = this.camera, half = ((ROOM.top - this.base) / 2) * TANK_AWAY, wide = (half * this.width) / this.height, dist = half / TAN;
-    const eyeX = this.tilt.x * 1.1 + this.shake.x, eyeY = 1.8 + this.tilt.y * 0.8 + this.shake.y, near = 0.5, k = near / dist, low = this.base - DEEP - TABLE;
-    cam.position.set(eyeX, eyeY, dist);
-    cam.updateMatrixWorld();
-    cam.projectionMatrix.makePerspective((-wide - eyeX) * k, (wide - eyeX) * k, (low + 2 * half - eyeY) * k, (low - eyeY) * k, near, 20);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 

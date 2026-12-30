@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, FRONT_Z, GRAVITY, LID, lidCurve, MAT, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, WATER,
+  BALL_R, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, LID, lidCurve, METRES, NECK, PHYSICS_DT, PLANK, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, WATER,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -88,26 +88,33 @@ const CLEAR_Z = -0.62;
 const SCOOP = 7;
 
 /**
- * The trampoline: the ball sinks in and is thrown back. How fast it answers (rad/s), and the share
- * that is left after one bounce of any speed beyond the one it settles to.
+ * The diving board: the ball bends it down and is thrown back. How fast it answers at the tip (rad/s),
+ * and the share that is left after one bounce of any speed beyond the one it settles to.
  */
-const MAT_RATE = 30;
-const MAT_KEEPS = 0.45;
-/** The dent slopes towards the middle, so a ball off centre is sent back that way (1/s2), and the mat holds on to it a little (1/s). */
-const MAT_HOME = 14;
-/** The speed that takes the ball to just under the net, whatever the height of the screen. */
-const matSpeed = () => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROOM.floor - MAT.stand - BALL_R));
-const MAT_GRIP = 4;
-/** A ball whose middle is this far outside the frame still lands on it. */
-const MAT_EDGE = 0.1;
+const PLANK_RATE = 26;
+const PLANK_KEEPS = 0.45;
+/** A ball off the middle is sent back that way (1/s2), and the board holds on to it a little (1/s). */
+const PLANK_HOME = 14;
+const PLANK_GRIP = 4;
+/** Along its width the board sends the ball off so that it comes down where it is wanted: how soon it does so (1/s), and the usual time in the air. */
+const PLANK_AIM = 16, PLANK_AIR = 0.75;
+/** How far along the bending part the ball is: 0 at the roller, 1 under the hoop, more at the tip. */
+const along = (x: number) => Math.max(0, (x - PLANK.root) / -PLANK.root);
+/** Under the hoop, the speed that takes the ball to just under the net, whatever the height of the screen. The tip throws higher, and by the wall it is stiff. */
+const plankSpeed = (x: number) => Math.sqrt(2 * GRAVITY * Math.max(0.35, RIM.y - 0.65 - ROOM.floor - PLANK.stand - BALL_R)) * (0.72 + 0.28 * Math.min(1.35, along(x)));
+const plankRate = (x: number) => PLANK_RATE * (1 + 0.9 * Math.max(0, 1 - along(x)));
+/** A ball whose middle is this far past the edge still lands on it. */
+const PLANK_EDGE = 0.1;
 /**
  * Game help, not physics: a ball coming off the hoop falls faster than a hand can answer. So it is
- * drawn a little over the trampoline (1/s2) and slowed (1/s), and a tilt has to do the rest.
+ * drawn a little over the board (1/s2), out from under the hoop as well, and slowed (1/s), and a tilt has to do the rest.
  */
 export const CATCH = { pull: 6, slow: 1.5 };
 /** Without glass to bounce back from it has to be a little stronger. */
 export const CATCH_OPEN = { pull: 10, slow: 2.5 };
-/** Speed at which the frame knocks it outwards. */
+/** The same from behind, so that a ball that drops through the net lands on the board. */
+const UNDER = 13;
+/** Speed at which the edge knocks it outwards. */
 const KNOCK = 1.6;
 /** The speed at which water throws a ball back. */
 const THROW = 6;
@@ -179,17 +186,17 @@ export class World {
     this.vel.y = -Math.max(1.5, speed * 0.5);
   }
 
-  /** The floor is a trampoline, and how deep the ball is in it. */
+  /** There is a diving board instead of a floor, and how far the ball bends it. */
   springy = false;
   sunk = 0;
-  /** The trampoline has stopped working, so a ball on it comes to rest. */
+  /** The board has stopped throwing, so a ball on it comes to rest. */
   quiet = false;
   /** The glass is gone at the front, the sides and the top. */
   open = false;
-  /** The ball missed the trampoline, and then floats on the water. */
+  /** The ball missed the board, and then floats on the water. */
   lost = false;
   afloat = false;
-  /** How high the water stands over the court, and whether the trampoline has gone under in it. */
+  /** How high the water stands over the court, and whether the board has gone under in it. */
   water = 0;
   drowned = false;
   onLost: (() => void) | null = null;
@@ -254,8 +261,8 @@ export class World {
     return hit;
   }
 
-  /** Lay the trampoline out, or take it away, with the glass whole and the ball back in the toy. */
-  setMat(on: boolean): void {
+  /** Put the diving board up, or take it away, with the glass whole and the ball back in the toy. */
+  setPlank(on: boolean): void {
     const move = on || this.springy;
     this.springy = on;
     this.quiet = this.open = this.lost = this.afloat = this.drowned = false;
@@ -263,14 +270,14 @@ export class World {
     this.sunk = 0;
     const { pos } = this;
     if (move) {
-      pos.set(0, ROOM.floor + MAT.stand + BALL_R + 0.4, on ? MAT.home : ROOM.homeZ);
+      pos.set(0, ROOM.floor + PLANK.stand + BALL_R + 0.4, on ? PLANK.home : ROOM.homeZ);
       this.prevPos.copy(pos);
       this.vel.set(0, 0, 0);
       this.scoop = this.thrust = null;
     }
   }
 
-  /** The glass goes. The blow that did it would carry the ball out, so this once it comes down on the trampoline. */
+  /** The glass goes. The blow that did it would carry the ball out, so this once it comes down on the board. */
   shatter(): void {
     this.open = true;
     this.shot = false;
@@ -278,19 +285,19 @@ export class World {
     this.toss(Math.max(1.5, Math.min(3, this.vel.y)));
   }
 
-  /** The water throws the ball back over the trampoline. */
+  /** The water throws the ball back over the board. */
   throwBack(): void {
     this.lost = this.afloat = this.shot = false;
     this.scoop = this.thrust = null;
     this.toss(THROW);
   }
 
-  /** Off with this upward speed, to come down in the middle of the trampoline. */
+  /** Off with this upward speed, to come down on the board under the hoop. */
   private toss(up: number): void {
     const { pos, vel } = this;
-    const drop = Math.max(-up * up / (2 * GRAVITY), pos.y - (ROOM.floor + MAT.stand + BALL_R));
+    const drop = Math.max(-up * up / (2 * GRAVITY), pos.y - (ROOM.floor + PLANK.stand + BALL_R));
     const time = (up + Math.sqrt(Math.max(0, up * up + 2 * GRAVITY * drop))) / GRAVITY;
-    vel.set(-pos.x / time, up, (MAT.home - pos.z) / time);
+    vel.set(-pos.x / time, up, (PLANK.home - pos.z) / time);
   }
 
   /** Seconds that the ball hangs where it is, struck by lightning. The hoop and the net wait with it. */
@@ -352,7 +359,7 @@ export class World {
     vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
     // Only below the hoop, so that a ball on the rim is left to real forces, and never on a
-    // trampoline, where the ball is in the air all the time and would be thrown about.
+    // diving board, where the ball is in the air all the time and would be thrown about.
     if (this.shot || this.springy || pos.y > RIM.y - BALL_R) this.steer = 0;
     else {
       this.steer = Math.min(1, this.steer + STEP / 0.1);
@@ -378,10 +385,13 @@ export class World {
         spin.set(vel.z < 0 ? BACKSPIN : -BACKSPIN, 0, 0);
       }
     }
+    if (pos.y > RIM.y) this.dropped = true;
     if (this.springy && !this.lost && !this.shot && !this.launching && this.sunk === 0) {
       const { pull, slow } = this.open ? CATCH_OPEN : CATCH;
       vel.x -= (pos.x * pull + vel.x * slow) * STEP;
-      vel.z -= (Math.max(0, pos.z - MAT.home) * pull + vel.z * slow) * STEP;
+      const deep = PLANK.home - pos.z;
+      // Out from under the hoop it has further to come, and only once it is below the net.
+      vel.z += (deep < 0 ? deep * pull : this.dropped && pos.y < RIM.y ? Math.min(0.75, deep) * UNDER : 0) * STEP - vel.z * slow * STEP;
     }
     vel.multiplyScalar(1 - AIR_DRAG * vel.length() * STEP).clampLength(0, MAX_SPEED);
     spin.multiplyScalar(1 - SPIN_DRAG * STEP);
@@ -444,6 +454,7 @@ export class World {
   /** Side walls, ceiling and back, joined by soft corners, plus the flat glass in front. */
   private hitRoom(): boolean {
     if (this.open) {
+      if (this.pos.y < ROOM.floor + CASE.stump) return this.hitStump();
       const back = -ROOM.depth + BALL_R - this.pos.z;
       if (back <= 0 || Math.abs(this.pos.x) > sideAt(-ROOM.depth) || this.pos.y < ROOM.floor) return false;
       this.resolve('shell', this.n.set(0, 0, 1), back);
@@ -470,17 +481,32 @@ export class World {
     return true;
   }
 
+  /** The jagged foot of the broken glass still holds what is in it. It gives way gently, as a ball can come down across its edge. */
+  private hitStump(): boolean {
+    const { x, z } = this.pos, side = Math.abs(x) + BALL_R - sideAt(z), front = z + BALL_R - FRONT_Z, back = -ROOM.depth + BALL_R - z;
+    const deep = Math.max(side, front, back), out = Math.max(side, front) - BALL_R;
+    if (out > 0) { // outside, on the table
+      if (out >= BALL_R) return false;
+      if (side > front) this.n.set(Math.sign(x), 0, 0); else this.n.set(0, 0, 1);
+      this.resolve('shell', this.n, Math.min(BALL_R - out, 0.01));
+      return true;
+    }
+    if (deep <= 0) return false;
+    if (deep === side) this.n.set(-Math.sign(x), 0, 0); else this.n.set(0, 0, deep === front ? -1 : 1);
+    this.resolve('shell', this.n, Math.min(deep, 0.01));
+    return true;
+  }
+
   private hitFloor(): boolean {
     const pen = ROOM.floor + BALL_R - this.pos.y;
     if (this.springy) {
       const { pos } = this;
-      const top = ROOM.floor + MAT.stand;
-      const outX = Math.abs(pos.x) - MAT.x, outZ = pos.z - MAT.mid - MAT.z;
-      if (!this.lost && !this.drowned && outX < MAT_EDGE && outZ < MAT_EDGE && (this.sunk > 0 || pos.y > top - 0.15)) return this.sinkIn(top + BALL_R - pos.y);
+      const top = ROOM.floor + PLANK.stand;
+      const outX = pos.x - PLANK.tip, outZ = Math.abs(pos.z - PLANK.mid) - PLANK.z;
+      if (!this.lost && !this.drowned && outX < PLANK_EDGE && outZ < PLANK_EDGE && Math.abs(pos.x) < sideAt(pos.z) && (this.sunk > 0 || pos.y > top - 0.15)) return this.sinkIn(top + BALL_R - pos.y);
       this.sunk = 0;
       if (!this.lost && (this.vel.y <= 0 && pos.y < top + BALL_R * 0.8 || this.drowned && pen + this.water > 0)) { this.lost = true; this.shot = false; this.scoop = this.thrust = null; this.onLost?.(); }
-      if (this.lost) this.fall(pen + this.water, outX > outZ);
-      return false;
+      return this.lost && this.fall(pen + this.water, outX > outZ);
     }
     if (pen <= 0) return false;
     this.resolve('shell', this.n.set(0, 1, 0), pen);
@@ -488,23 +514,30 @@ export class World {
     return true;
   }
 
-  /** Off the frame, at the side or the front, whichever is nearer, and into the water. */
-  private fall(pen: number, sideways: boolean): void {
-    if (this.pushed === this.time) return;
-    this.pushed = this.time;
+  /** Off the board, over its tip or its edge, whichever is nearer, and into the water; or past the broken glass, onto the table. */
+  private fall(pen: number, sideways: boolean): boolean {
     const { pos, vel } = this;
-    const clear = sideways ? Math.abs(pos.x) - MAT.x : pos.z - MAT.mid - MAT.z;
-    if (clear < BALL_R && !this.drowned) {
-      const out = sideways ? Math.sign(pos.x) || 1 : 1;
-      if (sideways) vel.x = Math.max(vel.x * out, KNOCK) * out; else vel.z = Math.max(vel.z, KNOCK);
+    if (!this.afloat && (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z)) {
+      const table = ROOM.floor - CASE.deep + BALL_R - pos.y;
+      if (table <= 0 || table > 1) return false;
+      this.resolve('shell', this.n.set(0, 1, 0), table);
+      return true;
     }
-    if (pen <= 0 || (!this.afloat && (Math.abs(pos.x) > sideAt(pos.z) || pos.z > FRONT_Z))) return;
+    if (this.pushed === this.time) return false;
+    this.pushed = this.time;
+    const far = pos.z - PLANK.mid, clear = sideways ? pos.x - PLANK.tip : Math.abs(far) - PLANK.z;
+    if (clear < BALL_R && !this.drowned && pos.y > ROOM.floor + PLANK.stand - BALL_R) {
+      const out = sideways ? 1 : Math.sign(far) || 1;
+      if (sideways) vel.x = Math.max(vel.x, KNOCK); else vel.z = Math.max(vel.z * out, KNOCK) * out;
+    }
+    if (pen <= 0) return false;
     if (!this.afloat) { this.afloat = true; this.onWater?.(); }
     const k = FLOAT.drag * STEP;
     vel.x -= vel.x * k;
     vel.z -= vel.z * k;
     vel.y += GRAVITY * STEP * Math.min(2 * BALL_R, pen) / FLOAT.deep - vel.y * k;
     this.spin.multiplyScalar(1 - k * 0.5);
+    return false;
   }
 
   private sinkIn(depth: number): boolean {
@@ -513,26 +546,30 @@ export class World {
     if (this.quiet) {
       this.resolve('shell', this.n.set(0, 1, 0), depth);
       vel.x -= (pos.x * 6 + vel.x * 3) * STEP;
-      vel.z -= ((pos.z - MAT.home) * 6 + vel.z * 3) * STEP;
+      vel.z -= ((pos.z - PLANK.home) * 6 + vel.z * 3) * STEP;
       return false;
     }
     if (this.sunk === 0) {
-      if (vel.y > 0) return false; // on its way up past the frame
+      if (vel.y > 0) return false; // on its way up past the edge
       const closing = Math.max(0.5, -vel.y);
-      this.push = (matSpeed() + (closing - matSpeed()) * MAT_KEEPS) / closing;
+      const usual = plankSpeed(pos.x);
+      this.push = (usual + (closing - usual) * PLANK_KEEPS) / closing;
       if (!this.launching) this.shot = false;
-      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor + MAT.stand, pos.z) });
+      this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, ROOM.floor + PLANK.stand, pos.z) });
     }
     this.sunk = depth;
-    // Called up to three times a step, but the mat only pushes once.
+    this.dropped = false;
+    // Called up to three times a step, but the board only pushes once.
     if (this.pushed === this.time) return false;
     this.pushed = this.time;
-    vel.y += (MAT_RATE ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
-    vel.x += (-pos.x * MAT_HOME * 0.5 - vel.x * MAT_GRIP) * STEP;
-    vel.z += ((MAT.home - pos.z) * MAT_HOME - vel.z * MAT_GRIP) * STEP;
+    vel.y += (plankRate(pos.x) ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
+    vel.x += (-pos.x * PLANK_HOME * 0.5 - vel.x * PLANK_GRIP) * STEP;
+    vel.z += ((PLANK.home - pos.z) / PLANK_AIR - vel.z) * PLANK_AIM * STEP;
     return false;
   }
   private pushed = -1;
+  /** It has been up at the hoop since it last touched the board. */
+  private dropped = false;
 
   private readonly hitHoop = (): boolean => {
     const board = this.hitBoard(), neck = this.hitNeck(), rim = this.hitRim(), lid = this.lid && this.hitLid();

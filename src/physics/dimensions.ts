@@ -66,12 +66,21 @@ export const NET_COLS = 8;
 export const NET_LENGTH = 0.42;
 
 /**
- * The trampoline in Glass House: half its width and depth, its middle, and how high it stands over
- * the court. It reaches back far enough that a ball can only miss it at the sides and in front.
+ * The diving board in Glass House. It is fixed to the left wall and rests on a roller at `root`; from
+ * there to its `tip` it bends. `z` is half its width, `mid` its middle, `stand` its height over the
+ * court, and `home` where along its width the ball is drawn to. Straight under the hoop is x = 0.
  */
-export const MAT = { x: 0.5, z: 0.77, mid: -0.97, stand: 0.3, home: -0.42 };
+export const PLANK = { tip: 0.42, root: -0.72, z: 0.45, mid: -0.86, stand: 0.3, home: -0.6 };
+/** Its shape under a ball at `at`: 1 there, 0 at the roller, and straight on from the ball to the tip. */
+export function bend(x: number, at: number): number {
+  const u = Math.max(0, x - PLANK.root), a = Math.max(0.5, at - PLANK.root);
+  return u < a ? (u * u * (3 * a - u)) / (2 * a ** 3) : (3 * u - a) / (2 * a);
+}
 
-/** Where the water starts, measured from the court, and where it is when it reaches the trampoline. */
+/** The case in Glass House: how far it goes down below the court to the table, and how much glass stays standing when it breaks. */
+export const CASE = { deep: 0.54, stump: 0.4 };
+
+/** Where the water starts, measured from the court, and where it is when it reaches the board. */
 export const WATER = { low: -0.3, high: 0.2, over: 0.36 };
 
 /** Metres in one unit, from a size 7 basketball's 0.12 m radius. */
