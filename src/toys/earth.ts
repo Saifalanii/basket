@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, Group, LinearMipmapLinearFilter, Mesh, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, Vector3 } from 'three';
+import { AdditiveBlending, BackSide, Group, LinearMipmapLinearFilter, Mesh, Quaternion, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, Vector3 } from 'three';
 import type { Toy } from './parts.ts';
 
 /** Seconds of hard shaking that sweep the sky clean, and seconds until all the clouds are back. */
@@ -96,25 +96,7 @@ void main() {
     ball.visible = false;
     this.group.add(ball);
 
-    // Night all around it, with stars, and the glow of its air.
-    const space = new Mesh(new PlaneGeometry(14, 22), new ShaderMaterial({
-      depthWrite: false,
-      vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `varying vec2 vQ;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-vec3 stars(vec2 p, float size, float some) { vec2 i = floor(p), at = vec2(h(i + 3.1), h(i + 7.7)) * 0.7 + 0.15; float k = h(i + 1.3); float d = length(p - i - at);
-  return step(1.0 - some, k) * mix(vec3(1.0, 0.82, 0.66), vec3(0.72, 0.84, 1.0), h(i + 9.2)) * smoothstep(size, size * 0.25, d) * (0.25 + 0.75 * h(i + 5.5)); }
-void main() {
-  float cloud = n(vQ * 0.55 + 4.0) * 0.65 + n(vQ * 1.4) * 0.35, band = exp(-pow(vQ.y - 0.55 * vQ.x - 0.6, 2.0) * 0.28);
-  vec3 c = vec3(0.0035, 0.004, 0.012) + vec3(0.020, 0.012, 0.045) * band * cloud * 1.4;
-  c += stars(vQ * 5.0, 0.055, 0.30) * 0.9 + stars(vQ * 11.0 + 5.0, 0.085, 0.35) * 0.4 + stars(vQ * 2.1 + 9.0, 0.036, 0.35);
-  gl_FragColor = vec4(c, 1.0);
-  #include <colorspace_fragment>
-}`,
-    }));
-    space.position.z = -2.9;
-    space.renderOrder = -0.5;
+    // The glow of its air.
     const air = new Mesh(new SphereGeometry(1.16, 96, 64), new ShaderMaterial({
       side: BackSide, transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uSun: { value: SUN } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -125,7 +107,7 @@ void main() {
         #include <colorspace_fragment>
       }`,
     }));
-    this.beside.add(space, air);
+    this.beside.add(air);
     this.loaded = this.load().then(() => { ball.visible = true; }, () => { /* only its glow, without a connection */ });
   }
 

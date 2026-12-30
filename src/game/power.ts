@@ -84,10 +84,14 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
-/** Points needed in a round. A short round and those in fog, wind or ice ask for less, a long one for more. */
+/**
+ * Points needed in a round. It grows a little faster each time, so that every run ends, but by what simulated players
+ * can score: a good one gets past the wind more often than not, and hardly anyone past round 12.
+ */
 export const targetOf = (round: number): number =>
-  round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
-const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, wind: 0.85, ice: 0.7, storm: 1.9 };
+  round === 1 ? 8 : Math.round((15 + (round - 2) * 4 + (round - 2) * (round - 3) * 0.2) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
+/** What can be scored in such a round, against a plain one. */
+const EFFORT: Partial<Record<Twist | 'none', number>> = { storm: 1.9, fog: 0.85, slide: 0.82, ice: 0.75, wind: 0.66, small: 0.38, short: 0.55 };
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop

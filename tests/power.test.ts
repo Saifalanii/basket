@@ -24,9 +24,11 @@ test('a round is won at its target, and the next one asks for more', () => {
   assert.equal(s.timeLeft, left);
   s.next();
   assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 15, 0, ROUND_SECONDS, 1]);
-  // Points asked for each second always climb, whatever the length. Only fog and ice, which cost shots, ask for less.
-  const rate = (r: number) => targetOf(r) / secondsOf(r), clear = Array.from({ length: 24 }, (_, i) => i + 1).filter((r) => !['fog', 'ice', 'wind'].includes(twistOf(r)!));
-  for (let i = 1; i < clear.length; i++) assert.ok(rate(clear[i]) > rate(clear[i - 1]), `round ${clear[i]}`);
+  // The same kind of round asks for more each time it comes round. Kinds that cost shots ask for less than a plain one.
+  assert.ok(targetOf(1) < targetOf(2));
+  for (let r = 3; r < 40; r++) assert.ok(targetOf(r + 7) > targetOf(r) && secondsOf(r + 7) === secondsOf(r), `round ${r}`);
+  // Nobody scores much more than two points a second without help, and the first special rounds stay well below that.
+  for (let r = 1; r < 10; r++) assert.ok(targetOf(r) / secondsOf(r) < 1.5, `round ${r}`);
 });
 
 test('missing the target ends the run, but the last ball may still save it', () => {

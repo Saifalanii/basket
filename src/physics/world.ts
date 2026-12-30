@@ -117,7 +117,7 @@ const UNDER = 13;
 /** Speed at which the edge knocks it outwards. */
 const KNOCK = 1.6;
 /** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
-export const WIND = { all: 0.42, near: 1.3, net: 24 };
+export const WIND = { all: 0.32, near: 1.0, net: 24 };
 /** The speed at which water throws a ball back. */
 const THROW = 6;
 /** The ball floats: how deep it lies in the water at rest, and how fast the water slows it (1/s). */
