@@ -25,6 +25,9 @@ const SIDEWAYS = 4;
  */
 const SNAP = 300;
 const JOLT = 5;
+/** A toss of a coin: the phone snaps any way at all this fast (degrees/s) with the same jolt, or is jerked this hard (m/s²). */
+const TOSS = 240;
+const JERK = 9;
 /** From this rate on it may be a throw, and the ball no longer feels the hand. */
 const MAYBE = 150;
 /** Share of a lean that acts on a shot in the air. */
@@ -57,6 +60,8 @@ export const DEFAULT_FLICK = 0.85;
 
 export interface InterpreterEvents {
   flick: (strength: number, side: number, rawSpeed: number, rawSlant: number) => void;
+  /** A quick move of the wrist or arm in any direction, as one tosses a coin. Every throw is one as well. */
+  toss?: (strength: number) => void;
   /** One jerk of a shake. `first` marks the start of a new shake. */
   shake: (direction: Vector3, energy: number, first: boolean) => void;
 }
@@ -126,6 +131,9 @@ export class MotionInterpreter {
   private restPitch = 45;
   private pitchRate = 0;
   private fastest = 0;
+  /** The hardest moment of a toss under way, and until when the last one is not over. */
+  private tossing = 0;
+  private tossedUntil = -1;
   /** Sideways speed at the heart of the throw, before braking eats it. */
   private throwSide = 0;
   private hasPitch = false;
@@ -218,6 +226,7 @@ export class MotionInterpreter {
     this.trackTurn(dt);
     this.trackPush(dt, mag);
     this.detectThrow(t);
+    this.detectToss(t, mag);
 
     // A shot's own movement, and a shake (which throws the ball itself), are not counted here.
     this.shot = t < this.quietUntil || this.fastest > 0;
@@ -288,6 +297,18 @@ export class MotionInterpreter {
     const speed = this.fastest * RAD * WRIST;
     this.returnUntil = t + 1.4;
     this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
+  }
+
+  /** How hard is told from the peak, so it counts just after it. */
+  private detectToss(t: number, mag: number): void {
+    if (t < this.tossedUntil) return;
+    const snap = this.jolt < JOLT ? 0 : this.turn.length() / RAD / TOSS, now = Math.max(snap, mag / JERK) * this.sensitivity;
+    if (now >= 1 && now >= this.tossing) { this.tossing = now; return; }
+    if (this.tossing === 0) return;
+    const strength = Math.min(1.6, 0.7 + 0.25 * this.tossing);
+    this.tossing = 0;
+    this.tossedUntil = t + 0.6;
+    this.events.toss?.(strength);
   }
 
   private fire(t: number, speed: number, slant: number): void {

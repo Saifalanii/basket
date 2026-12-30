@@ -229,13 +229,17 @@ const motion = new MotionInput({
       onCount(values.length);
       return;
     }
-    if (state === 'rescue') { if (chosen === 'coin' && stage.rescue.waiting) tapRescue(strength); return; }
+    if (state === 'rescue') return;
     const shots = session?.tally.attempts;
     const { flickSpeed, flickSlant, flickShots } = settings();
     habit = { flickSpeed, flickSlant, flickShots };
     shoot(strength, side, motion.interpreter.aim);
     // Learn from real shots only, after they are away.
     if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); progress.save(); applySettings(); }
+  },
+  toss(strength) {
+    // One that comes while the coin is still on its way counts as soon as it is there.
+    if (state === 'rescue' && chosen === 'coin' && !fate) tossed = { strength, at: now() };
   },
   shake(direction, energy, first) {
     recorder.event(now(), 'shake', energy);
@@ -489,10 +493,11 @@ function offerRescue(run: PowerSession): void {
   ui.rescue(run, (kind) => {
     if (!kind || !progress.payRescue(run, kind)) { endRound(); return; }
     chosen = kind;
+    tossed = null;
     if (kind === 'coin') sound.prize('coin');
     ui.rescuing(true);
     stage.rescue.start(kind);
-    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick to toss' : 'Tap to toss' : 'Swipe to slice');
+    ui.ready('', kind === 'coin' ? usingMotion ? 'Flick the phone' : 'Tap to toss' : 'Swipe to slice');
   });
 }
 /** A flick for the coin or a swipe for the cookie sets it off, and the last one goes on from what came of it. */
@@ -524,6 +529,14 @@ function leaveRescue(): void {
   ui.rescuing(false);
 }
 let toldFate = false;
+/** A flick of the phone that the coin has still to follow. */
+let tossed: { strength: number; at: number } | null = null;
+function followToss(): void {
+  if (!tossed || state !== 'rescue' || !stage.rescue.waiting) return;
+  const { strength, at } = tossed;
+  tossed = null;
+  if (now() - at < 1) tapRescue(strength);
+}
 stage.rescue.onCue = (cue, level) => sound.rescue(cue, level);
 /** Once it can be seen what came of it. */
 function tellFate(): void {
@@ -729,6 +742,7 @@ function tick(real: number): number {
     else if (session.timeLeft === 0 || session.over || session.resting) { if (!session.resting) honk(); }
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
+  followToss();
   tellFate();
   raiseWater(dt);
   changeWeather(dt);

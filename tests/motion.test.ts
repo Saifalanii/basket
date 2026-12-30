@@ -426,3 +426,28 @@ test('a hard snap counts even when it stops short of where the wind-up began', (
   const back = (t: number) => 50 * ease((t - 0.3) / 0.6) - 45 * ease((t - 0.95) / 0.16);
   assert.equal(wrist(true, back, () => [0, 0]).shots.length, 1);
 });
+
+test('a coin is tossed by a snap in any direction or a jerk upwards, once each, and not by moving the phone or a tap', () => {
+  const tosses = (move: (p: Phone) => void) => {
+    const p = new Phone(true);
+    let n = 0;
+    (p.m as unknown as { events: { toss: () => void } }).events.toss = () => { n++; };
+    p.rest(1); move(p); p.rest(1);
+    return n;
+  };
+  const turn = (p: Phone, size: number, roll: boolean) => {
+    const from = p.beta, w = (Math.PI / 0.36) ** 2 * Math.abs(size) * (Math.PI / 180) * 0.13;
+    for (let i = 1; i <= 22; i++) {
+      const by = size * Math.sin((Math.PI * i) / 22);
+      p.sample(new Vector3(0, 0, -Math.sign(size) * w * Math.sin((Math.PI * i) / 22)), roll ? from : from + by, roll ? by : 0);
+    }
+    p.beta = from;
+  };
+  assert.equal(tosses((p) => p.stroke(0.9)), 1, 'top away, as a shot');
+  assert.equal(tosses((p) => turn(p, 50, false)), 1, 'top towards the player');
+  assert.equal(tosses((p) => turn(p, 50, true)), 1, 'a turn of the wrist');
+  assert.equal(tosses((p) => p.lift(1)), 1, 'jerked upwards');
+  assert.equal(tosses((p) => p.lift(0.4)), 0, 'moved about');
+  assert.equal(tosses((p) => turn(p, 14, false)), 0, 'tilted a little');
+  assert.equal(tosses((p) => p.sample(new Vector3(0, 0, -5))), 0, 'tapped');
+});
