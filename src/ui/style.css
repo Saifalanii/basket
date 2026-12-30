@@ -263,3 +263,27 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 #hud.rescuing .begin { touch-action: none; }
 #hud.rescuing .begin div { bottom: 15%; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Baskets in a row: below the score and left of the board, where nothing else is written. */
+.combo { position: absolute; left: 7px; top: calc(var(--top) + 126px); width: 96px; height: 96px; display: grid; place-items: center; font-family: var(--big); color: #fff; }
+.combo svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: wobble 2.4s ease-in-out infinite; filter: drop-shadow(0 4px 0 #0f101855); }
+.combo .ink { fill: #1b0f38; } .combo .back { fill: #fff; } .combo .fill { fill: var(--c, #ffb800); }
+.combo[data-step='1'] { --c: #ff6a13; } .combo[data-step='2'] { --c: #ff2f92; } .combo[data-step='3'] { --c: #10a8ff; }
+.combo b { position: relative; margin-top: -6px; font-size: 48px; font-weight: 900; transform: rotate(-7deg); -webkit-text-stroke: 7px #1b0f38; paint-order: stroke fill; }
+.combo b i { font-size: .62em; font-style: normal; }
+.combo span { position: absolute; bottom: 9px; font: 900 21px/1 var(--big); transform: rotate(-7deg); color: #ffe45c; -webkit-text-stroke: 5px #1b0f38; paint-order: stroke fill; }
+.combo:empty { display: none; }
+@keyframes wobble { 50% { transform: rotate(7deg) scale(1.04); } }
+.short .combo { transform-origin: 0 0; scale: .82; }
+#hud.rescuing > .combo { visibility: hidden; }
+.saving { margin: 14px 2px 0; font-size: 16px; color: var(--dim); } .saving b { color: var(--paper); font-weight: 750; }
+.saving span { display: block; height: 8px; margin: 7px 0 6px; border-radius: 4px; background: linear-gradient(var(--pop), var(--pop)) 0 0 / calc(var(--k) * 100%) 100% no-repeat #ffffff24; }
+.saving.enough { color: #7dffb0; }
+
+/* Unlocked, but not looked at yet. */
+.links button { position: relative; }
+.news { position: absolute; top: -3px; left: calc(50% + 6px); min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: var(--pop); color: #2a0f5c; font: 900 17px/21px var(--big); text-align: center; box-shadow: 0 0 0 3px var(--deep); }
+.swatches button[data-new], .toys button[data-new] { position: relative; }
+[data-new]::before { content: 'New'; position: absolute; z-index: 2; top: -7px; left: calc(50% - 44px); padding: 4px 7px 3px; border-radius: 9px; background: var(--pop); color: #2a0f5c; font: 900 18px/1 var(--big); transform: rotate(-8deg); box-shadow: 0 2px 0 #0f101866; }
+.toys [data-new]::before { top: 10px; left: 10px; font-size: 24px; padding: 5px 10px 4px; }
+.swatches [data-new] i { outline: 3px solid var(--pop); outline-offset: 3px; }

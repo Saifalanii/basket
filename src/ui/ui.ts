@@ -1,3 +1,4 @@
+import { MUSIC } from '../audio/sound.ts';
 import type { UpdateState } from '../updates.ts';
 import { flavourAt, TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
@@ -110,6 +111,12 @@ const flameIcon = (f: Pick<Flame, 'edge' | 'body' | 'heart'>): HTMLElement => {
 };
 
 const COIN = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10.4" fill="#d98200"/><circle cx="12" cy="11.2" r="10.4" fill="#ffd23e"/><circle cx="12" cy="11.2" r="6.6" fill="none" stroke="#e89a00" stroke-width="2"/></svg>';
+/** The star behind the combo: more points the longer it lasts. */
+const burst = (step: number): string => {
+  const n = [11, 13, 15, 17][step], at = (i: number, r: number) => `${(50 + r * Math.cos((i * Math.PI) / n)).toFixed(1)} ${(50 + r * Math.sin((i * Math.PI) / n)).toFixed(1)}`;
+  const ring = (out: number, inner: number) => Array.from({ length: n * 2 }, (_, i) => at(i, i % 2 ? inner - (i % 4) : out - ((i * 7) % 5))).join('L');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path class="ink" d="M${ring(48, 37)}Z"/><path class="back" d="M${ring(43, 34)}Z"/><path class="fill" d="M${ring(35, 28)}Z"/></svg>`;
+};
 const coins = (n: number): HTMLElement => {
   const el = h('span', { cls: 'coins num', 'aria-label': `${n} coins` }, String(n));
   el.insertAdjacentHTML('afterbegin', COIN);
@@ -178,6 +185,8 @@ export class UI {
   private readonly scoreEl = h('b', {}, '0');
   private readonly scoreText = h('small');
   private readonly helpEl = h('div', { cls: 'helping' });
+  private readonly comboEl = h('div', { cls: 'combo', 'aria-hidden': 'true' });
+  private combo = 0;
   private readonly callEl = h('div', { cls: 'call', role: 'status' });
   private readonly leftNum = h('div', { cls: 'num' });
   private readonly leftText = h('p');
@@ -211,7 +220,7 @@ export class UI {
         this.levelled = window.setTimeout(() => { b.textContent = 'Level'; }, 900);
       } }, 'Level'),
       h('div', { cls: 'score num' }, this.scoreEl, this.scoreText),
-      this.helpEl,
+      this.helpEl, this.comboEl,
       this.callEl, this.recEl,
       h('div', { cls: 'foot' }, h('div', {}, this.leftNum, this.leftText), h('div', {}, this.rightNum, this.rightText)),
     );
@@ -245,8 +254,9 @@ export class UI {
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${points}"/></svg>`;
       return b;
     };
-    const link = (name: string, icon: string, open: () => void) => {
-      const b = h('button', { onclick: () => { act.tap(); open(); } }, name);
+    const { fresh } = progress, toys = fresh.filter((w) => w.startsWith('toy-')).length;
+    const link = (name: string, icon: string, open: () => void, news = 0) => {
+      const b = h('button', { onclick: () => { act.tap(); open(); }, 'aria-label': news ? `${name}, ${news} new` : null }, name, news ? h('em', { cls: 'news num' }, String(news)) : null);
       b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
       return b;
     };
@@ -269,8 +279,8 @@ export class UI {
           else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
-          link('Locker', ICONS.shirt, () => this.locker()), link('Awards', ICONS.cup, () => this.awards()),
-          link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys()))),
+          link('Locker', ICONS.shirt, () => this.locker(), fresh.length - toys), link('Awards', ICONS.cup, () => this.awards()),
+          link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys))),
     );
   }
 
@@ -372,7 +382,7 @@ export class UI {
   private toyPictures: Record<string, string> = {};
 
   private toys(): void {
-    const { data } = this.progress;
+    const { data, fresh } = this.progress;
     const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
       const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
       const place = PLACES.find((x) => x.id === t.place);
@@ -381,12 +391,14 @@ export class UI {
       // One opened from the settings to try it out has no date.
       const on = data.achievements[t.needs];
       const earned = on ? `Unlocked ${new Date(on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).replaceAll(' ', '\u00a0')}` : 'Tap to play';
-      return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
+      return h('button', { 'data-toy': t.id, 'data-new': fresh.includes(`toy-${t.id}`) ? `toy-${t.id}` : null, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
         if (!open) return;
         this.act.tap(); d.close(); this.act.toy(t.id);
       } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : place && !this.progress.unlocked(place) ? `Unlock the ${place.name} in the Locker first` : `${a.how} (${a.progress(data)} so far)`));
     }));
-    const d = this.sheet('Toys', [shelf]);
+    const d = this.sheet('Toys', [shelf], { onclose: () => seen() });
+    const seen = this.watchNew(d);
+    d.querySelector('[data-new]')?.scrollIntoView({ block: 'center' });
     // One picture at a time, so that the shelf opens at once.
     const fill = (left: HTMLElement[]) => {
       const i = left.shift(), id = i?.dataset.picture as ToyId;
@@ -513,6 +525,7 @@ export class UI {
     act.portraits(BALLS.filter((b) => progress.unlocked(b)).map((b) => b.id)); // all at once is quicker
     const body = h('div');
     const note = h('p', { role: 'status', cls: 'note' }, 'Tap a grey one to see how to earn it.');
+    const fresh = progress.fresh.filter((w) => !w.startsWith('toy-'));
     const grids = h('div');
     let asked = '';
     const draw = () => {
@@ -528,15 +541,31 @@ export class UI {
             if (open) { act.wear(kind, it.id); act.burn(kind === 'flame'); }
             note.textContent = open ? `${it.name} is on.` : `${it.name} is locked. ${this.howToEarn(it)}`;
             draw();
-          } }, icon, it.name);
+          }, 'data-new': fresh.includes(`${kind}-${it.id}`) ? `${kind}-${it.id}` : null }, icon, it.name);
       }))];
       grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...(data.place === 'none' ? [] : grid('Back wall', WALLS, 'wall')), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'));
     };
     body.append(grids);
     draw();
-    const d = this.sheet('Locker', [body], { clear: true, onclose: () => act.locker(false) });
+    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { seen(); act.locker(false); } });
     d.querySelector('header')!.after(note);
     d.style.maxHeight = '56dvh';
+    const seen = this.watchNew(d);
+    if (fresh.length) {
+      note.textContent = `${fresh.length} new. Look for the yellow tag.`;
+      d.querySelector('[data-new]')?.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  /** What is new counts as looked at once it has been in view. Gives what to call when the sheet closes. */
+  private watchNew(sheet: HTMLElement): () => void {
+    const viewed = new Set<string>();
+    const watch = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) viewed.add((e.target as HTMLElement).dataset.new!); }, { threshold: 0.6 });
+    sheet.querySelectorAll('[data-new]').forEach((el) => watch.observe(el));
+    return () => {
+      watch.disconnect();
+      if (viewed.size) { this.progress.see(viewed); this.renderMenu(); }
+    };
   }
 
   /** The tuning settings stay out of sight until the version line in Settings is tapped five times. */
@@ -608,7 +637,7 @@ export class UI {
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
-        row('Music', 'On the menu', slider('music', 0, 1, 'Music')),
+        ...(MUSIC ? [row('Music', 'On the menu', slider('music', 0, 1, 'Music'))] : []),
         row('Environment sounds', 'Such as waves at the beach', toggle('placeSound', 'Environment sounds')),
         ...hidden,
         h('div', { cls: 'stack' }, reset),
@@ -690,7 +719,7 @@ export class UI {
       [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
       [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm electrifies the rim, fog covers the glass, the hoop moves, ice closes it, wind blows, the rim shrinks or the clock is short.`],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
-      [COIN, 'Baskets earn coins', 'Buy power-ups between rounds. The rest goes in your bank and can save a lost run.'],
+      [COIN, 'Baskets earn coins', 'Spend them on power-ups between rounds, or save them for a second try when you lose.'],
     ]);
   }
 
@@ -724,7 +753,7 @@ export class UI {
     const draw = () => body.replaceChildren(
       h('div', { cls: 'purse' }, coins(run.coins), h('p', {}, run.bought.length === SLOTS ? 'You carry two, so you are ready.'
         : run.bought.length ? 'You can carry one more.'
-        : run.offers.some((p) => p.price <= run.coins) ? `Pick up to two for round ${run.round + 1}, or keep your coins.`
+        : run.offers.some((p) => p.price <= run.coins) ? `Pick up to two for round ${run.round + 1}, or save for a second try.`
           : 'Not enough for these yet. You keep your coins.')),
       ...run.offers.map((p) => {
         const mine = run.bought.includes(p.id);
@@ -733,6 +762,7 @@ export class UI {
           onclick: () => { if (run.buy(p.id)) { this.act.tap(); draw(); } },
         }, powerIcon(p.id), h('div', {}, h('b', {}, p.name), h('p', {}, p.line)), mine ? h('span', { cls: 'done' }, 'Bought') : coins(p.price));
       }),
+      ...(run.rescued ? [] : [this.saving(run)]),
       this.upNext(run),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: 'next-round', onclick: () => { this.act.tap(); d.close(); } },
         `Start round ${run.round + 1}`)));
@@ -740,15 +770,23 @@ export class UI {
     draw();
   }
 
+  /** Spend or save: how far these coins go towards a second try in the next round. */
+  private saving(run: PowerSession): HTMLElement {
+    const price = run.rescuePrice('coin', run.round + 1), short = price - run.coins;
+    return h('p', { cls: `saving${short > 0 ? '' : ' enough'}` }, h('b', {}, 'Second try if you lose'),
+      h('span', { role: 'img', 'aria-label': `${run.coins} of ${price} coins`, style: `--k:${Math.min(1, run.coins / price)}` }),
+      short > 0 ? `${short} coins short of ${price}` : `You can afford it. It costs ${price}`);
+  }
+
   /** The clock has run out, but there are coins. `choose` gets null for no, thanks. */
   rescue(run: PowerSession, choose: (kind: Rescue | null) => void): void {
-    const { progress } = this, purse = progress.purse(run);
+    const purse = run.coins;
     let kind: Rescue | null = null;
     const offer = (id: Rescue, icon: string, name: string, line: string) => {
-      const price = progress.rescuePrice(run, id), i = h('i');
+      const price = run.rescuePrice(id), i = h('i');
       i.innerHTML = icon;
       return h('button', { cls: 'ware', 'data-rescue': id, disabled: price > purse ? '' : null, onclick: () => { this.act.tap(); kind = id; d.close(); } },
-        i, h('div', {}, h('b', {}, name), h('p', {}, line)), price ? coins(price) : h('span', { cls: 'done' }, 'Free'));
+        i, h('div', {}, h('b', {}, name), h('p', {}, line)), coins(price));
     };
     const d = this.sheet('Not over yet?', [
       h('div', { cls: 'purse' }, coins(purse), h('p', {}, `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go. You get one rescue a run.`)),
@@ -779,12 +817,16 @@ export class UI {
 
   // ---- play ------------------------------------------------------------
 
+  /** How many pixels at the top belong to the phone's clock and camera. */
+  get clear(): number { return parseFloat(getComputedStyle(this.screens.hud).paddingTop) || 0; }
+
   resetHud(): void {
     this.shown = { score: -1, left: '', right: '' };
     this.callEl.getAnimations().forEach((a) => a.cancel());
   }
 
   updateHud(s: Session, hidden: boolean): void {
+    this.showCombo(hidden ? 0 : s.streak);
     this.scoreEl.style.opacity = hidden ? '0' : '1';
     const c = s.challenge;
     const run = s instanceof PowerSession ? s : null;
@@ -834,6 +876,22 @@ export class UI {
       if (run) this.rightNum.insertAdjacentHTML('afterbegin', COIN);
       this.rightText.textContent = rightText;
     }
+  }
+
+  /** A comic burst that grows with every basket in a row, and drops off at a miss. */
+  private showCombo(n: number): void {
+    if (n === this.combo) return;
+    const up = n > this.combo, el = this.comboEl;
+    this.combo = n;
+    if (n < 2) {
+      if (el.firstChild) el.animate([{ opacity: 1 }, { opacity: 1, transform: 'translateY(-10px) rotate(8deg)', offset: 0.25, easing: 'ease-in' }, { opacity: 0, transform: 'translateY(150px) rotate(50deg)' }], { duration: 520 }).onfinish = () => { if (this.combo < 2) el.replaceChildren(); };
+      return;
+    }
+    const step = n < 4 ? 0 : n < 7 ? 1 : n < 10 ? 2 : 3;
+    el.getAnimations().forEach((a) => a.cancel());
+    el.dataset.step = String(step);
+    el.innerHTML = `${burst(step)}<b class="num">${n}<i>x</i></b><span>Combo</span>`;
+    if (up) el.animate([{ transform: 'scale(.3) rotate(-30deg)', easing: 'cubic-bezier(.2,1.4,.4,1)' }, { transform: 'scale(1.28) rotate(9deg)', offset: 0.45 }, { transform: 'scale(.93) rotate(-4deg)', offset: 0.7 }, { transform: 'none' }], { duration: 480 });
   }
 
   /** "Tap to begin", with what to do below it. Null takes it away. */

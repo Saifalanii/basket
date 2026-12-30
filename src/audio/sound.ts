@@ -28,6 +28,8 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
   lava: { file: 'lava', level: 0.32, loop: 24 },
 };
+/** Off until there is a tune worth hearing. */
+export const MUSIC: boolean = false;
 /** The menu's tune. It repeats without a gap after this many seconds. */
 export const MENU = { file: 'menu', level: 0.9, loop: 65.4545 };
 type Clip = keyof typeof FILES;
@@ -292,12 +294,13 @@ export class Sound {
       if (name !== 'rain' && name !== 'hourglass') gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
       source.connect(gain).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
-      this.playing = { source, gain, level };
+      this.playing = { source, gain, level, from: ctx.currentTime + 1 };
     } catch { /* quiet without it */ }
   }
   /** The waves grow as the bottle is shaken, 0 to 1. */
   swell(k: number): void {
-    if (this.playing && this.ctx && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
+    // Not before it has faded in, or the two pull the volume to and fro.
+    if (this.playing && this.ctx && this.ctx.currentTime > this.playing.from && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
   }
   /** Sand is heard as long as it moves, 0 to 1. */
   trickle(k: number): void {
@@ -311,7 +314,7 @@ export class Sound {
   /** The ink in the 8 ball, through its thick shell. */
   slosh(k: number): void { if (this.ready('slosh', 0.24)) this.clip('slosh', 0.2 + 0.25 * k, { rate: 0.75 + 0.15 * Math.random(), cutoff: 1400 }); }
   private around: Around | null = null;
-  private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
+  private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number; from: number } | null = null;
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }
   ignite(): void { if (this.ready('ignite', 0.5)) this.clip('ignite', 0.75); }
   achievement(): void { if (this.ready('achievement', 0.5)) this.clip('clapping', 1); }

@@ -22,7 +22,7 @@ import { Hourglass } from './toys/hourglass.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
-import { Sound, struck } from './audio/sound.ts';
+import { MUSIC, Sound, struck } from './audio/sound.ts';
 import { UI } from './ui/ui.ts';
 import { Viewport } from './ui/viewport.ts';
 
@@ -394,7 +394,7 @@ function goMenu(): void {
   sizeHoop(USUAL_RIM_R);
   floorFor(null);
   state = 'menu';
-  sound.music(true);
+  sound.music(MUSIC);
   showcase(ui.mode);
   session = null;
   timeScale = 1;
@@ -492,13 +492,13 @@ function openShop(run: PowerSession): void {
 // Out of time in Power Play: a coin or a cookie may bring some back, once a run.
 let chosen: Rescue | null = null;
 let fate: Fate | null = null;
-function canRescue(run: PowerSession): boolean { return !run.rescued && progress.rescuePrice(run, 'coin') <= progress.purse(run); }
+function canRescue(run: PowerSession): boolean { return !run.rescued && run.rescuePrice('coin') <= run.coins; }
 function offerRescue(run: PowerSession): void {
   state = 'rescue';
   chosen = fate = null;
   stage.fire.goal = 0;
   ui.rescue(run, (kind) => {
-    if (!kind || !progress.payRescue(run, kind)) { endRound(); return; }
+    if (!kind || !run.payRescue(kind)) { endRound(); return; }
     chosen = kind;
     tossed = null;
     if (kind === 'coin') sound.prize('coin');
@@ -514,7 +514,6 @@ function tapRescue(strength = 1): void {
   if (!fate) {
     sound.unlock();
     fate = run.rescue(chosen);
-    if (fate === 'refund') progress.refundRescue();
     ui.ready(null);
     stage.rescue.go(fate, strength);
   } else if (stage.rescue.done) {
@@ -829,6 +828,7 @@ async function holdScreen(): Promise<void> {
 function releaseScreen(): void { void lock?.release().catch(() => {}); lock = null; }
 
 const resize = () => {
+  stage.clear = ui.clear;
   stage.resize(canvas.clientWidth, canvas.clientHeight);
   if (state === 'menu' || state === 'results') stage.cover(ui.panel(), true);
 };
@@ -874,7 +874,7 @@ document.addEventListener('pointermove', (e) => { if (e.pointerId === blade && s
 for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { if (e.pointerId === blade) blade = null; });
 
 // Browsers allow sound only from a first tap, wherever that is.
-sound.music(true);
+sound.music(MUSIC);
 for (const type of ['pointerup', 'click'] as const) document.addEventListener(type, () => { if (state === 'menu') sound.unlock(); });
 
 document.addEventListener('visibilitychange', () => {

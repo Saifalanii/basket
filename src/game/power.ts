@@ -42,13 +42,17 @@ const SHORT_SECONDS = 20;
 const STORM_SECONDS = 60;
 /** Power-ups cost this much more each round. */
 const DEARER = 0.1;
-const dearer = (price: number, round: number): number => Math.round(price * (1 + (round - 1) * DEARER) / 10) * 10;
+const dearer = (price: number, round: number, by = DEARER): number => Math.round(price * (1 + (round - 1) * by) / 10) * 10;
 
-/** When the clock has run out: one way back into the round for each run, paid with coins from the bank. */
+/** When the clock has run out: one way back into the round for each run, paid with what this run has earned. */
 export type Rescue = 'coin' | 'cookie';
 export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund';
-/** Prices, set by what runs leave over: about 240 coins for an average player, 450 to 750 for a good one. */
-const RESCUES: Record<Rescue, number> = { coin: 400, cookie: 600 };
+/**
+ * Prices, and how much of them is added each round. Set by simulated runs, so that it is one or the other: a good
+ * player who spends in the shop can hardly ever pay for a rescue, and one who saves mostly can.
+ */
+const RESCUES: Record<Rescue, number> = { coin: 500, cookie: 750 };
+const RESCUE_DEARER = 0.25;
 /** Seconds that each fate puts on the clock. The rest end the run. */
 export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5 };
 /** What is in the cookies, out of a hundred. */
@@ -87,8 +91,8 @@ const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop
- * takes only coins of this run, so nobody can save up and buy the mode easy. What is left goes to
- * the bank, which pays for a rescue.
+ * and a rescue take only coins of this run, so it is spend now or save for a second try. What is
+ * left goes to the bank.
  */
 export class PowerSession extends Session {
   round = 1;
@@ -264,14 +268,24 @@ export class PowerSession extends Session {
   triple = false;
   /** A run is saved only once. */
   rescued = false;
-  rescuePrice(kind: Rescue): number { return dearer(RESCUES[kind], this.round); }
+  rescuePrice(kind: Rescue, round = this.round): number { return dearer(RESCUES[kind], round, RESCUE_DEARER); }
+  payRescue(kind: Rescue): boolean {
+    const price = this.rescuePrice(kind);
+    if (this.rescued || price > this.coins) return false;
+    this.coins -= price;
+    this.paid = price;
+    return true;
+  }
+  private paid = 0;
 
   /** Toss the coin, or open the cookie. */
   rescue(kind: Rescue): Fate {
     this.rescued = true;
     let at = this.random() * 100;
     if (kind === 'coin') return at < 50 ? 'heads' : 'tails';
-    return (COOKIES.find(([, share]) => (at -= share) < 0) ?? COOKIES[0])[0];
+    const fate = (COOKIES.find(([, share]) => (at -= share) < 0) ?? COOKIES[0])[0];
+    if (fate === 'refund') { this.coins += this.paid; this.paid = 0; }
+    return fate;
   }
 
   /** Back into the round, if fate has it so. */

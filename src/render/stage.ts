@@ -17,7 +17,7 @@ import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
 import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
-import { RoomView } from './room.ts';
+import { GLASS_TOP, RoomView } from './room.ts';
 import { AWAY_DEEP, AWAY_FLAT, TABLE, TankView } from './tank.ts';
 import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, WALLS, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
@@ -75,6 +75,10 @@ export class Stage {
   private height = 1;
   /** Lowest floor for this screen, how far a panel lifts it, and the view's shift. */
   private base = ROOM.floor;
+  /** Pixels at the top that belong to the phone. The case stays clear of them. */
+  clear = 0;
+  /** How much larger the view is than the room, so that its top is in sight. */
+  private get roomy(): number { return Math.max(1, (GLASS_TOP - this.base) / (1 - (this.clear + 6) / this.height) / (ROOM.top - this.base)); }
   private lift = 0;
   private liftGoal = 0;
   private slide = 0;
@@ -426,7 +430,7 @@ export class Stage {
 
   /** Raise the floor onto a panel covering this many pixels; `slide` also moves the view up if that is not enough. */
   cover(pixels: number, instant = false, slide = false): void {
-    const units = (pixels / this.height) * (ROOM.top - this.base);
+    const units = (pixels / this.height) * (ROOM.top - this.base) * this.roomy;
     this.liftGoal = Math.max(0, Math.min(units, -0.85 - this.base));
     this.slideGoal = slide ? units - this.liftGoal : 0;
     if (instant) { this.lift = this.liftGoal; this.slide = this.slideGoal; }
@@ -517,19 +521,23 @@ export class Stage {
     const { fog } = this.weather;
     if (!fog.any || b.z < -BALL_R - 0.03) return;
     fog.shape = this.height / this.width;
-    const high = ROOM.top - this.base, x = b.x / ((high * this.width) / this.height) + 0.5, y = (b.y - this.base) / high;
+    const { low, high } = this.view, x = b.x / ((high * this.width) / this.height) + 0.5, y = (b.y - low) / high;
     fog.wipe(x, y, x, y, 0.05);
   }
 
   /** A finger on the glass, in parts of the screen from its bottom left. Gives the strength of a cut through the cookie. */
   swipe(x: number, y: number, at: number, fresh: boolean): number | null {
-    const high = ROOM.top - this.base;
-    return this.rescue.trace((x - 0.5) * ((high * this.width) / this.height), this.base + y * high, at, fresh, this.camera.position);
+    const { low, high } = this.view;
+    return this.rescue.trace((x - 0.5) * ((high * this.width) / this.height), low + y * high, at, fresh, this.camera.position);
   }
 
+  /** What the screen shows at the front glass, from its lower edge up. */
+  private readonly view = { low: ROOM.floor, high: ROOM.top - ROOM.floor };
   private placeCamera(): void {
     const look = this.cat_?.look ?? 0, wind = this.cat_?.wind ?? 0, out = this.outside, back = 1 + (CASE.foot === CASE.deep ? AWAY_DEEP : AWAY_FLAT) * out;
-    const half = ((ROOM.top - this.base) / 2) * back;
+    const foot = this.base - (CASE.foot + TABLE) * out;
+    const half = Math.max((ROOM.top - this.base) * back, (GLASS_TOP - foot) / (1 - (this.clear + 6) / this.height)) / 2;
+    this.view.low = foot; this.view.high = 2 * half;
     const wide = (half * this.width) / this.height;
     const dist = half / TAN;
     const eyeX = this.tilt.x * 1.1 + this.shake.x + ASIDE.cat * look + ASIDE.wind * wind * (1 - look);
@@ -541,7 +549,7 @@ export class Stage {
     cam.updateMatrixWorld();
     // While the view is moved up it also steps back, so the hoop stays below the phone's clock.
     const zoom = 1 + this.slide * STEP_BACK;
-    const low = this.base - (CASE.foot + TABLE) * out - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
+    const low = foot - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
     cam.projectionMatrix.makePerspective((-wide * zoom - eyeX) * k, (wide * zoom - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }

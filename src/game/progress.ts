@@ -1,7 +1,8 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, WALLS } from '../render/themes.ts';
-import { PowerSession, type Rescue } from './power.ts';
+import { TOYS } from '../toys/list.ts';
+import { PowerSession } from './power.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
 
 const KEY = 'pocket-hoops:v1';
@@ -48,6 +49,8 @@ export interface Save extends Outfit {
   achievements: Record<string, number>;
   challenges: string[];
   coached: boolean;
+  /** What has been earned and also looked at, as kind and id. Null before this was kept. */
+  seen: string[] | null;
   /** The mode last chosen on the menu. */
   mode: string;
   /** Has seen how these modes work. */
@@ -71,7 +74,7 @@ const FRESH: Save = {
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', coached: false, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -220,6 +223,7 @@ export class Progress {
     const s = this.data.settings;
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
+    this.data.seen ??= this.earnedWares();
   }
 
   save(): void {
@@ -229,14 +233,29 @@ export class Progress {
   reset(): void {
     const { settings, coached } = this.data;
     this.data = { ...structuredClone(FRESH), xp: 0, settings, coached, flame: FLAMES[0].id };
+    this.data.seen = this.earnedWares();
     this.save();
   }
 
   unlocked(item: { needs: string | null; rank?: number; win?: string }): boolean {
-    if (this.data.settings.openAll) return true;
+    return this.data.settings.openAll || this.has(item);
+  }
+  /** Earned, and not merely opened from the settings. */
+  private has(item: { needs: string | null; rank?: number; win?: string }): boolean {
     if (item.win) return this.data.challenges.includes(item.win);
     if (item.rank) return this.standing.rank >= item.rank;
     return item.needs === null || item.needs in this.data.achievements;
+  }
+
+  private earnedWares(): string[] {
+    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, place: PLACES, flame: FLAMES, toy: TOYS };
+    return Object.entries(kinds).flatMap(([kind, items]) => items.filter((it) => this.has(it)).map((it) => `${kind}-${it.id}`));
+  }
+  /** Earned, but not looked at yet, as kind and id. */
+  get fresh(): string[] { const seen = new Set(this.data.seen); return this.earnedWares().filter((w) => !seen.has(w)); }
+  see(wares: Iterable<string>): void {
+    this.data.seen = [...new Set([...(this.data.seen ?? []), ...wares])];
+    this.save();
   }
 
   /** Takes off whatever is worn but not open. */
@@ -278,27 +297,6 @@ export class Progress {
     return coins;
   }
   private readonly paidIn = new WeakSet<Session>();
-
-  /** What a rescue can be paid with: the bank, and what this run still has. */
-  purse(run: PowerSession): number { return this.data.bank + run.coins; }
-  /** Nothing costs anything while all is open to try out. */
-  rescuePrice(run: PowerSession, kind: Rescue): number { return this.data.settings.openAll ? 0 : run.rescuePrice(kind); }
-  /** The bank pays first, so that the run keeps its coins for the shop. */
-  payRescue(run: PowerSession, kind: Rescue): boolean {
-    this.spent = 0;
-    const price = this.rescuePrice(run, kind);
-    if (run.rescued || price > this.purse(run)) return false;
-    const fromBank = Math.min(price, this.data.bank);
-    this.data.bank -= fromBank;
-    this.spent = price;
-    run.coins -= price - fromBank;
-    this.save();
-    return true;
-  }
-
-  /** The cookie gave the coins back. */
-  refundRescue(): void { this.data.bank += this.spent; this.spent = 0; this.save(); }
-  private spent = 0;
 
   record(s: Session): Outcome {
     const banked = this.deposit(s);

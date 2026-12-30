@@ -172,6 +172,7 @@ void main() {
  * A case with the hoop and a half court inside. One rounded piece of glass wraps the
  * front and sides; the back panel is solid. Same size as the walls the physics uses.
  */
+export const GLASS_TOP = 2.13;
 export class RoomView {
   readonly group = new Group();
   private readonly floor = new Group();
@@ -278,7 +279,7 @@ export class RoomView {
 
   private walls(): Group {
     const g = new Group();
-    const D = ROOM.depth, W = sideAt(-D), top = 2.13, low = LOW, H = top - low, mid = (top + low) / 2, R = 0.27;
+    const D = ROOM.depth, W = sideAt(-D), top = GLASS_TOP, low = LOW, H = top - low, mid = (top + low) / 2, R = 0.27;
     // A soft, light studio, as in the first version.
     const out = new Mesh(new PlaneGeometry(14, 14), new MeshBasicMaterial({ toneMapped: false, }));
     this.out = out;

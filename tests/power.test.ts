@@ -421,26 +421,47 @@ test('a coin is fair, and two cookies out of three bring time', () => {
   assert.equal(good('cookie'), 0.66);
 });
 
-test('what a run leaves over goes to the bank once, and the bank pays for a rescue first', () => {
+test('a rescue is paid with what the run has earned, never from the bank', () => {
   const p = new Progress(null), run = new PowerSession();
-  run.coins = 90;
-  p.data.bank = 350;
-  assert.equal(p.purse(run), 440);
-  assert.equal(p.payRescue(run, 'cookie'), false);
-  assert.deepEqual([p.data.bank, run.coins], [350, 90]);
-  assert.ok(p.payRescue(run, 'coin'));
-  assert.deepEqual([p.data.bank, run.coins], [0, 40]);
-  p.refundRescue();
-  p.refundRescue();
-  assert.equal(p.data.bank, 400);
-  run.rescued = true;
   p.data.bank = 9000;
-  assert.equal(p.payRescue(run, 'coin'), false, 'once a run');
-  p.data.bank = 0;
+  p.data.settings.openAll = true;
+  run.coins = 490;
+  assert.equal(run.payRescue('coin'), false);
+  run.coins = 540;
+  assert.equal(run.payRescue('cookie'), false);
+  assert.ok(run.payRescue('coin'));
+  assert.equal(run.coins, 40);
+  run.coins = 5000;
+  run.rescued = true;
+  assert.equal(run.payRescue('coin'), false, 'once a run');
+  run.coins = 40;
+  // What is left goes to the bank, once.
   assert.equal(p.deposit(run), 40);
   assert.equal(p.record(run).banked, 0);
-  assert.equal(p.data.bank, 40);
+  assert.equal(p.data.bank, 9040);
   // Deeper in, a rescue costs more.
-  run.round = 6;
-  assert.equal(run.rescuePrice('coin'), 600);
+  assert.deepEqual([1, 2, 5].map((r) => run.rescuePrice('coin', r)), [500, 630, 1000]);
+});
+
+test('the cookie that gives the coins back gives back what was paid', () => {
+  const run = new PowerSession(() => 0.95);
+  run.coins = 800;
+  assert.ok(run.payRescue('cookie'));
+  assert.equal(run.coins, 50);
+  assert.equal(run.rescue('cookie'), 'refund');
+  assert.equal(run.coins, 800);
+});
+
+test('what is unlocked is new until it has been looked at, but nothing is new at first', () => {
+  const p = new Progress(null), fresh = (): string[] => p.fresh;
+  assert.equal(fresh().length, 0);
+  p.data.settings.openAll = true;
+  assert.equal(fresh().length, 0, 'opening everything to try it out earns nothing');
+  p.data.achievements.voyage = 1;
+  p.data.xp = 1e6;
+  assert.ok(fresh().includes('toy-bottle') && fresh().some((w) => w.startsWith('flame-')));
+  p.see(['toy-bottle']);
+  assert.ok(!fresh().includes('toy-bottle') && fresh().length > 0);
+  p.see(fresh());
+  assert.equal(fresh().length, 0);
 });
