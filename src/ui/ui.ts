@@ -302,7 +302,8 @@ export class UI {
         }, h('i')))),
         h('div', { cls: 'chooser' }, step(-1, 'M15 4l-8 8 8 8'), this.titleEl, step(1, 'M9 4l8 8-8 8')),
         h('div', { cls: 'modeline' }, tag ? h('b', {}, tag) : null,
-          guide ? h('button', { id: 'how', onclick: () => { act.tap(); guide(); } }, 'How it works') : null),
+          guide ? h('button', { id: 'how', onclick: () => { act.tap(); guide(); } }, 'How it works')
+            : this.mode === 'classic' ? h('button', { id: 'practice', onclick: () => { act.tap(); act.play('practice'); } }, 'How to play') : null),
         h('button', { cls: 'primary', id: 'play', onclick: () => {
           act.tap();
           const { data } = progress;
@@ -695,9 +696,6 @@ export class UI {
         row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.aimHelp, (v) => {
           s.aimHelp = v as AimHelp; set(); draw();
         })),
-        ...(document.getElementById('paused') ? [] : [row('How to play', 'Tilt, flick and score, without a clock', h('button', { cls: 'secondary', id: 'practice', onclick: () => {
-          act.tap(); sheet.close(); act.play('practice');
-        } }, 'Practice'))]),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
         ...(MUSIC ? [row('Music', 'On the menu', slider('music', 0, 1, 'Music'))] : []),
@@ -708,7 +706,7 @@ export class UI {
       ]);
     };
     draw();
-    const sheet = this.sheet('Settings', [body], { onclose });
+    this.sheet('Settings', [body], { onclose });
   }
 
   private sendButton(cls: string): HTMLElement {
@@ -889,7 +887,7 @@ export class UI {
     this.shown = { score: -1, left: '', right: '' };
     this.screens.hud.classList.toggle('tide', s instanceof TideSession);
     this.screens.hud.classList.toggle('practice', s instanceof PracticeSession);
-    this.coachEl.hidden = !(s instanceof PracticeSession);
+    this.coachEl.hidden = !(s instanceof PracticeSession) || !this.beginEl.hidden;
     this.coached = '';
     if (s instanceof PracticeSession) this.coach(s);
     this.callEl.getAnimations().forEach((a) => a.cancel());
@@ -1024,6 +1022,8 @@ export class UI {
   /** "Tap to begin", with what to do below it. Null takes it away. */
   ready(line: string | null, call = 'Tap to begin'): void {
     this.beginEl.hidden = line === null;
+    // What to do in the practice comes after the tap, not with it.
+    this.coachEl.hidden = line !== null || !this.screens.hud.classList.contains('practice');
     if (line !== null) this.beginEl.replaceChildren(h('div', {}, h('b', {}, call), line && h('p', {}, h('span', {}, line))));
   }
 

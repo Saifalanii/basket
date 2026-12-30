@@ -474,8 +474,7 @@ function getReady(): void {
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'Score to push the water down. A miss makes it leap'
-        : session?.mode === 'smash' ? 'Wild shots crack the glass'
-        : session?.mode === 'practice' ? 'A little practice first. No clock' : '');
+        : session?.mode === 'smash' ? 'Wild shots crack the glass' : '');
 }
 
 function begin(byKey = false): void {

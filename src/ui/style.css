@@ -258,7 +258,8 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 #toy-view p { margin: auto auto 12px; max-width: 330px; text-align: center; text-wrap: balance; pointer-events: none; }
 /* The first practice: what to do now, above the board. */
 .practice .score, .practice .combo, .practice > .foot { visibility: hidden; }
-.coach { position: absolute; left: 14px; right: 14px; top: calc(var(--top) + 58px); display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px; background: var(--deep); }
+.coach { position: absolute; left: 14px; right: 14px; top: calc(var(--top) + 58px); display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px; background: var(--deep); animation: coach .3s cubic-bezier(.2, .85, .25, 1); }
+@keyframes coach { from { opacity: 0; transform: translateY(-14px); } }
 .coach[hidden] { display: none; }
 .coach > div { flex: 1; min-width: 0; } .coach b { font: 800 26px/1 var(--big); } .coach p { margin-top: 3px; font-size: 15px; line-height: 1.25; }
 .coach button { align-self: stretch; min-width: 48px; min-height: 44px; font-size: 15px; font-weight: 650; color: var(--dim); }
