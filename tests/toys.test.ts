@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Quaternion, Vector3 } from 'three';
+
+// The toys draw their labels on a canvas, which there is none of here.
+const nothing: unknown = new Proxy(() => {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 1 : nothing), apply: () => nothing, set: () => true });
+Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => nothing }) } });
+const { Hourglass, MINUTE } = await import('../src/toys/hourglass.ts');
+const { Marbles, COUNT, inside } = await import('../src/toys/marbles.ts');
+const { EightBall, ANSWERS } = await import('../src/toys/eightball.ts');
+const { Lava } = await import('../src/toys/lava.ts');
+
+const DOWN = new Vector3(0, -1, 0), STILL = new Vector3(), OVER = new Quaternion(0, 0, 1, 0);
+const run = (toy: { update(dt: number, down: Vector3, spin: Vector3, shake: number): void }, seconds: number, down = DOWN, shake = 0) => { for (let i = 0; i < seconds * 60; i++) toy.update(1 / 60, down, STILL, shake); };
+
+test('the hourglass runs for one minute, and again when it is turned over', () => {
+  const t = new Hourglass(), all = t.heaps[0].share + t.heaps[1].share;
+  run(t, MINUTE);
+  assert.equal(t.past.toFixed(3), '1.000');
+  assert.equal(t.runs, false);
+  t.group.quaternion.copy(OVER);
+  assert.ok(t.past < 0.001);
+  run(t, MINUTE - 3);
+  assert.ok(t.runs && t.past > 0.9 && t.past < 1, `${t.past}`);
+  run(t, 5);
+  assert.ok(!t.runs && t.past > 0.999, `${t.past}`);
+  assert.ok(Math.abs(t.heaps[0].share + t.heaps[1].share - all) < 1e-6);
+});
+
+test('sand stops when the hourglass lies down, and keeps a slope that is not too steep', () => {
+  const t = new Hourglass();
+  run(t, 3, new Vector3(1, -0.1, 0).normalize());
+  assert.equal(t.runs, false);
+  const flat = new Hourglass(), tilted = new Vector3(Math.sin(0.25), -Math.cos(0.25), 0);
+  const before = flat.heaps[1].n.clone();
+  run(flat, 1, tilted);
+  assert.ok(before.angleTo(flat.heaps[1].n) < 0.02, 'a small tilt does not move the heap');
+  run(flat, 1, new Vector3(Math.sin(1), -Math.cos(1), 0));
+  assert.ok(before.angleTo(flat.heaps[1].n) > 0.3, 'a big one does');
+});
+
+test('marbles stay in the bottle whatever is done to it, do not sink into each other, and come to rest', () => {
+  const t = new Marbles();
+  const fine = (gap: number) => {
+    for (let i = 0; i < COUNT; i++) {
+      const p = t.pos[i];
+      assert.ok(Number.isFinite(p.x) && Math.hypot(p.x, p.z) + t.size[i] < inside(p.y) + 0.03, `marble ${i} at ${p.toArray()}`);
+      for (let j = 0; j < i; j++) assert.ok(p.distanceTo(t.pos[j]) > (t.size[i] + t.size[j]) * gap, `${i} and ${j} overlap`);
+    }
+  };
+  for (let i = 0; i < 900; i++) t.update(1 / 60, new Vector3(Math.sin(i * 0.9) * 2, -1 + Math.cos(i * 1.3) * 2, Math.sin(i * 0.05)), new Vector3(Math.sin(i / 40) * 9, 3, 0), 1);
+  assert.ok(t.knock() > 1);
+  fine(0.7);
+  run(t, 1.5, new Vector3(0, 1, 0));
+  assert.ok(t.pos.every((p) => p.y > 0.1), 'upside down they all fall into the neck');
+  run(t, 6);
+  fine(0.9);
+  t.knock();
+  const lay = t.pos.map((p) => p.clone());
+  run(t, 1);
+  assert.equal(t.knock(), 0);
+  assert.ok(Math.max(...t.pos.map((p, i) => p.distanceTo(lay[i]))) < 0.02, 'nothing creeps');
+});
+
+test('the 8 ball only answers after a shake, and not the same every time', () => {
+  const t = new EightBall();
+  run(t, 3);
+  assert.equal(t.says, '');
+  const heard = new Set<string>();
+  for (let i = 0; i < 25; i++) {
+    run(t, 0.5, DOWN, 0.8);
+    assert.equal(t.says, '');
+    run(t, 2.5);
+    assert.ok(t.says && t.turnTo);
+    heard.add(t.says);
+  }
+  assert.equal(ANSWERS.length, 20);
+  assert.ok(heard.size > 6);
+});
+
+test('wax in the lamp goes all the way up and all the way down again, and stays inside', () => {
+  const t = new Lava();
+  let high = 0, low = 0, n = 0;
+  const was = t.blobs.map(() => 0), trips = t.blobs.map(() => 0);
+  for (let i = 0; i < 240 * 30; i++) {
+    t.update(1 / 30, DOWN, STILL, 0);
+    t.blobs.forEach((b, k) => {
+      n++;
+      if (b.p.y > 0.45) { high++; if (was[k] < 0) trips[k]++; was[k] = 1; }
+      if (b.p.y < -0.35) { low++; was[k] = -1; }
+      assert.ok(Math.hypot(b.p.x, b.p.z) < 0.37 && Math.abs(b.p.y) < 1);
+    });
+  }
+  assert.ok(high / n > 0.12 && low / n > 0.12, `high ${(high / n).toFixed(2)} low ${(low / n).toFixed(2)}`);
+  assert.ok(trips.filter((x) => x > 0).length > 7, `trips ${trips}`);
+});

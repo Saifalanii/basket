@@ -252,4 +252,5 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 #toy-view header div { display: flex; gap: 8px; flex: none; }
 #toy-view header button { padding: 0 16px; }
 #toy-view h2 { white-space: nowrap; font-size: clamp(32px, calc(var(--w) * .1), 42px); font-weight: 900; }
+#toy-view p.answer { font: 850 34px/1.1 var(--big); color: var(--pop); }
 #toy-view p { margin: auto auto 12px; max-width: 330px; text-align: center; text-wrap: balance; pointer-events: none; }

@@ -119,7 +119,7 @@ export class Juice implements Toy {
   }
 
   /** The surface is not turned with the bottle, so it stands beside it. */
-  get sea(): Mesh { return this.surface; }
+  get beside(): Mesh { return this.surface; }
 
   /** Pours a flavour until `part` of the scale is full, or has it standing there already. */
   serve(part: number, flavour: Flavour, now = false): void {

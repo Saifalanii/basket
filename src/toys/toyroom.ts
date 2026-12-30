@@ -5,13 +5,27 @@ import { Bottle } from './bottle.ts';
 import { Juice } from './juice.ts';
 import { Globe, winter } from './globe.ts';
 import { jungle } from './jungle.ts';
+import { Hourglass } from './hourglass.ts';
+import { EightBall } from './eightball.ts';
+import { Marbles } from './marbles.ts';
+import { Lava } from './lava.ts';
 import type { Toy } from './parts.ts';
 
 import { flavourAt, type ToyId } from './list.ts';
 
 const FOV = 26;
 /** How each toy stands at first. */
-const HOME: Record<ToyId, Euler> = { globe: new Euler(), jungle: new Euler(), bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2) };
+const HOME: Partial<Record<ToyId, Euler>> = { bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2) };
+const UPRIGHT = new Euler();
+const MAKE: Record<ToyId, () => Toy> = {
+  globe: () => new Globe(winter()), jungle: () => new Globe(jungle()), juice: () => new Juice(), bottle: () => new Bottle(),
+  hourglass: () => new Hourglass(), eight: () => new EightBall(), marbles: () => new Marbles(), lava: () => new Lava(),
+};
+/** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
+const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
+  globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.62, 0.13, -0.12],
+  hourglass: [0.84, 1.55, 0.1, -0.1], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.7, 0.08, -0.12],
+};
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;
 /** This long after the finger lets go, a globe left askew goes back on its foot. */
@@ -63,13 +77,13 @@ export class ToyRoom {
 
   open(id: ToyId): void {
     this.close();
-    const toy = (this.made[id] ??= id === 'globe' ? new Globe(winter()) : id === 'jungle' ? new Globe(jungle()) : id === 'juice' ? new Juice() : new Bottle());
+    const toy = (this.made[id] ??= MAKE[id]());
     this.toy = toy;
-    toy.group.quaternion.copy(this.home.setFromEuler(HOME[id]));
+    toy.group.quaternion.copy(this.home.setFromEuler(HOME[id] ?? UPRIGHT));
     this.homing = false;
     this.id = id;
     this.scene.add(toy.group);
-    if (toy instanceof Bottle || toy instanceof Juice) this.scene.add(toy.sea);
+    if (toy.beside) this.scene.add(toy.beside);
     this.spin.set(0, 0, 0);
     this.alone = 0;
   }
@@ -77,15 +91,20 @@ export class ToyRoom {
   close(): void {
     if (!this.toy) return;
     this.scene.remove(this.toy.group);
-    if (this.toy instanceof Bottle || this.toy instanceof Juice) this.scene.remove(this.toy.sea);
+    if (this.toy.beside) this.scene.remove(this.toy.beside);
     this.toy = this.id = null;
   }
 
   /** Fill the juice bottle as far as `part`, with the flavour of a rank. `now` skips the pouring. */
   serve(part: number, rank: number, now = false): void { if (this.toy instanceof Juice) this.toy.serve(part, flavourAt(rank), now); }
 
-  /** Turn it back to how it stood at first. */
-  reset(): void { this.homing = true; }
+  /** Turn it back to how it stood at first. An hourglass is turned over instead. */
+  reset(): void {
+    if (!this.toy || !this.id) return;
+    this.home.setFromEuler(HOME[this.id] ?? UPRIGHT);
+    if (this.toy instanceof Hourglass && this.toy.up.y > 0) this.home.copy(OVER);
+    this.homing = true;
+  }
   hold(on: boolean): void { this.held = on; this.homing = false; if (on) this.spin.set(0, 0, 0); this.alone = 0; }
   /** The finger moved this far, in half screen widths. */
   drag(dx: number, dy: number): void { this.dragged.x += dy * TURN; this.dragged.y += dx * TURN; }
@@ -99,6 +118,7 @@ export class ToyRoom {
     this.slow.lerp(this.down, 1 - Math.exp(-dt * 6));
     const shake = this.shaking = Math.min(1.6, Math.max(0, A.subVectors(this.down, this.slow).length() - 0.12));
 
+    if (toy.turnTo && !this.held) { this.home.copy(toy.turnTo); toy.turnTo = null; this.homing = true; }
     const { quaternion } = toy.group, up = UP.copy(toy.up ?? Y).applyQuaternion(quaternion);
     if (this.held) {
       // What has a foot turns on it, as on a turntable, and tips towards you or away. The bottle turns freely.
@@ -145,16 +165,17 @@ export class ToyRoom {
 
   resize(aspect: number): void {
     // The toy fills the width of the screen, with some air beside it.
-    const wide = this.id === 'bottle' ? 1.3 : this.id === 'juice' ? 0.84 : 1.14;
-    const z = Math.max(wide / aspect, this.id === 'juice' ? 1.62 : 1.3) / Math.tan((FOV * Math.PI) / 360) + 0.4;
+    const [wide, tall, eye, look] = VIEW[this.id ?? 'globe'];
+    const z = Math.max(wide / aspect, tall) / Math.tan((FOV * Math.PI) / 360) + 0.4;
     this.camera.aspect = aspect;
-    this.camera.position.set(0, z * (this.id === 'bottle' ? 0.24 : 0.13), z);
-    this.camera.lookAt(0, this.id === 'bottle' ? 0 : this.id === 'juice' ? -0.12 : -0.13, 0);
+    this.camera.position.set(0, z * eye, z);
+    this.camera.lookAt(0, look, 0);
     this.camera.updateProjectionMatrix();
   }
 
   render(): void { this.renderer.render(this.scene, this.camera); }
 }
+const OVER = new Quaternion(0, 0, 1, 0);
 const REST = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
 const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), UP = new Vector3(), Q = new Quaternion();
 /** How the phone is usually held counts as straight down. */

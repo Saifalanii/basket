@@ -9,6 +9,7 @@ export const FILES = {
   whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
+  marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain';
 /** Long recordings: one for each toy, the sea of Glass House and the rain of a storm. `loop` is where a seamless one repeats, in seconds. */
@@ -18,6 +19,8 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   rain: { file: 'rain', level: 0.42, loop: 36 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
+  hourglass: { file: 'sand', level: 0.5, loop: 14 },
+  lava: { file: 'lava', level: 0.32, loop: 24 },
 };
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
@@ -228,7 +231,7 @@ export class Sound {
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      if (name !== 'rain') gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
+      if (name !== 'rain' && name !== 'hourglass') gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 0.9);
       source.connect(gain).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
       this.playing = { source, gain, level };
@@ -238,6 +241,17 @@ export class Sound {
   swell(k: number): void {
     if (this.playing && this.ctx && this.ready('swell', 0.15)) this.playing.gain.gain.setTargetAtTime(this.playing.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
   }
+  /** Sand is heard as long as it moves, 0 to 1. */
+  trickle(k: number): void {
+    if (this.around === 'hourglass' && this.playing && this.ctx && this.ready('trickle', 0.06)) this.playing.gain.gain.setTargetAtTime(this.playing.level * k, this.ctx.currentTime, 0.09);
+  }
+  /** Marbles knock together, or against the glass. */
+  marble(speed: number): void {
+    const k = Math.min(1, speed / 4);
+    if (this.ready('marble', 0.035)) this.clip('marble', 0.1 + 1.7 * k ** 1.1, { rate: 0.92 + 0.2 * Math.random(), cutoff: 2500 + 14000 * k });
+  }
+  /** The ink in the 8 ball, through its thick shell. */
+  slosh(k: number): void { if (this.ready('slosh', 0.24)) this.clip('slosh', 0.2 + 0.25 * k, { rate: 0.75 + 0.15 * Math.random(), cutoff: 1400 }); }
   private around: Around | null = null;
   private playing: { source: AudioBufferSourceNode; gain: GainNode; level: number } | null = null;
   smash(): void { if (this.ready('smash', 0.5)) this.clip('smash', 1); }

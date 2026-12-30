@@ -1,7 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BufferAttribute, CanvasTexture, Group, CustomBlending, FrontSide, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SRGBColorSpace,
-  type BufferGeometry, type Material, type Side, type Vector3,
+  type BufferGeometry, type Material, type Object3D, type Quaternion, type Side, type Vector3,
 } from 'three';
 
 /** One toy: a thing in the hand that answers to gravity, to a shake and to being turned. */
@@ -11,7 +11,22 @@ export interface Toy {
   readonly group: Group;
   /** Its own upward direction, if it stands on a foot and goes back on it when it is let go. */
   readonly up?: Vector3;
+  /** What belongs to it but does not turn with it. */
+  readonly beside?: Object3D;
+  /** Where it wants to turn by itself. Whoever turns it there takes this away. */
+  turnTo?: Quaternion | null;
+  /** What it has to say, if anything. */
+  readonly says?: string;
 }
+
+/** Up to 1 where a mirrored ray `r` meets the window of four panes, up on the left, or a softer light low on the right. */
+export const LAMPS = /* glsl */ `
+float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
+float lamps(vec3 r) {
+  vec2 a = vec2(atan(r.x, r.z), r.y);
+  float window = lamp(a, vec2(-0.95, 0.52), vec2(0.23, 0.17), 0.012) * smoothstep(0.010, 0.022, abs(a.x + 0.95)) * smoothstep(0.008, 0.018, abs(a.y - 0.52));
+  return window * 0.62 + lamp(a, vec2(1.35, -0.25), vec2(0.10, 0.30), 0.10) * 0.22;
+}`;
 
 export const matte = (color: string, roughness = 0.75, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
 export function part(g: BufferGeometry, m: Material, x = 0, y = 0, z = 0): Mesh {
@@ -77,18 +92,12 @@ export function glass(edge: string, side: Side = FrontSide, strength = 1): Shade
     uniforms: { uEdge: { value: new MeshStandardMaterial({ color: edge }).color }, uStrength: { value: strength } },
     vertexShader: 'varying vec3 vN, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `
-varying vec3 vN, vP; uniform vec3 uEdge; uniform float uStrength;
-float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
+varying vec3 vN, vP; uniform vec3 uEdge; uniform float uStrength; ${LAMPS}
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float c = max(0.0, dot(n, v)), f = 0.03 + 0.97 * pow(1.0 - c, 3.6);
-  vec3 r = reflect(-v, n);
-  vec2 a = vec2(atan(r.x, r.z), r.y);
-  // A window of four panes, up on the left, and a softer light low on the right.
-  float window = lamp(a, vec2(-0.95, 0.52), vec2(0.23, 0.17), 0.012) * smoothstep(0.010, 0.022, abs(a.x + 0.95)) * smoothstep(0.008, 0.018, abs(a.y - 0.52));
-  float glow = lamp(a, vec2(1.35, -0.25), vec2(0.10, 0.30), 0.10);
-  float light = (window * 0.62 + glow * 0.22) * uStrength;
+  float light = lamps(reflect(-v, n)) * uStrength;
   float rim = f * 0.62 * uStrength;
   gl_FragColor = vec4(sRGBTransferOETF(vec4(uEdge, 1.0)).rgb * rim + vec3(light), clamp(rim * 0.6 + light, 0.0, 1.0));
 }`,

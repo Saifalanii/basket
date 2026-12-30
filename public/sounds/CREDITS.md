@@ -16,6 +16,10 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `musicbox` | The music box in a real snow globe, playing We Wish You a Merry Christmas (a traditional tune): mhtaylor67, https://freesound.org/s/260556/ |
 | `sleigh-1..3` | Sleigh bells: soundstack, https://freesound.org/s/255104/ |
 | `jungle` | Birds and crickets in Nagarhole Wildlife Sanctuary, India: seventhsamurai, https://freesound.org/s/644886/ |
+| `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |
+| `marble-1..5` | Marbles rolling out of a glass bottle: Vampirella17, https://freesound.org/s/82424/ |
+| `slosh-1..3` | A small bottle of water being shaken: SmeckoGeck, https://freesound.org/s/852119/ |
+| `lava` | Bubbles under water: KolbyRFX, https://freesound.org/s/852478/ |
 | `rustle-1..3` | Leaves in a forest: giddster, https://freesound.org/s/437356/ |
 | `pour`, `fizz` | A soda poured into a glass: seth-m, https://freesound.org/s/341067/ |
 | `rain` | Pouring rain through an open window: KaleidacousticsAudio, https://freesound.org/s/630424/ |

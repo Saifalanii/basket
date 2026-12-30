@@ -1,9 +1,13 @@
-export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle';
+export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle' | 'hourglass' | 'eight' | 'marbles' | 'lava';
 /** Prizes to play with, won with awards from any mode. */
 export const TOYS: { id: ToyId; name: string; needs: string; hint: string }[] = [
   { id: 'juice', name: 'Juice Bottle', needs: 'thirst', hint: 'It fills up as you get closer to your next rank.' },
   { id: 'globe', name: 'Snow Globe', needs: 'flurry', hint: 'Shake your phone to make it snow. Spin it with a finger.' },
   { id: 'bottle', name: 'Ship in a Bottle', needs: 'voyage', hint: 'Tilt your phone to make waves. Spin it with a finger.' },
+  { id: 'marbles', name: 'Marble Bottle', needs: 'lost', hint: 'Tilt your phone to roll them, or turn the bottle with a finger.' },
+  { id: 'hourglass', name: 'Hourglass', needs: 'time', hint: 'The sand runs for one minute. Turn it over to start again.' },
+  { id: 'lava', name: 'Lava Lamp', needs: 'heat', hint: 'Watch the wax rise and sink. Shake it to break it up.' },
+  { id: 'eight', name: 'Mystery 8 Ball', needs: 'lucky', hint: 'Ask it a question, then shake your phone for the answer.' },
   { id: 'jungle', name: 'Jungle Globe', needs: 'expedition', hint: 'Shake your phone to make the leaves fly. Spin it with a finger.' },
 ];
 

@@ -364,14 +364,13 @@ export class UI {
     })]);
   }
 
-  private toyPictures: Record<string, string> | null = null;
+  private toyPictures: Record<string, string> = {};
 
   private toys(): void {
     const { data } = this.progress;
-    this.toyPictures ??= this.act.toyPictures(TOYS.map((t) => t.id));
     const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
       const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
-      const picture = h('i', { style: `background-image:url(${this.toyPictures![t.id]})` });
+      const picture = h('i', { 'data-picture': t.id });
       if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
       // One opened from the settings to try it out has no date.
       const on = data.achievements[t.needs];
@@ -382,13 +381,23 @@ export class UI {
       } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : `${a.how} (${a.progress(data)} so far)`));
     }));
     const d = this.sheet('Toys', [shelf]);
+    // One picture at a time, so that the shelf opens at once.
+    const fill = (left: HTMLElement[]) => {
+      const i = left.shift(), id = i?.dataset.picture as ToyId;
+      if (!i || !d.open) return;
+      const made = id in this.toyPictures;
+      if (!made) this.toyPictures[id] = this.act.toyPictures([id])[id];
+      i.style.backgroundImage = `url(${this.toyPictures[id]})`;
+      if (made) fill(left); else setTimeout(() => fill(left), 30);
+    };
+    fill([...shelf.querySelectorAll<HTMLElement>('[data-picture]')]);
   }
 
   /** The toy has the whole screen, and a finger anywhere on it turns it. */
   showToy(id: ToyId, at: Standing): void {
     const { act } = this, toy = TOYS.find((t) => t.id === id)!, s = this.screens['toy-view'];
     const done = h('button', { cls: 'secondary', id: 'toy-done', onclick: () => { act.tap(); act.toyDone(); this.toys(); } }, 'Done');
-    const reset = h('button', { cls: 'secondary', id: 'toy-reset', onclick: () => { act.tap(); act.toyReset(); } }, 'Reset');
+    const reset = h('button', { cls: 'secondary', id: 'toy-reset', onclick: () => { act.tap(); act.toyReset(); } }, id === 'hourglass' ? 'Turn over' : 'Reset');
     s.replaceChildren(h('header', {}, h('h2', {}, toy.name), h('div', {}, reset, done)), h('p', {}, id === 'juice' ? `${flavourAt(at.rank).name} juice, ${Math.floor(at.part * 100)}% full. ${at.toNext.toLocaleString('en')} XP more takes you to rank ${at.rank + 1}, and ${flavourAt(at.rank + 1).name.toLowerCase()}.` : toy.hint));
     let finger: { id: number; x: number; y: number } | null = null;
     s.onpointerdown = (e) => {
@@ -405,6 +414,15 @@ export class UI {
     };
     s.onpointerup = s.onpointercancel = (e) => { if (finger?.id === e.pointerId) { finger = null; act.toyHold(false); } };
     this.show('toy-view');
+  }
+
+  /** What the toy answers, in place of its hint. */
+  toySays(text: string): void {
+    const p = this.screens['toy-view'].querySelector('p')!;
+    if (p.dataset.says === text || (!text && !p.dataset.says)) return;
+    p.dataset.says = text;
+    p.textContent = text || 'Hmm…';
+    p.classList.toggle('answer', !!text);
   }
 
   /** Says why shaking does nothing. */

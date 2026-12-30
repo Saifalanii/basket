@@ -86,7 +86,7 @@ export class Bottle implements Toy {
   }
 
   /** The surface is not turned with the bottle, so it stands beside it. */
-  get sea(): Mesh { return this.surface; }
+  get beside(): Mesh { return this.surface; }
 
   /** How high the water stands for this `up`: always the same amount of it. */
   private fill(up: Vector3): number {
