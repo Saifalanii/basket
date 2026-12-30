@@ -217,6 +217,39 @@ export class RoomView {
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
 
+  /** Stand the case in a real place: a photograph far behind it, seen through a back wall of clear glass. */
+  setPlace(id: string | null, ready: () => void = () => {}): void {
+    this.place = id;
+    const show = () => {
+      const far = this.place !== null && this.view !== null;
+      this.pane.visible = this.vista.visible = far;
+      this.back.visible = this.out.visible = !far;
+      if (far) { this.vista.material.map = this.view; this.vista.material.needsUpdate = true; this.glass.uWall.value = this.mirrored; }
+      else this.glass.uWall.value = this.back.material.map;
+      ready();
+    };
+    this.view = null;
+    show();
+    if (id === null) return;
+    const image = new Image();
+    image.onload = () => {
+      if (this.place !== id) return;
+      const photo = new CanvasTexture(image);
+      photo.colorSpace = SRGBColorSpace;
+      photo.anisotropy = 4;
+      this.view = photo;
+      // The side walls mirror the part of it that lies right behind the back wall.
+      this.mirrored = paint(256, 512, (x) => { const { width: w, height: h } = image; x.drawImage(image, 0.31 * w, 0.18 * h, 0.38 * w, 0.52 * h, 0, 0, 256, 512); });
+      show();
+    };
+    image.src = `./places/${id}.jpg`;
+  }
+  private place: string | null = null;
+  private view: Texture | null = null;
+  private mirrored: Texture | null = null;
+  private vista!: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  private pane!: Mesh;
+
   /** The left wall: how much of a circle is scratched into it, and whether the piece is out. */
   setHole(cut: number, open: boolean): void { this.glass.uScratch.value = cut * 1.03; this.glass.uOpen.value = open ? 1 : 0; }
 
@@ -239,7 +272,7 @@ export class RoomView {
     put(this.out.material, shades(t.out, 300, 760));
     put(this.back.material, shades(t.wall, 0, 900));
     this.glass.uLine.value.set(t.line);
-    this.glass.uWall.value = this.back.material.map;
+    this.glass.uWall.value = this.view ? this.mirrored : this.back.material.map;
     this.lay(floor, t);
   }
 
@@ -281,6 +314,14 @@ export class RoomView {
     const back = new Mesh(bg, new MeshLambertMaterial());
     this.back = back;
     back.position.z = -D; back.receiveShadow = true; g.add(back);
+    // In a real place the back wall is clear: a breath of white, brighter where the light falls across it.
+    this.pane = new Mesh(bg, new MeshBasicMaterial({ transparent: true, depthWrite: false, map: paint(256, 512, (x) => {
+      x.fillStyle = 'rgba(255,255,255,.03)'; x.fillRect(0, 0, 256, 512);
+      for (const [at, wide] of [[70, 60], [150, 16]]) { x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.moveTo(at, 0); x.lineTo(at + wide, 0); x.lineTo(at + wide + 130, 512); x.lineTo(at + 130, 512); x.fill(); }
+    }) }));
+    this.pane.position.z = -D; this.pane.visible = false; g.add(this.pane);
+    this.vista = new Mesh(new PlaneGeometry(8, 12.5), new MeshBasicMaterial({ toneMapped: false }));
+    this.vista.position.set(0, -1.75, -6); this.vista.visible = false; g.add(this.vista);
 
     // One rounded pane wraps the front and both sides, with no frame. It is cut off at the back
     // panel (see the shader), so the sides run straight into it.

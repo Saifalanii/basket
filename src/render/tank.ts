@@ -26,6 +26,8 @@ function plinth(out: number, high: number, bevel: number): ExtrudeGeometry {
 export class TankView {
   readonly group = new Group();
   private readonly lower = new Group();
+  /** Gone where the case stands in a real place: there it stands on the ground of the photograph. */
+  readonly table = new Group();
   private readonly wood = new MeshLambertMaterial({ color: '#8a5a3a' });
 
   constructor() {
@@ -43,12 +45,13 @@ export class TankView {
     c.width = c.height = n;
     const x = c.getContext('2d')!;
     x.filter = 'blur(14px)';
-    x.fillStyle = 'rgba(18,6,30,.8)';
+    x.fillStyle = 'rgba(26,14,12,.75)';
     x.fillRect(44, 44, n - 88, n - 88);
     const dark = new CanvasTexture(c);
     const shade = new Mesh(new PlaneGeometry(3.32, 3.6).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false }));
     shade.position.set(0.05, 0.004, -ROOM.depth / 2 + 0.06);
-    this.lower.add(foot, table, lip, shade);
+    this.table.add(table, lip);
+    this.lower.add(foot, this.table, shade);
     this.group.visible = false;
   }
 
