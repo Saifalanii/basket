@@ -1,4 +1,4 @@
-import { AmbientLight, Color, DirectionalLight, Euler, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
+import { AmbientLight, CircleGeometry, Color, DirectionalLight, Euler, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
 import { GRAVITY } from '../physics/dimensions.ts';
 import { NEUTRAL_DOWN } from '../input/interpreter.ts';
 import { Bottle } from './bottle.ts';
@@ -26,9 +26,23 @@ const MAKE: Record<ToyId, () => Toy> = {
 };
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
-  globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.62, 0.13, -0.12],
-  hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.7, 0.08, -0.12],
+  globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.74, 0.13, 0.03],
+  hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.84, 0.08, 0.02],
   earth: [1.12, 1.3, 0, -0.04], balloon: [1.14, 1.3, 0, 0],
+};
+/**
+ * The light in the room for each toy: how bright the wall is, the sun and all around, and the foot it stands on, if it
+ * does: how low that is and how wide. What glows by itself needs a dark room.
+ */
+interface Mood { wall: number; sun: number; sky: number; foot?: [y: number, wide: number, dark?: number]; stars?: boolean }
+const DAY: Mood = { wall: 1, sun: 2.2, sky: 0.8 };
+const MOOD: Record<ToyId, Mood> = {
+  globe: { ...DAY, foot: [-1.27, 0.93] }, jungle: { ...DAY, foot: [-1.27, 0.93] }, juice: { ...DAY, foot: [-1.13, 0.47] },
+  hourglass: { ...DAY, foot: [-1.05, 0.5] }, marbles: { ...DAY, foot: [-1, 0.53] }, eight: { ...DAY, foot: [-1, 0.6] },
+  bottle: { ...DAY, foot: [-0.8, 0.75, 0.4] },
+  lava: { wall: 0.3, sun: 0.7, sky: 0.42, foot: [-1.36, 0.515] },
+  earth: { wall: 0.07, sun: 2, sky: 0.85, stars: true },
+  balloon: DAY,
 };
 /** Radians for a finger that crosses half the screen's width. */
 const TURN = 2.6;
@@ -54,12 +68,15 @@ export class ToyRoom {
   private readonly down = new Vector3(0, -1, 0);
   private readonly slow = new Vector3(0, -1, 0);
   private readonly wall: Mesh<PlaneGeometry, ShaderMaterial>;
+  private readonly shadow: Mesh<CircleGeometry, ShaderMaterial>;
+  private readonly sun: DirectionalLight;
+  private readonly sky = new AmbientLight('#d8d6ff', 0.85);
 
   constructor(renderer: WebGLRenderer, environment: Texture | null) {
     this.renderer = renderer;
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.3;
-    const sun = new DirectionalLight('#fff6ea', 2.0);
+    const sun = this.sun = new DirectionalLight('#fff6ea', 2.0);
     sun.position.set(-2.4, 4.2, 3.6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -68,15 +85,23 @@ export class ToyRoom {
     Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 2, far: 9 });
     const back = new DirectionalLight('#a9b8ff', 0.8);
     back.position.set(2.5, 1.5, -2.5);
-    this.scene.add(sun, back, new AmbientLight('#d8d6ff', 0.85));
+    this.scene.add(sun, back, this.sky);
     this.wall = new Mesh(new PlaneGeometry(14, 22), new ShaderMaterial({
-      depthWrite: false, uniforms: { uIn: { value: new Color('#8a3dff') }, uOut: { value: new Color('#3b0f97') } },
+      depthWrite: false, uniforms: { uIn: { value: new Color('#8a3dff') }, uOut: { value: new Color('#3b0f97') }, uDim: { value: 1 }, uStars: { value: 0 } },
       vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec2 vQ; uniform vec3 uIn, uOut; void main(){ float d = length(vQ * vec2(1.0, 0.72) - vec2(0.0, 0.35)); gl_FragColor = vec4(mix(uIn, uOut, smoothstep(0.2, 3.4, d)), 1.0);\n#include <colorspace_fragment>\n}',
+      fragmentShader: 'varying vec2 vQ; uniform vec3 uIn, uOut; uniform float uDim, uStars; float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); } void main(){ float d = length(vQ * vec2(1.0, 0.72) - vec2(0.0, 0.35)); gl_FragColor = vec4(mix(uIn, uOut, smoothstep(0.2, 3.4, d)) * uDim, 1.0); if (uStars > 0.0) { vec2 g = vQ * 5.5, c = floor(g); float n = dice(c); vec2 at = 0.2 + 0.6 * vec2(dice(c + 3.1), dice(c + 7.7)); gl_FragColor.rgb += step(0.72, n) * (n - 0.6) * 2.2 * smoothstep(0.035 + 0.05 * dice(c + 1.7), 0.0, length(fract(g) - at)); }\n#include <colorspace_fragment>\n}',
     }));
     this.wall.position.z = -3;
     this.wall.renderOrder = -1;
     this.scene.add(this.wall);
+    // It is dark where the toy stands, and less so further out.
+    this.shadow = new Mesh(new CircleGeometry(1, 48).rotateX(-Math.PI / 2), new ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { uDark: { value: 0 } },
+      vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 vQ; uniform float uDark; void main(){ float away = clamp((length(vQ) - 0.5) / 0.5, 0.0, 1.0); gl_FragColor = vec4(0.03, 0.0, 0.1, uDark * pow(1.0 - away, 2.2)); }',
+    }));
+    this.shadow.renderOrder = -0.5;
+    this.scene.add(this.shadow);
   }
 
   open(id: ToyId): void {
@@ -90,6 +115,16 @@ export class ToyRoom {
     if (toy.beside) this.scene.add(toy.beside);
     this.spin.set(0, 0, 0);
     this.alone = 0;
+    const mood = MOOD[id], { uDim, uStars } = this.wall.material.uniforms;
+    uDim.value = mood.wall; uStars.value = mood.stars ? 1 : 0;
+    this.sun.intensity = mood.sun; this.sky.intensity = mood.sky;
+    this.shadow.visible = !!mood.foot;
+    if (mood.foot) {
+      const [y, wide, dark = 0.75] = mood.foot, k = toy.group.scale.y;
+      this.shadow.position.set(0.03, y * k, 0);
+      this.shadow.scale.set(wide * k * 1.6, 1, wide * k * 1.6);
+      this.shadow.material.uniforms.uDark.value = dark;
+    }
   }
 
   /** Resolves when a toy can be seen as it is. */

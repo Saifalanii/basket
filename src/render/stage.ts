@@ -41,12 +41,18 @@ const STEP_BACK = 0.33;
 /** How far to the right the eye goes to see the left wall: for the cat, and in the wind. */
 const ASIDE = { cat: 1.3, wind: 0.4 };
 
-/** Colour and strength of what falls on the toy: from above, from all around, and from a lamp close by. */
-interface Light { sun: [string, number]; sky: [string, number]; bulb?: [string, number]; shine: number }
+/** Colour and strength of what falls on the toy: from above, from all around, and from a lamp or a bright thing close by. */
+interface Light { sun: [string, number]; sky: [string, number]; lamp?: [colour: string, power: number, x: number, y: number, z: number]; shine: number }
 const LIGHTS: Record<string, Light> = {
   none: { sun: ['#ffffff', 1.9], sky: ['#f4eaff', 1.45], shine: 0.22 },
+  // Sun, blue sky in the shade, and what the sand throws back from below.
+  beach: { sun: ['#fff0cf', 2.3], sky: ['#cbe4ff', 1.2], lamp: ['#ffc878', 0.7, 0, -1.2, -0.8], shine: 0.22 },
+  // Sun through leaves, and green from all around.
+  forest: { sun: ['#fff5cf', 2.35], sky: ['#dbe6c2', 1.2], lamp: ['#a5d04a', 0.8, 0, -1.1, -0.7], shine: 0.2 },
   // Gold from the nearest bulb, which fades into the blue of the night.
-  roof: { sun: ['#ffe2b8', 0.8], sky: ['#93a6f0', 1.02], bulb: ['#ffc050', 3], shine: 0.22 },
+  roof: { sun: ['#ffe2b8', 0.8], sky: ['#93a6f0', 1.02], lamp: ['#ffc050', 3, 0.9, 0.9, -1.2], shine: 0.22 },
+  // Hard sun and black shade: there is no air to soften it. The Earth adds a little blue.
+  moon: { sun: ['#fffaf0', 3.1], sky: ['#8f9ecf', 0.3], lamp: ['#5f9dff', 2.2, 0.95, 1.3, -1.0], shine: 0.16 },
 };
 
 /**
@@ -128,7 +134,6 @@ export class Stage {
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 2.8, bottom: -2.8, near: 0.5, far: 11 });
     this.sun = sun;
-    this.bulb.position.set(0.9, 0.9, -1.2);
     this.scene.add(sun, sun.target, this.sky, this.bulb);
     this.shine('none');
 
@@ -263,7 +268,8 @@ export class Stage {
     const l = LIGHTS[id] ?? LIGHTS.none;
     this.sun.color.set(l.sun[0]); this.sun.intensity = l.sun[1];
     this.sky.color.set(l.sky[0]); this.sky.intensity = l.sky[1];
-    this.bulb.color.set(l.bulb?.[0] ?? '#ffffff'); this.bulb.intensity = l.bulb?.[1] ?? 0;
+    const [colour, power, x, y, z] = l.lamp ?? ['#ffffff', 0, 0, 0, 0];
+    this.bulb.color.set(colour); this.bulb.intensity = power; this.bulb.position.set(x, y, z);
     this.scene.environmentIntensity = l.shine;
   }
   private readonly sun: DirectionalLight;

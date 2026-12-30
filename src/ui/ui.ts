@@ -705,7 +705,7 @@ export class UI {
   /** What it looks like, small. */
   private icon(kind: Kind, it: Ware): HTMLElement {
     if ('heart' in it) return flameIcon(it);
-    const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id]})`
+    const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id] ?? 'data:,'})`
       : 'colours' in it ? `background-image:url(${netPicture(it)})`
       : 'colour' in it ? ('art' in it ? `background:url(${hoopPicture(it as HoopDesign)}) center/cover !important;border:0;box-shadow:none` : `--c:${it.colour}`)
         : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
