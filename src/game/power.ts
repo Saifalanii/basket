@@ -252,6 +252,7 @@ export class PowerSession extends Session {
   /** The ball has hit this prize. */
   grab(prize: Prize): Grabbed | null {
     if (this.over || this.resting || this.overtime || !this.prizes.take(prize)) return null;
+    this.caught++;
     this.grabbed = true;
     const left = GIFTS.filter((id) => !this.active.has(id));
     // A gift with nothing new to give holds coins.
@@ -287,9 +288,16 @@ export class PowerSession extends Session {
 
   /** Balloons popped in this run. */
   popped = 0;
+  /** Cookies opened, and prizes caught. */
+  cookies = 0;
+  caught = 0;
+  /** Times the ball got away from the cat, and times it did not. */
+  escapes = 0;
+  clawed = 0;
   /** Toss the coin, open the cookie, or pop a balloon. */
   rescue(kind: Rescue): Fate {
     this.rescued = true;
+    if (kind === 'cookie') this.cookies++;
     let at = this.random() * 100;
     if (kind === 'coin') return at < 50 ? 'heads' : 'tails';
     if (kind === 'balloon') { this.popped++; return BALLOONS[Math.min(BALLOONS.length - 1, Math.floor((at / 100) * BALLOONS.length))]; }

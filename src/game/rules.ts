@@ -90,6 +90,8 @@ export class Session {
   /** Baskets while lightning had the hoop charged. */
   charged = 0;
   buzzerBeaters = 0;
+  /** The very first shot went in. */
+  opened = false;
   elapsed = 0;
   timeLeft: number | null = null;
   shotsLeft: number | null = null;
@@ -155,6 +157,7 @@ export class Session {
     if (this.over || !this.inFlight) return null;
     this.inFlight = false;
     this.tally.baskets++;
+    if (this.tally.attempts === 1) this.opened = true;
     this.tally[b.kind]++;
     if (b.kind === 'lucky' && b.boardHits > 0) this.boardLucky++;
     this.streak++;

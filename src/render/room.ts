@@ -219,6 +219,8 @@ export class RoomView {
     }) : null;
     this.glass.uWall.value = this.far ?? this.back.material.map;
   }
+  /** The wall behind the hoop is a solid one. */
+  get walled(): boolean { return this.back.visible; }
   /** Below this there is no glass, but the foot of the case. */
   setFoot(y: number): void { this.glass.uFoot.value = y; }
   private far: Texture | null = null;

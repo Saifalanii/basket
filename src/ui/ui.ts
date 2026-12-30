@@ -8,7 +8,8 @@ import {
 } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
-import { BOARDS, FLOORS, GLASSES, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
+import { boardPicture, hoopPicture, netPicture } from '../render/skins.ts';
+import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { PANES, ShatterSession } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
@@ -56,6 +57,8 @@ export interface Actions {
   /** The menu has turned to this mode. */
   showcase(mode: ModeId): void;
   portraits(ids: string[]): Record<string, string>;
+  /** Say when a picture that was still missing can be taken. */
+  onPortrait(then: () => void): void;
   /** Sets the ball alight, to show the fire. */
   burn(on: boolean): void;
   toyPictures(ids: string[]): Record<string, string>;
@@ -73,8 +76,8 @@ export interface Actions {
   resetProgress(): void;
 }
 
-type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall) & { rank?: number; win?: string };
-const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['place', PLACES], ['wall', WALLS]];
+type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall | NetDesign) & { rank?: number; win?: string };
+const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['net', NETS], ['place', PLACES], ['wall', WALLS]];
 const called = (kind: string, it: Ware) => (kind === 'place' ? `the ${it.name}, a new environment` : it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
 const named = (gifts: [Kind, Ware][]) => gifts.map(([kind, it]) => (kind === 'flame' ? `${it.name} fire` : called(kind, it))).join(' and ');
 /** What a rank brings, its fire first. */
@@ -83,7 +86,9 @@ const giftsOf = (rank: number): [Kind, Ware][] => [
   ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it): [Kind, Ware] => [kind, it])),
 ];
 
-const boardColours = (b: Board) => `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
+/** Draws the locker anew once a photograph has come. */
+let redraw = () => {};
+const boardColours = (b: Board) => (b.art ? `background:url(${boardPicture(b, () => redraw())}) center/cover;` : '') + `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
 /** What a challenge brings, or that it is done. */
 const prizeOf = (c: Challenge, done: boolean): Node | null => {
   const board = BOARDS.find((b) => b.win === c.id), hoop = HOOPS.find((b) => b.win === c.id), it = board ?? hoop;
@@ -489,7 +494,8 @@ export class UI {
   private icon(kind: Kind, it: Ware): HTMLElement {
     if ('heart' in it) return flameIcon(it);
     const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id]})`
-      : 'colour' in it ? `--c:${it.colour}`
+      : 'colours' in it ? `background-image:url(${netPicture(it)})`
+      : 'colour' in it ? ('art' in it ? `background:url(${hoopPicture(it as HoopDesign)}) center/cover !important;border:0;box-shadow:none` : `--c:${it.colour}`)
         : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
           : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : 'view' in it ? this.view(it) : 'solid' in it ? this.view((it.solid ? PLACES[0] : PLACES.find((p) => p.id === this.progress.data.place)) ?? PLACES[0]) : this.floorSwatch(it as Floor);
     return h('i', { cls: 'finish' in it ? it.finish : '', style });
@@ -533,7 +539,7 @@ export class UI {
     let asked = '';
     const draw = () => {
       const { data } = progress;
-      const grid = (title: string, items: Ware[], kind: Kind) => [h('h3', {}, title), h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.map((it) => {
+      const grid = (title: string, items: Ware[], kind: Kind) => [h('h3', { 'data-kind': kind }, title), h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.map((it) => {
         const open = progress.unlocked(it);
         const icon = open ? this.icon(kind, it) : hidden(kind === 'flame');
         return h('button', {
@@ -546,12 +552,21 @@ export class UI {
             draw();
           }, 'data-new': fresh.includes(`${kind}-${it.id}`) ? `${kind}-${it.id}` : null }, icon, it.name);
       }))];
-      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...(data.place === 'none' ? [] : grid('Back wall', WALLS, 'wall')), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'));
+      grids.replaceChildren(...grid('Themes', THEMES, 'theme'), ...grid('Environment', PLACES, 'place'), ...(data.place === 'none' ? [] : grid('Back wall', WALLS, 'wall')), ...grid('Floors', FLOORS, 'floor'), ...grid('Glass', GLASSES, 'glass'), ...grid('Backboards', BOARDS, 'board'), ...grid('Balls', BALLS, 'ball'), ...grid('Fire', FLAMES, 'flame'), ...grid('Hoops', HOOPS, 'hoop'), ...grid('Nets', NETS, 'net'));
     };
     body.append(grids);
     draw();
+    act.onPortrait((redraw = () => { if (grids.isConnected) draw(); }));
     const d = this.sheet('Locker', [body], { clear: true, onclose: () => { seen(); act.locker(false); } });
-    d.querySelector('header')!.after(note);
+    // Straight to a shelf, as there are many by now. A dot says that something on it is new.
+    const jump = h('nav', { cls: 'jump', 'aria-label': 'Shelves' }, ...[...grids.querySelectorAll<HTMLElement>('h3')].map((t) => {
+      const kind = t.dataset.kind!;
+      return h('button', { 'data-dot': fresh.some((w) => w.startsWith(`${kind}-`)) ? '' : null, onclick: () => {
+        act.tap();
+        grids.querySelector(`h3[data-kind=${kind}]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } }, t.textContent!);
+    }));
+    d.querySelector('header')!.after(note, jump);
     d.style.maxHeight = '56dvh';
     const seen = this.watchNew(d);
     if (fresh.length) {

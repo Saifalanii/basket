@@ -1,6 +1,6 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
-import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, WALLS } from '../render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
 import { TOYS } from '../toys/list.ts';
 import { PowerSession } from './power.ts';
 import { CHALLENGES, type ModeId, type Session } from './rules.ts';
@@ -32,10 +32,12 @@ export interface Totals {
   rounds: number; seconds: number; attempts: number; baskets: number;
   swish: number; rim: number; bank: number; lucky: number;
   buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number; /** Baskets at the beach, swishes in the forest, the best streak on the roof, the most rounds of Power Play on the Moon, and balloons popped. */ beach: number; forest: number; roof: number; moon: number; popped: number;
+  /** Times the ball got away from the cat, and times it did not. */ saved: number; clawed: number;
+  /** Rounds that began with a basket, prizes caught and cookies opened in Power Play, and baskets on the Moon. */ firsts: number; prizes: number; cookies: number; moonBaskets: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
-export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame' | 'place' | 'wall';
+export type Kind = 'theme' | 'floor' | 'glass' | 'board' | 'ball' | 'hoop' | 'flame' | 'place' | 'wall' | 'net';
 export type Outfit = Record<Kind, string>;
 
 export interface Save extends Outfit {
@@ -72,9 +74,10 @@ const FRESH: Save = {
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0, moon: 0, popped: 0,
+    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -130,13 +133,37 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'liftoff', name: 'Lift-Off', how: 'Score 5,000 baskets', goal: 5000, progress: (s) => s.totals.baskets },
   { id: 'homesick', name: 'Homesick', how: 'Win 5 rounds of one Power Play run on the Moon', goal: 5, progress: (s) => s.totals.moon },
   { id: 'popper', name: 'Pop Star', how: 'Pop 5 balloons in Power Play', goal: 5, progress: (s) => s.totals.popped },
+  { id: 'nine', name: 'Nine Lives', how: 'Save the ball from the cat 9 times in Power Play', goal: 9, progress: (s) => s.totals.saved },
+  { id: 'scratched', name: 'Bad Kitty', how: 'Let the cat pop the ball 5 times', goal: 5, progress: (s) => s.totals.clawed },
+  { id: 'sweet', name: 'Sweet Tooth', how: 'Slice 5 fortune cookies in Power Play', goal: 5, progress: (s) => s.totals.cookies },
+  { id: 'eyes', name: 'Eyes on the Prize', how: 'Catch 40 prizes in Power Play', goal: 40, progress: (s) => s.totals.prizes },
+  { id: 'hole', name: 'Hole in One', how: 'Score with the first shot of 25 games', goal: 25, progress: (s) => s.totals.firsts },
+  { id: 'dark', name: 'After Dark', how: 'Score 150 swishes', goal: 150, progress: (s) => s.totals.swish },
+  { id: 'broken', name: 'Broken In', how: 'Play 200 rounds', goal: 200, progress: (s) => s.totals.rounds },
+  { id: 'giant', name: 'Gas Giant', how: 'Score 2,000 baskets', goal: 2000, progress: (s) => s.totals.baskets },
+  { id: 'stars', name: 'Stargazer', how: 'Score 250 baskets on the Moon', goal: 250, progress: (s) => s.totals.moonBaskets },
+  { id: 'playground', name: 'Playground Legend', how: 'Reach a streak of 15', goal: 15, progress: (s) => s.totals.bestStreak },
+  { id: 'spectrum', name: 'Full Spectrum', how: 'Score 75 of each kind: swish, rim, backboard and lucky bounce', goal: 75,
+    progress: (s) => Math.min(s.totals.swish, s.totals.rim, s.totals.bank, s.totals.lucky) },
+  { id: 'barn', name: 'Can\u2019t Miss a Barn Door', how: 'Score 300 off the backboard', goal: 300, progress: (s) => s.totals.bank },
+  { id: 'metal', name: 'Heavy Metal', how: 'Score 600 off the rim', goal: 600, progress: (s) => s.totals.rim },
+  { id: 'sharp', name: 'Golden Hour', how: 'Score 22 in one Precision game', goal: 22, progress: (s) => s.best.precision },
+  { id: 'fragile', name: 'Handle with Care', how: 'Score 75 in one Shatter game', goal: 75, progress: (s) => s.best.smash },
+  { id: 'hands', name: 'All Hands on Deck', how: 'Score 80 in one High Tide game', goal: 80, progress: (s) => s.best.glass },
+  { id: 'neon', name: 'Neon Nights', how: 'Win 6 rounds in one Power Play run', goal: 6, progress: (s) => s.best.power },
+  { id: 'overtime', name: 'Overtime', how: 'Win 10 rounds in one Power Play run', goal: 10, progress: (s) => s.best.power },
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
 ];
 
+export type Bounce = 'tennis' | 'plastic' | 'beach' | 'clack' | 'golf' | 'wool' | 'football';
 /** Ball pattern ids match the ones in render/ball.ts. */
 export interface BallDesign {
   id: string; name: string; pattern: number;
   a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null; rank?: number;
+  /** Covered with a picture from public/balls. */
+  photo?: boolean;
+  /** What it sounds like when it bounces, if not like a basketball. */
+  sound?: Bounce;
 }
 
 export const BALLS: BallDesign[] = [
@@ -148,22 +175,32 @@ export const BALLS: BallDesign[] = [
   { id: 'marble', name: 'Marble', pattern: 4, a: '#1f6b5c', b: '#dbe6d8', seam: '#0f2b26', gloss: 0.8, metal: 0, needs: 'half' },
   { id: 'melon', name: 'Watermelon', pattern: 5, a: '#2f6b32', b: '#a9c96a', seam: '#1c3b1e', gloss: 0.45, metal: 0, needs: 'silk' },
   { id: 'gold', name: 'Trophy', pattern: 0, a: '#e2ab43', b: '#e2ab43', seam: '#5a3a10', gloss: 0.75, metal: 1, needs: 'unstoppable' },
-  { id: 'tennis', name: 'Tennis ball', pattern: 9, a: '#c9e02a', b: '#c9e02a', seam: '#f4f3ea', gloss: 0, metal: 0, needs: null },
+  { id: 'tennis', name: 'Tennis ball', pattern: 9, a: '#c9e02a', b: '#c9e02a', seam: '#f4f3ea', gloss: 0, metal: 0, needs: null, sound: 'tennis' },
   { id: 'camo', name: 'Camouflage', pattern: 6, a: '#66713a', b: '#c4ad7c', seam: '#17160f', gloss: 0.1, metal: 0, needs: null, rank: 2 },
-  { id: 'airless', name: '3D mesh', pattern: 12, a: '#f1ede4', b: '#f1ede4', seam: '#3b3650', gloss: 0, metal: 0, needs: null, rank: 5 },
-  { id: 'beach', name: 'Beach ball', pattern: 11, a: '#ffffff', b: '#ffffff', seam: '#ffffff', gloss: 1, metal: 0, needs: null, rank: 6 },
+  { id: 'airless', name: '3D mesh', pattern: 12, a: '#f1ede4', b: '#f1ede4', seam: '#3b3650', gloss: 0, metal: 0, needs: null, rank: 5, sound: 'plastic' },
+  { id: 'beach', name: 'Beach ball', pattern: 11, a: '#ffffff', b: '#ffffff', seam: '#ffffff', gloss: 1, metal: 0, needs: null, rank: 6, sound: 'beach' },
   { id: 'zebra', name: 'Zebra', pattern: 8, a: '#17161a', b: '#f3efe6', seam: '#e8402c', gloss: 0.2, metal: 0, needs: null, rank: 9 },
-  { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular' },
+  { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular', sound: 'football' },
   { id: 'leopard', name: 'Leopard', pattern: 7, a: '#e0a04a', b: '#a8622a', seam: '#24140c', gloss: 0.2, metal: 0, needs: null, rank: 15 },
   { id: 'pinkcamo', name: 'Pink camo', pattern: 6, a: '#ee4f97', b: '#ffd3e2', seam: '#3a0f2c', gloss: 0.1, metal: 0, needs: 'power8' },
   { id: 'baseball', name: 'Baseball', pattern: 14, a: '#f4efe4', b: '#f4efe4', seam: '#d4202c', gloss: 0.3, metal: 0, needs: null, rank: 11 },
-  { id: 'volley', name: 'Volleyball', pattern: 15, a: '#ffcf24', b: '#1f55c9', seam: '#122b66', gloss: 0.3, metal: 0, needs: null, rank: 14 },
+  { id: 'volley', name: 'Volleyball', pattern: 15, a: '#ffcf24', b: '#1f55c9', seam: '#122b66', gloss: 0.3, metal: 0, needs: null, rank: 14, sound: 'football' },
   { id: 'candy', name: 'Candy swirl', pattern: 17, a: '#f7263f', b: '#fff7f2', seam: '#fff7f2', gloss: 1.8, metal: 0, needs: null, rank: 18 },
-  { id: 'eight', name: 'Eight ball', pattern: 13, a: '#0d0d10', b: '#f7f3ea', seam: '#0d0d10', gloss: 2, metal: 0, needs: 'smooth' },
+  { id: 'eight', name: 'Eight ball', pattern: 13, a: '#0d0d10', b: '#f7f3ea', seam: '#0d0d10', gloss: 2, metal: 0, needs: 'smooth', sound: 'clack' },
+  { id: 'berry', name: 'Strawberry', pattern: 18, a: '#e8142c', b: '#e8142c', seam: '#2f7d1c', gloss: 0.8, metal: 0, needs: null },
+  { id: 'wool', name: 'Ball of wool', pattern: 19, a: '#ff4f8d', b: '#ff7fb0', seam: '#a01850', gloss: 0, metal: 0, needs: 'nine', sound: 'wool' },
+  { id: 'golf', name: 'Golf ball', pattern: 20, a: '#f7f6f0', b: '#f7f6f0', seam: '#f7f6f0', gloss: 0.9, metal: 0, needs: 'hole', sound: 'golf' },
+  { id: 'denim', name: 'Denim', pattern: 24, a: '#3c5f92', b: '#ff9a2a', seam: '#24385a', gloss: 0, metal: 0, needs: 'broken', photo: true },
+  { id: 'eye', name: 'Eyeball', pattern: 23, a: '#f6f1ec', b: '#1787b8', seam: '#050507', gloss: 1.8, metal: 0, needs: 'eyes' },
+  { id: 'jupiter', name: 'Jupiter', pattern: 22, a: '#a65f33', b: '#f0dcb8', seam: '#c98a55', gloss: 0.2, metal: 0, needs: 'giant' },
+  { id: 'stained', name: 'Stained glass', pattern: 25, a: '#ffffff', b: '#ffffff', seam: '#15151a', gloss: 1.6, metal: 0, needs: null, rank: 17 },
+  { id: 'nebula', name: 'Nebula', pattern: 21, a: '#3a2352', b: '#3a2352', seam: '#120a24', gloss: 0.4, metal: 0, needs: 'stars', photo: true },
   { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
 ];
 
-export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string }
+export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string;
+  /** What is wound or painted round the ring: see skins.ts. */
+  art?: 'candy' | 'caution' | 'rainbow' | 'doughnut' | 'rope' | 'neon' }
 
 export const HOOPS: HoopDesign[] = [
   { id: 'orange', name: 'Rim orange', colour: '#ff5a1f', metal: 0, needs: null },
@@ -175,6 +212,12 @@ export const HOOPS: HoopDesign[] = [
   { id: 'blue', name: 'Blue', colour: '#1f6bff', metal: 0, needs: null, win: 'sprint' },
   { id: 'pink', name: 'Hot pink', colour: '#ff2f92', metal: 0, needs: null, win: 'five-clean' },
   { id: 'lime', name: 'Lime', colour: '#8fe01a', metal: 0, needs: null, win: 'fifteen' },
+  { id: 'candy', name: 'Candy cane', colour: '#e3142f', metal: 0, needs: null, art: 'candy' },
+  { id: 'doughnut', name: 'Doughnut', colour: '#ff6fae', metal: 0, needs: 'sweet', art: 'doughnut' },
+  { id: 'caution', name: 'Caution', colour: '#ffc800', metal: 0, needs: 'fragile', art: 'caution' },
+  { id: 'rope', name: 'Ship\u2019s rope', colour: '#d8b078', metal: 0, needs: 'hands', art: 'rope' },
+  { id: 'rainbow', name: 'Rainbow', colour: '#ff8a1c', metal: 0, needs: 'spectrum', art: 'rainbow' },
+  { id: 'neon', name: 'Neon', colour: '#ff2fa8', metal: 0, needs: 'neon', art: 'neon' },
 ];
 
 /** Deep-merge stored data over defaults, so old saves survive new fields. */
@@ -251,7 +294,7 @@ export class Progress {
   }
 
   private earnedWares(): string[] {
-    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, place: PLACES, flame: FLAMES, toy: TOYS };
+    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, flame: FLAMES, toy: TOYS };
     return Object.entries(kinds).flatMap(([kind, items]) => items.filter((it) => this.has(it)).map((it) => `${kind}-${it.id}`));
   }
   /** Earned, but not looked at yet, as kind and id. */
@@ -264,7 +307,7 @@ export class Progress {
   /** Takes off whatever is worn but not open. */
   takeOff(): void {
     const { data } = this;
-    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, place: PLACES, wall: WALLS };
+    const kinds = { theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, wall: WALLS };
     for (const [kind, items] of Object.entries(kinds) as [keyof typeof kinds, { id: string; needs: string | null }[]][]) {
       const on = items.find((it) => it.id === data[kind]);
       if (!on || !this.unlocked(on)) data[kind] = FRESH[kind];
@@ -321,7 +364,15 @@ export class Progress {
     totals.buzzers += s.buzzerBeaters;
     if (this.data.place === 'roof') totals.roof = Math.max(totals.roof, s.bestStreak);
     if (this.data.place === 'moon' && s.mode === 'power') totals.moon = Math.max(totals.moon, s.result);
-    if (s instanceof PowerSession) totals.popped += s.popped;
+    if (this.data.place === 'moon') totals.moonBaskets += s.tally.baskets;
+    if (s.opened) totals.firsts++;
+    if (s instanceof PowerSession) {
+      totals.popped += s.popped;
+      totals.saved += s.escapes;
+      totals.clawed += s.clawed;
+      totals.prizes += s.caught;
+      totals.cookies += s.cookies;
+    }
     totals.bestStreak = Math.max(totals.bestStreak, s.bestStreak);
     // A Power Play run is many rounds long, so it cannot count as one.
     if (s.mode !== 'power') totals.swishRound = Math.max(totals.swishRound, s.tally.swish);

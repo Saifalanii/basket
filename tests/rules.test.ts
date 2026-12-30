@@ -3,7 +3,7 @@ import { pouring } from '../src/toys/juice.ts';
 import assert from 'node:assert/strict';
 import { FLAVOURS, flavourAt, TOYS } from '../src/toys/list.ts';
 import { test } from 'node:test';
-import { BOARDS, FLOORS, GLASSES, PLACES, THEMES } from '../src/render/themes.ts';
+import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
@@ -124,7 +124,7 @@ test('corrupt or partial saves fall back safely', () => {
 
 test('every unlock is tied to a real achievement', () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-  for (const it of [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES, ...TOYS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
+  for (const it of [...BALLS, ...HOOPS, ...NETS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES, ...TOYS]) assert.ok(it.needs === null || ids.has(it.needs), it.id);
 });
 
 test('ranks open floors, glass and balls, one thing each', () => {
@@ -247,7 +247,7 @@ test('the juice bottle has another flavour for every rank, and is never quite em
 
 test('everything can be opened to try it, and what was not earned comes off again', () => {
   const p = new Progress(null);
-  const things = [...BALLS, ...HOOPS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES, ...TOYS];
+  const things = [...BALLS, ...HOOPS, ...NETS, ...THEMES, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES, ...TOYS];
   const usual = things.filter((x) => p.unlocked(x));
   p.data.settings.openAll = true;
   assert.ok(things.every((x) => p.unlocked(x)));
@@ -341,4 +341,29 @@ test('the Earth is won with five rounds of Power Play on the Moon', () => {
   assert.equal(p.unlocked(earth), false);
   assert.ok(run(6).includes(earth.needs));
   assert.ok(p.unlocked(earth));
+});
+
+test('the newest prizes count the cat, cookies, caught prizes and first shots', () => {
+  const p = new Progress(memory());
+  for (let i = 0; i < 3; i++) {
+    const s = new PowerSession();
+    Object.assign(s, { escapes: 3, clawed: 2, cookies: 2, caught: 14 });
+    p.record(s);
+  }
+  const { totals, achievements } = p.data;
+  assert.deepEqual([totals.saved, totals.clawed, totals.cookies, totals.prizes], [9, 6, 6, 42]);
+  for (const id of ['nine', 'scratched', 'sweet', 'eyes']) assert.ok(id in achievements, id);
+  assert.ok(p.unlocked(BALLS.find((b) => b.id === 'wool')!) && p.unlocked(BOARDS.find((b) => b.id === 'paws')!));
+  const first = new Session('classic');
+  make(first, 'swish'); make(first, 'swish');
+  p.record(first);
+  const second = new Session('classic');
+  miss(second); make(second, 'swish');
+  p.record(second);
+  assert.equal(p.data.totals.firsts, 1);
+});
+
+test('a save from before nets were chosen has the white one, and each has colours', () => {
+  assert.equal(new Progress(memory('{"ball":"disco"}')).data.net, 'cotton');
+  for (const n of NETS) assert.ok(n.colours.length > 0 && n.colours.every((c) => /^#[0-9a-f]{6}$/.test(c)), n.id);
 });

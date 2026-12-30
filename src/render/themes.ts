@@ -91,9 +91,12 @@ export const WALLS: Wall[] = [
 export interface Board {
   id: string; name: string; needs: string | null; rank?: number; win?: string;
   colour: string; frame: string; finish?: 'wood' | 'glass';
+  /** What is painted on it: see skins.ts. Then `colour` is what it looks like from afar. */
+  art?: string;
 }
 export const BOARDS: Board[] = [
   { id: 'white', name: 'White', needs: null, colour: '#fffaf5', frame: '#ff2f92' },
+  { id: 'sunset', name: 'Sunset', needs: null, colour: '#ff6a6a', frame: '#ffffff', art: 'sunset' },
   { id: 'blue', name: 'Blue', needs: null, win: 'rattle', colour: '#2673f0', frame: '#ffffff' },
   { id: 'green', name: 'Green', needs: null, win: 'one-of-each', colour: '#17a566', frame: '#ffffff' },
   { id: 'purple', name: 'Purple', needs: null, win: 'last-second', colour: '#6a2bd9', frame: '#ffd23e' },
@@ -105,7 +108,23 @@ export const BOARDS: Board[] = [
   { id: 'orange', name: 'Orange', needs: null, win: 'rim-run', colour: '#ff7a1c', frame: '#ffffff' },
   { id: 'teal', name: 'Teal', needs: null, win: 'two-each', colour: '#12b3a6', frame: '#fff3c4' },
   { id: 'gold', name: 'Gold', needs: null, win: 'long-minute', colour: '#d9a12c', frame: '#4a1a3a' },
+  { id: 'chalk', name: 'Chalkboard', needs: null, win: 'no-mistakes', colour: '#24493d', frame: '#f6faf4', art: 'chalk' },
+  { id: 'comic', name: 'Comic', needs: null, win: 'back-to-back', colour: '#ffb62a', frame: '#1b1230', art: 'comic' },
+  { id: 'paws', name: 'Paw prints', needs: 'scratched', colour: '#ffb03a', frame: '#7a2f12', art: 'paws' },
+  { id: 'barn', name: 'Barn door', needs: 'barn', colour: '#a52a26', frame: '#fff6e6', art: 'barn' },
+  { id: 'steel', name: 'Bolted steel', needs: 'metal', colour: '#8f9aa3', frame: '#ffc21f', art: 'steel' },
   { id: 'glass', name: 'Real glass', needs: 'slam', colour: '#d5efee', frame: '#ffffff', finish: 'glass' },
+];
+
+/** `colours` run from the ring down. */
+export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; colours: string[]; chain?: boolean }
+export const NETS: NetDesign[] = [
+  { id: 'cotton', name: 'White', needs: null, colours: ['#ffffff'] },
+  { id: 'tricolour', name: 'Red, white and blue', needs: null, colours: ['#f0283c', '#ffffff', '#2a5cff'] },
+  { id: 'black', name: 'Black', needs: 'dark', colours: ['#2b2a33'] },
+  { id: 'sunset', name: 'Sunset', needs: 'sharp', colours: ['#ffc52e', '#ff9a2e', '#ff6a4a', '#ff4a86', '#d94ad0', '#9a55ff'] },
+  { id: 'chain', name: 'Chain', needs: 'playground', colours: ['#cfd3dc'], chain: true },
+  { id: 'gold', name: 'Gold', needs: 'overtime', colours: ['#ffc22e'] },
 ];
 
 /** Colour the page around the canvas to match. */

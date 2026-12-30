@@ -28,6 +28,14 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `pop-2` | A balloon bursts: Gniffelbaf, https://freesound.org/s/82121/ |
 | `inflate` | A balloon being blown up: d.n.audio.uk, https://freesound.org/s/263809/ |
 | `deflate` | A balloon losing its air: JuanLasso, https://freesound.org/s/491733/ |
+| `tennis-1..2` | A tennis ball falling: Negraovictor, https://freesound.org/s/394355/ |
+| `plastic-1..2` | A bouncing plastic ball: Uzbazur, https://freesound.org/s/329684/ |
+| `beach-1` | A light plastic football: blindmanonacid, https://freesound.org/s/117111/ |
+| `clack-1` | Two billiard balls: Za-Games, https://freesound.org/s/539854/ |
+| `golf-1` | A table tennis ball: michorvath, https://freesound.org/s/269718/ |
+| `wool-1..2` | A pillow being hit: KoimeMatsuchiya, https://freesound.org/s/872227/ and daymonjlong, https://freesound.org/s/344669/ |
+| `football-1..2` | A football bouncing on the ground: 13GPanska_Lakota_Jan, https://freesound.org/s/378355/ |
+| `chain-1..2` | A steel chain: ani_music, https://freesound.org/s/167915/ and Mafon2, https://freesound.org/s/347820/ |
 | `slice` | A stick swung in the air: Dalesome, https://freesound.org/s/352719/ |
 | `paper` | Paper sliding across a table: eyesonlegs, https://freesound.org/s/464302/ |
 | `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |

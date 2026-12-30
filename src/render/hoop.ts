@@ -1,10 +1,12 @@
 import {
-  BoxGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
-  MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
+  MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, ShaderMaterial, Vector2, Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HoopDesign } from '../game/progress.ts';
-import { BOARD, BOARD_OUTLINE, GRAVITY, NECK, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
-import type { Board } from './themes.ts';
+import { BOARD, BOARD_OUTLINE, GRAVITY, NECK, NET_COLS, NET_ROWS, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
+import { ART, boardArt, hoopArt, netColour } from './skins.ts';
+import type { Board, NetDesign } from './themes.ts';
 import type { Net } from '../physics/net.ts';
 
 const CORD_R = 0.0155;
@@ -73,6 +75,14 @@ function plywood(): CanvasTexture {
   t.anisotropy = 8;
   return t;
 }
+/** The steel links between two knots, one unit long: each a quarter turn from the last. */
+function chain(): BufferGeometry {
+  const LINKS = 4, long = 0.11; // about what one cord measures
+  return mergeGeometries(Array.from({ length: LINKS }, (_, i) => {
+    const g = new TorusGeometry(0.0115, 0.0046, 7, 14).scale(1, 1.62, 1).rotateY(i % 2 ? Math.PI / 2 : 0);
+    return g.scale(1, 1 / long, 1).translate(0, (i + 0.5) / LINKS - 0.5, 0);
+  }));
+}
 /** Strands seen round the rope, and full turns of the twist along one link of the net. */
 const STRANDS = 3;
 const TWISTS = 1.6;
@@ -92,6 +102,8 @@ const HOLD = 0.16, HOP = 0.24;
 export class HoopView {
   readonly group = new Group();
   private readonly paint = new MeshStandardMaterial({ roughness: 0.9 });
+  /** The ring may be wound with something, while what holds it stays plain. */
+  private readonly ringPaint = new MeshStandardMaterial({ roughness: 0.9 });
   private readonly boardPaint = new MeshStandardMaterial({ roughness: 0.95 });
   private readonly framePaint = new MeshStandardMaterial({ roughness: 0.95 });
   private readonly blockPaint = new MeshStandardMaterial({ color: '#5a17c4', roughness: 1 });
@@ -100,15 +112,24 @@ export class HoopView {
   /** The metal edge that holds a glass board. */
   private readonly edge: Mesh;
   private readonly grain = plywood();
-  private readonly ring = new Mesh<TorusGeometry>(undefined, this.paint);
-  private readonly cords: InstancedMesh;
-  private readonly knots: InstancedMesh;
+  private readonly ring = new Mesh<TorusGeometry, MeshStandardMaterial>(undefined, this.ringPaint);
+  /** The light a neon tube gives off. */
+  private readonly halo = new Mesh<TorusGeometry, ShaderMaterial>(undefined, new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uC: { value: new Color() } },
+    vertexShader: 'varying vec3 vN, vV; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 vN, vV; uniform vec3 uC; void main() { float a = pow(max(0.0, dot(normalize(vN), normalize(vV))), 2.4) * 0.75; gl_FragColor = vec4(uC * a, a); }',
+  }));
+  private glowing = 0;
+  private readonly tube = { value: 0 };
+  private readonly cords: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly knots: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly net: Net;
   private readonly pivot = new Group();
 
   /** 0–1 warmth of the rim after a score or hit. */
   private glow = 0;
   private readonly base = new Color();
+  private readonly ringBase = new Color();
 
   constructor(net: Net) {
     this.net = net;
@@ -123,6 +144,9 @@ export class HoopView {
     const outline = new Shape(BOARD_OUTLINE.map(([x, y]) => new Vector2(x * inset, middle + (y - middle) * inset)));
     const board = new Mesh(slab(outline, BOARD.halfDepth * 2, bevel), this.boardPaint);
     this.board = board;
+    // Its edges show what is painted next to them.
+    const at = board.geometry.attributes;
+    for (let i = 0; i < at.uv.count; i++) at.uv.setXY(i, at.position.getX(i), at.position.getY(i));
     board.position.set(BOARD.x, 0, BOARD.z - BOARD.halfDepth);
 
     const band = new Shape(outline.getPoints());
@@ -155,12 +179,21 @@ export class HoopView {
     const hinge = new Vector3(0, RIM.y, face);
     this.pivot.position.copy(hinge);
     neck.position.sub(hinge);
+    this.halo.visible = false;
+    this.halo.renderOrder = 3;
+    rim.add(this.halo);
     this.pivot.add(rim, neck);
     this.fit();
+    // A tube of gas is nearly white where one looks straight into it, and coloured towards its edges.
+    this.ringPaint.onBeforeCompile = (shader) => {
+      shader.uniforms.uTube = this.tube;
+      shader.fragmentShader = `uniform float uTube;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
+        'if (uTube > 0.0) totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0), pow(clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0) * uTube);');
+    };
 
-    const cotton = new MeshStandardMaterial({ ...rope(), bumpScale: 1.2, roughness: 1 });
+    const cotton = this.cotton = new MeshStandardMaterial({ ...rope(), bumpScale: 1.2, roughness: 1 });
     const linkCount = net.links.length / 2;
-    this.cords = new InstancedMesh(new CylinderGeometry(CORD_R, CORD_R, 1, 12, 1, true), cotton, linkCount);
+    this.cords = new InstancedMesh<BufferGeometry, MeshStandardMaterial>((this.cord = new CylinderGeometry(CORD_R, CORD_R, 1, 12, 1, true)), cotton, linkCount);
     this.knots = new InstancedMesh(new SphereGeometry(CORD_R * 1.3, 14, 10), cotton, net.pos.length / 3);
     for (const m of [this.cords, this.knots]) {
       m.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -171,6 +204,8 @@ export class HoopView {
 
     this.group.add(block, board, this.edge, target, plate, this.pivot);
     this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
+    this.halo.castShadow = this.halo.receiveShadow = false;
+    this.setNet({ id: '', name: '', needs: null, colours: ['#ffffff'] });
     target.castShadow = false;
   }
 
@@ -182,13 +217,19 @@ export class HoopView {
     this.ring.geometry.dispose();
     this.ring.geometry = new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
     this.ring.position.set(0, RIM.y, RIM.z).sub(this.pivot.position);
+    this.halo.geometry.dispose();
+    this.halo.geometry = new TorusGeometry(RIM_R, RIM_TUBE * 2.5, 18, 72);
   }
 
+  private worn: Board | null = null;
   setBoard(b: Board): void {
+    if (b === this.worn) return;
+    this.worn = b;
     const { boardPaint: p } = this;
+    if (p.map && p.map !== this.grain) p.map.dispose();
     const glass = b.finish === 'glass', wood = b.finish === 'wood';
-    p.color.set(wood ? '#ffffff' : b.colour);
-    p.map = wood ? this.grain : null;
+    p.color.set(wood || b.art ? '#ffffff' : b.colour);
+    p.map = wood ? this.grain : this.painted(b);
     p.roughness = glass ? 0.08 : wood ? 0.7 : 0.95;
     p.transparent = glass;
     p.opacity = glass ? 0.22 : 1;
@@ -200,7 +241,60 @@ export class HoopView {
     this.block.visible = !glass;
   }
 
+  private painted(b: Board): CanvasTexture | null {
+    const art = boardArt(b, () => { if (this.worn === b) { this.worn = null; this.setBoard(b); } });
+    if (!art) return null;
+    const t = new CanvasTexture(art);
+    t.repeat.set(1 / ART.size, 1 / ART.size); // the board's own coordinates are lengths, not shares
+    t.offset.set(0.5, ART.low / ART.size);
+    t.colorSpace = SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }
+
+  private strung: NetDesign | null = null;
+  setNet(n: NetDesign): void {
+    if (n.id === this.strung?.id) return;
+    this.strung = n;
+    const { net, cords, knots } = this, rows = NET_ROWS - 1, c = new Color();
+    for (let l = 0; l < net.links.length / 2; l++) cords.setColorAt(l, c.set(netColour(n, Math.floor(net.links[l * 2] / NET_COLS) / rows)));
+    for (let i = 0; i < net.pos.length / 3; i++) knots.setColorAt(i, c.set(netColour(n, Math.min(0.999, Math.floor(i / NET_COLS) / rows))));
+    cords.instanceColor!.needsUpdate = knots.instanceColor!.needsUpdate = true;
+    if (n.chain) this.steel ??= { links: chain(), paint: new MeshStandardMaterial({ metalness: 0.75, roughness: 0.34, envMapIntensity: 3.2 }) };
+    cords.geometry = n.chain ? this.steel!.links : this.cord;
+    cords.material = knots.material = n.chain ? this.steel!.paint : this.cotton;
+  }
+  private steel: { links: BufferGeometry; paint: MeshStandardMaterial } | null = null;
+  private cord!: BufferGeometry;
+  private cotton!: MeshStandardMaterial;
+
+  private hooped: HoopDesign | null = null;
   setDesign(d: HoopDesign): void {
+    if (d === this.hooped) return;
+    this.hooped = d;
+    const ring = this.ringPaint, art = d.art ? hoopArt(d.art) : null;
+    ring.map?.dispose(); ring.bumpMap?.dispose();
+    ring.map = ring.bumpMap = null;
+    if (art) {
+      ring.map = new CanvasTexture(art);
+      ring.map.wrapS = ring.map.wrapT = RepeatWrapping;
+      ring.map.colorSpace = SRGBColorSpace;
+      ring.map.anisotropy = 8;
+    } else if (d.art === 'rope') {
+      Object.assign(ring, rope());
+      for (const t of [ring.map!, ring.bumpMap!]) t.repeat.set(9, 1);
+    }
+    ring.bumpScale = 3;
+    this.ringBase.set(art ? '#ffffff' : d.colour);
+    ring.metalness = d.metal;
+    ring.roughness = d.metal ? 0.42 : d.art === 'doughnut' ? 0.55 : 0.9;
+    ring.needsUpdate = true;
+    this.glowing = d.art === 'neon' ? 1 : 0;
+    this.halo.visible = this.glowing > 0;
+    this.tube.value = 0;
+    if (this.glowing) this.ringBase.set('#2a0418');
+    this.halo.material.uniforms.uC.value.set(d.colour);
+
     this.base.set(d.colour);
     this.paint.color.copy(this.base);
     this.paint.metalness = d.metal;
@@ -233,6 +327,12 @@ export class HoopView {
     this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.7);
     this.paint.color.copy(this.base).lerp(LIT, lined);
     this.paint.emissive.lerp(LIT, lined * 0.55);
+    this.ringPaint.color.copy(this.ringBase).lerp(LIT, lined);
+    this.ringPaint.emissive.copy(this.paint.emissive);
+    if (this.glowing) {
+      this.tube.value = 0.75 + 0.25 * this.glow;
+      this.ringPaint.emissive.copy(this.base).multiplyScalar(0.9 + 0.5 * this.glow).lerp(LIT, lined);
+    }
     this.drawNet();
   }
 

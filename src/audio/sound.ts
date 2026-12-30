@@ -1,4 +1,5 @@
 import type { ToyId } from '../toys/list.ts';
+import type { Bounce } from '../game/progress.ts';
 import type { Surface } from '../physics/world.ts';
 import type { ShotKind } from '../game/shot.ts';
 
@@ -11,6 +12,8 @@ export const FILES = {
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
   toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], slice: ['slice'], paper: ['paper'],
   meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
+  tennis: ['tennis-1', 'tennis-2'], plastic: ['plastic-1', 'plastic-2'], beach: ['beach-1'], clack: ['clack-1'], golf: ['golf-1'], wool: ['wool-1', 'wool-2'], football: ['football-1', 'football-2'],
+  chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
@@ -49,6 +52,10 @@ export function struck(surface: Surface, normal: { y: number; z: number }): Stru
 /** The recorded glockenspiel notes, and the five-note scale a combo climbs. */
 const CHIMES = [79, 84, 91, 96];
 const CLIMB = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
+
+/** Balls that hardly knock on the glass. */
+const SOFT = new Set<Bounce>(['beach', 'wool']);
+const LOUD: Record<Bounce, number> = { tennis: 1, plastic: 0.9, beach: 0.9, clack: 0.8, golf: 0.9, wool: 0.9, football: 1.2 };
 
 /** Plays recorded clips (see public/sounds/CREDITS.md). Speed of impact sets loudness and brightness. */
 export class Sound {
@@ -169,13 +176,19 @@ export class Sound {
     }
   }
 
+  /** How the ball that is worn bounces, and whether the net is of steel. */
+  ball: Bounce | undefined;
+  chained = false;
+
   impact(what: Struck, speed: number, x: number): void {
     if (!this.ready(what, what === 'rim' ? 0.05 : 0.06)) return;
     const k = Math.min(1, speed / 9);
     const pan = x * 0.5;
     // A soft touch is duller as well as quieter.
     const cutoff = 700 + 15000 * k;
-    if (what === 'floor') this.clip('bounce', 1.1 * k ** 1.3, { pan, cutoff, rate: 0.94 + 0.14 * k });
+    if (this.ball && (what === 'floor' || what === 'back' || (what === 'glass' && SOFT.has(this.ball)))) {
+      this.clip(this.ball, LOUD[this.ball] * k ** 1.2, { pan, cutoff: what === 'floor' ? cutoff + 2500 : cutoff * 0.5, rate: (what === 'back' ? 0.86 : 0.95) + 0.1 * k });
+    } else if (what === 'floor') this.clip('bounce', 1.1 * k ** 1.3, { pan, cutoff, rate: 0.94 + 0.14 * k });
     else if (what === 'glass') this.clip('glass', 1.1 * k ** 1.2, { pan, cutoff, rate: 0.96 + 0.1 * k });
     else if (what === 'back') this.clip('bounce', 0.8 * k ** 1.3, { pan, cutoff: cutoff * 0.35, rate: 0.82 }); // a solid panel: duller than the floor
     else if (what === 'rim') this.clip('rim', Math.min(0.9, 0.05 + 1.1 * k), { pan, cutoff: cutoff + 2000 });
@@ -184,6 +197,7 @@ export class Sound {
   }
 
   net(speed: number): void {
+    if (this.chained) { if (this.ready('net', 0.25)) this.clip('chain', Math.min(0.75, 0.35 + speed / 18)); return; }
     if (this.ready('net', 0.25)) this.clip('net', Math.min(1, 0.55 + speed / 14));
   }
 

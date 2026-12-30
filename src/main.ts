@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
 import { flameAt, flameOf, FLAMES } from './game/ranks.ts';
-import { BOARDS, PLACES } from './render/themes.ts';
+import { BOARDS, NETS, PLACES } from './render/themes.ts';
 import { fetchPlace } from './render/pictures.ts';
 import { flickVelocity } from './game/launch.ts';
-import { Progress } from './game/progress.ts';
+import { BALLS, Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
 import { HIGH, ShatterSession } from './game/glass.ts';
 import { TideSession } from './game/tide.ts';
@@ -57,6 +57,13 @@ let resumeTo: State = 'play';
 let flickSamples: { values: number[]; onCount: (n: number) => void } | null = null;
 
 // ---- shots ---------------------------------------------------------------
+
+/** Put on what is chosen, and have it sound like that. */
+function dress(): void {
+  stage.dress(progress.data);
+  sound.ball = BALLS.find((b) => b.id === progress.data.ball)?.sound;
+  sound.chained = NETS.find((n) => n.id === progress.data.net)?.chain ?? false;
+}
 
 const tracker = new ShotTracker({
   attempt(flicked) { netHeard = false; if (flicked && state === 'play') session?.attempt(); },
@@ -380,7 +387,7 @@ function changeWind(dt: number): void {
     else if ((returns -= dt) < 0) { cat.pounce(); ui.hunted(); returns = 4.5 + Math.random() * 6; }
   }
   for (let c = cat.heard(); c; c = cat.heard()) {
-    if (c === 'hit') popBall(); else if (c === 'miss') { sound.impact('floor', 3, cat.claw.x); if (state === 'play') ui.escaped(); } else sound.cat(c);
+    if (c === 'hit') popBall(); else if (c === 'miss') { sound.impact('floor', 3, cat.claw.x); if (state === 'play') { if (run) run.escapes++; ui.escaped(); } } else sound.cat(c);
   }
   cat.wind += ((cat.open ? 1 : 0) - cat.wind) * (1 - Math.exp(-dt * 1.6));
   if (!cat.open && cat.wind < 0.01) cat.wind = 0;
@@ -396,6 +403,7 @@ function popBall(): void {
   stage.fire.goal = 0;
   world.pop();
   sound.burst();
+  if (session instanceof PowerSession) session.clawed++;
   ui.popped();
 }
 
@@ -641,14 +649,15 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     if (settings().openAll) return;
     progress.takeOff();
     progress.save();
-    stage.dress(progress.data);
+    dress();
   },
-  wear(kind, id) { progress.data[kind] = id; progress.save(); stage.dress(progress.data); },
+  wear(kind, id) { progress.data[kind] = id; progress.save(); dress(); },
   portraits: (ids) => stage.portraits(ids),
+  onPortrait: (then) => { stage.onPortrait = then; },
   burn: (on) => { stage.fire.goal = on ? 1 : 0; },
   locker(open) {
     if (open) for (const p of PLACES) if (progress.unlocked(p)) fetchPlace(p.id);
-    if (!open) stage.dress(progress.data);
+    if (!open) dress();
     showcase(open ? null : ui.mode);
     document.getElementById('menu')!.classList.toggle('on', !open);
     stage.cover(open ? canvas.clientHeight * 0.56 : ui.panel(), false, open);
@@ -687,7 +696,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   },
   resetProgress() {
     progress.reset();
-    stage.dress(progress.data);
+    dress();
     if (state === 'menu') { ui.show('menu'); showcase(ui.mode); }
   },
 });
@@ -918,7 +927,7 @@ canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 const viewport = new Viewport(document.getElementById('app')!, resize);
 applySettings();
-stage.dress(progress.data);
+dress();
 ui.show('menu');
 resize();
 world.pos.set(0, ROOM.floor + 0.6, ROOM.homeZ);

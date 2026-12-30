@@ -1,11 +1,12 @@
 import {
-  type BufferGeometry, Color, GLSL3, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoBlending, ObjectSpaceNormalMap,
+  type BufferGeometry, Color, GLSL3, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoBlending, ObjectSpaceNormalMap,
   OrthographicCamera, PlaneGeometry, Quaternion, RawShaderMaterial, RepeatWrapping, Scene, SphereGeometry,
-  SRGBColorSpace, Vector3, WebGLRenderTarget, type WebGLRenderer,
+  SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import type { BallDesign } from '../game/progress.ts';
 import { BALL_R } from '../physics/dimensions.ts';
 import { latticeGeometry } from './lattice.ts';
+import { MirrorBall } from './mirrorball.ts';
 
 /**
  * Bakes the ball's skin once per design: an albedo map (roughness in alpha is not
@@ -17,6 +18,7 @@ precision highp int;
 uniform vec3 uA, uB, uSeam;
 uniform int uPattern;
 uniform bool uNormal;
+uniform sampler2D uPhoto;
 in vec2 vUv;
 out vec4 outColor;
 const float PI = 3.14159265359;
@@ -66,7 +68,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, DISCO = 16, CANDY = 17;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, WOOL = 19, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, CLOTH = 24, STAINED = 25;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -112,14 +114,33 @@ vec2 volley(vec3 p) {
   return vec2(min(e * 0.52, side * 0.7), k);
 }
 
-// Little mirrors in rows: the middle of the nearest one, and how far this point is from its edge.
-vec4 mirror(vec3 p) {
-  const float ROWS = 20.0;
-  float t = acos(clamp(p.z, -1.0, 1.0)) / PI * ROWS, row = min(floor(t), ROWS - 1.0), mid = (row + 0.5) / ROWS * PI;
-  float n = max(3.0, floor(2.0 * ROWS * sin(mid))), u = (atan(p.y, p.x) / (2.0 * PI) + 0.5) * n, c = (floor(u) + 0.5) / n;
-  float ph = (c - 0.5) * 2.0 * PI;
-  float e = min(min(fract(t), 1.0 - fract(t)), min(fract(u), 1.0 - fract(u)));
-  return vec4(sin(mid) * cos(ph), sin(mid) * sin(ph), cos(mid), e);
+// Loops of yarn, each laid over the ones before: how far across its strand a point is (-1 to 1), which loop, how near that loop's edge, and how far along.
+vec4 yarn(vec3 p) {
+  vec4 found = vec4(0.0);
+  for (int i = 0; i < 15; i++) {
+    float k = float(i);
+    vec3 a = normalize(vec3(hash(k * 3.1 + 1.0), hash(k * 5.7 + 2.0), hash(k * 7.3 + 3.0)) - 0.5);
+    float off = (hash(k * 2.3 + 9.0) - 0.5) * 0.9, d = dot(p, a) - off, wide = 0.17 + 0.09 * hash(k + 4.0);
+    if (i == 0 || abs(d) < wide) {
+      float strand = (asin(clamp(dot(p, a), -1.0, 1.0)) + 2.0) * 17.0;
+      vec3 u = normalize(cross(a, vec3(0.31, 0.72, 0.62)));
+      found = vec4(fract(strand) * 2.0 - 1.0, k + floor(strand) * 0.013, i == 0 ? 1.0 : (wide - abs(d)) / wide, atan(dot(p, cross(a, u)), dot(p, u)));
+    }
+  }
+  return found;
+}
+
+// Pieces of coloured glass: how far to the lead between them, and which piece.
+vec3 paneAt(float k) {
+  float z = clamp(1.0 - (2.0 * k + 1.0) / 42.0 + 0.09 * (hash(k * 1.7 + 5.0) - 0.5), -0.98, 0.98), a = k * 2.39996 + 0.45 * hash(k);
+  return vec3(cos(a) * sqrt(1.0 - z * z), sin(a) * sqrt(1.0 - z * z), z);
+}
+vec2 pane(vec3 p) {
+  float best = 9.0, id = 0.0, edge = 9.0;
+  for (int i = 0; i < 42; i++) { float d = distance(p, paneAt(float(i))); if (d < best) { best = d; id = float(i); } }
+  vec3 c = paneAt(id);
+  for (int i = 0; i < 42; i++) if (float(i) != id) { vec3 o = paneAt(float(i)); edge = min(edge, dot(0.5 * (c + o) - p, normalize(o - c))); }
+  return vec2(edge * 2.0, id);
 }
 
 float gore(vec3 p) { return atan(p.y, p.x) / (2.0 * PI) * 6.0 + 3.0; }
@@ -132,6 +153,13 @@ float seamDistance(vec3 p) {
   return min(f.x, min(f.y, f.z));
 }
 
+// The green cap of a strawberry.
+float leaf(vec3 p) {
+  float r = acos(clamp(p.z, -1.0, 1.0)), a = atan(p.y, p.x);
+  return smoothstep(0.03, -0.01, r - 0.20 - 0.50 * pow(0.5 + 0.5 * cos(a * 7.0 + 0.5 * sin(a * 2.0)), 0.8) * (0.85 + 0.3 * noise(vec3(cos(a), sin(a), 0.0) * 2.0)));
+}
+vec3 photo(vec2 uv) { return texture(uPhoto, uv).rgb; }
+
 float height(vec3 p) {
   float s = seamDistance(p);
   float land = smoothstep(0.020, 0.046, s);
@@ -140,7 +168,12 @@ float height(vec3 p) {
   if (uPattern == 4 || uPattern == 5) pebble *= 0.35;
   if (uPattern == BASEBALL) return stitches(p) * 0.012 + smoothstep(0.0, 0.014, abs(tennis(p)) * 0.62) * 0.008 + fbm(p * 30.0) * 0.004;
   if (uPattern == VOLLEY) return smoothstep(0.0, 0.045, volley(p).x) * 0.022 + pebble * 0.003;
-  if (uPattern == EIGHT || uPattern == CANDY) return 0.0;
+  if (uPattern == EIGHT || uPattern == CANDY || uPattern == EYE) return 0.0;
+  if (uPattern == SKY || uPattern == JUPITER) return pebble * 0.004 * land;
+  if (uPattern == GOLF) { float r = inverseSF(p, 300.0).y; return smoothstep(0.0, 0.094, r) * 0.021; }
+  if (uPattern == BERRY) { vec2 q = inverseSF(p, 170.0); return smoothstep(0.02, 0.10, q.y) * 0.016 * smoothstep(0.62, 0.80, acos(p.z)) + leaf(p) * 0.03; }
+  if (uPattern == WOOL) { vec4 y = yarn(p); return sqrt(max(0.0, 1.0 - y.x * y.x)) * 0.024 + 0.006 * abs(fract(y.w * 26.0 + y.x * 0.6) - 0.5) + smoothstep(0.0, 0.25, y.z) * 0.012; }
+  if (uPattern == STAINED) return smoothstep(0.035, 0.02, pane(p).x) * 0.012 + fbm(p * 9.0) * 0.006;
   if (uPattern == TENNIS) return smoothstep(0.02, 0.05, s) * 0.010 + (noise(p * 85.0) + noise(p * 47.0)) * 0.007;
   if (uPattern == FOOTBALL) return smoothstep(0.0, 0.05, s) * 0.030 + pebble * 0.002;
   if (uPattern == BEACH) return smoothstep(0.0, 0.03, s) * 0.006;
@@ -225,16 +258,72 @@ vec3 albedo(vec3 p) {
     vec2 v = volley(p);
     col = v.y == 1.0 ? uB : uA;
     return mix(uSeam, col * (0.95 + 0.08 * fbm(p * 8.0)), smoothstep(0.004, 0.012, v.x));
-  } else if (uPattern == DISCO) {
-    vec4 m = mirror(p);
-    float k = hash3(floor(m.xyz * 91.0) + 3.0), j = hash3(floor(m.xyz * 77.0) + 9.0);
-    // What a room full of coloured lamps leaves in each mirror.
-    vec3 lamp = j < 0.12 ? vec3(1.0, 0.18, 0.55) : j < 0.24 ? vec3(0.15, 0.55, 1.0) : j < 0.32 ? vec3(1.0, 0.72, 0.12) : j < 0.38 ? vec3(0.2, 0.95, 0.75) : uA;
-    col = mix(lamp * 0.32, mix(lamp, uB, 0.35), k * k);
-    return mix(uSeam, col, smoothstep(0.05, 0.10, m.w));
   } else if (uPattern == CANDY) {
     float turn = atan(p.y, p.x) / (2.0 * PI) * 5.0 + p.z * 1.6, w = abs(fract(turn) - 0.5);
     return mix(uB, uA, smoothstep(-0.008, 0.008, (w - 0.25) * length(p.xy)));
+  } else if (uPattern == BERRY) {
+    vec2 q = inverseSF(p, 170.0);
+    float r = acos(clamp(p.z, -1.0, 1.0)), green = leaf(p), a = atan(p.y, p.x);
+    col = mix(uA, uA * vec3(0.62, 0.30, 0.45), smoothstep(1.6, 3.1, r)) * mix(0.72, 1.06, smoothstep(0.02, 0.10, q.y));
+    col = mix(col, vec3(0.95, 0.62, 0.18), smoothstep(0.034, 0.024, q.y) * smoothstep(0.62, 0.72, r));
+    vec3 cap = mix(vec3(0.05, 0.30, 0.03), vec3(0.20, 0.55, 0.07), 0.5 + 0.5 * cos(a * 7.0 + 0.5 * sin(a * 2.0))) * (0.8 + 0.4 * noise(p * 30.0));
+    return mix(mix(col, col * 0.55, smoothstep(0.10, 0.0, r - 0.55) * 0.5), cap, green);
+  } else if (uPattern == WOOL) {
+    vec4 y = yarn(p);
+    float fibre = noise(vec3(y.w * 40.0, y.x * 5.0, y.y * 60.0));
+    return mix(uA, uB, hash(floor(y.y) + 0.5)) * mix(0.42, 1.08, pow(max(0.0, 1.0 - y.x * y.x), 0.6)) * (0.80 + 0.35 * fibre) * mix(0.6, 1.0, smoothstep(0.0, 0.22, y.z));
+  } else if (uPattern == GOLF) {
+    return uA * mix(0.80, 1.0, smoothstep(0.02, 0.09, inverseSF(p, 300.0).y));
+  } else if (uPattern == SKY) {
+    vec3 w = pow(abs(p), vec3(4.0)); w /= w.x + w.y + w.z;
+    col = photo(p.yz * 0.46 + 0.5) * w.x + photo(p.zx * 0.46 + 0.5) * w.y + photo(p.xy * 0.46 + 0.5) * w.z;
+    vec2 star = inverseSF(p, 420.0);
+    float size = hash(star.x + 3.0);
+    col += vec3(1.0, 0.95, 0.9) * smoothstep(0.004 + 0.016 * size * size * size, 0.0, star.y) * step(0.45, hash(star.x));
+    return mix(uSeam, col, smoothstep(0.010, 0.017, seamDistance(p)));
+  } else if (uPattern == JUPITER) {
+    // Belts drawn out by the wind, with eddies along their edges, and the great red storm.
+    float z = p.z;
+    vec3 q = p * vec3(2.2, 2.2, 7.0);
+    float swirl = fbm(q + 2.2 * vec3(fbm(q * 1.3 + 3.0), fbm(q * 1.3 + 8.0), 0.0));
+    vec2 spot = vec2(atan(p.y, p.x) - 0.35, (z + 0.36) * 1.9);
+    float eye = length(spot * vec2(1.0, 1.15)), round_ = smoothstep(0.62, 0.22, eye);
+    z += (swirl - 0.5) * 0.17 + 0.05 * sin(atan(p.y, p.x) * 9.0 + swirl * 8.0) * smoothstep(0.5, 0.1, abs(z)) * 0.35;
+    z += round_ * 0.09 * sign(spot.y);
+    float belts = 0.5 + 0.5 * sin(z * 17.0 + 1.1) * 0.75 + 0.18 * sin(z * 41.0 + 2.0);
+    col = mix(uB, uA, smoothstep(0.15, 0.85, belts));
+    col = mix(col, uSeam, smoothstep(0.62, 0.95, 0.5 + 0.5 * sin(z * 8.5 + 0.4)) * 0.75);
+    col = mix(col, vec3(0.42, 0.40, 0.42), smoothstep(0.62, 1.0, abs(p.z)) * 0.55);
+    col *= 0.80 + 0.42 * fbm(vec3(p.xy * 4.0, z * 46.0));
+    float whirl = eye * 30.0 + atan(spot.y, spot.x) * 1.0;
+    col = mix(col, uB * 1.05, smoothstep(0.32, 0.27, eye));
+    return mix(col, vec3(0.66, 0.13, 0.05) * (0.85 + 0.25 * sin(whirl)), smoothstep(0.255, 0.215, eye));
+  } else if (uPattern == CLOTH) {
+    vec3 w = pow(abs(p), vec3(6.0)); w /= w.x + w.y + w.z;
+    col = photo(p.yz * 0.62) * w.x + photo(p.xz * 0.62 + 0.3) * w.y + photo(p.xy * 0.62 + 0.6) * w.z;
+    // Worn pale along the seams, with two rows of orange thread.
+    float d = seamDistance(p), row = min(abs(d - 0.048), abs(d - 0.084));
+    float along = fract((p.x * 1.7 + p.y * 2.3 + p.z * 2.9) * 9.0);
+    col = mix(col, vec3(0.42, 0.52, 0.66), 0.25 * smoothstep(0.03, 0.0, d) + 0.10 * fbm(p * 3.0));
+    col = mix(col, uB, smoothstep(0.0125, 0.0085, row) * smoothstep(0.0, 0.08, along) * smoothstep(0.78, 0.70, along));
+    return col * mix(0.45, 1.0, smoothstep(0.004, 0.014, d));
+  } else if (uPattern == EYE) {
+    float r = acos(clamp(p.x, -1.0, 1.0)), a = atan(p.z, p.y), edge = 0.50 + 0.008 * noise(vec3(cos(a), sin(a), 0.0) * 9.0);
+    vec3 q = vec3(cos(a), sin(a), r * 0.6);
+    float vein = abs(noise(q * vec3(4.5, 4.5, 3.0) + 0.8 * noise(p * 9.0)) - 0.5), fine = abs(noise(q * vec3(10.0, 10.0, 5.0) + noise(p * 14.0)) - 0.5);
+    col = mix(uA, vec3(0.92, 0.55, 0.50), smoothstep(1.1, 3.0, r) * 0.6);
+    col = mix(col, vec3(0.72, 0.03, 0.04), smoothstep(0.75, 1.5, r) * (smoothstep(0.022, 0.004, vein) + 0.6 * smoothstep(0.028, 0.004, fine)) * 0.9);
+    float ray = noise(vec3(cos(a) * 16.0, sin(a) * 16.0, r * 5.0)) * 0.6 + noise(vec3(cos(a) * 40.0, sin(a) * 40.0, r * 9.0)) * 0.4;
+    vec3 iris = mix(uB * 0.45, mix(uB, vec3(0.75, 0.95, 0.95), 0.45), ray) * mix(1.0, 0.25, smoothstep(0.40, 0.50, r));
+    iris = mix(vec3(0.90, 0.62, 0.15), iris, smoothstep(0.22, 0.32, r + 0.06 * ray));
+    col = mix(iris, col, smoothstep(edge - 0.012, edge + 0.018, r));
+    return mix(uSeam, col, smoothstep(0.205, 0.222, r));
+  } else if (uPattern == STAINED) {
+    vec2 q = pane(p);
+    float k = hash(q.y * 7.7 + 1.0) * 6.0;
+    vec3 dye = k < 1.0 ? vec3(0.85, 0.03, 0.06) : k < 2.0 ? vec3(0.02, 0.20, 0.80) : k < 3.0 ? vec3(1.0, 0.58, 0.02) : k < 4.0 ? vec3(0.02, 0.50, 0.20) : k < 5.0 ? vec3(0.02, 0.58, 0.75) : vec3(0.45, 0.05, 0.62);
+    col = dye * (0.72 + 0.75 * fbm(p * vec3(6.0, 9.0, 5.0) + q.y)) * mix(0.75, 1.15, smoothstep(0.02, 0.22, q.x));
+    return mix(uSeam, col, smoothstep(0.024, 0.034, q.x));
   }
   // Handling marks and slightly uneven dye.
   float wear = fbm(p * 3.1 + 11.0);
@@ -256,7 +345,6 @@ void main() {
   float gx = height(normalize(s + t * e)) - height(normalize(s - t * e));
   float gy = height(normalize(s + b * e)) - height(normalize(s - b * e));
   vec3 n = normalize(s - (t * gx + b * gy) / (2.0 * e) * 1.15);
-  if (uPattern == DISCO) { vec4 m = mirror(normalize(s)); n = normalize(m.xyz + 0.16 * (vec3(hash3(floor(m.xyz * 91.0)), hash3(floor(m.xyz * 83.0)), hash3(floor(m.xyz * 71.0))) - 0.5)); }
   outColor = vec4(n.yzx * 0.5 + 0.5, 1.0);
 }
 `;
@@ -297,7 +385,7 @@ export class BallView {
       glslVersion: GLSL3, blending: NoBlending, depthTest: false, depthWrite: false,
       uniforms: {
         uA: { value: new Color() }, uB: { value: new Color() }, uSeam: { value: new Color() },
-        uPattern: { value: 0 }, uNormal: { value: false },
+        uPattern: { value: 0 }, uNormal: { value: false }, uPhoto: { value: null as Texture | null },
       },
       vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: BAKE,
@@ -318,9 +406,17 @@ export class BallView {
     return t;
   }
 
+  private design: BallDesign | null = null;
+  /** The mirror ball; made the first time it is worn. */
+  mirror: MirrorBall | null = null;
+
   setDesign(d: BallDesign): void {
-    const open = d.pattern === LATTICE;
-    this.mesh.visible = !open;
+    if (d === this.design) return;
+    this.design = d;
+    const open = d.pattern === LATTICE, shiny = d.pattern === MIRROR;
+    this.mesh.visible = !open && !shiny;
+    if (shiny && !this.mirror) this.group.add((this.mirror = new MirrorBall()).body);
+    if (this.mirror) this.mirror.body.visible = shiny;
     if (open && !this.lattice) {
       const skin = lightFromBehind(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }));
       this.lattice = new Mesh(latticeGeometry(BALL_R, d.a, d.seam), skin);
@@ -328,8 +424,21 @@ export class BallView {
       this.group.add(this.lattice);
     }
     if (this.lattice) this.lattice.visible = open;
-    if (open) return;
+    if (open || shiny) return;
+    if (d.photo) {
+      if (!photoOf(d)) {
+        // Plain until its picture has come.
+        this.bake({ ...d, pattern: 0 });
+        void loadPhoto(d).then(() => { if (this.design === d) this.bake(d); }, () => { if (this.design === d) this.design = null; });
+        return;
+      }
+    }
+    this.bake(d);
+  }
+
+  private bake(d: BallDesign): void {
     const u = this.baker.uniforms;
+    if (d.photo) u.uPhoto.value = photoOf(d);
     u.uA.value.set(d.a); u.uB.value.set(d.b); u.uSeam.value.set(d.seam);
     u.uPattern.value = d.pattern;
     this.material.roughness = d.metal ? 0.36 : 0.92 - d.gloss * 0.3;
@@ -360,10 +469,12 @@ export class BallView {
     this.gilt.mesh.visible = on;
     this.mesh.material = on ? HIDDEN : this.material;
     if (this.lattice) this.lattice.material.visible = !on;
+    if (this.mirror && this.design?.pattern === MIRROR) this.mirror.body.visible = !on;
   }
   private gilt: BallView | null = null;
 
   dispose(): void {
+    this.mirror?.dispose();
     this.lattice?.geometry.dispose(); this.lattice?.material.dispose();
     this.albedo.dispose(); this.normals.dispose(); this.baker.dispose(); this.material.dispose(); this.mesh.geometry.dispose();
   }
@@ -409,6 +520,10 @@ export class BallView {
       this.gilt.material.emissive.copy(this.material.emissive);
       this.gilt.material.emissiveIntensity = this.material.emissiveIntensity;
     }
+    if (this.mirror?.body.visible) {
+      this.mirror.body.quaternion.copy(this.mesh.quaternion);
+      this.mirror.update(dt, this.material.emissive, this.material.emissiveIntensity);
+    }
     if (this.lattice?.visible) {
       this.lattice.quaternion.copy(this.mesh.quaternion);
       this.lattice.material.emissive.copy(this.material.emissive);
@@ -419,5 +534,23 @@ export class BallView {
 
 const HIDDEN = new MeshStandardMaterial({ visible: false });
 /** The `pattern` of the airless ball. */
-const LATTICE = 12;
+const LATTICE = 12, MIRROR = 16;
 const UP = new Vector3(0, 1, 0);
+
+/** Pictures some balls are covered with, once they are there. */
+const photos = new Map<string, { texture: Texture | null; coming: Promise<void> }>();
+export const photoOf = (d: BallDesign): Texture | null => photos.get(d.id)?.texture ?? null;
+export function loadPhoto(d: BallDesign): Promise<void> {
+  const known = photos.get(d.id);
+  if (known) return known.coming;
+  const entry = { texture: null as Texture | null, coming: Promise.resolve() };
+  entry.coming = new TextureLoader().loadAsync(`./balls/${d.id}.jpg`).then((t) => {
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.colorSpace = SRGBColorSpace;
+    // No smaller copies: where the picture meets itself, the wrong one would draw a line.
+    t.generateMipmaps = false; t.minFilter = LinearFilter;
+    entry.texture = t;
+  }, (e: unknown) => { photos.delete(d.id); throw e; });
+  photos.set(d.id, entry);
+  return entry.coming;
+}

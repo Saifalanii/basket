@@ -8,7 +8,8 @@ import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts'
 import { flameOf, type Flame } from '../game/ranks.ts';
 import { BALL_R, CASE, GRAVITY, PLANK, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
-import { BallView } from './ball.ts';
+import { BallView, loadPhoto, photoOf } from './ball.ts';
+import { PartyLights } from './mirrorball.ts';
 import type { Prize } from '../game/prizes.ts';
 import { PrizesView } from './prizes.ts';
 import { RescueView } from './rescue.ts';
@@ -19,7 +20,7 @@ import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { GLASS_TOP, RoomView } from './room.ts';
 import { AWAY_DEEP, AWAY_FLAT, TABLE, TankView } from './tank.ts';
-import { BOARDS, FLOORS, GLASSES, PLACES, THEMES, WALLS, paintPage } from './themes.ts';
+import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
@@ -209,9 +210,10 @@ export class Stage {
 
   /** Put on everything the player has chosen. */
   dress(o: Outfit): void {
+    this.setTheme(o.theme, o.floor);
     this.setBall(o.ball);
     this.setHoop(o.hoop);
-    this.setTheme(o.theme, o.floor);
+    this.hoop.setNet(NETS.find((n) => n.id === o.net) ?? NETS[0]);
     this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
     this.setFlame(flameOf(o.flame));
     this.setBoard(o.board);
@@ -263,8 +265,14 @@ export class Stage {
   private setBall(id: string): void {
     const design = BALLS.find((b) => b.id === id) ?? BALLS[0];
     this.ball.setDesign(design);
+    this.party = id === 'disco';
+    this.ball.mirror?.setRoom(THEMES.find((x) => x.id === this.theme.split(' ')[0])?.wall[1] ?? '#8f3bff');
+    if (this.party && !this.lights) this.scene.add((this.lights = new PartyLights()).mesh);
     this.room.setBall(design.a);
   }
+  /** The mirror ball is out, and throws its light about. */
+  private party = false;
+  private lights: PartyLights | null = null;
   private setHoop(id: string): void { this.hoop.setDesign(HOOPS.find((h) => h.id === id) ?? HOOPS[0]); }
 
   /** The golden ball of Power Play. */
@@ -356,7 +364,10 @@ export class Stage {
 
   /** Small pictures of every ball, taken with the game's own renderer, for the locker. */
   portraits(ids: string[]): Record<string, string> {
-    const { pictures } = this, missing = BALLS.filter((b) => ids.includes(b.id) && !(b.id in pictures));
+    const { pictures } = this;
+    let missing = BALLS.filter((b) => ids.includes(b.id) && !(b.id in pictures));
+    // Those with a photograph on them wait for it.
+    for (const b of missing) if (b.photo && !photoOf(b)) { missing = missing.filter((x) => x !== b); void loadPhoto(b).then(() => this.onPortrait(), () => {}); }
     if (!missing.length) return pictures;
     const px = 168;
     const { renderer } = this;
@@ -393,6 +404,8 @@ export class Stage {
     return pictures;
   }
   private pictures: Record<string, string> = {};
+  /** One more picture can be taken now. */
+  onPortrait: () => void = () => {};
 
   // ---- toys: they share the renderer, and the game waits meanwhile ----
 
@@ -509,6 +522,7 @@ export class Stage {
     this.placeCamera();
     this.rubFog(b);
     this.fire.update(b, world.field, this.camera, dt);
+    this.lights?.update(this.party && !this.gilded && this.fallen === null && !this.rescue_?.showing && world.limp === 0, b, dt, this.room.walled, !world.springy);
     // The ball waits out of sight while fate decides.
     this.ball.group.visible = !this.rescue_?.showing;
     this.rescue_?.update(dt);
