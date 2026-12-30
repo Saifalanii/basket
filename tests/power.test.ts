@@ -25,7 +25,7 @@ test('a round is won at its target, and the next one asks for more', () => {
   s.next();
   assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 15, 0, ROUND_SECONDS, 1]);
   // Points asked for each second always climb, whatever the length. Only fog and ice, which cost shots, ask for less.
-  const rate = (r: number) => targetOf(r) / secondsOf(r), clear = Array.from({ length: 24 }, (_, i) => i + 1).filter((r) => twistOf(r) !== 'fog' && twistOf(r) !== 'ice');
+  const rate = (r: number) => targetOf(r) / secondsOf(r), clear = Array.from({ length: 24 }, (_, i) => i + 1).filter((r) => !['fog', 'ice', 'wind'].includes(twistOf(r)!));
   for (let i = 1; i < clear.length; i++) assert.ok(rate(clear[i]) > rate(clear[i - 1]), `round ${clear[i]}`);
 });
 
@@ -168,12 +168,12 @@ test('a miss costs time, and one at the very end costs the run', () => {
 });
 
 test('from round 3 every round has a twist, and the slide gets harder up to a limit', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(twistOf), [null, null, 'storm', 'fog', 'slide', 'ice', 'small', 'short', 'storm']);
-  assert.ok(secondsOf(8) < ROUND_SECONDS && secondsOf(3) > ROUND_SECONDS);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(twistOf), [null, null, 'storm', 'fog', 'slide', 'ice', 'wind', 'small', 'short', 'storm']);
+  assert.ok(secondsOf(9) < ROUND_SECONDS && secondsOf(3) > ROUND_SECONDS);
   assert.equal(slideOf(6), null);
-  const [a, b] = [slideOf(5)!, slideOf(11)!];
+  const [a, b] = [slideOf(5)!, slideOf(12)!];
   assert.ok(b[0] > a[0] && b[1] < a[1]);
-  for (let r = 9; r < 60; r++) { const [reach, time] = slideOf(r)!; assert.ok(reach <= 0.3 && time >= 4); }
+  for (let r = 10; r < 60; r++) { const [reach, time] = slideOf(r)!; assert.ok(reach <= 0.3 && time >= 4); }
 });
 
 test('lightning strikes in a storm, and the charged hoop pays double for a while', () => {

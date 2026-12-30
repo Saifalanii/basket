@@ -4,7 +4,7 @@ import {
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
-import { BALL_R, CASE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
+import { BALL_R, CASE, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -59,7 +59,8 @@ float jag() {
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uCut; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uCut, uScratch, uOpen; uniform sampler2D uWall, uCourt;
+const vec3 HOLE = vec3(${HOLE.z.toFixed(3)}, ${HOLE.y.toFixed(3)}, ${HOLE.r.toFixed(3)});
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
 float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
@@ -93,6 +94,12 @@ void main() {
   if (vP.z < -D) discard;
   float over = jag();
   if (over > 0.0) discard;
+  // A circle scratched into the left wall, and then the hole it leaves.
+  vec2 h = vec2(vP.z, vP.y) - HOLE.xy; float ring = length(h) - HOLE.z, left = step(vP.x, -0.5) * step(0.6, abs(vN.x));
+  if (left * uOpen > 0.5 && ring < 0.0) discard;
+  float part = fract(0.25 - atan(h.y, h.x) / 6.28318531), rough = 0.0015 * sin(part * 150.0) + 0.0025 * sin(part * 43.0);
+  float mark = left * smoothstep(uScratch + 0.0001, uScratch - 0.02, part) * step(0.001, uScratch) * smoothstep(0.017, 0.008, abs(ring + rough));
+  mark = max(mark * (1.0 - uOpen), left * uOpen * smoothstep(0.036, 0.026, ring));
   vec3 n = normalize(vN), d = normalize(vP - cameraPosition);
 #ifndef OUTSIDE
   n = -n;
@@ -131,6 +138,7 @@ void main() {
   add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
   float chip = smoothstep(-0.03, -0.008, over);
   add = mix(add, edge, chip * 0.85); a = mix(a, 1.0, chip * 0.85);
+  add = mix(add, vec3(0.93, 1.0, 0.98), mark * 0.9); a = mix(a, 1.0, mark * 0.9);
   a = clamp(max(a, max(add.r, max(add.g, add.b))), 0.0, 1.0); // a lamp hides what is behind it
   vec3 c = add / max(a, 1e-3);
   gl_FragColor = vec4(sRGBTransferOETF(vec4(min(c, vec3(1.0)), 1.0)).rgb * a, a);
@@ -205,9 +213,12 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
-    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uCut: { value: 99 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
+    uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uCut: { value: 99 }, uScratch: { value: 0 }, uOpen: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
+
+  /** The left wall: how much of a circle is scratched into it, and whether the piece is out. */
+  setHole(cut: number, open: boolean): void { this.glass.uScratch.value = cut * 1.03; this.glass.uOpen.value = open ? 1 : 0; }
 
   /** Broken, only a jagged foot is left standing, which holds the water. */
   setBroken(broken: boolean): void { this.broken = broken; }

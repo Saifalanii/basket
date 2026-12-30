@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, LID, lidCurve, METRES, NECK, PHYSICS_DT, PLANK, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, WATER,
+  BALL_R, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, HOLE, LID, lidCurve, METRES, NECK, PHYSICS_DT, PLANK, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, WATER,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -116,6 +116,8 @@ export const CATCH_OPEN = { pull: 10, slow: 2.5 };
 const UNDER = 13;
 /** Speed at which the edge knocks it outwards. */
 const KNOCK = 1.6;
+/** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
+export const WIND = { all: 0.42, near: 1.3, net: 24 };
 /** The speed at which water throws a ball back. */
 const THROW = 6;
 /** The ball floats: how deep it lies in the water at rest, and how fast the water slows it (1/s). */
@@ -177,6 +179,10 @@ export class World {
   private accumulator = 0;
   private scoop: ((from: Vector3, moving: Vector3) => Vector3) | null = null;
   private thrust: { target: Vector3; left: number } | null = null;
+
+  /** The wind that comes in through the hole in the left wall, 0 to 1. It has breath, so it comes and goes a little. */
+  wind = 0;
+  get gust(): number { return this.wind * (0.8 + 0.2 * Math.sin(this.time * 1.3) * Math.sin(this.time * 0.47 + 1)); }
 
   /** A lid of ice closes the hoop. */
   lid = false;
@@ -358,6 +364,9 @@ export class World {
 
     vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
+    const gust = this.wind > 0 ? this.gust : 0;
+    // It pushes a ball in the air to the right, most of all in front of the hole. On the floor the ball stays put.
+    if (gust > 0 && !this.grounded) vel.x += gust * (WIND.all + WIND.near * Math.exp(-((pos.y - HOLE.y) ** 2 + (pos.z - HOLE.z) ** 2) / 0.35) * Math.max(0, 1 - (pos.x + 1) / 1.6)) * STEP;
     // Only below the hoop, so that a ball on the rim is left to real forces, and never on a
     // diving board, where the ball is in the air all the time and would be thrown about.
     if (this.shot || this.springy || pos.y > RIM.y - BALL_R) this.steer = 0;
@@ -438,7 +447,7 @@ export class World {
     const nb = this.netBall;
     nb.px = pos.x - RIM.x; nb.py = pos.y; nb.pz = pos.z;
     nb.vx = vel.x - this.hoopV; nb.vy = vel.y; nb.vz = vel.z;
-    this.net.step(this.field.x - this.hoopA, this.field.y, this.field.z, nb);
+    this.net.step(this.field.x - this.hoopA + gust * WIND.net * (0.75 + 0.25 * Math.sin(this.time * 5.1)), this.field.y, this.field.z, nb);
     this.spin.multiplyScalar(1 - this.net.grasp);
     vel.set(nb.vx + this.hoopV, nb.vy, nb.vz);
 

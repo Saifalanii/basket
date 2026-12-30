@@ -136,7 +136,11 @@ export class HoopView {
     const plate = new Mesh(slab(roundedRect(new Shape(), 0.13, 0.12, 0.03), 0.03, 0.008), this.paint);
     plate.position.set(BOARD.x, RIM.y - 0.07, face);
 
-    const block = new Mesh(new BoxGeometry(0.3, 0.3, 0.2), this.blockPaint);
+    // Narrower at the back, so that no side of it is ever seen edge-on: that would draw a hairline through the board.
+    const wood = new BoxGeometry(0.3, 0.3, 0.2), corner = wood.attributes.position;
+    for (let i = 0; i < corner.count; i++) if (corner.getZ(i) < 0) corner.setXY(i, corner.getX(i) * 0.7, corner.getY(i) * 0.7);
+    wood.computeVertexNormals();
+    const block = new Mesh(wood, this.blockPaint);
     this.block = block;
     block.position.set(BOARD.x, middle, BOARD.z - BOARD.halfDepth - 0.09);
 

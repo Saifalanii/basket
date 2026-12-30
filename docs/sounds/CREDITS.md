@@ -20,6 +20,10 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `coindrop` | A coin falling onto a table: Diim_1, https://freesound.org/s/854261/ |
 | `wobble` | A coin spinning on a table: magion, https://freesound.org/s/617234/ |
 | `cookie` | A fortune cookie: Stervil98, https://freesound.org/s/581385/ |
+| `meow` | A cat: skymary, https://freesound.org/s/412017/ |
+| `scratch` | A razor blade on glass: y.t., https://freesound.org/s/266432/ |
+| `clink` | A tap on glass: Unicornaphobist, https://freesound.org/s/262958/ |
+| `breeze` | A gentle breeze: mario1298, https://freesound.org/s/181252/ |
 | `slice` | A stick swung in the air: Dalesome, https://freesound.org/s/352719/ |
 | `paper` | Paper sliding across a table: eyesonlegs, https://freesound.org/s/464302/ |
 | `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |

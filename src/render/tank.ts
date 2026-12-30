@@ -33,10 +33,10 @@ export class TankView {
     const foot = new Mesh(plinth(0.05, 0.1, 0.025), new MeshStandardMaterial({ color: '#241a38', roughness: 0.42, envMapIntensity: 1.6 }));
     foot.position.y = 0.01;
     foot.castShadow = foot.receiveShadow = true;
-    const table = new Mesh(new PlaneGeometry(9, 7).rotateX(-Math.PI / 2), this.wood);
-    table.position.z = -0.9;
+    const table = new Mesh(new PlaneGeometry(12, 9.8).rotateX(-Math.PI / 2), this.wood);
+    table.position.z = 0.5;
     table.receiveShadow = true;
-    const lip = new Mesh(new BoxGeometry(9, 0.12, 0.05), this.wood);
+    const lip = new Mesh(new BoxGeometry(12, 0.12, 0.05), this.wood);
     lip.position.set(0, -0.06, -4.4);
     // The case takes the light from the table round its foot.
     const c = document.createElement('canvas'), n = 256;
@@ -61,7 +61,7 @@ export class TankView {
       t.colorSpace = SRGBColorSpace;
       t.wrapS = t.wrapT = RepeatWrapping;
       t.anisotropy = 8;
-      t.repeat.set(2.2, 1.9);
+      t.repeat.set(2.9, 2.65);
       t.offset.set(0.4, 0);
       this.wood.map = t;
       this.wood.color.setRGB(1.9, 1.45, 1.15);

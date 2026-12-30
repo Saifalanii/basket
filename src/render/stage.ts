@@ -23,6 +23,7 @@ import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
+import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
 
@@ -33,6 +34,9 @@ const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 const AWAY = new Vector3(0, 0, 40);
 const STEP_BACK = 0.33;
+
+/** Where the view goes for the cat: the size of what is seen, how far round to the right the eye goes, how far left it looks, and how much of the way round stays in the wind. */
+const PEEK = { size: 1.02, side: 2.7, left: 0.74, stay: 0.4 };
 
 /**
  * The screen is the open front of the room, so the camera is built around it: the
@@ -52,6 +56,7 @@ export class Stage {
   readonly rescue = new RescueView();
   private readonly rail = new Group();
   private readonly plank = new PlankView();
+  readonly cat = new CatView();
   private readonly water = new SeaView();
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
@@ -108,7 +113,7 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
-    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
+    this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.plank.group, this.cat.group, this.cat.leaves, this.cracks.group, this.ice.group, this.water.group, this.tank.group, this.prizes.group, this.rescue.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
@@ -168,10 +173,14 @@ export class Stage {
     this.weather.prepare(this.renderer, this.camera);
     // Shown once out of sight, so that no phone has to stop and think the first time.
     this.ball.gild(true, BALLS[0]);
-    for (const g of [...this.prizes.group.children, this.rescue.group, ...this.rescue.group.children]) g.visible = true;
+    this.tank.load();
+    this.cat.leaves.visible = true;
+    for (const g of [...this.prizes.group.children, this.tank.group, this.cat.group, this.rescue.group, ...this.rescue.group.children]) g.visible = true;
     this.renderer.compile(this.scene, this.camera);
     for (const g of this.prizes.group.children) g.visible = false;
     this.rescue.stop();
+    this.cat.stop();
+    this.cat.leaves.visible = this.tank.group.visible = false;
     this.gilded = null;
     this.gild(false);
   }
@@ -359,7 +368,9 @@ export class Stage {
     this.shake.addScaledVector(this.shakeVel, dt);
     this.outside += (this.outsideGoal - this.outside) * (1 - Math.exp(-dt * 5));
     if (Math.abs(this.outsideGoal - this.outside) < 0.002) this.outside = this.outsideGoal;
-    this.tank.group.visible = this.outside > 0;
+    this.cat.update(dt);
+    room.setHole(this.cat.cut, this.cat.open);
+    this.tank.group.visible = this.outside > 0 || this.cat.peek > 0;
     this.tank.update();
     this.placeCamera();
     this.rubFog(b);
@@ -388,11 +399,12 @@ export class Stage {
   }
 
   private placeCamera(): void {
-    const out = this.outside, back = 1 + (TANK_AWAY - 1) * out;
+    // To see the cat at the left wall, the view goes round to the right and comes closer. A little of that stays while it is windy.
+    const { peek, wind } = this.cat, out = Math.max(this.outside, peek), back = 1 + (TANK_AWAY - 1) * out + (PEEK.size - TANK_AWAY) * peek;
     const half = ((ROOM.top - this.base) / 2) * back;
     const wide = (half * this.width) / this.height;
     const dist = half / TAN;
-    const eyeX = this.tilt.x * 1.1 + this.shake.x;
+    const eyeX = this.tilt.x * 1.1 + this.shake.x + PEEK.side * peek + PEEK.stay * wind * (1 - peek);
     const eyeY = 1.8 + this.tilt.y * 0.8 + this.shake.y;
     const near = 0.5;
     const k = near / dist;
@@ -402,7 +414,7 @@ export class Stage {
     // While the view is moved up it also steps back, so the hoop stays below the phone's clock.
     const zoom = 1 + this.slide * STEP_BACK;
     const low = this.base - (CASE.deep + TABLE) * out - this.slide - (zoom - 1) * (this.lift + this.slide); // the panel's edge stays where it is
-    cam.projectionMatrix.makePerspective((-wide * zoom - eyeX) * k, (wide * zoom - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
+    cam.projectionMatrix.makePerspective((-wide * zoom - PEEK.left * peek - eyeX) * k, (wide * zoom - PEEK.left * peek - eyeX) * k, (low + 2 * half * zoom - eyeY) * k, (low - eyeY) * k, near, 20);
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 

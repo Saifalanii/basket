@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt } from '../src/physics/dimensions.ts';
+import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, HOLE } from '../src/physics/dimensions.ts';
 import { ROLL_PULL, World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -303,4 +303,19 @@ test('ice on the hoop keeps every ball out, lets none lie on it, and lets the on
   w.onStep = () => { if (hit) { w.breakLid(hit); hit = 0; } };
   run(w, 0.6);
   assert.ok(w.pos.y < RIM.y - 0.2 && Math.hypot(w.pos.x, w.pos.z - RIM.z) < 0.4, `${w.pos.toArray()}`);
+});
+
+test('the wind carries a ball in the air a little to the right, most in front of the hole, and leaves one on the floor alone', () => {
+  const drift = (wind: number, y: number, z: number, vy: number, steps: number) => {
+    const w = new World();
+    w.wind = wind;
+    w.pos.set(-0.4, y, z);
+    w.vel.set(0, vy, 0);
+    for (let i = 0; i < steps; i++) w.step();
+    return w.pos.x + 0.4;
+  };
+  assert.equal(drift(0, 0.8, -0.85, 0, 120), 0);
+  const far = drift(1, 1.6, -0.3, 0, 100), near = drift(1, HOLE.y, HOLE.z, 3, 100);
+  assert.ok(far > 0.01 && near > far * 1.3 && near < 0.3, `${far} ${near}`);
+  assert.ok(Math.abs(drift(1, ROOM.floor + BALL_R, -0.4, 0, 960)) < 0.03);
 });

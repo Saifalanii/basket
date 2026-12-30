@@ -55,9 +55,9 @@ export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10
 const COOKIES: [Fate, number][] = [['more', 28], ['big', 16], ['triple', 22], ['luck', 22], ['refund', 12]];
 
 /** What makes a round different from the one before. */
-export type Twist = 'storm' | 'fog' | 'slide' | 'ice' | 'small' | 'short';
+export type Twist = 'storm' | 'fog' | 'slide' | 'ice' | 'wind' | 'small' | 'short';
 /** Never ice right before a storm, whose first drops fall in the round before it, nor next to fog. */
-const TWISTS: Twist[] = ['storm', 'fog', 'slide', 'ice', 'small', 'short'];
+const TWISTS: Twist[] = ['storm', 'fog', 'slide', 'ice', 'wind', 'small', 'short'];
 export const FIRST_TWIST = 3;
 /** In a storm: seconds until lightning first strikes the hoop, how long the hoop stays charged, and the calm before the next. */
 export const STORM = { first: 5, charge: 5, calm: [3, 6] };
@@ -68,7 +68,7 @@ export const FOG = { slow: 17, fast: 7 };
 /** Hits that break the ice on the hoop, the speed they need, how many seconds the hoop then stays open, and the seconds between two hits, or a ball would break it by bouncing. */
 export const ICE = { hits: [2, 3], hard: 2.2, open: 9, between: 0.9 };
 /** From this round on the hoop slides as well, whatever the twist. */
-const ALWAYS_SLIDES = 9;
+const ALWAYS_SLIDES = FIRST_TWIST + TWISTS.length;
 export const twistOf = (round: number): Twist | null => (round < FIRST_TWIST ? null : TWISTS[(round - FIRST_TWIST) % TWISTS.length]);
 
 /** The hoop's slide in a round, or null while it stands still. Each time it goes further and faster. */
@@ -80,10 +80,10 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
-/** Points needed in a round. A short round and those in fog or ice ask for less, a long one for more. */
+/** Points needed in a round. A short round and those in fog, wind or ice ask for less, a long one for more. */
 export const targetOf = (round: number): number =>
   round === 1 ? 8 : Math.round((10 + (round - 1) * 5 + (round - 1) * (round - 2) * 0.5) * (EFFORT[twistOf(round) ?? 'none'] ?? 1));
-const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, ice: 0.7, storm: 1.9 };
+const EFFORT: Partial<Record<Twist | 'none', number>> = { short: 0.67, fog: 0.85, wind: 0.85, ice: 0.7, storm: 1.9 };
 
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop

@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, ShaderMaterial, SphereGeometry, TubeGeometry,
+  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderMaterial, SphereGeometry, TubeGeometry,
   CatmullRomCurve3, Vector3,
 } from 'three';
 
@@ -65,11 +65,19 @@ const PADS: [x: number, y: number, z: number, a: number, b: number, c: number][]
   [0.095, 0, -0.116, 0.085, 0.09, 0.044], [0.05, -0.066, -0.108, 0.066, 0.06, 0.046], [0.05, 0.066, -0.108, 0.066, 0.06, 0.046], [0.045, 0, -0.114, 0.058, 0.07, 0.044],
   ...TOES.map(([x, y, r]): [number, number, number, number, number, number] => [x + 0.012, y, -r * 0.98, 0.058, 0.042, 0.03]),
 ];
-const SHELLS = 26;
+const SHELLS = 16;
+
+/** Smooth noise from 0 to 1. */
+function soft(x: number, y: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t: number) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k);
+  const h = (a: number, b: number, c: number) => { const n = Math.sin((i + a) * 127.1 + (j + b) * 311.7 + (k + c) * 74.7) * 43758.5453; return n - Math.floor(n); };
+  const at = (c: number) => (h(0, 0, c) * (1 - u) + h(1, 0, c) * u) * (1 - v) + (h(0, 1, c) * (1 - u) + h(1, 1, c) * u) * v;
+  return at(0) * (1 - w) + at(1) * w;
+}
 
 /** Coats that lie one over the other, each with the hairs that are long enough to reach it. */
-function fur(): Mesh {
-  const { at, pos, nor } = mesh(0.014);
+function fur(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  const { at, pos, nor } = mesh(0.017);
   const g = new InstancedBufferGeometry();
   g.setIndex(at);
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -86,41 +94,49 @@ function fur(): Mesh {
     for (const d of [0.03, 0.06]) o += Math.min(1, Math.max(0, skin(pos[3 * i] + nor[3 * i] * d, pos[3 * i + 1] + nor[3 * i + 1] * d, pos[3 * i + 2] + nor[3 * i + 2] * d) / d)) / 2;
     return o;
   }), 1));
+  // Worked out here once, not for each hair in each frame: how the rows of hair are bent, the tufts, and where the coat changes colour.
+  const bend = new Float32Array(pos.length), vary = new Float32Array((pos.length / 3) * 2);
+  for (let i = 0; i < pos.length / 3; i++) {
+    const [x, y, z] = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]];
+    [0, 17, 43].forEach((o, c) => { bend[3 * i + c] = soft(x * 41 + o, y * 41 + o, z * 41 + o) - 0.5; });
+    vary[2 * i] = soft(x * 22, y * 34, z * 34);
+    vary[2 * i + 1] = soft(x * 3, y * 5, z * 5);
+  }
+  g.setAttribute('bent', new BufferAttribute(bend, 3));
+  g.setAttribute('vary', new BufferAttribute(vary, 2));
   g.setAttribute('shell', new InstancedBufferAttribute(new Float32Array(SHELLS).map((_, i) => i / (SHELLS - 1)), 1));
   g.instanceCount = SHELLS;
   const m = new ShaderMaterial({
     alphaToCoverage: true,
+    uniforms: { uBend: { value: 0 } },
     vertexShader: /* glsl */ `
-attribute float shell, bald, open; varying vec3 vP, vN, vW; varying float vH, vBald, vOpen;
+uniform float uBend; attribute float shell, bald, open; attribute vec3 bent; attribute vec2 vary; varying vec3 vP, vN, vW, vBent; varying vec2 vVary; varying float vH, vBald, vOpen;
 void main() {
-  vP = position; vH = shell; vBald = bald; vOpen = open;
+  vP = position; vH = shell; vBald = bald; vOpen = open; vBent = bent; vVary = vary;
   // Longer up the leg, short on the toes, and combed back from the toes.
   float size = mix(0.02, 0.085, smoothstep(0.24, -0.7, position.x)) * bald * (0.45 + 0.55 * open);
   vec3 comb = vec3(-1.0, 0.12 * sin(position.x * 9.0), 0.0); comb -= normal * dot(comb, normal);
   vec3 way = normalize(normal + comb * (0.35 + 0.9 * shell));
-  vec4 w = modelMatrix * vec4(position + way * size * shell, 1.0);
+  vec3 at = position + way * size * shell; float arm = max(0.0, -0.1 - position.x);
+  at.z += uBend * arm * arm / (0.25 + arm); // the wrist
+  vec4 w = modelMatrix * vec4(at, 1.0);
   vN = normalize(mat3(modelMatrix) * normalize(normal + comb * 0.25)); vW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`,
     fragmentShader: /* glsl */ `
-varying vec3 vP, vN, vW; varying float vH, vBald, vOpen;
+varying vec3 vP, vN, vW, vBent; varying vec2 vVary; varying float vH, vBald, vOpen;
 vec3 hash(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
-float soft(vec3 p) {
-  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  #define H(a) hash(i + a).x
-  return mix(mix(mix(H(vec3(0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y), mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1)), f.x), f.y), f.z);
-}
 void main() {
   // One hair in each cell. They stand in tufts of unequal length, and get thin at the end.
   // The cells stand askew and are bent, or the hairs would line up like knitting.
-  vec3 bend = vec3(soft(vP * 41.0), soft(vP * 41.0 + 17.0), soft(vP * 41.0 + 43.0)) - 0.5;
-  vec3 q = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60) * (vP + bend * 0.03) * 128.0, c = floor(q), rnd = hash(c);
-  float tuft = soft(vP * vec3(22.0, 34.0, 34.0)), high = (0.45 + 0.55 * rnd.x) * (0.62 + 0.55 * tuft);
+  vec3 q = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60) * (vP + vBent * 0.03) * 128.0, c = floor(q), rnd = hash(c);
+  float tuft = vVary.x, high = (0.45 + 0.55 * rnd.x) * (0.62 + 0.55 * tuft);
+  if (vH > high) discard;
   float far = length(fract(q) - 0.5 - (rnd - 0.5) * 0.6), thin = 0.72 * (1.0 - vH / max(high, 0.01));
   float a = vH < 0.02 ? 1.0 : smoothstep(thin + 0.07, thin - 0.05, far) * step(vH, high);
   if (a < 0.08) discard;
   // Ginger, with darker bands round the leg, and a white sock.
-  float wave = soft(vP * vec3(3.0, 5.0, 5.0));
+  float wave = vVary.y;
   float band = smoothstep(0.38, 0.78, sin(vP.x * 17.0 + 2.6 * wave + 1.2 * abs(vP.y) * 4.0) * 0.5 + 0.5) * smoothstep(0.0, -0.2, vP.x);
   vec3 ginger = mix(vec3(0.90, 0.40, 0.09), vec3(0.50, 0.14, 0.018), band * 0.85);
   ginger = mix(ginger, vec3(0.98, 0.66, 0.32), 0.45 * smoothstep(0.0, -0.16, vP.z));
@@ -164,8 +180,17 @@ export class Paw {
   /** Where the scratching claw ends, in the paw's own space. */
   readonly point = new Vector3();
 
+  private readonly coat = fur();
+  private readonly claws: Mesh[] = [];
+
   constructor() {
-    this.group.add(fur());
+    this.group.add(this.coat);
+    // The shadow is that of a plain leg: the light need not draw every coat.
+    const plain = new BufferGeometry(), { index, attributes } = this.coat.geometry;
+    plain.setIndex(index).setAttribute('position', attributes.position);
+    const shade = new Mesh(plain, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    shade.castShadow = true;
+    this.group.add(shade);
     const pink = new MeshStandardMaterial({ color: '#f08a8f', roughness: 0.55, envMapIntensity: 1.3 }), ball = new SphereGeometry(1, 28, 20);
     for (const [x, y, z, a, b, c] of PADS) {
       const pad = new Mesh(ball, pink);
@@ -177,7 +202,12 @@ export class Paw {
       const long = i === SCRATCHER ? 1.3 : 0.5, c = claw(long);
       c.position.set(x + r * 0.82, y, 0.004);
       this.group.add(c);
+      this.claws.push(c);
       if (i === SCRATCHER) this.point.set(c.position.x + 0.095 * long, y, c.position.z - 0.07 * long);
     });
   }
+
+  /** How far the claws are out, 0 to 1. They slide out of the toes. */
+  unsheathe(k: number): void { this.claws.forEach((c, i) => { const [x, , r] = TOES[i]; c.position.x = x + r * 0.82 - (1 - k) * (i === SCRATCHER ? 0.16 : 0.08); }); }
+  bend(k: number): void { this.coat.material.uniforms.uBend.value = k; }
 }

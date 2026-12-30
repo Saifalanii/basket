@@ -10,14 +10,16 @@ export const FILES = {
   plank: ['plank-1', 'plank-2', 'plank-3'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
   toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], slice: ['slice'], paper: ['paper'],
+  meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain';
-/** Long recordings: one for each toy, the sea of Glass House and the rain of a storm. `loop` is where a seamless one repeats, in seconds. */
+type Around = ToyId | 'sea' | 'rain' | 'breeze';
+/** Long recordings: one for each toy, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
 export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
   bottle: { file: 'waves', level: 1, loop: 36 },
   rain: { file: 'rain', level: 0.42, loop: 36 },
+  breeze: { file: 'breeze', level: 0.4, loop: 20 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
@@ -203,6 +205,8 @@ export class Sound {
   rain(k: number): void {
     if (this.around === 'rain' && this.playing && this.ctx && this.ready('rain', 0.2)) this.playing.gain.gain.setTargetAtTime(this.playing.level * Math.min(1, 0.04 + 0.96 * k * k), this.ctx.currentTime, 0.5);
   }
+  /** The cat, its claw on the glass, and the piece that drops. */
+  cat(what: 'meow' | 'scratch' | 'clink'): void { if (this.ready(what, 0.1)) this.clip(what, { meow: 0.5, scratch: 0.3, clink: 0.5 }[what], { pan: -0.5, rate: 1 }); }
   /** A finger over wet glass. */
   wipe(): void { if (this.ready('wipe', 0.42)) this.clip('wipe', 0.4); }
   /** The referee starts a round. */
