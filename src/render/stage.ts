@@ -146,8 +146,9 @@ export class Stage {
   /** Put the case on the beach, or back in its room. */
   setPlace(id: 'beach' | null): void {
     this.beach.group.visible = id === 'beach';
+    if (id) void this.beach.load();
     this.tank.table.visible = !id;
-    this.room.setClear(id ? ['#1f8df2', '#66ccfb', '#1690de', '#22c3d6', '#ffd98f', '#ffd98f'] : null);
+    this.room.setClear(id ? ['#6fb1ea', '#a9dcf0', '#c9ecf4', '#17a3a6', '#d9efe9', '#d8a562', '#d8a562'] : null);
   }
 
   setBoard(id: string): void {

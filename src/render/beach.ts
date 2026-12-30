@@ -1,185 +1,141 @@
 import {
-  BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry,
-  SphereGeometry, TubeGeometry, Vector3,
+  BufferAttribute, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
 
-/** Flat paint in two tones with a clean edge between them, as on the cat's paw. `pattern` gives the share of the second colour. */
-function paint(colour: string, second = colour, pattern = '0.0', shade = '#b8a0d8'): ShaderMaterial {
-  return new ShaderMaterial({
-    uniforms: { uA: { value: new Color(colour) }, uB: { value: new Color(second) }, uShade: { value: new Color(shade) } },
-    vertexShader: 'varying vec3 vN, vP; varying vec2 vUv; void main() { vN = normalize(mat3(modelMatrix) * normal); vP = position; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `
-      uniform vec3 uA, uB, uShade; varying vec3 vN, vP; varying vec2 vUv;
-      float cut(float at, float v) { float w = fwidth(v) + 1e-4; return smoothstep(at - w, at + w, v); }
-      void main() {
-        vec3 c = mix(uA, uB, ${pattern});
-        c *= mix(uShade, vec3(1.0), cut(0.0, dot(normalize(vN), normalize(vec3(0.55, 0.62, 0.55)))));
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
+/** A smooth random number between 0 and 1 for each place. */
+function noise(x: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * u * (u * (u * 6 - 15) + 10), b = v * v * v * (v * (v * 6 - 15) + 10);
+  const r = (p: number, q: number) => { const n = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return n - Math.floor(n); };
+  return (r(i, j) * (1 - a) + r(i + 1, j) * a) * (1 - b) + (r(i, j + 1) * (1 - a) + r(i + 1, j + 1) * a) * b;
 }
-/** The line round a thing: the thing itself, a little larger, seen from behind. */
-function line(wide: number, colour = '#3a1436'): ShaderMaterial {
-  return new ShaderMaterial({
-    side: BackSide, uniforms: { uInk: { value: new Color(colour) }, uWide: { value: wide } },
-    vertexShader: 'uniform float uWide; void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.xyz += normalize(mat3(modelMatrix) * normal) * uWide; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform vec3 uInk; void main() { gl_FragColor = vec4(uInk, 1.0); \n#include <colorspace_fragment>\n }',
-  });
+/** How far a place is from the side of the case, less than 0 under it. */
+function beside(x: number, z: number): number {
+  const r = 0.27, hw = 1.075, hd = ROOM.depth / 2 + 0.075, qx = Math.abs(x) - hw + r, qz = Math.abs(z + ROOM.depth / 2) - hd + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
 }
-const flat = (colour: string, opacity = 1) => new MeshBasicMaterial({ color: colour, toneMapped: false, transparent: opacity < 1, opacity });
-const inked = (g: BufferGeometry, p: ShaderMaterial, ink: ShaderMaterial) => { const both = new Group(); both.add(new Mesh(g, p), new Mesh(g, ink)); return both; };
-
-/** A palm leaf: it rises, bends down under its own weight, and has a notched edge. */
-function frond(long: number, droop: number): BufferGeometry {
-  const n = 44, m = 8, pos: number[] = [], uv: number[] = [], at: number[] = [];
-  for (let i = 0; i <= n; i++) {
-    const u = i / n, x = long * u * (1 - 0.12 * u), y = long * (0.42 * u - droop * u * u);
-    const saw = 1 - 0.42 * ((u * 9) % 1) * Math.min(1, u * 5), w = long * 0.17 * Math.sin(Math.PI * Math.min(1, u * 0.93 + 0.07) ** 0.75) * saw + 0.004, slope = 0.42 - 2 * droop * u, k = Math.hypot(1, slope);
-    for (let j = 0; j < m; j++) {
-      const a = (j / m) * 2 * Math.PI, side = Math.cos(a) * w, up = Math.sin(a) * 0.022 - Math.abs(Math.cos(a)) * w * 0.55; // folded along the middle
-      pos.push(x - (slope / k) * up, y + up / k, side); uv.push(u, side / w);
-      if (i < n) { const p = i * m + j, q = i * m + ((j + 1) % m); at.push(p, p + m, q, q, p + m, q + m); }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setIndex(at);
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  g.computeVertexNormals();
-  return g;
+/** What the wind leaves: soft hollows between long, narrow crests. */
+function dunes(x: number, z: number): number {
+  const wx = x + 0.5 * noise(x * 0.9 + 3, z * 0.9), wz = z + 0.55 * noise(x * 0.8, z * 0.8 + 9);
+  const crest = (n: number) => Math.max(0, 1 - Math.sqrt((2 * n - 1) ** 2 + 0.003));
+  return 0.155 * crest(noise(wx * 1.15 + 11.3, wz * 1.9 + 2.1)) ** 1.7 + 0.04 * crest(noise(wx * 2.6 + 5, wz * 4.3)) ** 1.6 + 0.05 * noise(x * 1.1, z * 1.1);
+}
+/** The height of the sand, with a little bank where the case has sunk in. */
+function sand(x: number, z: number): number {
+  const d = beside(x, z);
+  if (d < -0.07) return -0.25;
+  const near = Math.max(0, d), bank = 0.06 + 0.09 * noise(x * 2.1 + 7, z * 2.1) + 0.012 * noise(x * 11, z * 11), far = 1 - Math.exp(-near / 0.2);
+  return bank * (1 - far) + dunes(x, z) * far;
 }
 
-/** A strip of sea with a rolling top edge, as in a paper theatre: the lighter band along it is the crest. */
-function wave(from: number, high: number, step: number, down: number, z: number): ShapeGeometry {
-  const s = new Shape(), y = (x: number) => high * (Math.sin((x / step) * 2 * Math.PI) + 0.25 * Math.sin((x / step) * 4 * Math.PI + 1));
-  s.moveTo(-9, -down);
-  for (let i = 0; i <= 360; i++) { const x = -9 + i * 0.05; s.lineTo(x, y(x) + from); }
-  s.lineTo(9, -down);
-  return new ShapeGeometry(s).translate(0, 0, z) as ShapeGeometry;
-}
-
-/** A cartoon beach round the case, made of simple solid things. Close ones pass before far ones as the phone tilts. */
+/** The case stands a little sunk in fine sand, seen from close by: the grains beside it are sharp, the surf behind is only light and colour. */
 export class BeachView {
   readonly group = new Group();
   /** What lies on the ground, which is lower where the case has a foot. */
   private readonly ground = new Group();
-  private readonly waves: Group[] = [];
-  private readonly clouds: Group[] = [];
-  private readonly leaves: Group[] = [];
-  private readonly palm = new Group();
-  private readonly foam: Mesh;
-  private time = 0;
+  private readonly floor = new MeshStandardMaterial({ color: new Color(0.96, 1.09, 1.24), roughness: 1, envMapIntensity: 0.9, vertexColors: true, transparent: true });
+  private readonly sea: ShaderMaterial;
+  private loaded = false;
 
   constructor() {
-    const sky = new Mesh(new PlaneGeometry(26, 18), new ShaderMaterial({
-      uniforms: { uTop: { value: new Color('#1f8df2') }, uLow: { value: new Color('#7fdcff') } },
-      vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 uTop, uLow; varying float vY; void main() { gl_FragColor = vec4(mix(uLow, uTop, smoothstep(-2.4, 4.2, vY)), 1.0); \n#include <colorspace_fragment>\n }',
-    }));
-    sky.position.z = -11.5;
-    this.group.add(sky);
+    // Far out of focus: sky, sea, and surf that rolls up the sand and back.
+    this.sea = new ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uShore: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uShore; varying vec2 vP;
+        float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        float soft(vec2 p) { return 0.6 * n(p) + 0.4 * n(p * 2.1 + 5.0); }
+        void main() {
+          float y = vP.y - uShore, t = uTime;
+          vec3 sky = mix(vec3(0.62, 0.86, 0.95), vec3(0.16, 0.47, 0.83), smoothstep(0.9, 5.6, y));
+          sky = mix(sky, vec3(1.0), 0.5 * smoothstep(0.5, 0.85, soft(vec2(vP.x * 0.35 + t * 0.012, y * 0.75))) * smoothstep(1.1, 2.0, y));
+          vec3 sea = mix(vec3(0.16, 0.70, 0.66), vec3(0.005, 0.40, 0.46), smoothstep(0.15, 0.95, y));
+          sea *= 0.86 + 0.3 * soft(vec2(vP.x * 0.5 - t * 0.06, y * 5.0 + t * 0.12));
+          vec3 c = mix(sea, sky, smoothstep(0.86, 1.12, y));
+          // Two lines of surf, the nearer one coming and going.
+          float roll = 0.07 * sin(t * 0.55), top = 0.36 + roll + 0.22 * (soft(vec2(vP.x * 0.8 + t * 0.05, t * 0.11)) - 0.5);
+          float foam = smoothstep(top + 0.13, top - 0.12, y) * (0.72 + 0.4 * soft(vec2(vP.x * 1.3, y * 4.0 - t * 0.25)));
+          float out2 = 0.68 + 0.03 * sin(t * 0.4 + 2.0);
+          foam = max(foam, 0.32 * exp(-pow((y - out2) / 0.05, 2.0)) * smoothstep(0.35, 0.7, soft(vec2(vP.x * 0.6 - t * 0.04, 3.0))));
+          c = mix(c, vec3(0.94, 0.98, 0.98), clamp(foam, 0.0, 1.0));
+          c = mix(vec3(0.78, 0.51, 0.25), c, smoothstep(-0.16, 0.12, y - 0.4 * roll));
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const vista = new Mesh(new PlaneGeometry(9, 14), this.sea);
+    vista.position.set(0, -1, -6);
+    this.group.add(vista);
 
-    const sun = new Group();
-    sun.add(new Mesh(new CircleGeometry(1.02, 48), flat('#ffffff', 0.16)), new Mesh(new CircleGeometry(0.82, 48).translate(0, 0, 0.01), flat('#fff3b0', 0.4)), new Mesh(new CircleGeometry(0.64, 48).translate(0, 0, 0.02), flat('#ffd83a')));
-    sun.position.set(1.75, 1.5, -11);
-    this.group.add(sun);
-
-    const puff = new IcosahedronGeometry(1, 5), white = paint('#ffffff', '#ffffff', '0.0', '#b9d9f7'), rim = line(0.035, '#3f7fc4');
-    const cloud = (x: number, y: number, z: number, size: number, bumps: [number, number, number][]) => {
-      const c = new Group();
-      for (const [bx, by, r] of bumps) { const p = inked(puff, white, rim); p.position.set(bx, by, 0); p.scale.set(r, r, r * 0.6); c.add(p); }
-      c.position.set(x, y, z); c.scale.setScalar(size); c.userData.x = x;
-      this.clouds.push(c); this.group.add(c);
-    };
-    cloud(-1.75, 1.35, -10, 0.72, [[-0.75, -0.08, 0.34], [-0.25, 0.14, 0.5], [0.38, 0.05, 0.42], [0.85, -0.12, 0.28]]);
-    cloud(1.9, -0.75, -10.4, 0.6, [[-0.6, -0.06, 0.32], [-0.05, 0.12, 0.45], [0.52, -0.05, 0.33]]);
-    cloud(-0.35, 3.0, -10.6, 0.5, [[-0.55, -0.03, 0.3], [0, 0.12, 0.42], [0.5, -0.02, 0.3]]);
-
-    // A green island on the horizon.
-    const isle = inked(new SphereGeometry(1, 40, 20), paint('#43c46b', '#2f9d5c', '0.0', '#7aa0b8'), line(0.035, '#1c5a78'));
-    isle.position.set(-1.7, -2.95, -9.6); isle.scale.set(1.15, 0.62, 0.3);
-    const isle2 = inked(new SphereGeometry(1, 40, 20), paint('#62d67c', '#2f9d5c', '0.0', '#7aa0b8'), line(0.035, '#1c5a78'));
-    isle2.position.set(-0.75, -2.95, -9.5); isle2.scale.set(0.62, 0.34, 0.3);
-    this.group.add(isle, isle2);
-
-    // The sea, from deep blue at the horizon to turquoise at the shore.
-    const sea: [string, string, number, number, number, number][] = [['#1479d6', '#2f97ea', -2.72, 0.0, 1, -9], ['#1690de', '#4fb9f3', -2.72, 0.035, 1.5, -8.1], ['#18a9dc', '#6fd4f4', -2.78, 0.045, 1.7, -7.2], ['#22c3d6', '#a5f0f2', -2.8, 0.05, 1.9, -6.2]];
-    for (const [deep, crest, y, high, step, z] of sea) {
-      const w = new Group();
-      w.add(new Mesh(wave(0, high, step, 3, 0), flat(crest)), new Mesh(wave(-0.085, high, step, 3, 0.01), flat(deep)));
-      w.position.set(0, y, z); w.userData.y = y;
-      this.waves.push(w); this.group.add(w);
+    const nx = 190, nz = 250, g = new PlaneGeometry(5.6, 6.4, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), y = sand(x, z), drop = beside(x, z) < 0 ? y : 0, atSide = Math.abs(x) > 1 && z > -ROOM.depth - 0.02;
+      p.setY(i, y);
+      // Where it stands up against the glass, the grains follow the height instead.
+      uv.setXY(i, (x - (atSide ? Math.sign(x) * drop : 0)) / 1.1, (-z + (atSide ? 0 : drop * (z > -1 ? -1 : 1))) / 1.1);
     }
-
-    // The sand, with a wavy shore, and foam that runs up on it.
-    const shore = (grow: number) => {
-      const s = new Shape(), edge = (x: number) => 3.75 + grow + 0.13 * Math.sin(x * 1.5 + 0.6) + 0.05 * Math.sin(x * 3.7);
-      s.moveTo(-6, -3); s.lineTo(6, -3);
-      for (let i = 0; i <= 120; i++) { const x = 6 - i * 0.1; s.lineTo(x, edge(x)); }
-      return new ShapeGeometry(s).rotateX(-Math.PI / 2);
+    g.computeVertexNormals();
+    // A low sun from the left: warm light on one side of each crest, amber shade on the other.
+    const low = new Vector3(-0.72, 0.5, -0.38).normalize(), at = new Vector3(), up = new Vector3(0, 1, 0), lit = new Color('#fff6e4'), shade = new Color('#c08a5c'), c = new Color();
+    for (let i = 0; i < p.count; i++) {
+      const side = beside(p.getX(i), p.getZ(i)), d = Math.max(0, side), cut = Math.min(1, Math.max(0, 1 - side / 0.04));
+      // Against the glass the bank is cut off sharp, but takes the light like the sand on top.
+      at.fromBufferAttribute(g.attributes.normal as BufferAttribute, i).lerp(up, cut).normalize();
+      g.attributes.normal.setXYZ(i, at.x, at.y, at.z);
+      const k = Math.min(1, Math.max(0, 0.5 + 1.55 * (at.dot(low) - low.y)));
+      c.copy(shade).lerp(lit, k * k * (3 - 2 * k)).multiplyScalar(1.75 * (1 - 0.3 * Math.exp(-d / 0.035)));
+      tint.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(tint, 3));
+    this.floor.normalScale.set(1.7, 1.7);
+    // Out of focus with distance, and away into the surf. A few grains glint, others as the phone tilts.
+    this.floor.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nfloat grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+        .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, 6.0 * smoothstep(2.3, 3.8, -vAt.z));\ndiffuseColor.a = 1.0 - smoothstep(3.7, 5.1, -vAt.z);')
+        .replace('#include <opaque_fragment>', `vec2 cell = floor(vMapUv * 190.0), in1 = fract(vMapUv * 190.0) - 0.5;
+          float glint = step(0.982, grain(cell)) * smoothstep(0.42, 0.1, length(in1)) * (0.5 + 0.5 * sin(grain(cell + 3.0) * 40.0 + cameraPosition.x * 9.0));
+          outgoingLight += vec3(1.0, 0.93, 0.8) * glint * 0.75 * vColor.rgb * (1.0 - smoothstep(2.2, 3.4, -vAt.z));
+          #include <opaque_fragment>`);
     };
-    this.foam = new Mesh(shore(0.24), flat('#ffffff'));
-    this.foam.position.y = -0.012;
-    const wet = new Mesh(shore(0.06), flat('#e0b06a')), dry = new Mesh(shore(-0.16), flat('#ffd98f'));
-    wet.position.y = -0.006;
-    this.ground.add(this.foam, wet, dry);
-    const spot = (x: number, z: number, a: number, b: number, colour: string, turn = 0) => { const m = new Mesh(new CircleGeometry(1, 28).rotateX(-Math.PI / 2), flat(colour)); m.position.set(x, 0.004, z); m.scale.set(a, 1, b); m.rotation.y = turn; this.ground.add(m); };
-    for (let i = 0; i < 26; i++) { const r = (k: number) => { const v = Math.sin(i * 91.7 + k * 37.3) * 4375.5; return v - Math.floor(v); }, x = -3 + 6 * r(1), z = -3.3 + 4 * r(2); if (Math.abs(x) > 1.35 || z < -2.4) spot(x, z, 0.025 + 0.03 * r(3), 0.018 + 0.02 * r(4), '#eebb6c'); }
+    const ground = new Mesh(g, this.floor);
+    ground.renderOrder = -5;
+    this.ground.add(ground);
 
-    this.plant(spot);
-    this.shade(spot);
+    // Single grains, thrown up against the case and lying on its foot.
+    const many = 1800, grains = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ roughness: 0.6, envMapIntensity: 1.6 }), many), o = new Object3D();
+    const colours = ['#e2b271', '#d19a55', '#f3d7a4', '#b97b40', '#fff0d2'];
+    let seed = 7;
+    const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < many; i++) {
+      let x = 0, z = 0, d = 0;
+      do { x = -1.4 + 2.8 * r(); z = 0.3 - 2.8 * r(); d = beside(x, z); } while (d < -0.05 || r() > Math.exp(-Math.max(0, d) / 0.05) + 0.03);
+      const k = 0.0035 + 0.0035 * r() ** 2;
+      o.position.set(x, sand(x, z) + k * 0.4, z); o.rotation.set(r() * 6, r() * 6, r() * 6); o.scale.set(k * (0.8 + 0.5 * r()), k * (0.6 + 0.4 * r()), k);
+      o.updateMatrix(); grains.setMatrixAt(i, o.matrix); grains.setColorAt(i, c.set(colours[Math.floor(r() * colours.length)]));
+    }
+    this.ground.add(grains);
     this.group.add(this.ground);
     this.group.visible = false;
   }
 
-  private plant(spot: (x: number, z: number, a: number, b: number, colour: string, turn?: number) => void): void {
-    const way = new CatmullRomCurve3([new Vector3(0, -0.1, 0), new Vector3(0.1, 0.8, 0), new Vector3(0.02, 1.75, 0), new Vector3(0.3, 2.75, 0)]);
-    const trunk = new TubeGeometry(way, 90, 0.1, 18), p = trunk.attributes.position as BufferAttribute, o = new Vector3();
-    for (let i = 0; i < p.count; i++) { // thinner at the top, in rings
-      const u = Math.floor(i / 19) / 90, k = 1.35 - 0.6 * u + 0.14 * ((u * 11) % 1);
-      way.getPointAt(u, o);
-      p.setXYZ(i, o.x + (p.getX(i) - o.x) * k, o.y + (p.getY(i) - o.y) * k, o.z + (p.getZ(i) - o.z) * k);
-    }
-    trunk.computeVertexNormals();
-    this.palm.add(inked(trunk, paint('#c98548', '#8f5328', 'cut(0.8, fract(vUv.x * 11.0))'), line(0.022)));
-    const green = paint('#3fcf5a', '#24a34b', 'cut(0.0, vUv.y)', '#7fa6a0'), ink = line(0.018);
-    [[0.15, 1.05, 0.62], [0.9, 0.95, 0.8], [1.75, 0.9, 0.7], [2.5, 1.0, 0.85], [3.2, 1.05, 0.6], [3.95, 0.95, 0.8], [4.75, 0.9, 0.75], [5.5, 1.0, 0.85]].forEach(([turn, long, droop]) => {
-      const f = inked(frond(long, droop), green, ink);
-      f.position.copy(way.getPoint(1)); f.rotation.y = turn; f.userData.turn = turn;
-      this.leaves.push(f); this.palm.add(f);
-    });
-    const nut = new SphereGeometry(0.075, 20, 14), brown = paint('#8a4b2a');
-    for (const [x, y, z] of [[0.36, 2.66, 0.1], [0.22, 2.64, 0.12], [0.3, 2.6, -0.06]]) { const c = inked(nut, brown, ink); c.position.set(x, y, z); this.palm.add(c); }
-    this.palm.position.set(-1.36, 0, -2.75);
-    spot(-1.2, -2.72, 0.5, 0.13, '#e9b567', 0.1);
-    this.ground.add(this.palm);
-  }
-
-  private shade(spot: (x: number, z: number, a: number, b: number, colour: string, turn?: number) => void): void {
-    const parasol = new Group(), top = new SphereGeometry(0.62, 48, 16, 0, 2 * Math.PI, 0, 1.12).translate(0, -0.27, 0);
-    parasol.add(inked(top, paint('#ff4f6d', '#ffffff', 'cut(0.0, sin(atan(vP.z, vP.x) * 5.0))'), line(0.022)));
-    const under = new Mesh(new CircleGeometry(0.555, 40).rotateX(Math.PI / 2), flat('#a82d55')); // the inside, in shadow
-    const pole = inked(new TubeGeometry(new CatmullRomCurve3([new Vector3(0, -1.15, 0), new Vector3(0, 0.38, 0)]), 2, 0.022, 10), paint('#fff4dc'), line(0.016));
-    const knob = inked(new SphereGeometry(0.045, 14, 10).translate(0, 0.38, 0), paint('#ffd83a'), line(0.016));
-    parasol.add(under, pole, knob);
-    parasol.position.set(1.27, 1.02, -2.7); parasol.rotation.set(0.12, 0, 0.2);
-    const ball = inked(new SphereGeometry(0.17, 40, 24), paint('#ffffff', '#2f8df0', 'cut(0.0, sin(atan(vP.z, vP.x) * 3.0)) * cut(-0.93, -abs(vP.y / 0.17))'), line(0.018));
-    ball.position.set(0.8, 0.17, -2.45); ball.rotation.set(0.5, 0.4, -0.5);
-    spot(1.36, -2.66, 0.62, 0.17, '#e9b567'); spot(0.85, -2.44, 0.2, 0.06, '#e2a95a');
-    this.ground.add(parasol, ball);
+  /** The grains are a photograph of real sand. */
+  async load(): Promise<void> {
+    if (this.loaded) return;
+    this.loaded = true;
+    const loader = new TextureLoader(), [map, normal] = await Promise.all(['sand', 'sand-n'].map((name) => loader.loadAsync(`./places/${name}.jpg`)));
+    map.colorSpace = SRGBColorSpace;
+    for (const t of [map, normal]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
+    this.floor.map = map; this.floor.normalMap = normal; this.floor.needsUpdate = true;
   }
 
   /** `foot` is how much lower the ground lies than the court. */
   update(dt: number, foot: number): void {
     if (!this.group.visible) return;
-    const t = (this.time += dt);
-    this.ground.position.y = ROOM.floor - foot - (foot > 0 ? 0 : 0.05);
-    this.waves.forEach((w, i) => { w.position.x = 0.35 * Math.sin(t * (0.35 + 0.07 * i) + i * 1.7); w.position.y = w.userData.y + 0.03 * i * Math.sin(t * 0.8 + i * 1.3) * 0.6; });
-    this.clouds.forEach((c, i) => { c.position.x = c.userData.x + 0.35 * Math.sin(t * 0.05 + i * 2); });
-    this.foam.position.z = 0.1 * Math.sin(t * 0.7);
-    this.palm.rotation.z = 0.018 * Math.sin(t * 0.9);
-    this.leaves.forEach((f, i) => { f.rotation.z = 0.07 * Math.sin(t * 1.4 + i * 1.1); });
+    this.sea.uniforms.uTime.value += dt;
+    this.sea.uniforms.uShore.value = this.ground.position.y = ROOM.floor - foot;
   }
 }
