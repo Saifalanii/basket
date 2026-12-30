@@ -3,7 +3,7 @@ import { flavourAt, TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
-  ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Outfit, type Progress,
+  ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
 } from '../game/progress.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, type Board, type Floor, type Glass, type Theme } from '../render/themes.ts';
@@ -52,10 +52,10 @@ export interface Actions {
   locker(open: boolean): void;
   /** The menu has turned to this mode. */
   showcase(mode: ModeId): void;
-  portraits(): Record<string, string>;
-  /** Show things without choosing them, with the ball on fire or not. */
-  tryOn(some: Partial<Outfit>, burning: boolean): void;
-  toyPictures(): Record<string, string>;
+  portraits(ids: string[]): Record<string, string>;
+  /** Sets the ball alight, to show the fire. */
+  burn(on: boolean): void;
+  toyPictures(ids: string[]): Record<string, string>;
   /** Take a toy off the shelf. */
   toy(id: ToyId): void;
   toyReset(): void;
@@ -67,12 +67,13 @@ export interface Actions {
 }
 
 type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board) & { rank?: number; win?: string };
-const WARES: [string, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS]];
+const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS]];
 const called = (kind: string, it: Ware) => (it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
+const named = (gifts: [Kind, Ware][]) => gifts.map(([kind, it]) => (kind === 'flame' ? `${it.name} fire` : called(kind, it))).join(' and ');
 /** What a rank brings, its fire first. */
-const giftsOf = (rank: number): string[] => [
-  ...(rank > 1 && rank <= FLAMES.length ? [`${flameAt(rank).name} fire`] : []),
-  ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it) => called(kind, it))),
+const giftsOf = (rank: number): [Kind, Ware][] => [
+  ...(rank > 1 && rank <= FLAMES.length ? [['flame', flameAt(rank)] as [Kind, Ware]] : []),
+  ...WARES.flatMap(([kind, items]) => items.filter((it) => it.rank === rank).map((it): [Kind, Ware] => [kind, it])),
 ];
 
 const boardColours = (b: Board) => `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
@@ -81,7 +82,7 @@ const prizeOf = (c: Challenge, done: boolean): Node | null => {
   const board = BOARDS.find((b) => b.win === c.id), hoop = HOOPS.find((b) => b.win === c.id), it = board ?? hoop;
   if (!it) return done ? h('span', { cls: 'done' }, 'Done') : null;
   return h('div', { cls: `swatches ${board ? 'board' : 'hoop'} prize`, 'aria-label': `Wins the ${it.name} ${board ? 'board' : 'hoop'}` },
-    h('i', { cls: board?.finish ?? '', style: board ? boardColours(board) : `--c:${hoop!.colour}` }), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : it.name));
+    done ? h('i', { cls: board?.finish ?? '', style: board ? boardColours(board) : `--c:${hoop!.colour}` }) : hidden(), h('span', { cls: done ? 'done' : '' }, done ? 'Won' : it.name));
 };
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -92,7 +93,15 @@ const seconds = (t: number) => {
 
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8.2a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5.6" y="10.6" width="12.8" height="9" rx="2.4" fill="currentColor"/></svg>';
 
-const flameIcon = (f: Flame): HTMLElement => {
+/** What is not earned yet is only a grey shape, so that it still is a surprise. */
+const hidden = (flame = false): HTMLElement => {
+  const i = flame ? flameIcon({ edge: '#7d7a88', body: '#96939f', heart: '#b3b0bb' }) : h('i');
+  i.classList.add('hidden');
+  i.insertAdjacentHTML('beforeend', LOCK);
+  return i;
+};
+
+const flameIcon = (f: Pick<Flame, 'edge' | 'body' | 'heart'>): HTMLElement => {
   const i = h('i', { cls: 'flame' });
   i.innerHTML = `<svg viewBox="0 0 24 28" aria-hidden="true"><path fill="${f.edge}" d="M12.6 0c1 5-3 7-5.4 10.6C5 9.6 5.2 7.6 5.3 6.2 2.6 9 1 12.5 1 16.3 1 23 5.9 28 12 28s11-4.7 11-11.2C23 9.5 16.2 7.5 12.6 0z"/><path fill="${f.body}" d="M12.8 6.5c.3 4-3.3 5.3-4.7 8.7-.9-.6-1.3-1.5-1.5-2.5C4.9 14.5 4 16.3 4 18.3 4 22.8 7.5 26 12 26s8-3.2 8-7.9c0-5-4.7-6.8-7.2-11.6z"/><path fill="${f.heart}" d="M12.3 14c0 2.6-4.3 4-4.3 7.4C8 23.7 9.7 25.5 12 25.5s4-1.7 4-4c0-3-2.9-4.3-3.7-7.5z"/></svg>`;
   return i;
@@ -341,8 +350,7 @@ export class UI {
     const at = this.progress.standing;
     const flames = h('div', { cls: 'flames' }, ...FLAMES.map((f) => {
       const open = this.progress.unlocked(f);
-      const icon = flameIcon(f);
-      if (!open) icon.insertAdjacentHTML('beforeend', LOCK);
+      const icon = open ? flameIcon(f) : hidden(true);
       return h('div', { cls: open ? '' : 'shut', 'aria-label': `${f.name} fire, rank ${f.rank}${open ? '' : ', locked'}` }, icon, h('span', {}, f.name), h('small', {}, `Rank ${f.rank}`));
     }));
     this.sheet('Awards', [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
@@ -360,15 +368,18 @@ export class UI {
 
   private toys(): void {
     const { data } = this.progress;
-    this.toyPictures ??= this.act.toyPictures();
+    this.toyPictures ??= this.act.toyPictures(TOYS.map((t) => t.id));
     const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
       const open = this.progress.unlocked(t), a = ACHIEVEMENTS.find((x) => x.id === t.needs)!;
       const picture = h('i', { style: `background-image:url(${this.toyPictures![t.id]})` });
       if (!open) picture.insertAdjacentHTML('beforeend', LOCK);
+      // One opened from the settings to try it out has no date.
+      const on = data.achievements[t.needs];
+      const earned = on ? `Unlocked ${new Date(on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).replaceAll(' ', '\u00a0')}` : 'Tap to play';
       return h('button', { 'data-toy': t.id, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
         if (!open) return;
         this.act.tap(); d.close(); this.act.toy(t.id);
-      } }, picture, h('b', {}, t.name), h('small', {}, open ? 'Tap to play' : `${a.how} (${a.progress(data)} so far)`));
+      } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : `${a.how} (${a.progress(data)} so far)`));
     }));
     const d = this.sheet('Toys', [shelf]);
   }
@@ -401,7 +412,7 @@ export class UI {
 
   /** Rank, how far through it, and what the next one brings. `from` is where the bar starts filling. */
   private rankBar(at: Standing, from: number, gained: string | null = null): HTMLElement {
-    const next = giftsOf(at.rank + 1).join(' and ') || `rank ${at.rank + 1}`;
+    const next = named(giftsOf(at.rank + 1)) || `rank ${at.rank + 1}`;
     const fill = h('i', { style: `width:${at.part * 100}%` });
     fill.animate([{ width: `${from * 100}%` }, { width: `${at.part * 100}%` }], { duration: 900, delay: 500, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
     return h('div', { cls: 'rank' }, flameIcon(flameOf(this.progress.data.flame)),
@@ -428,6 +439,23 @@ export class UI {
     return `background:${planks}linear-gradient(${ground} 70%,${f.zone ?? t.zone} 70%)`;
   }
 
+  /** What it looks like, small. */
+  private icon(kind: Kind, it: Ware): HTMLElement {
+    if ('heart' in it) return flameIcon(it);
+    const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id]})`
+      : 'colour' in it ? `--c:${it.colour}`
+        : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
+          : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : this.floorSwatch(it as Floor);
+    return h('i', { cls: 'finish' in it ? it.finish : '', style });
+  }
+
+  /** The first look at things just earned: they turn from grey to their colours. */
+  private reveal(things: [Kind, Ware][], toy?: ToyId): HTMLElement | null {
+    if (!things.length && !toy) return null;
+    return h('div', { cls: 'reveal' }, ...things.map(([kind, it]) => h('div', { cls: `swatches prize ${kind === 'flame' ? 'flame-pick' : kind}` }, this.icon(kind, it))),
+      toy ? h('i', { cls: 'toy', style: `background-image:url(${this.act.toyPictures([toy])[toy]})` }) : null);
+  }
+
   private prize(a: Achievement): string {
     for (const [kind, items] of WARES) for (const it of items) if (it.needs === a.id) return called(kind, it);
     for (const t of TOYS) if (t.needs === a.id) return `the ${t.name}, a toy to play with`;
@@ -451,30 +479,23 @@ export class UI {
   private locker(): void {
     const { progress, act } = this;
     act.locker(true);
-    const pictures = act.portraits();
+    act.portraits(BALLS.filter((b) => progress.unlocked(b)).map((b) => b.id)); // all at once is quicker
     const body = h('div');
-    const note = h('p', { role: 'status', cls: 'note' }, 'Tap any one to try it on.');
+    const note = h('p', { role: 'status', cls: 'note' }, 'Tap a grey one to see how to earn it.');
     const grids = h('div');
-    const trying: Partial<Outfit> = {};
-    const picture = (kind: Kind, it: Ware): string => kind === 'flame' ? '' : kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${pictures[it.id]})`
-      : 'colour' in it ? `--c:${it.colour}`
-        : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`
-          : kind === 'glass' ? `--c:${(it as Glass).tint ?? '#d9f2ee'}` : this.floorSwatch(it as Floor);
+    let asked = '';
     const draw = () => {
       const { data } = progress;
       const grid = (title: string, items: Ware[], kind: Kind) => [h('h3', {}, title), h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, ...items.map((it) => {
         const open = progress.unlocked(it);
-        const icon = 'heart' in it ? flameIcon(it) : h('i', { cls: 'finish' in it ? it.finish : '', style: picture(kind, it) });
-        if (!open) icon.insertAdjacentHTML('beforeend', LOCK);
+        const icon = open ? this.icon(kind, it) : hidden(kind === 'flame');
         return h('button', {
-          'aria-pressed': it.id === data[kind], 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-trying': it.id === trying[kind],
+          'aria-pressed': it.id === data[kind], 'data-item': kind === 'ball' || kind === 'hoop' ? it.id : `${kind}-${it.id}`, 'data-asked': asked === kind + it.id,
           'aria-label': open ? it.name : `${it.name}, locked`, onclick: () => {
             act.tap();
-            if (open) { delete trying[kind]; act.wear(kind, it.id); note.textContent = `${it.name} is on.`; } else {
-              trying[kind] = it.id;
-              note.textContent = `${it.name} is locked. ${this.howToEarn(it)}`;
-            }
-            act.tryOn(trying, kind === 'flame');
+            asked = open ? '' : kind + it.id;
+            if (open) { act.wear(kind, it.id); act.burn(kind === 'flame'); }
+            note.textContent = open ? `${it.name} is on.` : `${it.name} is locked. ${this.howToEarn(it)}`;
             draw();
           } }, icon, it.name);
       }))];
@@ -848,9 +869,10 @@ export class UI {
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
-        prize && h('div', { cls: 'up' }, h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
-        promoted && h('div', { cls: 'up' }, h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${gifts.join(' and ')}` : r.after.title)),
+        prize && h('div', { cls: 'up' }, this.reveal([board ? ['board', board] : ['hoop', hoop as HoopDesign]]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
+        promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
+        this.reveal(WARES.flatMap(([kind, items]) => items.filter((it) => it.needs === a.id).map((it): [Kind, Ware] => [kind, it])), TOYS.find((t) => t.needs === a.id)?.id),
         h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),
       h('div', { cls: 'pair' },
         h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),

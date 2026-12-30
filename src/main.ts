@@ -515,8 +515,8 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     stage.dress(progress.data);
   },
   wear(kind, id) { progress.data[kind] = id; progress.save(); stage.dress(progress.data); },
-  portraits: () => stage.portraits(),
-  tryOn: (some, burning) => { stage.dress({ ...progress.data, ...some }); stage.fire.goal = burning ? 1 : 0; },
+  portraits: (ids) => stage.portraits(ids),
+  burn: (on) => { stage.fire.goal = on ? 1 : 0; },
   locker(open) {
     if (!open) stage.dress(progress.data);
     showcase(open ? null : ui.mode);
@@ -529,7 +529,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     showcase(mode);
     stage.cover(ui.panel());
   },
-  toyPictures: () => stage.toyPictures(),
+  toyPictures: (ids) => stage.toyPictures(ids),
   toy(id) {
     // iOS only starts the sensors from inside a tap. Without them, a finger still turns the toy.
     if (motion.status !== 'active') void chooseMotion().then((problem) => { if (problem) ui.toyNote(problem); });

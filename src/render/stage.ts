@@ -205,8 +205,9 @@ export class Stage {
   private theme = '';
 
   /** Small pictures of every ball, taken with the game's own renderer, for the locker. */
-  portraits(): Record<string, string> {
-    if (this.pictures) return this.pictures;
+  portraits(ids: string[]): Record<string, string> {
+    const { pictures } = this, missing = BALLS.filter((b) => ids.includes(b.id) && !(b.id in pictures));
+    if (!missing.length) return pictures;
     const px = 168;
     const { renderer } = this;
     const view = new BallView(renderer, 512);
@@ -223,13 +224,12 @@ export class Stage {
     const out = document.createElement('canvas');
     out.width = out.height = px;
     const ctx = out.getContext('2d')!;
-    const pictures: Record<string, string> = {};
     const ratio = renderer.getPixelRatio();
     const autoUpdate = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     renderer.setPixelRatio(1);
     renderer.setSize(px, px, false);
-    for (const b of BALLS) {
+    for (const b of missing) {
       view.setDesign(b);
       view.update(ORIGIN, turn, 0);
       renderer.render(scene, camera);
@@ -240,9 +240,9 @@ export class Stage {
     renderer.setPixelRatio(ratio);
     view.dispose();
     this.resize(this.width, this.height);
-    return (this.pictures = pictures);
+    return pictures;
   }
-  private pictures: Record<string, string> | null = null;
+  private pictures: Record<string, string> = {};
 
   // ---- toys: they share the renderer, and the game waits meanwhile ----
 
@@ -255,8 +255,8 @@ export class Stage {
     return t;
   }
 
-  /** A picture of every toy, for the shelf. */
-  toyPictures(): Record<string, string> {
+  /** Pictures of toys, for the shelf. */
+  toyPictures(ids: string[]): Record<string, string> {
     const { toys, renderer } = this, wide = 320, high = 340;
     const out = document.createElement('canvas');
     out.width = wide; out.height = high;
@@ -264,6 +264,7 @@ export class Stage {
     renderer.setPixelRatio(1);
     renderer.setSize(wide, high, false);
     for (const { id } of TOYS) {
+      if (!ids.includes(id)) continue;
       toys.open(id);
       toys.serve(0.7, 1, true);
       toys.settle();

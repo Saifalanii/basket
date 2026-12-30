@@ -104,7 +104,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 16px; text-align: center; }
 .facts .num { font-size: 34px; }
 .facts p { font-size: 14px; line-height: 1.2; color: var(--dim); font-weight: 600; margin-top: 3px; }
-.won { display: grid; gap: 6px; margin-bottom: 12px; max-height: 116px; overflow-y: auto; pointer-events: auto; }
+.won { display: grid; gap: 6px; margin-bottom: 12px; max-height: 128px; overflow-y: auto; pointer-events: auto; }
 .won div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 14px; background: var(--paper); color: var(--deep); animation: rise .5s both cubic-bezier(.2, 1.2, .3, 1); }
 .won b { font: 800 23px/1 var(--big); } .won span { font-size: 14px; text-align: right; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.97); } }
@@ -160,6 +160,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches.prize i::after { width: 22px; height: 17px; margin-left: -11px; bottom: 5px; border-width: 2px; }
 .swatches.hoop.prize i { width: 36px; height: 36px; border-width: 6px; border-radius: 50%; } .swatches.hoop.prize i::after { content: none; }
 .swatches.hoop svg { right: -16px; bottom: -14px; }
+.swatches.prize .hidden svg { right: -9px; bottom: -2px; width: 20px; height: 20px; padding: 2px; } .swatches.hoop.prize .hidden svg { right: -13px; bottom: -8px; }
 /* Above the part that scrolls, so nothing can show past it. */
 .note { flex: none; min-height: 50px; padding: 0 22px 8px; font-size: 16px; line-height: 1.3; }
 .swatches.hoop i { background: none !important; border: 9px solid var(--c); box-shadow: 0 0 0 1px #ffffff30, inset 0 0 0 1px #ffffff22; }
@@ -167,7 +168,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .swatches.flame-pick i { width: 58px; height: 58px; border-radius: 17px; background: #ffffff17; display: grid; place-items: center; }
 .swatches.flame-pick svg:first-child { position: static; width: 36px; height: 42px; padding: 0; background: none; border-radius: 0; }
 .swatches button[aria-pressed=true] i { outline: 3px solid var(--paper); outline-offset: 4px; }
-.swatches button[data-trying=true] i { outline: 3px dashed var(--pop); outline-offset: 4px; }
+.swatches .hidden, .swatches.board .hidden { --c: #85828f; --f: #a9a6b3; background: linear-gradient(145deg, #a19eaa, #6c6977); }
+.swatches.glass .hidden { background: #85828f55; }
+.swatches button[data-asked=true] i { outline: 3px dashed var(--pop); outline-offset: 4px; }
 .dots { display: flex; justify-content: center; gap: 14px; margin: 26px 0 18px; } .dots i { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--dim); transition: .2s; } .dots i.on { background: var(--pink); border-color: var(--pink); transform: scale(1.15); }
 
 /* Rank */
@@ -181,7 +184,14 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .flames { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 4px; padding: 4px 0 16px; text-align: center; font-size: 14px; line-height: 1.2; }
 .flames .flame { margin: 0 auto 6px; } .flames small { display: block; font-size: 12.5px; color: var(--dim); }
 .flames .flame svg + svg { position: absolute; right: -9px; bottom: -4px; width: 23px; height: 23px; padding: 3px; border-radius: 50%; background: var(--paper); color: var(--deep); }
-.flames .shut .flame svg:first-child { opacity: .55; }
+.won .reveal { display: flex; flex: none; gap: 6px; padding: 0; background: none; animation: none; }
+.won .reveal .swatches { display: block; min-width: 0; padding: 0; background: none; animation: none; }
+.reveal i { display: block; width: 40px !important; height: 40px !important; animation: reveal 1.3s 1.1s both cubic-bezier(.3, .8, .3, 1); }
+.reveal .ball i, .reveal .theme i { border-radius: 50%; } .reveal .floor i, .reveal .glass i { border-radius: 12px; } .reveal .board i { height: 32px !important; }
+.reveal .toy { border-radius: 10px; background: center / cover; }
+.reveal .flame-pick i { border-radius: 11px; background: var(--deep); } .reveal .flame-pick svg:first-child { width: 25px; height: 30px; }
+@keyframes reveal { 0% { filter: grayscale(1) brightness(.75); transform: scale(.85); } 45% { filter: grayscale(1) brightness(1.5); transform: scale(1.12); } 100% { filter: none; transform: none; } }
+.won div > b { flex: 1; } .won div > span { flex: 1.4; text-wrap: balance; }
 
 /* Power Play's shop */
 .coins { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 32px; color: var(--pop); }
@@ -220,11 +230,11 @@ dialog .upnext { color: var(--paper); }
 .short .begin p { font-size: 18px; }
 .short .modeline { height: 36px; margin-bottom: 2px; }
 .short .links { margin-top: 10px; }
-.short .won { max-height: 64px; }
+.short .won { max-height: 78px; }
 .short .facts { margin: 0 0 10px; }
 .short .rank { margin-bottom: 10px; }
 .short #results h2 { font-size: 26px; }
-@media (prefers-reduced-motion: reduce) { .screen, dialog[open], .won div { transition-duration: .01s; animation-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { .screen, dialog[open], .won div, .reveal i { transition-duration: .01s; animation-duration: .01s; } }
 dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size: 14px; color: #ffffffb3; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 
 /* Toys */
@@ -234,7 +244,8 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .toys b { display: block; font: 750 25px/1.05 var(--big); }
 .toys small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.3; color: var(--dim); }
 .toys .shut { cursor: default; }
-.toys .shut i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #1c064cb3; }
+.toys .shut i { background-color: #8a8792; background-blend-mode: luminosity; }
+.toys .shut i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2a2833a6; }
 .toys i svg { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; padding: 9px; border-radius: 50%; background: var(--paper); color: var(--deep); }
 #toy-view.on { pointer-events: auto; touch-action: none; }
 #toy-view header { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
