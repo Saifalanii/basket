@@ -43,9 +43,11 @@ const SHORT_SECONDS = 20;
 const DEARER = 0.1;
 
 /** What makes a round different from the one before. */
-export type Twist = 'slide' | 'small' | 'short';
-const TWISTS: Twist[] = ['slide', 'small', 'short'];
+export type Twist = 'storm' | 'slide' | 'small' | 'short';
+const TWISTS: Twist[] = ['storm', 'slide', 'small', 'short'];
 export const FIRST_TWIST = 3;
+/** In a storm: seconds until lightning first strikes the hoop, how long the hoop stays charged, and the calm before the next. */
+export const STORM = { first: 3, charge: 5, calm: [3, 6] };
 /** From this round on the hoop slides as well, whatever the twist. */
 const ALWAYS_SLIDES = 9;
 export const twistOf = (round: number): Twist | null => (round < FIRST_TWIST ? null : TWISTS[(round - FIRST_TWIST) % TWISTS.length]);
@@ -81,6 +83,11 @@ export class PowerSession extends Session {
   golden = 0;
   /** A star was hit: the next basket counts double. */
   star = false;
+  /** Seconds the hoop stays charged: baskets count double. */
+  charge = 0;
+  /** Lightning has just struck. */
+  struck = false;
+  private calm = STORM.first;
   /** The last chance has just begun. */
   saved = false;
   /** This shot hit a prize, so it costs no time even if it misses the hoop. */
@@ -109,6 +116,7 @@ export class PowerSession extends Session {
     let won = points + (this.hot ? HOT_POINTS : 0) + (this.offBoard && this.active.has('board') ? BOARD_POINTS : 0);
     // The golden ball goes first, and a star waits for it.
     if (this.golden > 0) { this.golden--; won *= 2; } else if (this.star) { this.star = false; won *= 2; }
+    if (this.charge > 0) won *= 2;
     const coins = won * COINS_A_POINT * (this.active.has('double') ? 2 : 1);
     this.roundScore += won;
     this.coins += coins;
@@ -123,7 +131,7 @@ export class PowerSession extends Session {
 
   override basket(b: Basket): Award | null {
     this.offBoard = b.boardHits > 0;
-    const doubled = this.golden > 0 || this.star;
+    const doubled = this.golden > 0 || this.star || this.charge > 0;
     const award = super.basket(b);
     if (!award) return null;
     award.doubled = doubled;
@@ -141,6 +149,16 @@ export class PowerSession extends Session {
     super.tick(dt);
     if (!this.overtime && !this.over) this.prizes.tick(dt, this.active.has('rain'));
     else this.prizes.clear();
+    if (this.twist === 'storm' && !this.overtime && !this.over) this.brew(dt);
+  }
+
+  private brew(dt: number): void {
+    if (this.charge > 0) { this.charge = Math.max(0, this.charge - dt); return; }
+    if ((this.calm -= dt) > 0) return;
+    const [least, most] = STORM.calm;
+    this.calm = least + this.random() * (most - least);
+    this.charge = STORM.charge;
+    this.struck = true;
   }
 
   /** Time is about to run out, and that power-up puts more on the clock, once. */
@@ -193,6 +211,7 @@ export class PowerSession extends Session {
     this.coins += Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
     this.bought = [];
     this.star = false;
+    this.charge = 0;
     this.prizes.clear();
     // No use offering to stop a hoop that stands still.
     const left = POWERS.filter((p) => p.id !== 'freeze' || slideOf(this.round + 1)).map((p) => ({ ...p, price: Math.round(p.price * (1 + (this.round - 1) * DEARER) / 10) * 10 }));
@@ -218,7 +237,9 @@ export class PowerSession extends Session {
     for (const id of this.bought) this.active.add(id);
     this.timeLeft = secondsOf(this.round) + (this.active.has('time') ? MORE_SECONDS : 0);
     this.hot = this.spareMiss = this.saved = false;
-    this.golden = 0;
+    this.golden = this.charge = 0;
+    this.calm = STORM.first;
+    this.struck = false;
     this.prizes.clear();
     for (const id of this.active) this.start(id);
   }

@@ -299,6 +299,13 @@ function floorFor(mode: ModeId | null): void {
   courtFor(mode);
   stage.setBoard(progress.data.board);
   void sound.ambience(world.springy ? 'sea' : null);
+  stage.storm.on = false;
+}
+
+function setStorm(on: boolean): void {
+  if (on === stage.storm.on) return;
+  stage.storm.on = on;
+  void sound.ambience(on ? 'rain' : null);
 }
 
 /** The court behind the menu shows what the chosen mode is about. */
@@ -379,17 +386,20 @@ function twistLine(run: PowerSession): string {
   if (!twist || (twist === 'slide' && active.has('freeze')) || (twist === 'small' && active.has('rim'))) return '';
   return `${TWIST_LINES[twist]}\n`;
 }
-const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', small: 'A smaller rim', short: 'Short clock' };
+const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm! Lightning doubles points',
+  small: 'A smaller rim', short: 'Short clock' };
 
 /** Between two rounds of Power Play. */
 function openShop(run: PowerSession): void {
   state = 'shop';
+  setStorm(false);
   ui.shop(run, () => {
     run.next();
     // The hoop is hung anew in the middle, and only then starts to slide.
     world.centreHoop();
     sizeHoop(run.active.has('rim') ? BIG_RIM_R : run.twist === 'small' ? SMALL_RIM_R : USUAL_RIM_R);
     stage.setRail(!!run.slide);
+    setStorm(run.twist === 'storm');
     world.slideHoop(...(run.slide ?? [0, 0]));
     if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
     getReady();
@@ -402,6 +412,7 @@ function endRound(): void {
   if (!session) return;
   sizeHoop(USUAL_RIM_R);
   world.slideHoop(0, 0);
+  setStorm(false);
   world.quiet = true; // the results panel lifts the floor, so let the ball rest
   honk();
   state = 'results';
@@ -586,6 +597,7 @@ function tick(real: number): number {
     const before = water ? water.left : session.timeLeft;
     session.tick(dt);
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
+    if (session instanceof PowerSession && session.struck) { session.struck = false; stage.storm.strike(); sound.thunder(); ui.charged(); }
     // The ball drops out of sight first, and the horn comes with the results.
     if (water) { if (!water.over && water.left > 0 && water.left < 5 && Math.ceil(before!) > Math.ceil(water.left)) sound.tick(false); }
     else if (session.timeLeft === 0 || session.over || session.resting) honk(session.resting);
@@ -631,6 +643,7 @@ function frame(now: number): void {
   const a = tick(real);
   if (state !== 'paused') alpha = a;
   const run = state === 'play' || state === 'ready' || state === 'paused' ? session : null;
+  stage.storm.charged = run instanceof PowerSession && run.charge > 0;
   stage.gild(run instanceof PowerSession && run.golden > 0);
   stage.showPrizes(run instanceof PowerSession ? run.prizes.all : [], state === 'paused' ? 0 : real);
   stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);

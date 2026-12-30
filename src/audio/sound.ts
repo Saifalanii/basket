@@ -6,13 +6,14 @@ export const FILES = {
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
   mat: ['mat-1', 'mat-2'], crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
-  rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'],
+  rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
 };
-type Around = ToyId | 'sea';
-/** Long recordings: one for each toy, and the sea of Glass House. `loop` is where a seamless one repeats, in seconds. */
+type Around = ToyId | 'sea' | 'rain';
+/** Long recordings: one for each toy, the sea of Glass House and the rain of a storm. `loop` is where a seamless one repeats, in seconds. */
 export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
   bottle: { file: 'waves', level: 1, loop: 36 },
+  rain: { file: 'rain', level: 0.42, loop: 36 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
 };
@@ -181,6 +182,9 @@ export class Sound {
     this.clip('fizz', 0.4, { rate: 1, delay: 0.1 + seconds });
   }
   fizz(k: number): void { if (this.ready('fizz', 1.6)) this.clip('fizz', 0.15 + 0.4 * k, { rate: 1 }); }
+
+  /** It follows the light by a moment. */
+  thunder(): void { if (this.ready('thunder', 2)) this.clip('thunder', 1.1, { delay: 0.12 + Math.random() * 0.25 }); }
 
   /** What a toy or a place sounds like, or nothing. It is only loaded when it is wanted. */
   async ambience(name: Around | null): Promise<void> {

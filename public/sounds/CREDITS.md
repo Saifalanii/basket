@@ -18,6 +18,8 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `jungle` | Birds and crickets in Nagarhole Wildlife Sanctuary, India: seventhsamurai, https://freesound.org/s/644886/ |
 | `rustle-1..3` | Leaves in a forest: giddster, https://freesound.org/s/437356/ |
 | `pour`, `fizz` | A soda poured into a glass: seth-m, https://freesound.org/s/341067/ |
+| `rain` | Pouring rain through an open window: KaleidacousticsAudio, https://freesound.org/s/630424/ |
+| `thunder-1..3` | Close lightning strikes: Fission9, https://freesound.org/s/534023/ and https://freesound.org/s/505113/, bastipictures, https://freesound.org/s/243778/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
 | `mat-1..2` | Jumping on a trampoline: florianreichelt, https://freesound.org/s/563013/ |
 

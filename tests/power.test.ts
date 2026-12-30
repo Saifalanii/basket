@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
+import { MISS_SECONDS, POWERS, PowerSession, ROUND_SECONDS, secondsOf, slideOf, STORM, targetOf, twistOf, type PowerId } from '../src/game/power.ts';
 import { PrizeBox, type Prize, type PrizeKind } from '../src/game/prizes.ts';
 import { Progress } from '../src/game/progress.ts';
 import type { Basket, ShotKind } from '../src/game/shot.ts';
@@ -167,12 +167,29 @@ test('a miss costs time, and one at the very end costs the run', () => {
 });
 
 test('from round 3 every round has a twist, and the slide gets harder up to a limit', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(twistOf), [null, null, 'slide', 'small', 'short', 'slide']);
-  assert.ok(secondsOf(5) < ROUND_SECONDS);
-  assert.equal(slideOf(4), null);
-  const [a, b] = [slideOf(3)!, slideOf(6)!];
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(twistOf), [null, null, 'storm', 'slide', 'small', 'short', 'storm']);
+  assert.ok(secondsOf(6) < ROUND_SECONDS);
+  assert.equal(slideOf(5), null);
+  const [a, b] = [slideOf(4)!, slideOf(8)!];
   assert.ok(b[0] > a[0] && b[1] < a[1]);
   for (let r = 9; r < 60; r++) { const [reach, time] = slideOf(r)!; assert.ok(reach <= 0.3 && time >= 4); }
+});
+
+test('lightning strikes in a storm, and the charged hoop pays double for a while', () => {
+  const s = new PowerSession(() => 0.5);
+  s.tick(STORM.first + 1);
+  assert.ok(!s.struck && !s.charge, 'fair weather in round 1');
+  s.round = 3;
+  const plain = score(s)!.points;
+  for (let i = 0; i < 60 * STORM.first + 2; i++) s.tick(1 / 60);
+  assert.ok(s.struck && s.charge > 0);
+  assert.deepEqual([score(s)!.points, score(s)!.doubled], [2 * plain, true]);
+  s.struck = false;
+  for (let i = 0; i < 60 * STORM.charge + 2; i++) s.tick(1 / 60);
+  assert.equal(s.charge, 0);
+  assert.equal(score(s)!.doubled, false);
+  for (let i = 0; i < 60 * STORM.calm[1]; i++) s.tick(1 / 60);
+  assert.ok(s.struck, 'and again');
 });
 
 test('power-ups get dearer each round, and the list itself stays as it is', () => {
@@ -217,7 +234,7 @@ test('the newer power-ups do what they say', () => {
   assert.equal(board.basket({ ...shot('bank'), boardHits: 1 })!.points, plain + 3);
 
   const still = withPower('freeze');
-  still.round = 3;
+  still.round = 4;
   assert.equal(still.slide, null);
   const early = new PowerSession(() => 0.99);
   win(early); // round 2 has nothing to freeze

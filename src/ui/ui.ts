@@ -145,8 +145,9 @@ const TWIST_ICONS: Record<Twist, string> = {
   slide: SLIDE,
   small: '<path d="M16 25l3 17h10l3-17" fill="none" stroke="#c9b6f2" stroke-width="3"/><ellipse cx="24" cy="22" rx="10" ry="4.500" fill="none" stroke="#ff7a1c" stroke-width="5"/><path d="M1 22h9m0 0l-4-4m4 4l-4 4M47 22h-9m0 0l4-4m-4 4l4 4" stroke="#ffd23e" stroke-width="3.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   short: CLOCK,
+  storm: '<path d="M13 30a9 9 0 0 1 1-18 12 12 0 0 1 22-1 9.500 9.500 0 0 1-1 19z" fill="#a9b8ff"/><path d="M27 19l-9 13h6l-3 13 11-16h-7l4-10z" fill="#ffd23e" stroke="#3a0f8f" stroke-width="1.500" stroke-linejoin="round"/><path d="M12 35l-3 6M38 34l-3 6" stroke="#5fd0ff" stroke-width="3.500" stroke-linecap="round"/>',
 };
-const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', small: 'Smaller rim', short: 'Short clock' };
+const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm', small: 'Smaller rim', short: 'Short clock' };
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
 
@@ -630,7 +631,7 @@ export class UI {
   private howPower(): void {
     this.guide('power', [
       [BALL, 'Bring the number to zero', `The points you still need. You have 30 seconds, a miss costs ${MISS_SECONDS}.`],
-      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} the hoop moves, the rim shrinks or the clock is short.`],
+      [svg(TWIST_ICONS.slide), 'Every round gets harder', `From round ${FIRST_TWIST} a storm breaks, the hoop moves, the rim shrinks or the clock is short.`],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Coins, more time or double points. That shot costs no time if it misses.'],
       [COIN, 'Baskets earn coins', 'Between rounds, buy up to two power-ups.'],
     ]);
@@ -786,6 +787,7 @@ export class UI {
   }
 
   cracked(run: GlassSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} hard hits left`, 1800, true); }
+  charged(): void { this.say('Lightning', 'Double points while the rim glows', 1500, true); }
   smashed(): void { this.say('Smashed', 'Double points now. Stay dry', 2200, true); }
   overboard(): void { this.say('Overboard', '', 1600, true); }
   splashed(): void { this.say('Splash', 'The water leaps up', 1600, true); }

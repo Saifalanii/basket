@@ -14,6 +14,7 @@ import { PrizesView } from './prizes.ts';
 import { Confetti } from './confetti.ts';
 import { FireView } from './fire.ts';
 import { HoopView } from './hoop.ts';
+import { StormView } from './storm.ts';
 import { SeaView } from './sea.ts';
 import { RoomView } from './room.ts';
 import { BOARDS, FLOORS, GLASSES, THEMES, paintPage } from './themes.ts';
@@ -40,6 +41,7 @@ export class Stage {
   readonly confetti = new Confetti();
   readonly fire = new FireView();
   readonly cracks = new CracksView();
+  readonly storm = new StormView();
   readonly prizes = new PrizesView();
   private readonly rail = new Group();
   private readonly trampoline = new TrampolineView();
@@ -149,6 +151,7 @@ export class Stage {
     this.gilded = null;
     this.gild(false);
     this.prizes.prepare();
+    this.storm.prepare(this.renderer, this.camera);
     // Shown once out of sight, so that no phone has to stop and think the first time.
     this.ball.gild(true, BALLS[0]);
     for (const g of this.prizes.group.children) g.visible = true;
@@ -332,6 +335,7 @@ export class Stage {
     this.fire.update(b, world.field, this.camera, dt);
     this.ball.material.emissiveIntensity = this.fire.heat * 0.9;
     this.renderer.render(this.scene, this.camera);
+    this.storm.render(this.renderer, this.camera, dt);
   }
 
   private placeCamera(): void {
