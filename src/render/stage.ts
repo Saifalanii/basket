@@ -25,6 +25,7 @@ import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
 import { BeachView } from './beach.ts';
 import { ForestView } from './forest.ts';
+import { RoofView } from './roof.ts';
 import { CatView } from './cat.ts';
 import { PlankView } from './plank.ts';
 import { createStudioEnvironment } from './studio.ts';
@@ -60,7 +61,7 @@ export class Stage {
   private readonly plank = new PlankView();
   readonly cat = new CatView();
   /** Only built for who wants them. */
-  private readonly places: Record<string, BeachView | ForestView> = {};
+  private readonly places: Record<string, BeachView | ForestView | RoofView> = {};
   private readonly water = new SeaView();
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
@@ -151,7 +152,7 @@ export class Stage {
     if (id === this.place) return;
     this.place = id;
     const place = PLACES.find((p) => p.id === id), clear = !!place?.view.length;
-    if (clear && !this.places[id]) this.scene.add((this.places[id] = id === 'forest' ? new ForestView() : new BeachView()).group);
+    if (clear && !this.places[id]) this.scene.add((this.places[id] = id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : new BeachView()).group);
     for (const [k, v] of Object.entries(this.places)) v.group.visible = k === id;
     this.tank.table.visible = !clear;
     this.room.setClear(clear ? place!.view : null);

@@ -7,3 +7,5 @@
 | `leaves`, `leaves-n` | A piece of https://polyhaven.com/a/leaves_forest_ground. CC0. |
 | `moss` | A recoloured piece of https://polyhaven.com/a/moss_wood. CC0. |
 | `fern` | One plant from https://polyhaven.com/a/fern_02. CC0. |
+| `city` | Out of focus, from https://polyhaven.com/a/shanghai_bund. CC0. |
+| `pebbles`, `pebbles-n` | A piece of https://polyhaven.com/a/clean_pebbles. CC0. |
