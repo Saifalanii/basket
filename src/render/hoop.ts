@@ -1,10 +1,11 @@
 import { Backboard } from './backboard.ts';
+import { cord, knot, threads } from './cords.ts';
 import { gloss } from './doughnut.ts';
 import { fibres, RIMS } from './rims.ts';
 import { lit } from './bounce.ts';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, ShaderMaterial, Vector2, Vector3,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
+  Euler, MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HoopDesign } from '../game/progress.ts';
@@ -14,36 +15,6 @@ import type { Board, NetDesign } from './themes.ts';
 import type { Net } from '../physics/net.ts';
 
 const CORD_R = 0.0155;
-
-/** Three strands of cotton twisted together: rounded, with dark creases between them and fine fibres along them. */
-function rope(): { map: CanvasTexture; bumpMap: CanvasTexture } {
-  const n = 128;
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const paint = (colour: (height: number, grain: number) => [number, number, number], srgb: boolean) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = n;
-    const x = c.getContext('2d')!;
-    const im = x.createImageData(n, n);
-    const fibre = Array.from({ length: n }, rnd);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const across = ((i + j) % (n / STRANDS)) / (n / STRANDS); // 0 to 1 over one strand
-      const [r, g, b] = colour(Math.sqrt(Math.max(0, 1 - (2 * across - 1) ** 2)), fibre[(i + j + Math.floor(rnd() * 2)) % n]);
-      im.data.set([r, g, b, 255], (j * n + i) * 4);
-    }
-    x.putImageData(im, 0, 0);
-    const t = new CanvasTexture(c);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.repeat.set(1, TWISTS);
-    t.anisotropy = 8;
-    if (srgb) t.colorSpace = SRGBColorSpace;
-    return t;
-  };
-  return {
-    map: paint((h, f) => { const v = 0.7 + 0.3 * h ** 0.6 - 0.05 * f; return [255 * v, 253 * v, 249 * v]; }, true),
-    bumpMap: paint((h, f) => { const v = 225 * h + 30 * f; return [v, v, v]; }, false),
-  };
-}
 
 /** The face of a sheet of plywood: long, wavering grain with a few darker streaks and knots. */
 function plywood(): CanvasTexture {
@@ -88,8 +59,6 @@ function chain(): BufferGeometry {
   }));
 }
 /** Strands seen round the rope, and full turns of the twist along one link of the net. */
-const STRANDS = 3;
-const TWISTS = 1.6;
 
 function roundedRect<T extends Path>(path: T, w: number, h: number, r: number): T {
   path.moveTo(-w + r, -h);
@@ -204,10 +173,10 @@ export class HoopView {
         }`);
     };
 
-    const cotton = this.cotton = new MeshStandardMaterial({ ...rope(), bumpScale: 1.2, roughness: 1 });
+    const cotton = this.cotton = new MeshStandardMaterial({ ...threads(false), bumpScale: 1.2, roughness: 1, vertexColors: true });
     const linkCount = net.links.length / 2;
-    this.cords = new InstancedMesh<BufferGeometry, MeshStandardMaterial>((this.cord = new CylinderGeometry(CORD_R, CORD_R, 1, 12, 1, true)), cotton, linkCount);
-    this.knots = new InstancedMesh(new SphereGeometry(CORD_R * 1.3, 14, 10), cotton, net.pos.length / 3);
+    this.cords = new InstancedMesh<BufferGeometry, MeshStandardMaterial>((this.cord = cord(CORD_R * 1.1, 0, 0.66)), cotton, linkCount);
+    this.knots = new InstancedMesh<BufferGeometry, MeshStandardMaterial>((this.tie = knot(CORD_R * 1.08, 0.66)), cotton, net.pos.length / 3);
     for (const m of [this.cords, this.knots]) {
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.frustumCulled = false;
@@ -283,12 +252,16 @@ export class HoopView {
     for (let l = 0; l < net.links.length / 2; l++) cords.setColorAt(l, c.set(netColour(n, Math.floor(net.links[l * 2] / NET_COLS) / rows)));
     for (let i = 0; i < net.pos.length / 3; i++) knots.setColorAt(i, c.set(netColour(n, Math.min(0.999, Math.floor(i / NET_COLS) / rows))));
     cords.instanceColor!.needsUpdate = knots.instanceColor!.needsUpdate = true;
-    if (n.chain) this.steel ??= { links: chain(), paint: new MeshStandardMaterial({ metalness: 0.75, roughness: 0.34, envMapIntensity: 3.2 }) };
-    cords.geometry = n.chain ? this.steel!.links : this.cord;
-    cords.material = knots.material = n.chain ? this.steel!.paint : this.cotton;
+    if (n.chain) this.steel ??= { links: chain(), balls: new SphereGeometry(CORD_R * 1.3, 14, 10), paint: new MeshStandardMaterial({ metalness: 0.75, roughness: 0.34, envMapIntensity: 3.2 }) };
+    if (n.hemp) this.straw ??= { cords: cord(CORD_R * 1.12, 22, 0.45), paint: lit(new MeshStandardMaterial({ ...threads(true), color: new Color('#fff3df').multiplyScalar(1.5), bumpScale: 1.4, roughness: 1, vertexColors: true }), 'thing') };
+    cords.geometry = n.chain ? this.steel!.links : n.hemp ? this.straw!.cords : this.cord;
+    knots.geometry = n.chain ? this.steel!.balls : this.tie;
+    cords.material = knots.material = n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : this.cotton;
   }
-  private steel: { links: BufferGeometry; paint: MeshStandardMaterial } | null = null;
+  private steel: { links: BufferGeometry; balls: BufferGeometry; paint: MeshStandardMaterial } | null = null;
+  private straw: { cords: BufferGeometry; paint: MeshStandardMaterial } | null = null;
   private cord!: BufferGeometry;
+  private tie!: BufferGeometry;
   private cotton!: MeshStandardMaterial;
 
   private hooped: HoopDesign | null = null;
@@ -384,11 +357,18 @@ export class HoopView {
       B.fromArray(pos, links[l * 2 + 1] * 3);
       D.subVectors(B, A);
       const len = D.length();
+      let fat = 1;
       Q.setFromUnitVectors(Y, D.divideScalar(len || 1));
-      M.compose(A.add(B).multiplyScalar(0.5), Q, S.set(1, len, 1));
+      // No two pieces are turned alike, or quite as thick. Chain is.
+      if (!this.strung?.chain) { Q.multiply(P.setFromAxisAngle(Y, l * 2.4)); fat = 1 + 0.07 * Math.sin(l * 5.3); }
+      M.compose(A.add(B).multiplyScalar(0.5), Q, S.set(fat, len, fat));
       this.cords.setMatrixAt(l, M);
     }
-    for (let i = 0; i < pos.length / 3; i++) this.knots.setMatrixAt(i, M.makeTranslation(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
+    for (let i = 0; i < pos.length / 3; i++) {
+      A.fromArray(pos, i * 3);
+      // A knot looks outwards from the middle of the hoop, a little askew.
+      this.knots.setMatrixAt(i, M.compose(A, Q.setFromEuler(E.set(0, Math.atan2(A.x - RIM.x, A.z - RIM.z), 0.35 * Math.sin(i * 7.1))), S.setScalar(1 + 0.08 * Math.sin(i * 3.7))));
+    }
     this.cords.instanceMatrix.needsUpdate = true;
     this.knots.instanceMatrix.needsUpdate = true;
   }
@@ -401,4 +381,6 @@ const D = new Vector3();
 const S = new Vector3();
 const Y = new Vector3(0, 1, 0);
 const Q = new Quaternion();
+const P = new Quaternion();
+const E = new Euler();
 const M = new Matrix4();

@@ -92,10 +92,10 @@ function laid(radius: number): BufferGeometry {
   return s.done();
 }
 /** Yarns side by side, each of loose fibres, for the colour and the relief of the rope. It repeats. */
-export function fibres(): HTMLCanvasElement {
+export function fibres(cotton = false): HTMLCanvasElement {
   const n = 512, rows = 8, c = document.createElement('canvas'), x = c.getContext('2d')!, rnd = seeded(3), wide = n / rows;
   c.width = c.height = n;
-  x.fillStyle = '#cabfae'; x.fillRect(0, 0, n, n);
+  x.fillStyle = cotton ? '#f7f6f8' : '#cabfae'; x.fillRect(0, 0, n, n);
   x.lineCap = 'round';
   /** A wavering line down the picture that meets itself. */
   const wave = (at: number, y: number, k: number) => at + 8 * Math.sin((y / n) * TAU * 2 + k * 2.4) + 5 * Math.sin((y / n) * TAU * 5 + k * 2);
@@ -103,10 +103,10 @@ export function fibres(): HTMLCanvasElement {
     for (const dx of [-n, 0, n]) for (const dy of [0, -n]) { if (dy && from + length < n) continue; x.beginPath(); for (let t = 0; t <= 6; t++) { const y = from + (length * t) / 6; x.lineTo(wave(at, y, k) + dx + (lean * t) / 6, y + dy); } x.stroke(); }
   };
   for (let r = 0; r < rows; r++) {
-    for (const [w, a] of [[20, 0.09], [11, 0.12], [4, 0.2]]) { x.strokeStyle = `rgba(70,46,22,${a})`; x.lineWidth = w; stroke(r * wide, 0, n, r, 0); }
+    for (const [w, a] of [[20, 0.09], [11, 0.12], [4, 0.2]]) { x.strokeStyle = cotton ? `rgba(120,114,136,${a})` : `rgba(70,46,22,${a})`; x.lineWidth = w; stroke(r * wide, 0, n, r, 0); }
     for (let i = 0; i < 170; i++) {
-      const v = 130 + 125 * rnd() ** 0.8, off = (rnd() - 0.5) * 1.12;
-      x.strokeStyle = rnd() < 0.2 ? `rgba(104,74,42,${0.3 + 0.4 * rnd()})` : `rgba(${v},${v * 0.965},${v * 0.9},${0.35 + 0.55 * rnd()})`; x.lineWidth = 1 + 2.6 * rnd();
+      const v = cotton ? 228 + 27 * rnd() ** 0.6 : 130 + 125 * rnd() ** 0.8, off = (rnd() - 0.5) * 1.12;
+      x.strokeStyle = rnd() < 0.2 ? (cotton ? `rgba(140,136,152,${0.1 + 0.18 * rnd()})` : `rgba(104,74,42,${0.3 + 0.4 * rnd()})`) : `rgba(${v},${v * (cotton ? 0.995 : 0.965)},${v * (cotton ? 0.99 : 0.9)},${0.35 + 0.55 * rnd()})`; x.lineWidth = 1 + 2.6 * rnd();
       stroke((r + 0.5 + off) * wide, rnd() * n, 40 + 110 * rnd(), r, (rnd() - 0.5) * 34);
     }
   }

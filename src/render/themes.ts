@@ -167,7 +167,7 @@ export const BOARDS: Board[] = [
 ];
 
 /** `colours` run from the ring down. */
-export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean }
+export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean; /** Of the straw that the rope hoop is made of. */ hemp?: boolean }
 export const NETS: NetDesign[] = [
   { id: 'cotton', name: 'White', needs: null, colours: ['#ffffff'] },
   { id: 'tricolour', name: 'Red, white and blue', needs: null, colours: ['#f0283c', '#ffffff', '#2a5cff'] },
@@ -177,6 +177,7 @@ export const NETS: NetDesign[] = [
   { id: 'black', name: 'Black', needs: 'dark', colours: ['#2b2a33'] },
   { id: 'sunset', name: 'Sunset', needs: 'sharp', colours: ['#ffc52e', '#ff9a2e', '#ff6a4a', '#ff4a86', '#d94ad0', '#9a55ff'] },
   { id: 'chain', name: 'Chain', needs: 'playground', colours: ['#cfd3dc'], chain: true },
+  { id: 'hemp', name: 'Ship\u2019s rope', needs: 'hands', colours: ['#fff0d2'], hemp: true },
   { id: 'gold', name: 'Gold', needs: 'overtime', colours: ['#ffc22e'] },
   { id: 'mint', name: 'Mint', needs: null, price: 1000, colours: ['#8ff5cf'] },
   { id: 'reef', name: 'Reef', needs: null, price: 1500, colours: ['#1240b0', '#1f8be8', '#5fe0f5', '#e8ffff'] },
