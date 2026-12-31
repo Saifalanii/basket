@@ -1,5 +1,6 @@
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
+import { JOURNEY, STARS_TO_GO_ON } from './journey.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
 import { TOYS } from '../toys/list.ts';
 import { PowerSession } from './power.ts';
@@ -52,6 +53,8 @@ export interface Save extends Outfit {
   /** Looks that were bought, by id. No two that are for sale share one. */
   bought: string[];
   achievements: Record<string, number>;
+  /** How far the player is with the first two goals of each place, as place and number. */
+  journey: Record<string, number>;
   challenges: string[];
   coached: boolean;
   /** What has been earned and also looked at, as kind and id. Null before this was kept. */
@@ -82,7 +85,7 @@ const FRESH: Save = {
     saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, bought: [], achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -95,6 +98,19 @@ export interface Achievement {
 
 /** Awards earned, apart from the one that is given for having awards. */
 const others = (s: Save): number => Object.keys(s.achievements).filter((id) => id !== 'flurry').length;
+
+/** A goal on the Journey, how far the player has come with it, and whether it is reached. */
+export interface Star { how: string; mode: ModeId; now: number; goal: number; won: boolean }
+export function starsOf(s: Save, place: string): Star[] {
+  const stop = JOURNEY.find((x) => x.place === place);
+  if (!stop) return [];
+  const last = ACHIEVEMENTS.find((a) => a.id === stop.last)!, far = last.progress(s);
+  return [
+    ...stop.goals.map(({ how, mode, goal }, i) => { const now = s.journey[`${place}-${i + 1}`] ?? 0; return { how, mode, goal, now: Math.min(now, goal), won: now >= goal }; }),
+    { how: last.how, mode: stop.mode, goal: last.goal, now: Math.min(far, last.goal), won: last.id in s.achievements || far >= last.goal },
+  ];
+}
+const stars = (s: Save, place: string): number => starsOf(s, place).filter((x) => x.won).length;
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first', name: 'First Basket', how: 'Get one through the hoop', goal: 1, progress: (s) => s.totals.baskets },
@@ -129,24 +145,24 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'lost', name: 'Lost Your Marbles', how: 'Score 120 off the backboard', goal: 120, progress: (s) => s.totals.bank },
   { id: 'time', name: 'Time Well Spent', how: 'Play for 90 minutes', goal: 90, progress: (s) => Math.floor(s.totals.seconds / 60) },
   { id: 'lucky', name: 'Behind the Eight', how: 'Score 88 lucky bounces', goal: 88, progress: (s) => s.totals.lucky },
-  { id: 'seaside', name: 'Day at the Beach', how: 'Score 750 baskets', goal: 750, progress: (s) => s.totals.baskets },
+  { id: 'seaside', name: 'Day at the Beach', how: 'Score 250 baskets', goal: 250, progress: (s) => s.totals.baskets },
   { id: 'voyage', name: 'Set Sail', how: 'Score 150 baskets at the beach', goal: 150, progress: (s) => s.totals.beach },
-  { id: 'woodland', name: 'Into the Woods', how: 'Score 1,500 baskets', goal: 1500, progress: (s) => s.totals.baskets },
+  { id: 'woodland', name: 'Into the Woods', how: 'Earn 2 stars at the Beach', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'beach') },
   { id: 'expedition', name: 'Expedition', how: 'Score 40 swishes in the forest', goal: 40, progress: (s) => s.totals.forest },
-  { id: 'rooftop', name: 'Up on the Roof', how: 'Score 3,000 baskets', goal: 3000, progress: (s) => s.totals.baskets },
+  { id: 'rooftop', name: 'Up on the Roof', how: 'Earn 2 stars in the Forest', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'forest') },
   { id: 'heat', name: 'Heating Up', how: 'Reach a streak of 12 on the city roof', goal: 12, progress: (s) => s.totals.roof },
-  { id: 'liftoff', name: 'Lift-Off', how: 'Score 5,000 baskets', goal: 5000, progress: (s) => s.totals.baskets },
+  { id: 'liftoff', name: 'Lift-Off', how: 'Earn 2 stars on the City Roof', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'roof') },
   { id: 'homesick', name: 'Homesick', how: 'Win 5 rounds of one Power Play run on the Moon', goal: 5, progress: (s) => s.totals.moon },
-  { id: 'laststand', name: 'Last One Standing', how: 'Score 7,500 baskets', goal: 7500, progress: (s) => s.totals.baskets },
+  { id: 'laststand', name: 'Last One Standing', how: 'Earn 2 stars on the Moon', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'moon') },
   { id: 'fallout', name: 'Fallout', how: 'Score 40 in one Shatter game in the Apocalypse', goal: 40, progress: (s) => s.totals.ruins },
-  { id: 'redeye', name: 'Red-Eye Flight', how: 'Score 10,000 baskets', goal: 10000, progress: (s) => s.totals.baskets },
+  { id: 'redeye', name: 'Red-Eye Flight', how: 'Earn 2 stars in the Apocalypse', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'ruins') },
   { id: 'rumble', name: 'Big Rumble', how: 'Reach a streak of 15 in Tokyo', goal: 15, progress: (s) => s.totals.tokyo },
-  { id: 'teatime', name: 'Tea Time', how: 'Score 12,500 baskets', goal: 12500, progress: (s) => s.totals.baskets },
+  { id: 'teatime', name: 'Tea Time', how: 'Earn 2 stars in Tokyo', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'tokyo') },
   { id: 'fullcircle', name: 'Full Circle', how: 'Score 40 in one Moving Target game in London', goal: 40, progress: (s) => s.totals.london },
-  { id: 'caravan', name: 'Caravan', how: 'Score 15,000 baskets', goal: 15000, progress: (s) => s.totals.baskets },
+  { id: 'caravan', name: 'Caravan', how: 'Earn 2 stars in London', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'london') },
   { id: 'wishes', name: 'Three Wishes', how: 'Score 60 lucky bounces in the Sahara', goal: 60, progress: (s) => s.totals.sahara },
-  { id: 'frostbite', name: 'Frostbite', how: 'Score 20,000 baskets', goal: 20000, progress: (s) => s.totals.baskets },
-  { id: 'breaker', name: 'Icebreaker', how: 'Score 50 in one High Tide game in Antarctica', goal: 50, progress: (s) => s.totals.antarctica },
+  { id: 'frostbite', name: 'Frostbite', how: 'Earn 2 stars in the Sahara', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'sahara') },
+  { id: 'breaker', name: 'Icebreaker', how: 'Score 70 in one High Tide game in Antarctica', goal: 70, progress: (s) => s.totals.antarctica },
   { id: 'popper', name: 'Pop Star', how: 'Pop 5 balloons in Power Play', goal: 5, progress: (s) => s.totals.popped },
   { id: 'nine', name: 'Nine Lives', how: 'Save the ball from the cat 9 times in Power Play', goal: 9, progress: (s) => s.totals.saved },
   { id: 'scratched', name: 'Bad Kitty', how: 'Let the cat pop the ball 5 times', goal: 5, progress: (s) => s.totals.clawed },
@@ -285,6 +301,8 @@ export interface Outcome {
   xp: number; before: Standing; after: Standing;
   /** Coins that went into the bank. */
   banked: number;
+  /** Stars won on the Journey, without the third of a place, which is an award. */
+  stars: { place: string; how: string }[];
   /** A challenge completed for the first time. */
   firstWin: boolean;
 }
@@ -459,6 +477,12 @@ export class Progress {
     if (this.data.place === 'london' && s.mode === 'endless') totals.london = Math.max(totals.london, s.result);
     if (this.data.place === 'sahara') totals.sahara += s.tally.lucky;
     if (this.data.place === 'antarctica' && s.mode === 'glass') totals.antarctica = Math.max(totals.antarctica, s.result);
+    const stop = s.mode === 'practice' ? undefined : JOURNEY.find((x) => x.place === this.data.place), won: Outcome['stars'] = [];
+    stop?.goals.forEach((g, i) => {
+      const id = `${stop.place}-${i + 1}`, was = this.data.journey[id] ?? 0, now = g.adds ? was + g.of(s) : Math.max(was, g.of(s));
+      this.data.journey[id] = now;
+      if (was < g.goal && now >= g.goal) won.push({ place: stop.place, how: g.how });
+    });
     if (s.opened) totals.firsts++;
     if (s instanceof PowerSession) {
       totals.popped += s.popped;
@@ -482,6 +506,6 @@ export class Progress {
     }
     const unlocked = this.earn();
     this.save();
-    return { previousBest, isBest, unlocked, firstWin, xp, banked, before, after: this.standing };
+    return { previousBest, isBest, unlocked, stars: won, firstWin, xp, banked, before, after: this.standing };
   }
 }

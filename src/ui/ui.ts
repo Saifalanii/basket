@@ -4,7 +4,7 @@ import { flavourAt, TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
-  ACHIEVEMENTS, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
+  ACHIEVEMENTS, starsOf, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
   COINS_A_BASKET } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
@@ -15,6 +15,7 @@ import { PANES, ShatterSession } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
 import { PracticeSession } from '../game/practice.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
+import { JOURNEY, STARS_TO_GO_ON } from '../game/journey.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -84,7 +85,7 @@ export interface Actions {
 
 type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall | NetDesign) & { rank?: number; win?: string; price?: number };
 const WARES: [Exclude<Kind, 'flame'>, Ware[]][] = [['theme', THEMES], ['floor', FLOORS], ['glass', GLASSES], ['board', BOARDS], ['ball', BALLS], ['hoop', HOOPS], ['net', NETS], ['place', PLACES], ['wall', WALLS]];
-const called = (kind: string, it: Ware) => (kind === 'place' ? `the ${it.name}, a new environment` : it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
+const called = (kind: string, it: Ware) => (kind === 'place' ? `the ${it.name}, a new place` : it.name.toLowerCase().endsWith(kind) ? `the ${it.name}` : `the ${it.name} ${kind}`);
 const named = (gifts: [Kind, Ware][]) => gifts.map(([kind, it]) => (kind === 'flame' ? `${it.name} fire` : called(kind, it))).join(' and ');
 /** What a rank brings, its fire first. */
 const giftsOf = (rank: number): [Kind, Ware][] => [
@@ -108,7 +109,7 @@ const SHELVES: [string, Kind, Ware[], string][] = [
 type Debut = Kind | 'toy';
 /** What the first of each kind is about. */
 const DEBUTS: Record<Debut, [title: string, line: string]> = {
-  place: ['Your first new place', 'Play somewhere else, with its own view and sounds.'],
+  place: ['Your first new place', 'Play here to win its stars. Two of them open the next place.'],
   toy: ['Your first toy', 'Pick it up, spin it and shake it.'],
   theme: ['Your first new theme', 'It changes the colours of the whole game.'],
   flame: ['Your first new fire', 'The ball burns like this when you are on a run.'],
@@ -232,7 +233,10 @@ const WATER = '<path d="M3 45V29q5-5 10 0t11 0 11 0 10 0v16z" fill="#1598e0"/><p
 const PHONE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="3" width="22" height="42" rx="5" fill="#fff"/><rect x="16" y="7" width="16" height="34" rx="2" fill="#8f3bff"/><path d="M20 15h8" stroke="#ff7a1c" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="33" r="4.500" fill="#ff7a1c"/></svg>';
 const LEAPS = '<path d="M3 45V33q5-5 10 0t11 0 11 0 10 0v12z" fill="#1598e0"/><path d="M24 4l12 13h-7v10h-10V17h-7z" fill="#ff5470"/>';
 const SEEN = { power: 'powerGuide', glass: 'risingGuide', smash: 'shatterGuide', endless: 'endlessGuide' } as const;
+/** A star of the Journey. */
+const starIcon = (won: boolean) => `<svg class="star${won ? ' won' : ''}" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.500l5.900 12.400 13.600 1.800-9.900 9.500 2.400 13.500L24 35.200l-12 6.500 2.400-13.500-9.900-9.500 13.600-1.800z"/></svg>`;
 const ICONS = {
+  path: '<path d="M7 21h9.500a3.700 3.700 0 0 0 0-7.400h-7a3.700 3.700 0 0 1 0-7.400H12" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-dasharray=".1 4.200"/><circle cx="5" cy="21" r="2.600"/><path fill-rule="evenodd" d="M17.800 1a5 5 0 0 1 5 5c0 3.300-5 8-5 8s-5-4.700-5-8a5 5 0 0 1 5-5zm0 3.100a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z"/>',
   globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
   locker: '<path fill-rule="evenodd" d="M4.500 1.500h15a2 2 0 0 1 2 2v15.500a2 2 0 0 1-2 2v1.700h-3V21h-9v1.700h-3V21a2 2 0 0 1-2-2V3.500a2 2 0 0 1 2-2zM4.700 3.700v15.100h6.200V3.700zm8.400 0v15.100h6.200V3.700zM6 5.700h3.600v1.500H6zm0 2.700h3.600v1.500H6zm8.400-2.700H18v1.500h-3.600zm0 2.700H18v1.500h-3.600zM8.300 12.200h1.600v3.300H8.300zm5.800 0h1.600v3.300h-1.600z"/>',
   cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
@@ -338,7 +342,7 @@ export class UI {
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${points}"/></svg>`;
       return b;
     };
-    const { fresh } = progress, toys = fresh.filter((w) => w.startsWith('toy-')).length;
+    const { fresh } = progress, toys = fresh.filter((w) => w.startsWith('toy-')).length, places = fresh.filter((w) => w.startsWith('place-')).length;
     const link = (name: string, icon: string, open: () => void, news = 0) => {
       const b = h('button', { 'data-link': name, onclick: () => { act.tap(); open(); }, 'aria-label': news ? `${name}, ${news} new` : null }, name, news ? h('em', { cls: 'news num' }, String(news)) : null);
       b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
@@ -365,7 +369,7 @@ export class UI {
           else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
-          link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys), link('Awards', ICONS.cup, () => this.awards()),
+          link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards()),
           link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys))),
     );
   }
@@ -453,8 +457,8 @@ export class UI {
   private async tour(kind: Debut, id: string): Promise<void> {
     const key = kind === 'toy' ? `[data-toy="${id}"]` : `[data-item="${kind === 'ball' || kind === 'hoop' ? id : `${kind}-${id}`}"]`;
     this.leadTo = kind;
-    const went = await this.light(kind === 'toy' ? '[data-link=Toys]' : '[data-link=Locker]', kind === 'toy' ? 'Tap Toys' : 'Tap the Locker', 500);
-    if (went) await this.light(key, kind === 'toy' ? 'Tap to play with it' : 'Tap to put it on', 600);
+    const went = kind === 'place' ? await this.light('[data-link=Journey]', 'Tap Journey', 500) : await this.light(kind === 'toy' ? '[data-link=Toys]' : '[data-link=Locker]', kind === 'toy' ? 'Tap Toys' : 'Tap the Locker', 500);
+    if (went) await this.light(kind === 'place' ? `[data-stop="${id}"]` : key, kind === 'toy' ? 'Tap to play with it' : kind === 'place' ? 'Tap to go there' : 'Tap to put it on', 600);
     this.leadTo = null;
     this.progress.guide(kind);
     this.touring = false;
@@ -594,6 +598,92 @@ export class UI {
 
   private toyPictures: Record<string, string> = {};
 
+  // ---- the journey -----------------------------------------------------
+
+  /** All places on one path, each with its three stars. */
+  private journey(from?: string): void {
+    const { act, progress } = this, { fresh } = progress;
+    const stops = JOURNEY.map((s) => ({ ...s, name: PLACES.find((p) => p.id === s.place)!.name, open: progress.unlocked(PLACES.find((p) => p.id === s.place)!), stars: starsOf(progress.data, s.place) }));
+    const won = (s: (typeof stops)[number]) => s.stars.filter((x) => x.won).length;
+    // Where there is something to do: the last one that is open, or else the first that still lacks a star.
+    const shut = stops.findIndex((s) => !s.open), now = shut > 0 ? stops[shut - 1] : shut === 0 ? null : stops.find((s) => won(s) < 3);
+    const all = stops.reduce((n, s) => n + won(s), 0);
+    const next = h('div', { cls: 'onward', role: 'status' });
+    const say = (title: string, line: string) => { next.innerHTML = starIcon(true); next.append(h('div', {}, h('b', {}, title), h('p', {}, line))); };
+    const lacks = (i: number) => (i ? STARS_TO_GO_ON - won(stops[i - 1]) : 0);
+    const locked = (i: number) => {
+      const a = ACHIEVEMENTS.find((x) => x.id === PLACES.find((p) => p.id === stops[i].place)!.needs)!;
+      if (!i) say(`${stops[i].name} is the first stop`, `${a.how} to open it. You have ${Math.min(a.goal, a.progress(progress.data))}`);
+      else if (stops[i - 1].open) say(`${lacks(i)} more ${lacks(i) === 1 ? 'star opens' : 'stars open'} ${stops[i].name}`, `You have ${won(stops[i - 1])} of 3 ${stops[i - 1].where}`);
+      else say(`${stops[i].name} is still far away`, `${stops[i - 1].name} comes first`);
+    };
+    if (shut >= 0) locked(shut); else if (now) say('Every place is open', `${27 - all} stars to go`); else say('All 27 stars', 'You have been everywhere and won it all');
+    // The path runs to the right, turns, and comes back.
+    const at = (i: number) => { const row = Math.floor(i / 3), c = i % 3; return [17 + 33 * (row % 2 ? 2 - c : c), row]; };
+    const path = stops.slice(1).map((s, i) => {
+      const [x, r] = at(i), [to, q] = at(i + 1), y = (k: number) => 48 + 158 * k, side = x > 50 ? 18 : -18;
+      return `<path d="${r === q ? `M${x} ${y(r)}Q${(x + to) / 2} ${y(r) - 26} ${to} ${y(r)}` : `M${x} ${y(r)}C${x + side} ${y(r) + 55} ${x + side} ${y(q) - 55} ${to} ${y(q)}`}" class="${s.open ? 'gone' : ''}"/>`;
+    }).join('');
+    const map = h('div', { cls: 'map' });
+    map.innerHTML = `<svg viewBox="0 0 100 474" preserveAspectRatio="none" aria-hidden="true">${path}</svg>`;
+    stops.forEach((s, i) => {
+      const [x, row] = at(i), n = won(s), picture = h('i', { style: s.open ? `background-image:url(./places/${s.place}-small.jpg)` : null });
+      if (!s.open) picture.innerHTML = LOCK;
+      const marks = h('span', { cls: 'trio' }); marks.innerHTML = s.stars.map((_, k) => starIcon(k < n)).join('');
+      map.append(h('button', {
+        'data-stop': s.place, cls: `${s.open ? '' : 'shut'}${s === now ? ' now' : ''}`, style: `left:${x}%;top:${row * 158}px`, 'data-new': fresh.includes(`place-${s.place}`) ? '' : null,
+        'aria-label': s.open ? `${s.name}, ${n} of 3 stars` : `${s.name}, locked`,
+        onclick: () => { act.tap(); if (s.open) { on = true; d.close(); this.stop(s.place); } else locked(i); },
+      }, picture, h('b', {}, s.name), s.open ? marks : null));
+    });
+    let on = false;
+    const count = h('span', { cls: 'count num', 'aria-label': `${all} of 27 stars` }); count.innerHTML = `${starIcon(true)}${all} of 27`;
+    const d = this.sheet('Journey', [map], { id: 'journey', onclose: () => { if (!on) this.renderMenu(); } });
+    d.querySelector('header h2')!.after(count);
+    d.append(next);
+    const to = map.querySelector<HTMLElement>(from ? `[data-stop=${from}]` : '.now');
+    if (to) { const body = d.querySelector('.body')!; body.scrollTop = to.offsetTop - body.clientHeight / 2 + 70; }
+  }
+
+  /** One place up close, with the case standing in it above. Coming here takes the player to it. */
+  private stop(place: string): void {
+    const { act, progress } = this, { data } = progress, it = PLACES.find((p) => p.id === place)!, stop = JOURNEY.find((s) => s.place === place)!;
+    const stars = starsOf(data, place), after = JOURNEY[JOURNEY.indexOf(stop) + 1], beyond = after && PLACES.find((p) => p.id === after.place)!;
+    const n = stars.filter((s) => s.won).length, toy = TOYS.find((t) => t.needs === stop.last)!;
+    act.locker(true);
+    progress.see([`place-${place}`]);
+    act.wear('place', place);
+    let chosen = Math.max(0, stars.findIndex((s) => !s.won)), leave: 'map' | 'play' = 'map';
+    const play = h('button', { cls: 'primary', id: 'play-here', onclick: () => {
+      act.tap();
+      const { mode } = stars[chosen];
+      const guide = { power: () => this.howPower(), glass: () => this.howTide(), smash: () => this.howShatter(), endless: () => this.howEndless() }[mode as string];
+      leave = 'play';
+      this.mode = mode;
+      data.mode = mode;
+      d.close();
+      if (guide && !data[SEEN[mode as keyof typeof SEEN]]) { act.locker(false); this.renderMenu(); guide(); } else { act.locker(false); act.play(mode); }
+    } });
+    const goals = h('div', { cls: 'goals', role: 'group', 'aria-label': 'Goals' });
+    const wall = h('div', { cls: 'pick', role: 'group', 'aria-label': 'Back wall' });
+    const draw = () => {
+      goals.replaceChildren(...stars.map((s, i) => {
+        const gift = s.won ? 'Done' : i === 2 ? `Wins a toy: ${toy.name}` : beyond && !progress.unlocked(beyond) && n === STARS_TO_GO_ON - 1 ? `Opens ${beyond.name}` : '';
+        const b = h('button', { 'aria-pressed': i === chosen, 'data-goal': i, cls: s.won ? 'done' : '', onclick: () => { act.tap(); chosen = i; draw(); } },
+          h('div', {}, h('b', {}, s.how), gift ? h('small', {}, gift) : null, s.won ? null : meter(s.now, s.goal)));
+        b.insertAdjacentHTML('afterbegin', starIcon(s.won));
+        return b;
+      }));
+      wall.replaceChildren(...WALLS.map((w) => h('button', { 'data-wall': w.id, 'aria-pressed': data.wall === w.id, onclick: () => { act.tap(); act.wear('wall', w.id); draw(); } }, w.solid ? 'Solid' : 'See-through')));
+      play.textContent = `Play ${MODES.find((m) => m.id === stars[chosen].mode)!.name}`;
+    };
+    draw();
+    const d = this.sheet(it.name, [goals], { clear: true, close: 'Back', id: 'stop', onclose: () => { if (leave === 'map') { act.locker(false); this.renderMenu(); this.journey(place); } } });
+    const marks = h('span', { cls: 'trio', 'aria-label': `${n} of 3 stars` }); marks.innerHTML = stars.map((_, k) => starIcon(k < n)).join('');
+    d.querySelector('header h2')!.after(marks);
+    d.append(h('div', { cls: 'stand' }, h('div', { cls: 'walls' }, h('b', {}, 'Back wall'), wall), play));
+  }
+
   private toys(): void {
     const { data, fresh } = this.progress;
     const shelf = h('div', { cls: 'toys' }, ...TOYS.map((t) => {
@@ -608,7 +698,7 @@ export class UI {
         if (!open) return;
         this.progress.see([`toy-${t.id}`]);
         this.act.tap(); d.close(); this.act.toy(t.id);
-      } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : place && !this.progress.unlocked(place) ? `Unlock the ${place.name} in the Locker first` : a.how), !open && !(place && !this.progress.unlocked(place)) && meter(a.progress(data), a.goal));
+      } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : place && !this.progress.unlocked(place) ? `Open ${place.name} on the Journey first` : a.how), !open && !(place && !this.progress.unlocked(place)) && meter(a.progress(data), a.goal));
     }));
     const d = this.sheet('Toys', [shelf], { onclose: () => this.renderMenu() });
     bring(d.querySelector('[data-new]'));
@@ -1192,7 +1282,7 @@ export class UI {
       ], { duration: 520 + (i % 3) * 70, delay: SWELL, fill: 'backwards' });
       return star;
     });
-    const box = h('div', { cls: 'stars', 'aria-hidden': 'true' }, ...stars);
+    const box = h('div', { cls: 'trio', 'aria-hidden': 'true' }, ...stars);
     el.after(box);
     setTimeout(() => box.remove(), 900);
   }
@@ -1327,8 +1417,9 @@ export class UI {
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
-      (promoted || prize || r.unlocked.length > 0) && h('div', { cls: 'won' },
+      (promoted || prize || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
+        ...r.stars.map((x) => { const el = h('div', { cls: 'starred' }, h('b', {}, `A star ${JOURNEY.find((s) => s.place === x.place)!.where}`), h('span', {}, x.how)); el.insertAdjacentHTML('afterbegin', starIcon(true)); return el; }),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         this.reveal(WARES.flatMap(([kind, items]) => items.filter((it) => it.needs === a.id).map((it): [Kind, Ware] => [kind, it])), TOYS.find((t) => t.needs === a.id)?.id),

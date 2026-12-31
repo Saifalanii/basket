@@ -617,7 +617,7 @@ function endRound(): void {
   ui.results(session, outcome, () => sound.tick(false));
   ui.show('results');
   stage.cover(ui.panel());
-  if (outcome.unlocked.length || outcome.isBest || session.won || promoted) sound.applause();
+  if (outcome.unlocked.length || outcome.stars.length || outcome.isBest || session.won || promoted) sound.applause();
 }
 
 /** The horn that ends a round, once. */

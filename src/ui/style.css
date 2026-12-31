@@ -59,7 +59,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .modeline { display: flex; justify-content: center; align-items: center; gap: 18px; height: 44px; margin-bottom: 4px; font-size: 15.5px; }
 .modeline b { font-weight: 750; color: var(--pop); }
 .modeline button { min-height: 44px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #ffffff80; }
-.links { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; }
+.links { display: grid; grid-template-columns: repeat(6, 1fr); margin-inline: -8px; margin-top: 14px; }
 .links button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 54px; font-size: 13.5px; font-weight: 650; color: #ffffffe6; }
 .links svg { width: 26px; height: 26px; fill: currentColor; }
 
@@ -374,3 +374,26 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .sign svg { width: 40px; fill: var(--pop); translate: var(--to, 0) 0; animation: nudge .7s infinite alternate ease-in-out; } @keyframes nudge { to { transform: translateY(9px); } }
 @media (prefers-reduced-motion: reduce) { .debut .stage::before, .sign svg, .hole::after { animation: none; } }
 #challenge .prize span { display: none; }
+.star { width: 24px; height: 24px; fill: #ffffff26; stroke: #ffffff66; stroke-width: 2.6; stroke-linejoin: round; } .star.won { fill: #ffd23e; stroke: #e39a00; }
+.trio { display: flex; justify-content: center; }
+#journey header h2, #stop header h2 { flex: none; }
+.count { display: flex; align-items: center; gap: 6px; margin: 4px auto 0 14px; font-size: 24px; font-weight: 800; }
+.map { position: relative; height: 474px; margin: 10px -12px 0; }
+.map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map > svg path { fill: none; stroke: #ffffff45; stroke-width: 7; stroke-linecap: round; stroke-dasharray: .1 15; vector-effect: non-scaling-stroke; } .map > svg path.gone { stroke: var(--pop); }
+.map button { position: absolute; width: 33%; translate: -50% 0; display: grid; justify-items: center; }
+.map i { display: grid; place-items: center; width: 92px; height: 92px; border: 4px solid #fff; border-radius: 50%; background: 50% 60% / cover; box-shadow: 0 5px 0 #1d0650; }
+.map b { margin-top: 11px; font: 800 23px/1 var(--big); }
+.map .trio { margin-top: 2px; }
+.map .shut i { background: linear-gradient(145deg, #8f8b9d, #5f5b70); border-color: #a7a3b5; } .map .shut i svg { width: 40px; color: #dedbe6; } .map .shut b { color: #b9afd0; }
+.map .now i { border-color: var(--pop); box-shadow: 0 5px 0 #a86a00, 0 0 0 6px #ffd23e40; }
+.map [data-new]::before { content: 'New'; position: absolute; z-index: 1; top: -4px; left: calc(50% + 14px); padding: 4px 8px 3px; border-radius: 9px; background: var(--pop); color: #2a0f5c; font: 900 18px/1 var(--big); }
+.onward { flex: none; display: flex; align-items: center; gap: 13px; margin: 0 22px calc(var(--bottom) + 2px); padding: 12px 16px; border-radius: 20px; background: #ffffff1c; } .onward .star { flex: none; width: 34px; height: 34px; } .onward b { display: block; font: 800 24px/1.05 var(--big); } .onward p { font-size: 15px; }
+#stop { height: 56dvh; max-height: 56dvh; } #stop .body { flex: 1; padding-bottom: 8px; } #stop header .trio { margin: 4px auto 0 12px; }
+.goals { display: grid; gap: 7px; }
+.goals button { display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 60px; border-radius: 18px; background: #ffffff14; text-align: left; box-shadow: inset 0 0 0 2px transparent; }
+.goals button[aria-pressed=true] { background: #ffffff2b; box-shadow: inset 0 0 0 2px #ffffffb8; }
+.goals .star { flex: none; width: 34px; height: 34px; } .goals div:not(.meter) { flex: 1; } .goals b { display: block; font-size: 16.5px; line-height: 1.2; } .goals small { display: block; font-size: 14px; color: var(--dim); } .goals .meter { width: 100%; height: 6px; margin-top: 6px; } .goals .meter i { background: var(--pop); } .goals .num { font-size: 23px; font-weight: 800; }
+.stand { flex: none; padding: 4px 22px calc(var(--bottom) + 6px); } .walls { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; } .walls b { font-weight: 700; }
+.won .starred .star { flex: none; width: 38px; height: 38px; margin: -3px 0; }
+.short #stop { height: 65dvh; max-height: 65dvh; } .short .goals { gap: 5px; } .short .goals button { padding-block: 6px; min-height: 48px; }

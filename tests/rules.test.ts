@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { PracticeSession } from '../src/game/practice.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
-import { ACHIEVEMENTS, BALLS, HOOPS, Progress } from '../src/game/progress.ts';
+import { ACHIEVEMENTS, BALLS, HOOPS, Progress, starsOf } from '../src/game/progress.ts';
+import { JOURNEY } from '../src/game/journey.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
 import type { ShotKind } from '../src/game/shot.ts';
 
@@ -274,11 +275,11 @@ test('everything can be opened to try it, and what was not earned comes off agai
 
 test('the beach has to be earned, and without it the case stands in its plain room', () => {
   const beach = PLACES.find((x) => x.id === 'beach')!;
-  const p = new Progress(memory('{"totals":{"baskets":749},"place":"beach"}'));
+  const p = new Progress(memory('{"totals":{"baskets":249},"place":"beach"}'));
   assert.equal(p.unlocked(beach), false);
   p.takeOff();
   assert.equal(p.data.place, 'none');
-  assert.ok(new Progress(memory('{"totals":{"baskets":750}}')).unlocked(beach));
+  assert.ok(new Progress(memory('{"totals":{"baskets":250}}')).unlocked(beach));
   assert.deepEqual([new Progress(null).data.place, new Progress(null).data.settings.placeSound], ['none', true]);
 });
 
@@ -301,7 +302,7 @@ test('the ship is won with baskets at the beach only, and stays with who already
 
 test('the jungle globe is won with swishes in the forest', () => {
   const globe = TOYS.find((t) => t.id === 'jungle')!, forest = PLACES.find((x) => x.id === 'forest')!;
-  const p = new Progress(memory('{"totals":{"baskets":1500,"forest":39}}'));
+  const p = new Progress(memory('{"journey":{"beach-1":25,"beach-2":5},"totals":{"forest":39}}'));
   assert.ok(p.unlocked(forest));
   const round = (kind: string) => {
     const s = new Session('endless');
@@ -319,7 +320,7 @@ test('the jungle globe is won with swishes in the forest', () => {
 
 test('the lava lamp is won with a streak on the city roof', () => {
   const lamp = TOYS.find((t) => t.id === 'lava')!, roof = PLACES.find((x) => x.id === 'roof')!;
-  const p = new Progress(memory('{"totals":{"baskets":3000}}'));
+  const p = new Progress(memory('{"journey":{"forest-1":30,"forest-2":15}}'));
   assert.ok(p.unlocked(roof));
   const round = (streak: number) => {
     const s = new Session('endless');
@@ -337,8 +338,8 @@ test('the lava lamp is won with a streak on the city roof', () => {
 
 test('the toxic canister is won with a game of Shatter in the Apocalypse', () => {
   const toy = TOYS.find((t) => t.id === 'toxic')!, ruins = PLACES.find((x) => x.id === 'ruins')!;
-  assert.equal(new Progress(memory('{"totals":{"baskets":7499}}')).unlocked(ruins), false);
-  const p = new Progress(memory('{"totals":{"baskets":7500}}'));
+  assert.equal(new Progress(memory('{"journey":{"moon-1":7,"moon-2":80}}')).unlocked(ruins), false);
+  const p = new Progress(memory('{"journey":{"moon-1":8,"moon-2":80}}'));
   assert.ok(p.unlocked(ruins));
   const game = (mode: 'smash' | 'endless', points: number) => {
     const s = new Session(mode);
@@ -356,7 +357,7 @@ test('the toxic canister is won with a game of Shatter in the Apocalypse', () =>
 
 test('the Earth is won with five rounds of Power Play on the Moon', () => {
   const earth = TOYS.find((t) => t.id === 'earth')!, moon = PLACES.find((x) => x.id === 'moon')!;
-  const p = new Progress(memory('{"totals":{"baskets":5000}}'));
+  const p = new Progress(memory('{"journey":{"roof-1":40,"roof-2":300}}'));
   assert.ok(p.unlocked(moon));
   const run = (round: number) => {
     const s = new PowerSession();
@@ -444,28 +445,61 @@ test('the practice goes from tilting to two baskets, and pays nothing', () => {
   assert.equal(new Progress(null).deposit(s), 0);
 });
 
-test('each journey is unlocked by baskets, and its toy by a feat in that place', () => {
-  const steps: [string, string, number][] = [['tokyo', 'fuji', 10000], ['london', 'eye', 12500], ['sahara', 'lamp', 15000], ['antarctica', 'penguin', 20000]];
-  for (const [id, toyId, baskets] of steps) {
-    const place = PLACES.find((x) => x.id === id)!, toy = TOYS.find((t) => t.id === toyId)!;
-    assert.equal(toy.place, id);
-    assert.equal(new Progress(memory(`{"totals":{"baskets":${baskets - 1}}}`)).unlocked(place), false, id);
-    const p = new Progress(memory(`{"totals":{"baskets":${baskets}}}`));
-    assert.ok(p.unlocked(place), id);
-    const feat = (points: number) => {
-      const s = new Session(id === 'london' ? 'endless' : id === 'antarctica' ? 'glass' : 'classic');
-      if (id === 'tokyo') for (let i = 0; i < points; i++) make(s, 'rim');
-      else if (id === 'sahara') s.tally.lucky = points;
-      else while (s.result < points) make(s, 'rim');
+test('two stars of a place open the next, the third brings its toy, and nothing is locked again', () => {
+  JOURNEY.forEach((stop, i) => {
+    const place = PLACES.find((x) => x.id === stop.place)!, toy = TOYS.find((t) => t.needs === stop.last)!, next = JOURNEY[i + 1] && PLACES.find((x) => x.id === JOURNEY[i + 1].place)!;
+    assert.equal(toy.place, stop.place);
+    const p = new Progress(memory()), full = Object.fromEntries(stop.goals.map((g, k) => [`${stop.place}-${k + 1}`, g.goal]));
+    p.data.place = stop.place;
+    // One star short of it, and then a game that brings the second.
+    p.data.journey = { ...full, [`${stop.place}-2`]: stop.goals[1].goal - 1 };
+    const play = () => {
+      const s = new Session(stop.goals[1].mode);
+      if (stop.goals[1].goal === 5) for (let k = 0; k < 5; k++) make(s, 'swish'); else while (s.result < stop.goals[1].goal) make(s, 'swish');
       s.finish();
-      return p.record(s).unlocked.map((a) => a.id);
+      return p.record(s);
     };
-    feat(60);
-    assert.equal(p.unlocked(toy), false, `${toyId} is not won anywhere else`);
+    if (next) assert.equal(p.unlocked(next), false, `${next.id} is shut`);
+    const out = play();
+    assert.deepEqual(out.stars.map((x) => x.how), [stop.goals[1].how]);
+    if (next) assert.ok(p.unlocked(next) && out.unlocked.some((a) => a.id === next.needs), `${next.id} is open`);
+    assert.deepEqual(play().stars, [], 'a star is won once');
+    assert.ok(starsOf(p.data, stop.place).slice(0, 2).every((x) => x.won));
+    // Who had a place under the old rules keeps it.
+    assert.ok(new Progress(memory(`{"achievements":{"${place.needs}":1}}`)).unlocked(place));
+  });
+  assert.equal(JOURNEY.length, PLACES.length - 1);
+});
+
+test('the stars of a place are only won in that place, and not by practising', () => {
+  const p = new Progress(memory());
+  const game = (mode: 'classic' | 'practice') => { const s = new Session(mode); while (s.result < 30) make(s, 'rim'); s.finish(); return p.record(s).stars; };
+  assert.deepEqual(game('classic'), []);
+  p.data.place = 'forest';
+  assert.deepEqual(game('classic'), []);
+  p.data.place = 'beach';
+  assert.deepEqual(game('practice'), []);
+  assert.equal(starsOf(p.data, 'beach')[0].now, 0);
+  assert.equal(game('classic').length, 2, 'the score and the streak');
+});
+
+test('the third star of the far places takes its own feat', () => {
+  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70]] as const) {
+    const stop = JOURNEY.find((x) => x.place === id)!, toy = TOYS.find((t) => t.needs === stop.last)!, p = new Progress(memory());
+    const feat = (n: number) => {
+      const s = new Session(stop.mode);
+      if (id === 'tokyo') for (let i = 0; i < n; i++) make(s, 'rim');
+      else if (id === 'sahara') s.tally.lucky = n;
+      else while (s.result < n) make(s, 'rim');
+      s.finish();
+      p.record(s);
+    };
+    feat(points);
+    assert.equal(p.unlocked(toy), false, `${toy.id} is not won anywhere else`);
     p.data.place = id;
     feat(5);
-    assert.equal(p.unlocked(toy), false, `${toyId} takes more than that`);
-    assert.ok(feat(60).includes(toy.needs), toyId);
-    assert.ok(p.unlocked(toy));
+    assert.equal(p.unlocked(toy), false);
+    feat(points);
+    assert.ok(p.unlocked(toy) && starsOf(p.data, id)[2].won);
   }
 });
