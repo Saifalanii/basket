@@ -1,6 +1,6 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshStandardMaterial, ObjectSpaceNormalMap, PlaneGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { noise } from '../render/beach.ts';
-import { dice, fuse, matte, part, type Toy } from './parts.ts';
+import { dice, fuse, matte, painted, part, photo, shapes, type Toy } from './parts.ts';
 import { Smoke } from './smoke.ts';
 import { Sparks } from './sparks.ts';
 
@@ -27,6 +27,7 @@ export class Fuji implements Toy {
   readonly group = new Group();
   readonly up = new Vector3(0, 1, 0);
   readonly beside = new Group();
+  readonly loaded: Promise<void>;
   /** How awake it is, how hot the lava is, and how far down it has come: each 0 to 1. */
   energy = 0;
   heat = 0;
@@ -41,61 +42,37 @@ export class Fuji implements Toy {
   private bang = false;
 
   constructor() {
-    const still = new Group(), r = this.random;
-    this.group.add(this.mountain());
-    // The meadow, the lake and the foot.
+    const still = new Group();
+    // The lake and the foot.
     const rim = [[0, LOW - 0.27], [1.06, LOW - 0.27], [1.09, LOW - 0.25], [1.09, LOW - 0.2], [1.05, LOW - 0.17], [1.05, LOW - 0.05], [1.09, LOW - 0.02], [1.09, LOW + 0.01], [1.06, LOW + 0.025], [1.03, LOW + 0.01], [1.03, LOW - 0.02]];
     still.add(part(new LatheGeometry(rim.map(([x, y]) => new Vector2(x, y)), 96), new MeshStandardMaterial({ color: '#121116', roughness: 0.36, envMapIntensity: 1.8 })));
     const gold = matte('#d8a43a', 0.35, 0.7);
     still.add(part(new CylinderGeometry(1.053, 1.053, 0.018, 96, 1, true), gold, 0, LOW - 0.11));
-    still.add(part(new CircleGeometry(1.04, 72).rotateX(-Math.PI / 2), matte('#4f8a43', 1), 0, LOW));
-    const lake = part(new CircleGeometry(1, 60).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#2f7fb4', roughness: 0.12, metalness: 0.15, envMapIntensity: 3 }), 0.27, LOW + 0.006, 0.76);
-    lake.scale.set(0.42, 1, 0.19); lake.rotation.y = 0.2;
-    const shore = part(new CircleGeometry(1, 60).rotateX(-Math.PI / 2), matte('#d9c08e', 1), 0.27, LOW + 0.003, 0.76);
-    shore.scale.set(0.455, 1, 0.22); shore.rotation.y = 0.2;
-    still.add(lake, shore, this.gate(), this.pagoda());
-    // Cherry trees in blossom, and dark pines.
-    const trunk = matte('#5a3a34', 1), blossoms = [matte('#ffb3d1', 1), matte('#ff93bd', 1), matte('#ffd0e2', 1)], pine = matte('#1f5a3c', 1);
-    const spots = [[-0.80, 0.52, 1], [-0.86, 0.34, 0.8], [-0.24, 0.85, 1.05], [-0.10, 0.70, 0.75], [0.80, 0.50, 1], [0.88, 0.30, 0.8], [-0.37, 0.94, 0.7], [0.72, 0.68, 0.7]];
-    for (const [x, z, k] of spots) {
-      still.add(part(new CylinderGeometry(0.008 * k, 0.014 * k, 0.1 * k, 7), trunk, x, LOW + 0.05 * k, z));
-      for (let i = 0; i < 7; i++) { const a = r() * 7, d = 0.045 * k * r(), ball = part(new IcosahedronGeometry((0.032 + 0.018 * r()) * k, 1), blossoms[i % 3], x + d * Math.cos(a), LOW + (0.105 + 0.05 * r()) * k, z + d * Math.sin(a)); ball.scale.y = 0.8; still.add(ball); }
-    }
-    for (let i = 0; i < 46; i++) {
-      const a = r() * 6.283, d = 0.83 + 0.16 * r(), x = d * Math.cos(a), z = d * Math.sin(a) * 0.98;
-      if (z > 0.38 || slope(x, z) > 0.05) continue;
-      const k = 0.7 + 0.6 * r();
-      still.add(part(new ConeGeometry(0.028 * k, 0.09 * k, 7), pine, x, LOW + slope(x, z) + 0.045 * k, z));
-    }
+    const lake = part(new CircleGeometry(1, 60).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#1f7fa8', roughness: 0.10, metalness: 0.15, envMapIntensity: 3 }), 0.27, LOW - 0.004, 0.76);
+    lake.scale.set(0.44, 1, 0.205); lake.rotation.y = 0.2;
+    still.add(lake);
     this.group.add(fuse(still));
 
     this.ash.mesh.renderOrder = 6;
     this.beside.add(this.ash.mesh, this.rocks.points, this.halo());
+    this.loaded = typeof document === 'undefined' ? Promise.resolve() : this.load().catch(() => { /* its foot alone, without a connection */ });
   }
 
-  private mountain(): Mesh {
-    const rings = 110, spokes = 220, at: number[] = [], tint: number[] = [], lava: number[] = [], index: number[] = [], c = new Color();
-    const snow = new Color('#f4f7ff'), rock = new Color('#6a6684'), dark = new Color('#4a4562'), wood = new Color('#3f7040'), scar = new Color('#8a4a3c');
-    for (let i = 0; i <= rings; i++) for (let j = 0; j < spokes; j++) {
-      const t = i / rings, r = t * R, a = (j / spokes) * 2 * Math.PI, x = r * Math.cos(a), z = BACK + r * Math.sin(a), g = gully(a, t);
-      at.push(x, LOW + slope(x, z), z);
-      // Snow reaches further down in the gullies, and ends in ragged fingers.
-      const line = 0.37 + 0.20 * (g - 0.4) + 0.12 * (around(a, 9, 3) - 0.5) + 0.06 * (around(a, 26, 9) - 0.5), white = Math.min(1, Math.max(0, (line - t) / 0.025));
-      c.copy(dark).lerp(rock, Math.min(1, 0.35 + g)).lerp(wood, Math.min(1, Math.max(0, (t - 0.60 - 0.10 * around(a, 7, 1)) / 0.12))).lerp(snow, white);
-      if (t < CRATER) c.copy(scar).multiplyScalar(0.25 + 0.7 * (t / CRATER) ** 3);
-      c.toArray(tint, tint.length);
+  /** The mountain in its meadow, with the trees and houses round it. Made in Blender (tools/fuji.py). */
+  private async load(): Promise<void> {
+    const [[land], small, colour, facing] = await Promise.all([shapes('fuji-land', 1), painted('fuji'), photo('fuji-land'), photo('fuji-facing', false)]);
+    const g = land.geometry, at = g.attributes.position, lava: number[] = [];
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), z = at.getZ(i) - BACK, r = Math.hypot(x, z), t = r / R, a = Math.atan2(z, x);
       let run = 0;
       RUNS.forEach((way, k) => {
         const bend = way + 0.34 * (noise(t * 5 + k * 9, k * 3) - 0.5) * Math.min(1, t * 4) + 0.10 * Math.sin(t * 21 + k), off = Math.abs(Math.atan2(Math.sin(a - bend), Math.cos(a - bend))) * Math.max(0.09, r), wide = (0.017 + 0.022 * t) * (0.7 + 0.8 * noise(t * 13 + k * 5, 2));
         run = Math.max(run, Math.min(1, Math.max(0, 1.6 - off / wide)) * (t < [0.82, 0.74, 0.60, 0.68, 0.5][k] ? 1 : 0));
       });
       lava.push(t < CRATER * 0.95 ? 1 : run, t < CRATER ? 0 : (t - CRATER) / 0.75);
-      if (i < rings) { const n = (j + 1) % spokes, q = i * spokes; index.push(q + j, q + n, q + spokes + j, q + n, q + spokes + n, q + spokes + j); }
     }
-    const g = new BufferGeometry();
-    g.setIndex(index); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(tint), 3)); g.setAttribute('aLava', new BufferAttribute(new Float32Array(lava), 2));
-    g.computeVertexNormals();
-    const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+    g.setAttribute('aLava', new BufferAttribute(new Float32Array(lava), 2));
+    const m = new MeshStandardMaterial({ map: colour, normalMap: facing, normalMapType: ObjectSpaceNormalMap, roughness: 0.95 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.fire);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aLava; varying vec2 vLava; varying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLava = aLava; vAt = position;');
@@ -114,37 +91,7 @@ export class Fuji implements Toy {
           // Its light on the snow beside it, and on the slope from the fire above.
           totalEmissiveRadiance += (1.0 - here) * diffuseColor.rgb * vec3(1.0, 0.30, 0.06) * uHeat * (0.9 * exp(-max(0.0, ${(LOW + TOP + 0.02).toFixed(3)} - vAt.y) * 5.0) + 0.5 * vLava.x * smoothstep(uFlow + 0.05, uFlow - 0.05, vLava.y));`);
     };
-    return part(g, m);
-  }
-
-  /** The red gate that stands in the lake. */
-  private gate(): Group {
-    const g = new Group(), red = matte('#e2371f', 0.55), black = matte('#1d1a22', 0.6);
-    for (const s of [-1, 1]) {
-      const post = part(new CylinderGeometry(0.011, 0.014, 0.2, 12), red, s * 0.07, 0.1); post.rotation.z = s * 0.06;
-      g.add(post, part(new CylinderGeometry(0.017, 0.018, 0.025, 12), black, s * 0.078, 0.012));
-    }
-    g.add(part(new BoxGeometry(0.19, 0.014, 0.016), red, 0, 0.15), part(new BoxGeometry(0.014, 0.04, 0.012), red, 0, 0.175));
-    for (let i = 0; i < 8; i++) { // the beam on top bends up at its ends
-      const x = -0.112 + 0.032 * i, bend = 0.014 * (x / 0.11) ** 2;
-      g.add(part(new BoxGeometry(0.034, 0.016, 0.026), red, x, 0.198 + bend), part(new BoxGeometry(0.036, 0.009, 0.034), black, x, 0.211 + bend));
-    }
-    g.position.set(0.26, LOW, 0.76); g.rotation.y = -0.12; g.scale.setScalar(1.15);
-    return g;
-  }
-
-  /** A pagoda of five floors. */
-  private pagoda(): Group {
-    const g = new Group(), red = matte('#c93a28', 0.7), cream = matte('#f3e6cf', 0.9), roof = matte('#3a3f52', 0.6), gold = matte('#e0ae45', 0.35, 0.7);
-    for (let i = 0; i < 5; i++) {
-      const k = 1 - i * 0.12, y = i * 0.072;
-      g.add(part(new BoxGeometry(0.092 * k, 0.045, 0.092 * k), cream, 0, y + 0.022), part(new BoxGeometry(0.098 * k, 0.009, 0.098 * k), red, 0, y + 0.042));
-      for (const s of [-1, 1]) for (const q of [-1, 1]) g.add(part(new BoxGeometry(0.01, 0.045, 0.01), red, s * 0.045 * k, y + 0.022, q * 0.045 * k));
-      const cap = part(new ConeGeometry(0.115 * k, 0.034, 4, 1), roof, 0, y + 0.061); cap.rotation.y = Math.PI / 4; g.add(cap);
-    }
-    g.add(part(new CylinderGeometry(0.003, 0.005, 0.1, 8), gold, 0, 0.42));
-    g.position.set(-0.55, LOW, 0.70); g.rotation.y = 0.35; g.scale.setScalar(1.12);
-    return g;
+    this.group.add(part(g, m), part(small, new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide })));
   }
 
   /** The glow over the crater. */

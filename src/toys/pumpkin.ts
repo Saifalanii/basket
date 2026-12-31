@@ -1,7 +1,6 @@
-import { BackSide, BufferAttribute, CatmullRomCurve3, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PointLight, Quaternion, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
-import { noise } from '../render/beach.ts';
+import { BackSide, BufferAttribute, CatmullRomCurve3, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PointLight, Quaternion, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { FACE, pumpkin } from '../render/scenery.ts';
-import { dice, fuse, matte, part, type Toy } from './parts.ts';
+import { dice, matte, painted, part, type Toy } from './parts.ts';
 import { Sparks } from './sparks.ts';
 
 const SIZE = 0.92, LOW = -0.98, BATS = 14;
@@ -14,6 +13,7 @@ const NOISE = `float h(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.7
 export class Pumpkin implements Toy {
   readonly group = new Group();
   readonly up = new Vector3(0, 1, 0);
+  readonly loaded: Promise<void>;
   /** How much it has been stirred, 0 to 1, and the seconds it is still haunted. */
   energy = 0;
   haunted = 0;
@@ -43,7 +43,7 @@ export class Pumpkin implements Toy {
     this.lid.add(part(top, this.rind(true)), this.stem());
     const under = this.under = new Mesh(top, this.within(true)); under.scale.setScalar(0.975); this.lid.add(under);
     this.glow.position.set(0, LOW + 0.1, 1.9); this.above.position.set(0, LOW + 1.55, 0.1);
-    this.group.add(this.ground(), pot, this.glow, this.above);
+    this.group.add(pot, this.glow, this.above);
 
     // Half a bat: the other half is its mirror image.
     const s = new Shape(); s.moveTo(0, 0.20); s.lineTo(0.05, 0.34); s.lineTo(0.09, 0.19); s.quadraticCurveTo(0.24, 0.12, 0.36, 0.30); s.quadraticCurveTo(0.72, 0.30, 1, 0.02);
@@ -52,6 +52,8 @@ export class Pumpkin implements Toy {
     this.wings.instanceMatrix.setUsage(DynamicDrawUsage); this.wings.frustumCulled = false; this.wings.count = 0;
     this.group.add(this.wings, this.sparks.points);
     this.update(0, new Vector3(0, -1, 0), P, 0);
+    // The floor of a wood in autumn, made in Blender (tools/wood.py).
+    this.loaded = typeof document === 'undefined' ? Promise.resolve() : painted('wood').then((g) => { this.group.add(part(g, new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide }))); }, () => { /* without a connection */ });
   }
 
   /** The skin, and what is seen where the knife went through it. */
@@ -112,27 +114,6 @@ export class Pumpkin implements Toy {
     tube.computeVertexNormals();
     const green = matte('#5d6b2c', 0.85); g.add(part(tube, green)); const end = part(new SphereGeometry(0.085, 20, 12), matte('#8a8048', 0.95), 0.25, 1.05, 0.08); end.scale.set(0.35, 0.95, 0.95); end.rotation.z = 0.25; g.add(end);
     return g;
-  }
-
-  /** A flat stone with moss, and leaves that have come down on it. */
-  private ground(): Group {
-    const g = new Group(), r = dice(77), ring = (at: number[][], c: MeshStandardMaterial) => {
-      const s = new LatheGeometry(at.map(([x, y]) => new Vector2(x, y)), 100), p = s.attributes.position as BufferAttribute;
-      for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i); const a = Math.atan2(P.z, P.x), k = 1 + 0.09 * (noise(Math.cos(a) * 1.7 + 5, Math.sin(a) * 1.7 + 5) - 0.5) + 0.05 * (noise(Math.cos(a) * 6 + 9, Math.sin(a) * 6 + P.y * 11 + 9) - 0.5); p.setXYZ(i, P.x * k, P.y + 0.012 * noise(P.x * 7 + 9, P.z * 7 + 9) * (P.y > -1.03 ? 1 : 0), P.z * k); }
-      s.computeVertexNormals(); return part(s, c);
-    };
-    const slate = matte('#3a3d4a', 0.85);
-    slate.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; ${NOISE}`).replace('#include <map_fragment>', 'float k = n(vO * vec3(5.0, 14.0, 5.0)) * 0.6 + n(vO * 19.0) * 0.4; diffuseColor.rgb *= 0.55 + 0.9 * k; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.15, 0.03) * (0.6 + k), smoothstep(0.50, 0.68, n(vO * 3.4 + 2.0) * 0.7 + n(vO * 16.0) * 0.3));');
-    };
-    g.add(ring([[0, -1.17], [0.86, -1.17], [0.98, -1.12], [1.01, -1.05], [0.96, -0.995], [0.88, -0.985], [0.4, -0.985], [0, -0.985]], slate));
-    const s = new Shape(); s.moveTo(0, -0.5); s.quadraticCurveTo(0.42, -0.2, 0.30, 0.12); s.quadraticCurveTo(0.16, 0.36, 0, 0.56); s.quadraticCurveTo(-0.16, 0.36, -0.30, 0.12); s.quadraticCurveTo(-0.42, -0.2, 0, -0.5);
-    const leaf = new ShapeGeometry(s, 10), p = leaf.attributes.position as BufferAttribute;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, 0.75 * x * x + 0.35 * y * y); } leaf.computeVertexNormals();
-    const colours = ['#c8571b', '#a3341a', '#d9912a', '#7c4a24'].map((c) => new MeshStandardMaterial({ color: c, roughness: 0.75, side: DoubleSide }));
-    for (let i = 0; i < 26; i++) { const a = r() * 6.283, o = 0.72 + 0.23 * r(), m = part(leaf, colours[Math.floor(r() * 4)], Math.cos(a) * o, -0.957 + 0.022 * r(), Math.sin(a) * o); m.rotation.set(-Math.PI / 2 + (r() - 0.5) * 0.5, (r() - 0.5) * 0.5, r() * 6); m.scale.setScalar(0.10 + 0.07 * r()); g.add(m); }
-    return fuse(g);
   }
 
   update(dt: number, down: Vector3, _spin: Vector3, shake: number): void {

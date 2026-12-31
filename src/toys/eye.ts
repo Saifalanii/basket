@@ -1,5 +1,5 @@
-import { BoxGeometry, BufferAttribute, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
-import { dice, fuse, matte, part, type Toy } from './parts.ts';
+import { BufferAttribute, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { dice, fuse, matte, painted, part, photo, type Toy } from './parts.ts';
 import { Sparks } from './sparks.ts';
 
 const HUB = new Vector3(0, 0.16, 0), R = 0.92, PODS = 32, LAMPS = 128, FOOT = -1.04;
@@ -11,6 +11,8 @@ export class LondonEye implements Toy {
   /** How far it has turned, and how fast (rad, rad/s). */
   angle = 0;
   speed = 0.16;
+  readonly loaded: Promise<void>;
+  private readonly river: MeshStandardMaterial;
   private readonly wheel = new Group();
   private readonly pods: InstancedMesh;
   private readonly cabins: InstancedMesh;
@@ -26,7 +28,7 @@ export class LondonEye implements Toy {
   private clock = 0;
 
   constructor() {
-    const white = matte('#eef2fb', 0.42, 0.25), steel = matte('#c4cede', 0.35, 0.6), dark = matte('#16161c', 0.4);
+    const white = matte('#eef2fb', 0.42, 0.25), steel = matte('#c4cede', 0.35, 0.6);
     const frame = new Group(), still = new Group();
     // Two rims in front, one behind, and struts between: a triangle all the way round.
     for (const [r, z, w] of [[R, 0.055, 0.013], [R, -0.055, 0.013], [R - 0.085, 0, 0.011]]) frame.add(part(new TorusGeometry(r, w, 8, 128), white, 0, 0, z));
@@ -57,23 +59,10 @@ export class LondonEye implements Toy {
     }
     still.add(part(new SphereGeometry(0.05, 24, 16), white, 0, HUB.y, -0.25));
     // The Thames, its wall and the pavement, on a black foot.
-    const foot = new Group(), water = new MeshStandardMaterial({ color: '#2b5f86', roughness: 0.14, metalness: 0.2, envMapIntensity: 2.6 }), stone = matte('#9a9690', 0.95), grass = matte('#4f8a43', 1);
+    const foot = new Group(), water = this.river = new MeshStandardMaterial({ color: '#24587c', roughness: 0.14, metalness: 0.25, envMapIntensity: 3.4 });
     foot.add(part(new CylinderGeometry(1.0, 1.03, 0.13, 96), new MeshStandardMaterial({ color: '#121116', roughness: 0.36, envMapIntensity: 1.8 }), 0, FOOT - 0.095));
     const gold = matte('#d8a43a', 0.35, 0.7); foot.add(part(new TorusGeometry(1.002, 0.009, 8, 120).rotateX(Math.PI / 2), gold, 0, FOOT - 0.03));
     foot.add(part(new CircleGeometry(0.985, 80).rotateX(-Math.PI / 2), water, 0, FOOT - 0.026));
-    foot.add(part(new CylinderGeometry(0.98, 0.98, 0.035, 60, 1, false, Math.PI / 2 + 0.18, Math.PI - 0.36), stone, 0, FOOT - 0.012));
-    foot.add(part(new BoxGeometry(1.92, 0.06, 0.03), stone, 0, FOOT + 0.002, -0.17));
-    for (let i = 0; i < 13; i++) { // lamps along the bank
-      const x = -0.9 + 0.15 * i; foot.add(part(new CylinderGeometry(0.004, 0.006, 0.085, 6), dark, x, FOOT + 0.07, -0.17), part(new SphereGeometry(0.014, 10, 8), WARM, x, FOOT + 0.12, -0.17));
-    }
-    const r = this.random, tree = [matte('#3f7a3a', 1), matte('#5a9a45', 1), matte('#2f6638', 1)], trunk = matte('#5a4030', 1);
-    for (let i = 0; i < 15; i++) {
-      const x = -0.84 + 0.12 * i, z = -0.33 - 0.12 * r(); if (Math.abs(Math.abs(x) - 0.46) < 0.09 && z < -0.4 || Math.hypot(x, z) > 0.9) continue;
-      foot.add(part(new CylinderGeometry(0.006, 0.009, 0.07, 6), trunk, x, FOOT + 0.04, z));
-      for (let k = 0; k < 4; k++) foot.add(part(new SphereGeometry(0.032 + 0.016 * r(), 10, 8), tree[k % 3], x + 0.03 * (r() - 0.5), FOOT + 0.09 + 0.035 * r(), z + 0.03 * (r() - 0.5)));
-    }
-    const lawn = part(new BoxGeometry(0.7, 0.008, 0.2), grass, 0, FOOT + 0.007, -0.62); foot.add(lawn);
-    foot.add(this.bus(), this.boat(), this.platform(white, steel));
     this.group.add(this.wheel, fuse(still), fuse(foot));
 
     // The cabins hang outside the rim and stay upright.
@@ -88,31 +77,15 @@ export class LondonEye implements Toy {
     for (const m of [this.cabins, this.pods, this.lamps]) { m.frustumCulled = false; m.instanceMatrix.setUsage(DynamicDrawUsage); this.group.add(m); }
     this.beside.add(this.sparks.points);
     this.place();
+    this.loaded = typeof document === 'undefined' ? Promise.resolve() : this.load().catch(() => { /* the wheel alone, without a connection */ });
   }
 
-  private platform(white: MeshStandardMaterial, steel: MeshStandardMaterial): Group {
-    const g = new Group();
-    g.add(part(new BoxGeometry(0.52, 0.018, 0.13), steel, 0, FOOT + 0.03, -0.02), part(new BoxGeometry(0.06, 0.05, 0.12), white, -0.2, FOOT, -0.02), part(new BoxGeometry(0.06, 0.05, 0.12), white, 0.2, FOOT, -0.02));
-    return g;
-  }
-  /** A red bus with two decks. */
-  private bus(): Group {
-    const g = new Group(), red = matte('#d31322', 0.35), pane = matte('#1d2a3c', 0.15), black = matte('#111114', 0.8), pale = matte('#ffe9b8', 0.5);
-    g.add(part(new BoxGeometry(0.17, 0.092, 0.05), red, 0, 0.062));
-    for (const y of [0.044, 0.086]) g.add(part(new BoxGeometry(0.155, 0.021, 0.0515), pane, 0, y), part(new BoxGeometry(0.1715, 0.021, 0.04), pane, 0, y));
-    for (let i = 0; i < 6; i++) g.add(part(new BoxGeometry(0.004, 0.09, 0.0525), red, -0.078 + 0.031 * i, 0.062));
-    g.add(part(new BoxGeometry(0.06, 0.009, 0.0525), pale, 0, 0.065));
-    for (const x of [-0.053, 0.055]) { const w = part(new CylinderGeometry(0.0165, 0.0165, 0.054, 16), black, x, 0.017); w.rotation.x = Math.PI / 2; g.add(w); }
-    g.position.set(-0.52, FOOT + 0.006, -0.245); g.scale.setScalar(1.15);
-    return g;
-  }
-  private boat(): Group {
-    const g = new Group(), hull = matte('#f4f1ea', 0.4), line = matte('#1b3f8f', 0.5), pane = matte('#22324a', 0.15);
-    const body = part(new CapsuleGeometry(0.045, 0.24, 6, 16).rotateZ(Math.PI / 2), hull, 0, 0.012); body.scale.set(1, 0.7, 0.9);
-    const stripe = part(new CapsuleGeometry(0.0455, 0.24, 6, 16).rotateZ(Math.PI / 2), line, 0, 0.002); stripe.scale.set(1.005, 0.5, 0.93);
-    g.add(body, stripe, part(new BoxGeometry(0.2, 0.034, 0.055), pane, -0.01, 0.055), part(new BoxGeometry(0.22, 0.008, 0.065), hull, -0.01, 0.075));
-    g.position.set(0.40, FOOT - 0.02, 0.50); g.rotation.y = 0.16;
-    return g;
+  /** The bank with its trees, the bus and the boats. Made in Blender (tools/bank.py). */
+  private async load(): Promise<void> {
+    const [bank, ripples] = await Promise.all([painted('bank'), photo('ripples', false)]);
+    ripples.wrapS = ripples.wrapT = RepeatWrapping; ripples.repeat.set(3.2, 3.2);
+    this.river.normalMap = ripples; this.river.normalScale.set(0.55, 0.55); this.river.needsUpdate = true;
+    this.group.add(part(bank, new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 1.3, side: DoubleSide })));
   }
 
   take(what: 'down' | 'move' | 'up', x: number, y: number): void {
@@ -126,6 +99,7 @@ export class LondonEye implements Toy {
   update(dt: number, down: Vector3, _spin: Vector3, shake: number): void {
     const r = this.random;
     this.clock += dt;
+    this.river.normalMap?.offset.set(this.clock * 0.012, this.clock * 0.03);
     if (this.hand !== null) { this.speed += (this.pulled / dt - this.speed) * (1 - Math.exp(-dt * 22)); this.pulled = 0; }
     else {
       // Left alone it goes round slowly, as the real one does. Tilting drives it.
@@ -183,5 +157,4 @@ export class LondonEye implements Toy {
   }
 }
 const UP = new Vector3(0, 1, 0), A = new Vector3(), FALL = new Vector3(0, -1, 0), V = new Vector3(), C = new Color(), D = new Color(), O = new Object3D();
-const WARM = new MeshStandardMaterial({ color: '#ffe0a0', emissive: '#ffc060', emissiveIntensity: 1.6 });
 const NIGHT = [[1, 0.25, 0.3], [0.3, 0.55, 1], [1, 0.75, 0.25], [0.35, 1, 0.5], [0.85, 0.35, 1], [1, 0.95, 0.85]].map(([r, g, b]) => new Color(r, g, b));

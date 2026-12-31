@@ -1,7 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  BufferAttribute, CanvasTexture, Group, CustomBlending, FrontSide, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SRGBColorSpace,
-  type BufferGeometry, type Material, type Object3D, type Quaternion, type Side, type Vector3,
+  BufferAttribute, CanvasTexture, Group, CustomBlending, FrontSide, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SRGBColorSpace, Texture, BufferGeometry, EquirectangularReflectionMapping, RepeatWrapping,
+   type Material, type Object3D, type Quaternion, type Side, type Vector3,
 } from 'three';
 
 /** One toy: a thing in the hand that answers to gravity, to a shake and to being turned. */
@@ -139,4 +139,56 @@ void main() {
   gl_FragColor = vec4(col * uStrength, clamp((f + line) * 0.8 + thick + light * 0.8, 0.0, 1.0) * uStrength);
 }`,
   });
+}
+
+/** A picture of a toy. */
+export async function photo(name: string, colour = true): Promise<Texture> {
+  const i = new Image(); i.src = `./toys/${name}.jpg`; await i.decode();
+  const t = new Texture(i); if (colour) t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+let studio: Promise<Texture> | null = null;
+/** A photographed room with a big window behind the player's left shoulder: what polished metal mirrors. */
+export function room(): Promise<Texture> {
+  return (studio ??= photo('room').then((t) => { t.mapping = EquirectangularReflectionMapping; t.wrapS = RepeatWrapping; return t; }, (e) => { studio = null; throw e; }));
+}
+/** Where a ray `r` ends in that room. The lamps and the window are far brighter than a picture can say. */
+export const ROOM_LIGHT = /* glsl */ `
+vec3 roomed(sampler2D map, vec3 r, float soft) {
+  float a = atan(r.x, r.z) / 6.2831853, b = fract(a);
+  vec2 uv = vec2((fwidth(a) < fwidth(b) + 1e-6 ? a : b) + 0.5, asin(clamp(r.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+  vec3 c = texture2D(map, uv, soft).rgb; float l = max(c.r, max(c.g, c.b));
+  return c * (1.0 + 1.6 * l * l * l);
+}`;
+export interface Shape { geometry: BufferGeometry; x: number; y: number; z: number }
+/** What the scripts in tools/ made in Blender: for each part its sizes and its pivot, then where, facing where and where in the paint, as whole numbers. */
+export async function shapes(name: string, parts: number): Promise<Shape[]> {
+  const r = await fetch(`./toys/${name}.bin`);
+  if (!r.ok) throw new Error(name);
+  const bytes = await r.arrayBuffer(), head = new Float32Array(bytes, 0, parts * 5), all: Shape[] = [];
+  let at = head.byteLength;
+  const numbers = Array.from({ length: parts }, (_, i) => { const v = new Int16Array(bytes, at, head[i * 5] * 8); at += v.byteLength; return v; });
+  numbers.forEach((v, i) => {
+    const [n, count, x, y, z] = head.subarray(i * 5), geometry = new BufferGeometry();
+    const take = (from: number, size: number, most: number): BufferAttribute => {
+      const a = new Float32Array(n * size);
+      for (let k = 0; k < n; k++) for (let j = 0; j < size; j++) a[k * size + j] = (v[k * 8 + from + j] / 32767) * most;
+      return new BufferAttribute(a, size);
+    };
+    geometry.setAttribute('position', take(0, 3, 1.5)); geometry.setAttribute('normal', take(3, 3, 1)); geometry.setAttribute('uv', take(6, 2, 1));
+    geometry.setIndex(new BufferAttribute(new Uint16Array(bytes, at, count), 1)); at += count * 2;
+    all.push({ geometry, x, y, z });
+  });
+  return all;
+}
+
+/** Small things whose colours, with the shade on them, are kept in their corners (tools/dio.py). */
+export async function painted(name: string): Promise<BufferGeometry> {
+  const r = await fetch(`./toys/${name}.bin`);
+  if (!r.ok) throw new Error(name);
+  const bytes = await r.arrayBuffer(), [n, count] = new Float32Array(bytes, 0, 2), where = new Int16Array(bytes, 8, n * 3), way = new Int8Array(bytes, 8 + n * 6, n * 3), shade = new Uint8Array(bytes, 8 + n * 9, n * 3), g = new BufferGeometry();
+  const at = new Float32Array(n * 3), facing = new Float32Array(n * 3), colour = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) { at[i] = (where[i] / 32767) * 1.5; facing[i] = way[i] / 127; colour[i] = (shade[i] / 255) ** 2; }
+  g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(facing, 3)); g.setAttribute('color', new BufferAttribute(colour, 3));
+  g.setIndex(new BufferAttribute(new Uint16Array(bytes, 8 + n * 12, count), 1));
+  return g;
 }

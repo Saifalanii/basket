@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshPhysicalMaterial, SRGBColorSpace, Texture, Vector3 } from 'three';
-import type { Toy } from './parts.ts';
+import { Group, MeshPhysicalMaterial, Vector3 } from 'three';
+import { part, photo, shapes, type Toy } from './parts.ts';
 
 /** Seconds of hard shaking that wind it up all the way, and how many hops that is good for. */
 const WINDING = 2.2;
@@ -39,30 +39,10 @@ export class TinFrog implements Toy {
   }
 
   private async load(): Promise<void> {
-    const image = async (name: string, colour: boolean): Promise<Texture> => {
-      const i = new Image(); i.src = `./toys/${name}.jpg`; await i.decode();
-      const t = new Texture(i); if (colour) t.colorSpace = SRGBColorSpace; t.flipY = true; t.anisotropy = 8; t.needsUpdate = true; return t;
-    };
-    const [paint, tin, bytes] = await Promise.all([image('frog', true), image('frog-tin', false), fetch('./toys/frog.bin').then((r) => { if (!r.ok) throw new Error('frog'); return r.arrayBuffer(); })]);
-    // Red: how open a spot is. Green: how rough. Blue: where the bare tin shows.
+    const [paint, tin, all] = await Promise.all([photo('frog'), photo('frog-tin', false), shapes('frog', PARTS.length)]);
+    // Green: how rough. Blue: where the bare tin shows.
     const look = new MeshPhysicalMaterial({ map: paint, roughnessMap: tin, metalnessMap: tin, roughness: 1, metalness: 1, clearcoat: 0.55, clearcoatRoughness: 0.08, envMapIntensity: 1.7 });
-    const head = new Float32Array(bytes, 0, PARTS.length * 5);
-    let at = head.byteLength;
-    const shapes = PARTS.map((_, i) => { const n = head[i * 5], v = new Int16Array(bytes, at, n * 8); at += v.byteLength; return v; });
-    PARTS.forEach((p, i) => {
-      const [, count, x, y, z] = head.subarray(i * 5), v = shapes[i], n = v.length / 8, g = new BufferGeometry();
-      // Where, facing where, and where in the paint, as whole numbers. A place is up to one and a half away.
-      const take = (from: number, size: number, most: number): BufferAttribute => {
-        const a = new Float32Array(n * size);
-        for (let k = 0; k < n; k++) for (let j = 0; j < size; j++) a[k * size + j] = (v[k * 8 + from + j] / 32767) * most;
-        return new BufferAttribute(a, size);
-      };
-      g.setAttribute('position', take(0, 3, 1.5)); g.setAttribute('normal', take(3, 3, 1)); g.setAttribute('uv', take(6, 2, 1));
-      g.setIndex(new BufferAttribute(new Uint16Array(bytes, at, count), 1)); at += count * 2;
-      const m = new Mesh(g, look); m.castShadow = m.receiveShadow = true;
-      this.parts[p]!.position.set(x, y, z);
-      this.parts[p]!.add(m);
-    });
+    PARTS.forEach((p, i) => { const { geometry, x, y, z } = all[i]; this.parts[p]!.position.set(x, y, z); this.parts[p]!.add(part(geometry, look)); });
   }
 
   /** What there is to hear since the last time. */

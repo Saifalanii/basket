@@ -1,5 +1,6 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3 } from 'three';
-import { fuse, LAMPS, matte, part, type Toy } from './parts.ts';
+import { CylinderGeometry, Group, Matrix3, Mesh, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { fuse, matte, part, room, ROOM_LIGHT, type Toy } from './parts.ts';
 
 export const COUNT = 5;
 /** A ball, the length of its threads, where they are tied, and how far the rails are from the middle. */
@@ -9,21 +10,50 @@ const GRAVITY = 13, STEP = 1 / 480;
 const SPRING = 0.992, AIR = 0.035;
 const MOST = 0.95;
 
-/** Polished steel, in the light of the room. */
-const steel = () => new ShaderMaterial({
+/**
+ * Polished steel, or black lacquer. It mirrors the room, and the balls and the foot themselves: a ray is followed from
+ * one to the next, twice.
+ */
+const polished = (share: { [k: string]: { value: unknown } }, lacquer = false) => new ShaderMaterial({
+  uniforms: share, defines: lacquer ? { LACQUER: '' } : {},
   vertexShader: 'varying vec3 vN, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: /* glsl */ `
-varying vec3 vN, vP; ${LAMPS}
+varying vec3 vN, vP; uniform sampler2D uRoom; uniform vec3 uBall[${COUNT}]; uniform mat3 uTurn; ${ROOM_LIGHT}
+/** Where a ray meets the balls, or the top of the foot. Returns how far, and the normal there; w is 1 for a ball, 2 for the foot. */
+float meet(vec3 o, vec3 d, out vec4 n) {
+  float near = 1e3; n = vec4(0.0);
+  for (int i = 0; i < ${COUNT}; i++) {
+    vec3 c = o - uBall[i]; float b = dot(c, d), h = b * b - dot(c, c) + ${(R * R).toFixed(5)};
+    if (h > 0.0) { float t = -b - sqrt(h); if (t > 0.012 && t < near) { near = t; n = vec4((c + d * t) / ${R}, 1.0); } }
+  }
+  vec3 lo = o * uTurn, ld = d * uTurn; float t = (${(FOOT + 0.11).toFixed(3)} - lo.y) / ld.y;
+  if (ld.y < -1e-3 && t > 0.012 && t < near) { vec3 q = lo + ld * t; if (abs(q.x) < ${(WIDE + 0.1).toFixed(2)} && abs(q.z) < ${(RAIL + 0.12).toFixed(2)}) { near = t; n = vec4(uTurn * vec3(0.0, 1.0, 0.0), 2.0); } }
+  return near;
+}
+/** The room by day: its black beams are violet, as the wall behind the toy is. */
+vec3 day(vec3 d, float soft) { vec3 c = roomed(uRoom, d, soft); return c * 1.25 + vec3(0.15, 0.06, 0.36) * (1.0 - min(1.0, 1.6 * c.g)); }
+vec3 look(vec3 o, vec3 d, float soft) {
+  vec3 take = vec3(1.0); vec4 n;
+  for (int i = 0; i < 2; i++) {
+    float t = meet(o, d, n);
+    if (n.w < 0.5) return take * day(d, soft);
+    float f = pow(1.0 - max(0.0, -dot(d, n.xyz)), 5.0);
+    take *= n.w < 1.5 ? vec3(0.80, 0.81, 0.84) : vec3(0.05 + 0.6 * f);
+    o += d * t; d = reflect(d, n.xyz); soft += 0.8;
+  }
+  return take * day(d, soft);
+}
 void main() {
-  vec3 v = normalize(cameraPosition - vP), n = normalize(vN), r = reflect(-v, n);
-  // A light ceiling, a violet wall all round and the dark table, with a sharp edge between them.
-  vec3 c = mix(vec3(0.42, 0.33, 0.66), vec3(0.80, 0.77, 0.95), smoothstep(-0.05, 0.75, r.y));
-  c = mix(c, vec3(0.97, 0.96, 1.0), smoothstep(0.55, 0.95, r.y));
-  c = mix(vec3(0.07, 0.055, 0.13) + 0.22 * smoothstep(-0.5, -1.0, r.y), c, smoothstep(-0.52, -0.40, r.y));
-  c *= 0.82 + 0.25 * smoothstep(-0.6, 0.9, r.z);
-  c += vec3(1.0, 0.98, 0.94) * lamps(r) * 1.7;
-  c = mix(c, vec3(0.85, 0.82, 1.0), 0.45 * pow(1.0 - max(0.0, dot(n, v)), 4.0));
+  vec3 v = normalize(vP - cameraPosition), n = normalize(vN); float f = pow(1.0 - max(0.0, -dot(v, n)), 5.0);
+  #ifdef LACQUER
+  vec3 c = vec3(0.007, 0.006, 0.010) + look(vP, reflect(v, n), 1.5) * (0.035 + 0.75 * f);
+  // The balls stand in their own shade.
+  for (int i = 0; i < ${COUNT}; i++) { vec3 b = uBall[i] - vP; c *= 1.0 - 0.25 * ${(R * R).toFixed(5)} / dot(b, b) * max(0.0, dot(normalize(b), n)); }
+  #else
+  vec3 c = look(vP, reflect(v, n), 0.0) * mix(vec3(0.86, 0.87, 0.90), vec3(1.0), f);
+  #endif
   gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
 }`,
 });
 
@@ -39,9 +69,13 @@ export class Cradle implements Toy {
   private grip = 0;
   private late = 0;
   private hit = 0;
+  private readonly turned = new Matrix3();
+  private readonly balls = Array.from({ length: COUNT }, () => new Vector3());
+  private readonly share = { uRoom: { value: null as unknown }, uBall: { value: this.balls }, uTurn: { value: this.turned } };
+  readonly loaded: Promise<void>;
 
   constructor() {
-    const chrome = steel(), still = new Group(), base = matte('#17151f', 0.42), thread = matte('#cfcbe0', 0.6);
+    const chrome = polished(this.share), still = new Group(), base = polished(this.share, true), thread = matte('#cfcbe0', 0.6);
     const t = 0.026, bend = 0.12;
     for (const z of [-RAIL, RAIL]) {
       const rod = (long: number, x: number, y: number, lie = false) => { const p = part(new CylinderGeometry(t, t, long, 14), chrome, x, y, z); if (lie) p.rotation.z = Math.PI / 2; still.add(p); };
@@ -53,9 +87,9 @@ export class Cradle implements Toy {
         still.add(corner);
       }
     }
-    still.add(part(new BoxGeometry(2 * WIDE + 0.2, 0.11, 2 * RAIL + 0.24), base, 0, FOOT + 0.055, 0));
+    still.add(part(new RoundedBoxGeometry(2 * WIDE + 0.2, 0.11, 2 * RAIL + 0.24, 4, 0.022), base, 0, FOOT + 0.055, 0));
     this.group.add(fuse(still));
-    const ball = new SphereGeometry(R, 40, 28), rest = LONG - R * 0.96, long = Math.hypot(rest, RAIL);
+    const ball = new SphereGeometry(R, 56, 40), rest = LONG - R * 0.96, long = Math.hypot(rest, RAIL);
     for (let i = 0; i < COUNT; i++) {
       const arm = new Group();
       arm.position.set((i - (COUNT - 1) / 2) * 2 * R, TOP, 0);
@@ -72,6 +106,7 @@ export class Cradle implements Toy {
       this.group.add(arm);
     }
     this.reset();
+    this.loaded = typeof document === 'undefined' ? Promise.resolve() : room().then((t) => { this.share.uRoom.value = t; }, () => { /* dark, without a connection */ });
   }
 
   /** The first ball is let go once more. */
@@ -121,6 +156,11 @@ export class Cradle implements Toy {
     }
   }
 
-  private show(): void { this.arms.forEach((arm, i) => { arm.rotation.z = this.angle[i]; }); }
+  private show(): void {
+    this.arms.forEach((arm, i) => { arm.rotation.z = this.angle[i]; });
+    // Where the balls are in the room, for what mirrors them.
+    this.group.updateMatrixWorld(true); this.turned.setFromMatrix4(this.group.matrixWorld);
+    this.arms.forEach((arm, i) => { this.balls[i].set(0, -LONG, 0).applyMatrix4(arm.matrixWorld); });
+  }
 }
 const X = new Vector3();
