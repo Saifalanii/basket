@@ -2,7 +2,7 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, type Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, type Material, Matrix4,
   Mesh, MeshLambertMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
-import { dice, fuse, glass, matte, part, picture, wood, type Toy } from './parts.ts';
+import { dice, fuse, glass, matte, part, picture, type Toy } from './parts.ts';
 
 /** Inside of the glass ball, which has a radius of 1. */
 const INSIDE = 0.965;
@@ -29,8 +29,7 @@ export interface Inside {
   bumps: [x: number, y: number, z: number, r: number][];
   flakes: { geometry: BufferGeometry; material: Material; count: number; sink: number; /** Seconds until the water has calmed down. */ calms: number; /** The share that has yet to come down. */ aloft: number; /** Leaves have colours, and tumble. */ tint?: (i: number) => Color };
   alive?: { group: Group; update(dt: number, stir: number): void };
-  /** Turned wood, or painted in one colour if it has no `dark` grain. */
-  foot: { base: string; dark?: string; plate: string; ink: string };
+  foot: { base: string; plate: string; ink: string };
 }
 
 /** The ground as a mesh, a little wider than can be seen. */
@@ -212,7 +211,7 @@ export class Globe implements Toy {
 
   constructor(inside: Inside) {
     this.inside = inside;
-    const { flakes: { geometry, material, count, aloft, tint }, foot: { base, dark, plate: metal, ink }, ground } = inside;
+    const { flakes: { geometry, material, count, aloft, tint }, foot: { base, plate: metal, ink }, ground } = inside;
     this.pos = new Float32Array(count * 3);
     this.vel = new Float32Array(count * 3);
     this.size = new Float32Array(count);
@@ -221,7 +220,7 @@ export class Globe implements Toy {
 
     // The foot, with a brass plate.
     const foot = [[0, -1.27], [1.0, -1.27], [1.03, -1.24], [1.03, -1.13], [0.99, -1.09], [0.94, -1.06], [0.91, -0.9], [0.93, -0.74], [0.96, -0.7], [0.965, -0.6], [0.95, -0.545], [0.91, -0.53], [0.87, -0.56]].map(([r, y]) => new Vector2(r * 0.9, y));
-    still.add(part(new LatheGeometry(foot, 96), dark ? new MeshStandardMaterial({ map: wood(base, dark, 11), roughness: 0.5 }) : new MeshStandardMaterial({ color: base, roughness: 0.42, envMapIntensity: 1.6 })));
+    still.add(part(new LatheGeometry(foot, 96), new MeshStandardMaterial({ color: base, roughness: 0.42, envMapIntensity: 1.6 })));
     const brass = picture(512, 128, (c) => {
       c.fillStyle = metal; c.fillRect(0, 0, 512, 128);
       c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(12, 12, 488, 104);
