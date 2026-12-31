@@ -1,4 +1,5 @@
 import type { AimHelp } from './launch.ts';
+import { EMBLEMS, type Emblem } from './emblems.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { JOURNEY, STARS_TO_GO_ON } from './journey.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
@@ -53,6 +54,8 @@ export interface Save extends Outfit {
   bank: number;
   /** Looks that were bought, by id. No two that are for sale share one. */
   bought: string[];
+  /** The pin worn on the leaderboard, or none. */
+  emblem: string;
   achievements: Record<string, number>;
   /** How far the player is with the first two goals of each place, as place and number. */
   journey: Record<string, number>;
@@ -90,7 +93,7 @@ const FRESH: Save = {
     saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0, paris: 0, graveyard: 0, reef: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, bought: [], achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, highMoved: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], emblem: '', achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, highMoved: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -350,6 +353,7 @@ export class Progress {
       this.data.best.power = 0;
       this.data.powerTwists = true;
     }
+    if (!EMBLEMS.some((e) => e.id === this.data.emblem && this.hasEmblem(e))) this.data.emblem = '';
     this.data.flame = this.flame();
     const s = this.data.settings;
     // Version 1.73 could already read the turning sensor, and kept what it learned that way apart. Speeds of the old way hold, slants do not.
@@ -404,6 +408,20 @@ export class Progress {
     this.see([`${kind}-${item.id}`]);
     return true;
   }
+
+  /** Pins count when earned or bought: others see them, so opening everything from the settings does not open these. */
+  hasEmblem(e: Emblem): boolean {
+    if (e.price) return this.data.bought.includes(`emblem-${e.id}`);
+    return e.needs === 'stars' ? JOURNEY.every((s) => stars(this.data, s.place) === 3) : e.needs! in this.data.achievements;
+  }
+  buyEmblem(e: Emblem): boolean {
+    if (!e.price || this.hasEmblem(e) || this.data.bank < e.price) return false;
+    this.data.bank -= e.price;
+    this.data.bought.push(`emblem-${e.id}`);
+    this.see([`emblem-${e.id}`]);
+    return true;
+  }
+  get freshEmblems(): Emblem[] { return EMBLEMS.filter((e) => this.hasEmblem(e) && !this.data.seen?.includes(`emblem-${e.id}`)); }
 
   private wares(which: (it: Terms) => boolean): string[] {
     return Object.entries(KINDS).flatMap(([kind, items]) => (items as Terms[]).filter(which).map((it) => `${kind}-${it.id}`));

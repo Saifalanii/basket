@@ -9,6 +9,7 @@ import {
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
+import { EMBLEMS, emblemPicture, isEmblem, MEDALS, type Emblem } from '../game/emblems.ts';
 import { nth, placesOf, type Card, type Leaderboard, type Row, type Span } from '../online/board.ts';
 import { newName } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
@@ -433,7 +434,7 @@ export class UI {
           else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
-          link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards()),
+          link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards(), progress.freshEmblems.length),
           link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys), link('Leaderboard', ICONS.podium, () => this.leaderboard()))),
     );
   }
@@ -500,6 +501,7 @@ export class UI {
   private debut(after: number): void {
     clearTimeout(this.debutIn);
     this.debutIn = window.setTimeout(() => {
+      if (this.act.online.news && !this.touring && this.idle()) { this.medalWon(); return; }
       const { debut } = this.progress;
       if (!debut || this.touring || !this.idle()) return;
       void this.unveil(debut.kind as Debut, debut.id);
@@ -539,6 +541,20 @@ export class UI {
         void this.tour(kind, id);
       } }, 'Show me'));
     d.addEventListener('cancel', (e) => { e.preventDefault(); skip(); });
+    d.addEventListener('close', () => d.remove());
+    this.root.append(d);
+    d.showModal();
+  }
+
+  /** One of the first three of last week. */
+  private medalWon(): void {
+    const { act, act: { online } } = this, e = MEDALS[online.medal - 1];
+    const leave = () => { online.told(); d.close(); this.debut(900); };
+    const d = h('dialog', { cls: 'debut', 'aria-label': e.name }, this.cross(leave),
+      h('p', { cls: 'first' }, 'Last week is over'), h('div', { cls: 'stage' }, h('i', { cls: 'still pin', style: `background-image:url(${emblemPicture(e.id)})` })),
+      h('h2', {}, `You came ${nth(online.medal)}`), h('p', {}, 'The medal is yours to wear on the leaderboard until this week is over.'),
+      h('button', { cls: 'primary', id: 'wear-medal', onclick: () => { act.tap(); online.wearMedal(true); void online.send().catch(() => {}); leave(); } }, 'Wear it'));
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); leave(); });
     d.addEventListener('close', () => d.remove());
     this.root.append(d);
     d.showModal();
@@ -674,7 +690,60 @@ export class UI {
     ], { close: 'Back', id: 'challenge' });
   }
 
-  private awards(): void {
+  /** The awards, and the pins that come with them. */
+  private awards(tab: 'awards' | 'emblems' = 'awards', onclose?: () => void): void {
+    const { act, progress } = this, page = h('div'), tabs = h('div', { cls: 'pick wide' });
+    let news = progress.freshEmblems.length;
+    const draw = () => {
+      if (tab === 'emblems') news = 0;
+      tabs.replaceChildren(...([['awards', 'Awards'], ['emblems', 'Emblems']] as const).map(([id, label]) =>
+        h('button', { 'data-tab': id, 'aria-pressed': id === tab, onclick: () => { act.tap(); if (tab !== id) { tab = id; draw(); d.querySelector('.body')!.scrollTop = 0; } } }, label, id === 'emblems' && news > 0 && h('em', { cls: 'news num' }, String(news)))));
+      page.replaceChildren(...(tab === 'awards' ? this.prizes() : this.emblems(draw)));
+      if (tab === 'emblems' && progress.freshEmblems.length) { progress.see(progress.freshEmblems.map((e) => `emblem-${e.id}`)); }
+    };
+    const d = this.sheet('Awards', [tabs, page], { onclose: () => { if (onclose) onclose(); else this.renderMenu(); } });
+    draw();
+  }
+
+  private emblems(redraw: () => void): HTMLElement[] {
+    const { act, progress, act: { online } } = this, { data } = progress, worn = act.card().emblem;
+    const wear = (id: string) => {
+      const medal = MEDALS.some((m) => m.id === id);
+      online.wearMedal(medal);
+      if (!medal) { data.emblem = id; progress.save(); }
+      void online.send().catch(() => {});
+      redraw();
+    };
+    const how = (e: Emblem) => (e.needs === 'stars' ? `Win all ${3 * JOURNEY.length} stars on the Journey` : e.needs ? ACHIEVEMENTS.find((a) => a.id === e.needs)!.how : `Finish ${e.name.replace(' last week', '')} on the leaderboard in Classic when the week ends on Sunday`);
+    const pin = (e: Emblem, open: boolean) => h('button', { cls: open ? '' : 'shut', 'data-emblem': e.id, 'aria-pressed': e.id === worn, 'aria-label': `${e.name}${open ? '' : e.price ? `, ${e.price} coins` : ', locked'}`, onclick: () => {
+      act.tap();
+      if (open) wear(e.id === worn ? '' : e.id); else more(e);
+    } }, h('img', { src: emblemPicture(e.id), alt: '', loading: 'lazy', decoding: 'async' }), h('span', {}, e.name), open ? h('small', {}, e.id === worn ? 'Wearing' : 'Yours') : e.price ? coins(e.price) : null);
+    /** What to do for one that is not there yet. */
+    const more = (e: Emblem) => {
+      const a = ACHIEVEMENTS.find((x) => x.id === e.needs), short = (e.price ?? 0) - data.bank;
+      const all = JOURNEY.reduce((n, s) => n + starsOf(data, s.place).filter((x) => x.won).length, 0);
+      const d = this.sheet(e.name, [
+        h('img', { cls: `bigpin${e.price ? '' : ' shut'}`, src: emblemPicture(e.id), alt: '' }),
+        h('p', { cls: 'hush' }, e.price ? (short > 0 ? `${short.toLocaleString('en')} coins to go. A basket brings ${COINS_A_BASKET}` : `You have ${data.bank.toLocaleString('en')} coins`) : how(e)),
+        e.price && short > 0 ? meter(data.bank, e.price) : a ? meter(Math.min(a.goal, a.progress(data)), a.goal) : e.needs === 'stars' ? meter(all, 3 * JOURNEY.length) : null,
+        e.price && short <= 0 ? h('button', { cls: 'primary', id: 'buy-emblem', onclick: () => {
+          act.tap();
+          if (progress.buyEmblem(e)) { act.bought(); d.close(); wear(e.id); }
+        } }, 'Buy for ', coins(e.price)) : null,
+      ], { id: 'emblem' });
+    };
+    const shelf = (title: string, list: Emblem[], open: (e: Emblem) => boolean) => {
+      const mine = list.filter(open);
+      return [h('div', { cls: 'shelfhead' }, h('h3', {}, title), h('p', {}, `${mine.length} of ${list.length}`)), h('div', { cls: 'pins' }, ...mine.map((e) => pin(e, true)), ...list.filter((e) => !open(e)).map((e) => pin(e, false)))];
+    };
+    const has = (e: Emblem) => progress.hasEmblem(e);
+    const medals = shelf('Win a week', MEDALS, (e) => MEDALS.indexOf(e) === online.medal - 1);
+    return [h('p', { cls: 'hush' }, 'Your emblem is your picture on the leaderboard. Tap one to wear it.'), ...(online.medal ? medals : []),
+      ...shelf('Earn', EMBLEMS.filter((e) => !e.price), has), ...shelf('Buy', EMBLEMS.filter((e) => e.price), has), ...(online.medal ? [] : medals)];
+  }
+
+  private prizes(): HTMLElement[] {
     const { data } = this.progress;
     const at = this.progress.standing;
     const flames = h('div', { cls: 'flames' }, ...FLAMES.map((f) => {
@@ -682,15 +751,16 @@ export class UI {
       const icon = open ? flameIcon(f) : hidden(true);
       return h('div', { cls: open ? '' : 'shut', 'aria-label': `${f.name} fire, rank ${f.rank}${open ? '' : ', locked'}` }, icon, h('span', {}, f.name), h('small', {}, `Rank ${f.rank}`));
     }));
-    this.sheet('Awards', [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
+    return [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
+      const emblem = EMBLEMS.find((e) => e.needs === a.id);
       const now = Math.min(a.goal, a.progress(data));
       const got = a.id in data.achievements;
       const prize = this.prize(a);
       return h('div', { cls: `row${got ? '' : ' dim'}` },
-        h('div', {}, h('b', {}, a.name), h('p', {}, a.how), prize && h('p', { cls: 'gift' }, `Unlocks ${prize}`),
+        h('div', {}, h('b', {}, a.name), h('p', {}, a.how), !!(prize || emblem) && h('p', { cls: 'gift' }, `Unlocks ${[prize, emblem && 'an emblem'].filter(Boolean).join(' and ')}`),
           !got && a.goal > 1 && meter(now, a.goal)),
         got && h('span', { cls: 'done' }, 'Earned'));
-    })]);
+    })];
   }
 
   private toyPictures: Record<string, string> = {};
@@ -957,6 +1027,10 @@ export class UI {
   // ---- the leaderboard -------------------------------------------------
 
   private span: Span = 'week';
+  /** How a player is shown: with the pin, or else with the ball. */
+  private face({ ball, emblem }: { ball: string; emblem: string }, cls = ''): HTMLElement {
+    return isEmblem(emblem) ? h('i', { cls: `pin ${cls}`, style: `background-image:url(${emblemPicture(emblem)})` }) : h('i', { cls, style: this.ballPicture(ball) });
+  }
   private ballPicture(id: string): string {
     const known = BALLS.some((b) => b.id === id) ? id : 'classic';
     return `background-image:url(${this.act.portraits([known])[known] ?? 'data:,'})`;
@@ -969,7 +1043,7 @@ export class UI {
     const row = (r: Row, place: number) => {
       const me = r.id === online.id;
       return h('button', { cls: me ? 'me' : place <= 3 ? `medal${place}` : '', onclick: () => { act.tap(); if (me) this.stats(load); else this.player(r); } },
-        h('span', { cls: 'n' }, String(place)), h('i', { style: this.ballPicture(r.ball) }), h('b', {}, me ? `${r.name} (you)` : r.name), h('span', { cls: 'num' }, String(r.score)));
+        h('span', { cls: 'n' }, String(place)), this.face(r), h('b', {}, me ? `${r.name} (you)` : r.name), h('span', { cls: 'num' }, String(r.score)));
     };
     const load = () => {
       const span = this.span;
@@ -998,14 +1072,14 @@ export class UI {
     load();
   }
 
-  private who(ball: string, title: string, line: string): HTMLElement {
-    return h('div', { cls: 'who' }, h('i', { style: this.ballPicture(ball) }), h('div', {}, h('b', {}, title), h('p', {}, line)));
+  private who(face: { ball: string; emblem: string }, title: string, line: string, more: Child = null): HTMLElement {
+    return h('div', { cls: 'who' }, this.face(face), h('div', {}, h('b', {}, title), h('p', {}, line)), more);
   }
 
   /** What others can see of one player. */
   private player(r: Row): void {
     this.sheet(r.name, [
-      this.who(r.ball, `${titleAt(r.rank)}, rank ${r.rank}`, `${r.score} in Classic`),
+      this.who(r, `${titleAt(r.rank)}, rank ${r.rank}`, `${r.score} in Classic`),
       fact('Shot accuracy', `${r.accuracy}%`), fact('Baskets', r.baskets), fact('Longest streak', r.streak),
       fact('Power Play rounds won', r.power), fact('High Tide best', r.tide), fact('Shatter best', r.smash), fact('Moving Target best', r.moving), fact('Precision best', r.precision),
     ], { id: 'player' });
@@ -1022,7 +1096,8 @@ export class UI {
       online.leave().then(() => { d.close(); changed(); }, () => { leave.disabled = false; sure = false; leave.textContent = 'No connection. Try again later'; });
     } }, 'Leave the leaderboard');
     const d = this.sheet('My stats', [
-      this.who(this.progress.data.ball, online.joined ? online.name : `${titleAt(rank)}, rank ${rank}`, online.joined ? `${titleAt(rank)}, rank ${rank}` : 'Not on the leaderboard yet'),
+      this.who(act.card(), online.joined ? online.name : `${titleAt(rank)}, rank ${rank}`, online.joined ? `${titleAt(rank)}, rank ${rank}` : 'Not on the leaderboard yet',
+        h('button', { cls: 'secondary', id: 'change-emblem', onclick: () => { act.tap(); d.close(); this.awards('emblems', () => { changed(); this.stats(changed); }); } }, 'Emblem')),
       ...this.numbers(),
       online.joined && h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'rename', onclick: () => { act.tap(); d.close(); this.join(changed); } }, 'Change name'), leave),
     ], { id: 'player' });
@@ -1039,8 +1114,8 @@ export class UI {
       online.join(name).then(() => { d.close(); then(); }, () => { go.disabled = false; go.textContent = 'Join'; problem.textContent = 'That did not work. Check the connection and try again.'; });
     } }, online.joined ? 'Use this name' : 'Join');
     const d = this.sheet('Your player name', [
-      h('i', { cls: 'newball', style: this.ballPicture(this.progress.data.ball) }), shown,
-      h('p', { cls: 'hush' }, 'Everyone can see this name, your ball, your rank, and your scores and shot stats.'),
+      this.face(act.card(), 'newball'), shown,
+      h('p', { cls: 'hush' }, 'Everyone can see this name, your emblem or ball, your rank, and your scores and shot stats.'),
       h('button', { cls: 'secondary', id: 'another', onclick: () => { act.tap(); name = newName(name); shown.textContent = name; } }, 'Another name'),
       go, problem,
       h('button', { cls: 'quiet', id: 'not-now', onclick: () => { act.tap(); if (!online.joined) online.decline(); d.close(); then(); } }, online.joined ? 'Keep my name' : 'Not now'),
@@ -1660,6 +1735,20 @@ export class UI {
     const promoted = r.after.rank > r.before.rank;
     const won = r.firstWin && c ? wonBy(c) : null, prize = won ? `${won[1].name} ${won[0]}` : '';
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
+    /** A new pin, put on with one tap. */
+    const wearable = (e?: Emblem) => {
+      if (!e) return null;
+      const b = h('button', { cls: 'wearpin', 'aria-label': `Wear the ${e.name} emblem`, onclick: () => {
+        act.tap();
+        act.online.wearMedal(false);
+        this.progress.data.emblem = e.id;
+        this.progress.see([`emblem-${e.id}`]);
+        void act.online.send().catch(() => {});
+        b.replaceChildren(h('img', { src: emblemPicture(e.id), alt: '' }), 'Worn');
+      } }, h('img', { src: emblemPicture(e.id), alt: '' }), 'Wear');
+      return b;
+    };
+    const starred = (r.stars.length > 0 || r.unlocked.some((a) => JOURNEY.some((x) => x.last === a.id))) && this.progress.freshEmblems.find((e) => e.needs === 'stars');
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
       total,
@@ -1671,13 +1760,14 @@ export class UI {
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
-      (promoted || prize || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
+      (promoted || prize || !!starred || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         ...r.stars.map((x) => { const el = h('div', { cls: 'starred' }, h('b', {}, `A star ${JOURNEY.find((s) => s.place === x.place)!.where}`), h('span', {}, x.how)); el.insertAdjacentHTML('afterbegin', starIcon(true)); return el; }),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         this.reveal(WARES.flatMap(([kind, items]) => items.filter((it) => it.needs === a.id).map((it): [Kind, Ware] => [kind, it])), TOYS.find((t) => t.needs === a.id)?.id),
-        h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),
+        h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how), wearable(EMBLEMS.find((e) => e.needs === a.id)))),
+        !!starred && h('div', {}, h('b', {}, starred.name), h('span', {}, 'Every star of the Journey'), wearable(starred))),
       h('div', { cls: 'pair' },
         h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),
         h('button', { cls: 'primary', id: 'again', onclick: () => {

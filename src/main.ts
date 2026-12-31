@@ -1,3 +1,4 @@
+import { MEDALS } from './game/emblems.ts';
 import { Leaderboard, type Card } from './online/board.ts';
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
@@ -642,7 +643,7 @@ function pause(): void {
 /** What the leaderboard shows of this player. */
 const card = (): Card => {
   const { ball, best, totals: t } = progress.data;
-  return { ball, rank: progress.standing.rank, accuracy: t.attempts ? Math.round((100 * t.baskets) / t.attempts) : 0, baskets: t.baskets, streak: t.bestStreak,
+  return { ball, emblem: online.medalWorn ? MEDALS[online.medal - 1].id : progress.data.emblem, rank: progress.standing.rank, accuracy: t.attempts ? Math.round((100 * t.baskets) / t.attempts) : 0, baskets: t.baskets, streak: t.bestStreak,
     power: best.power, tide: best.glass, smash: best.smash, moving: best.endless, precision: best.precision };
 };
 const online = new Leaderboard(storage, card);

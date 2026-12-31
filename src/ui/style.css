@@ -434,3 +434,18 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 #naming .secondary { width: 100%; margin: 16px 0 12px; } #naming .hush:empty { display: none; } #naming .primary + .hush { margin-top: 16px; } .quiet { display: block; width: 100%; min-height: 48px; margin-top: 12px; font-weight: 650; color: var(--dim); }
 .standing { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; margin: 2px 0 10px; padding: 6px 12px; border-radius: 16px; background: #ffffff1c; font-weight: 700; font-size: 16px; } .standing strong { font: 850 27px/1 var(--big); color: var(--pop); }
 #my-stats { width: 100%; margin-top: 4px; } #leaderboard .when { margin-top: 6px; } #leaderboard .places .primary { margin: 8px 0 6px; }
+
+/* Emblems. */
+.places i.pin, .who i.pin, .newball.pin { border-radius: 0; background-size: contain; background-repeat: no-repeat; } .places i.pin { width: 42px; height: 42px; margin: 0 -2px; } .newball.pin { width: 124px; height: 124px; margin-bottom: -4px; }
+#change-emblem { margin-left: auto; min-height: 44px; padding: 0 16px; flex: none; } .who > div { min-width: 0; }
+.pick.wide .news { position: static; margin-left: 7px; }
+.shelfhead { display: flex; align-items: baseline; justify-content: space-between; margin-top: 20px; }
+.pins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; margin: 8px -6px 0; }
+.pins button { display: grid; align-content: start; justify-items: center; gap: 3px; min-height: 112px; padding: 8px 3px 9px; border-radius: 16px; text-align: center; }
+.pins img { width: 64px; height: 64px; } .pins span { font-size: 13.5px; font-weight: 700; line-height: 1.15; } .pins small { font-size: 12.5px; color: var(--dim); }
+.pins .shut img, .bigpin.shut { filter: grayscale(1) brightness(.62); opacity: .55; } .pins .shut > span:first-of-type { color: var(--dim); } .pins .coins { font-size: 17px; }
+.pins [aria-pressed=true] { background: #ffffff24; box-shadow: inset 0 0 0 2.5px var(--pop); }
+.bigpin { display: block; width: 168px; height: 168px; margin: 4px auto 10px; } #emblem .hush { margin-bottom: 14px; } #emblem .primary { width: 100%; }
+.debut .still.pin { border-radius: 0; box-shadow: none; background-size: contain; background-repeat: no-repeat; }
+.won .wearpin { display: flex; align-items: center; gap: 5px; flex: none; min-height: 44px; margin: -6px -8px -6px 0; padding: 0 12px 0 5px; border-radius: 14px; background: var(--deep); color: var(--paper); font-weight: 700; font-size: 14.5px; } .wearpin img { width: 38px; height: 38px; }
+.won div:has(.wearpin) { gap: 9px; } .won div:has(.wearpin) > b { flex: 0 1 auto; } .won div:has(.wearpin) > span { flex: 1; font-size: 13px; line-height: 1.2; }

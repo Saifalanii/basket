@@ -15,10 +15,11 @@ service cloud.firestore {
         && name.split(' ')[1] in ['Falcon', 'Comet', 'Otter', 'Rocket', 'Panther', 'Yeti', 'Shark', 'Moose', 'Gecko', 'Tiger', 'Panda', 'Koala', 'Dolphin', 'Eagle', 'Wolf', 'Fox', 'Bear', 'Lion', 'Lynx', 'Puma', 'Badger', 'Bison', 'Camel', 'Cobra', 'Condor', 'Coyote', 'Dragon', 'Hawk', 'Heron', 'Hippo', 'Husky', 'Jaguar', 'Kiwi', 'Lemur', 'Llama', 'Lobster', 'Mammoth', 'Meteor', 'Narwhal', 'Ninja', 'Octopus', 'Orca', 'Ostrich', 'Owl', 'Parrot', 'Pelican', 'Penguin', 'Phoenix', 'Pilot', 'Pirate', 'Puffin', 'Raccoon', 'Raven', 'Rhino', 'Robot', 'Salmon', 'Sloth', 'Sparrow', 'Squid', 'Toucan', 'Turtle', 'Viking', 'Walrus', 'Wizard'];
     }
     function goodRow(row) {
-      return row.keys().hasOnly(['name', 'ball', 'score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision', 'at'])
+      return row.keys().hasOnly(['name', 'ball', 'emblem', 'score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision', 'at'])
         && row.keys().hasAll(['name', 'ball', 'score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision', 'at'])
         && goodName(row.name)
         && row.ball is string && row.ball.matches('[a-z]{1,16}')
+        && row.get('emblem', '') is string && row.get('emblem', '').matches('[a-z]{0,16}')
         && row.at == request.time
         && row.score > 0 && number(row.score, 400)
         && number(row.rank, 1000) && number(row.accuracy, 100) && number(row.baskets, 10000000) && number(row.streak, 10000)

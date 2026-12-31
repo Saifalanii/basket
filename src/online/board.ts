@@ -13,7 +13,7 @@ export const SHOWN = 8;
 export const weekOf = (now: number): string => `w${Math.floor((now - 4 * DAY) / (7 * DAY))}`;
 
 /** What others see of a player besides the name and the score. */
-export interface Card { ball: string; rank: number; accuracy: number; baskets: number; streak: number; power: number; tide: number; smash: number; moving: number; precision: number }
+export interface Card { ball: string; /** The pin worn instead of the ball, or none. */ emblem: string; rank: number; accuracy: number; baskets: number; streak: number; power: number; tide: number; smash: number; moving: number; precision: number }
 export interface Row extends Card { id: string; name: string; score: number }
 export type Span = 'week' | 'all';
 /** `place` is 0 for whoever has no score there yet; `next` is the score to beat for the place above. */
@@ -25,10 +25,14 @@ interface Saved {
   week: { id: string; best: number; sent: number }; all: { best: number; sent: number };
   /** When the card was last sent, and with which name and ball. */
   at: number; as: string;
+  /** The week before this one, until its result is known. */
+  last: { id: string; sent: number } | null;
+  /** One of the first three of last week: worn until this week is over. */
+  medal: { week: string; place: number; worn: boolean; told: boolean } | null;
   /** Asked once, and not interested. */
   declined: boolean;
 }
-const NEW: Saved = { name: '', id: '', refresh: '', week: { id: '', best: 0, sent: 0 }, all: { best: 0, sent: 0 }, at: 0, as: '', declined: false };
+const NEW: Saved = { name: '', id: '', refresh: '', week: { id: '', best: 0, sent: 0 }, all: { best: 0, sent: 0 }, at: 0, as: '', last: null, medal: null, declined: false };
 const NUMBERS = ['score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision'] as const;
 
 type Value = { stringValue?: string; integerValue?: string };
@@ -60,7 +64,10 @@ export class Leaderboard {
   private save(): void { try { this.storage?.setItem(SAVED, JSON.stringify(this.s)); } catch { /* private mode or full */ } }
   private get week(): Saved['week'] {
     const id = weekOf(this.now());
-    if (this.s.week.id !== id) this.s.week = { id, best: 0, sent: 0 };
+    if (this.s.week.id !== id) {
+      this.s.last = { id: this.s.week.id, sent: this.s.week.sent };
+      this.s.week = { id, best: 0, sent: 0 };
+    }
     return this.s.week;
   }
 
@@ -69,6 +76,28 @@ export class Leaderboard {
     const { week } = this, { all } = this.s;
     week.best = Math.max(week.best, score);
     all.best = Math.max(all.best, score);
+    this.save();
+  }
+
+  // ---- last week's medals ----
+
+  /** 1, 2 or 3 for whoever came that far last week, otherwise 0. */
+  get medal(): number { return this.s.medal?.week === weekOf(this.now()) ? this.s.medal.place : 0; }
+  get medalWorn(): boolean { return !!this.medal && this.s.medal!.worn; }
+  wearMedal(on: boolean): void { if (this.s.medal) this.s.medal.worn = on; this.save(); }
+  /** Just won, and the player does not know yet. */
+  get news(): boolean { return !!this.medal && !this.s.medal!.told; }
+  told(): void { if (this.s.medal) this.s.medal.told = true; this.save(); }
+
+  /** Once a week is over, see how it ended. */
+  private async settle(): Promise<void> {
+    const { week, s } = this, { last } = s;
+    if (!last) return;
+    if (last.sent && last.id === weekOf(this.now() - 7 * DAY)) {
+      const { place } = await this.standing(last.id, last.sent);
+      if (place <= 3) s.medal = { week: week.id, place, worn: false, told: false };
+    }
+    s.last = null;
     this.save();
   }
 
@@ -131,13 +160,14 @@ export class Leaderboard {
   }
   private async post(): Promise<void> {
     if (!this.joined) return;
-    const { week, s } = this, { all } = s, card = this.card(), as = `${s.name} ${card.ball}`;
+    await this.settle().catch(() => {}); // asked again next time
+    const { week, s } = this, { all } = s, card = this.card(), as = `${s.name} ${card.ball} ${card.emblem}`;
     const stale = s.as !== as || this.now() - s.at > DAY;
     const due = ([[week.id, week], ['all', all]] as const).filter(([, b]) => b.best > 0 && (stale || b.best > b.sent));
     if (!due.length) return;
     const token = await this.pass();
     const write = (board: string, score: number) => {
-      const numbers = { ...card, score }, fields: Record<string, Value> = { name: { stringValue: s.name }, ball: { stringValue: card.ball } };
+      const numbers = { ...card, score }, fields: Record<string, Value> = { name: { stringValue: s.name }, ball: { stringValue: card.ball }, ...(card.emblem && { emblem: { stringValue: card.emblem } }) };
       for (const k of NUMBERS) fields[k] = { integerValue: String(Math.max(0, Math.round(numbers[k]))) };
       return { update: { name: `${ROOT}/boards/${board}/rows/${s.id}`, fields }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] };
     };
@@ -163,8 +193,10 @@ export class Leaderboard {
   /** Where this player stands. */
   async place(span: Span): Promise<Place> {
     const score = this.joined ? (span === 'all' ? this.s.all : this.week).sent : 0;
-    if (!score) return { place: 0, score: 0, next: 0 };
-    const at = `/boards/${this.board(span)}`;
+    return score ? this.standing(this.board(span), score) : { place: 0, score: 0, next: 0 };
+  }
+  private async standing(board: string, score: number): Promise<Place> {
+    const at = `/boards/${board}`;
     const [count, next] = await Promise.all([
       this.store('runAggregationQuery', { structuredAggregationQuery: { structuredQuery: this.query(this.above(score)), aggregations: [{ alias: 'n', count: {} }] } }, at),
       this.store('runQuery', { structuredQuery: this.query({ ...this.above(score), ...Leaderboard.order('ASCENDING', 1) }) }, at),
@@ -177,7 +209,7 @@ export class Leaderboard {
     const [found, mine] = await Promise.all([
       this.store('runQuery', { structuredQuery: this.query(Leaderboard.order('DESCENDING', SHOWN)) }, `/boards/${this.board(span)}`), this.place(span)]);
     const rows = (found as { document?: Doc }[]).filter((x) => x.document).map(({ document: d }) => {
-      const row = { id: d!.name.split('/').pop()!, name: d!.fields.name?.stringValue ?? '', ball: d!.fields.ball?.stringValue ?? '' } as Row;
+      const row = { id: d!.name.split('/').pop()!, name: d!.fields.name?.stringValue ?? '', ball: d!.fields.ball?.stringValue ?? '', emblem: d!.fields.emblem?.stringValue ?? '' } as Row;
       for (const k of NUMBERS) row[k] = Number(d!.fields[k]?.integerValue ?? 0);
       return row;
     });

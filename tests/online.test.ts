@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Leaderboard, nth, placesOf, weekOf, type Card, type Row } from '../src/online/board.ts';
 import { FIRST, LAST, newName } from '../src/online/names.ts';
 
-const card = (): Card => ({ ball: 'gold', rank: 3, accuracy: 60.4, baskets: 10, streak: 4, power: 2, tide: 0, smash: 0, moving: 0, precision: 0 });
+const card = (): Card => ({ ball: 'gold', emblem: '', rank: 3, accuracy: 60.4, baskets: 10, streak: 4, power: 2, tide: 0, smash: 0, moving: 0, precision: 0 });
 const memory = () => { let kept: string | null = null; return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } }; };
 /** A net that remembers what was written, or is down. */
 const net = () => {
@@ -60,6 +60,27 @@ test('a new week starts empty on Monday, and all time goes on', async () => {
   assert.notEqual(weekOf(Date.UTC(2026, 11, 27)), weekOf(now));
   assert.deepEqual(written.filter((w) => w.board !== 'all').map((w) => w.score), [50, 20]);
   assert.deepEqual(new Set(written.filter((w) => w.board === 'all').map((w) => w.score)), new Set([50]));
+});
+
+test('the first three of a week get a medal for the next week only', async () => {
+  let now = Date.UTC(2026, 11, 27, 20), ahead = 1;
+  const { go } = net(), kept = memory();
+  const counting = (async (url: string, o: never) => (url.includes('runAggregationQuery') ? Response.json([{ result: { aggregateFields: { n: { integerValue: String(ahead) } } } }])
+    : url.includes('runQuery') ? Response.json([]) : go(url, o))) as typeof fetch;
+  const b = new Leaderboard(kept, card, counting, () => now);
+  await b.join('Golden Gecko');
+  b.played(50); await b.send();
+  assert.equal(b.medal, 0);
+  now += 7 * 86_400_000;
+  await b.send();
+  assert.equal(b.medal, 2); assert.ok(b.news); assert.ok(!b.medalWorn);
+  b.wearMedal(true); b.told();
+  assert.ok(new Leaderboard(kept, card, counting, () => now).medalWorn);
+  now += 7 * 86_400_000;
+  await b.send();
+  assert.equal(b.medal, 0); assert.ok(!b.medalWorn, 'and not a week longer');
+  b.played(50); await b.send(); ahead = 3; now += 7 * 86_400_000; await b.send();
+  assert.equal(b.medal, 0, 'fourth gets none');
 });
 
 test('equal scores share a place', () => {
