@@ -267,7 +267,7 @@ export function jungle(): Inside {
   whole.add(part(land(ground), floor));
   return {
     still: whole, ground, bumps: BUMPS,
-    flakes: { geometry: leaf, material: new MeshLambertMaterial({ side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.06 }), count: 420, sink: 0.62, aloft: 0.12, tint: (i) => tints[i % 11 < 7 ? i % 3 : 3 + (i % 3)] },
+    flakes: { geometry: leaf, material: new MeshLambertMaterial({ side: DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.06 }), count: 420, sink: 0.62, calms: 1.5, aloft: 0.12, tint: (i) => tints[i % 11 < 7 ? i % 3 : 3 + (i % 3)] },
     alive: flies,
     foot: { base: '#b98546', dark: '#5f3a16', plate: '#1f7a45', ink: '#ffe9a8' },
   };

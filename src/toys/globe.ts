@@ -27,9 +27,10 @@ export interface Inside {
   ground: (x: number, z: number) => number;
   /** Round things that flakes land on. */
   bumps: [x: number, y: number, z: number, r: number][];
-  flakes: { geometry: BufferGeometry; material: Material; count: number; sink: number; /** The share that has yet to come down. */ aloft: number; /** Leaves have colours, and tumble. */ tint?: (i: number) => Color };
+  flakes: { geometry: BufferGeometry; material: Material; count: number; sink: number; /** Seconds until the water has calmed down. */ calms: number; /** The share that has yet to come down. */ aloft: number; /** Leaves have colours, and tumble. */ tint?: (i: number) => Color };
   alive?: { group: Group; update(dt: number, stir: number): void };
-  foot: { base: string; dark: string; plate: string; ink: string };
+  /** Turned wood, or painted in one colour if it has no `dark` grain. */
+  foot: { base: string; dark?: string; plate: string; ink: string };
 }
 
 /** The ground as a mesh, a little wider than can be seen. */
@@ -189,8 +190,8 @@ export function winter(): Inside {
   still.add(snowman(snow), net);
   return {
     still, ground, bumps: BALLS,
-    flakes: { geometry: new IcosahedronGeometry(0.0105, 0), material: new MeshLambertMaterial({ color: '#ffffff', emissive: '#aab6e8', emissiveIntensity: 0.35 }), count: 900, sink: 0.95, aloft: 0.2 },
-    foot: { base: '#8a4f26', dark: '#3b1c0a', plate: '#e3b04b', ink: '#5b3a0c' },
+    flakes: { geometry: new IcosahedronGeometry(0.0105, 0), material: new MeshLambertMaterial({ color: '#ffffff', emissive: '#aab6e8', emissiveIntensity: 0.35 }), count: 2400, sink: 0.46, calms: 1.9, aloft: 0.2 },
+    foot: { base: '#121116', plate: '#e3b04b', ink: '#5b3a0c' },
   };
 }
 
@@ -218,10 +219,9 @@ export class Globe implements Toy {
     const still = new Group();
     still.add(inside.still);
 
-    // The foot: turned wood with a brass plate.
-    const grain = wood(base, dark, 11);
+    // The foot, with a brass plate.
     const foot = [[0, -1.27], [1.0, -1.27], [1.03, -1.24], [1.03, -1.13], [0.99, -1.09], [0.94, -1.06], [0.91, -0.9], [0.93, -0.74], [0.96, -0.7], [0.965, -0.6], [0.95, -0.545], [0.91, -0.53], [0.87, -0.56]].map(([r, y]) => new Vector2(r * 0.9, y));
-    still.add(part(new LatheGeometry(foot, 96), new MeshStandardMaterial({ map: grain, roughness: 0.5 })));
+    still.add(part(new LatheGeometry(foot, 96), dark ? new MeshStandardMaterial({ map: wood(base, dark, 11), roughness: 0.5 }) : new MeshStandardMaterial({ color: base, roughness: 0.42, envMapIntensity: 1.6 })));
     const brass = picture(512, 128, (c) => {
       c.fillStyle = metal; c.fillRect(0, 0, 512, 128);
       c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(12, 12, 488, 104);
@@ -251,7 +251,7 @@ export class Globe implements Toy {
   }
 
   update(dt: number, down: Vector3, spin: Vector3, shake: number): void {
-    const { pos, vel, size, swirl, water } = this, { ground, bumps, flakes: { count, sink: SINK, tint } } = this.inside;
+    const { pos, vel, size, swirl, water } = this, { ground, bumps, flakes: { count, sink: SINK, calms, tint } } = this.inside;
     this.clock += dt;
     // Everything happens inside the glass, so look at it from there.
     TURN.copy(this.group.quaternion).invert();
@@ -260,8 +260,10 @@ export class Globe implements Toy {
     // The water is slow to follow the glass, and slow to stop.
     water.lerp(w, 1 - Math.exp(-dt / 0.9));
     swirl.subVectors(water, w);
-    this.stir = Math.min(1.5, (this.stir + (shake * 2.6 + swirl.length() * 0.35) * dt) * Math.exp(-dt / 1.5));
+    this.stir = Math.min(1.5, (this.stir + (shake * 2.6 + swirl.length() * 0.35) * dt) * Math.exp(-dt / calms));
     const { stir } = this, t = this.clock;
+    // Leaves have to be carried up; fine snow would only gather under the top.
+    const lift = tint ? 0.55 : 0.2;
     const hold = 1 - Math.exp(-DRAG * dt), wakes = stir > CALM || swirl.lengthSq() > 0.15;
     for (let i = 0, k = 0; i < count; i++, k += 3) {
       let x = pos[k], y = pos[k + 1], z = pos[k + 2];
@@ -271,9 +273,9 @@ export class Globe implements Toy {
       const q = i * 0.7;
       // Water turning, rolling and eddying, and the flake sinking through it.
       const ux = swirl.y * z - swirl.z * y + stir * (Math.sin(3.7 * y + 1.9 * t + q * 0.02) + 0.6 * Math.sin(6.1 * z - 2.7 * t) + 0.25 * Math.sin(q + t * 3));
-      const uy = swirl.z * x - swirl.x * z + stir * (0.55 + Math.sin(4.1 * x - 1.5 * t) * 0.9 + 0.6 * Math.sin(5.3 * z + 2.2 * t) + 0.25 * Math.sin(q * 1.7 + t * 2.6));
+      const uy = swirl.z * x - swirl.x * z + stir * (lift + Math.sin(4.1 * x - 1.5 * t) * 0.9 + 0.6 * Math.sin(5.3 * z + 2.2 * t) + 0.25 * Math.sin(q * 1.7 + t * 2.6));
       const uz = swirl.x * y - swirl.y * x + stir * (Math.sin(3.3 * x + 2.1 * t) + 0.6 * Math.sin(5.7 * y + 1.6 * t) + 0.25 * Math.cos(q + t * 2.9));
-      const sink = (SINK / DRAG) * (0.55 + s * 0.6), sway = 0.035 * Math.sin(q + t * (1 + s));
+      const sink = (SINK / DRAG) * (tint ? 0.55 + s * 0.6 : 0.3 + 0.8 * s * s), sway = 0.035 * Math.sin(q + t * (1 + s));
       vel[k] += (ux + g.x * sink + sway - vel[k]) * hold;
       vel[k + 1] += (uy + g.y * sink - vel[k + 1]) * hold;
       vel[k + 2] += (uz + g.z * sink + 0.035 * Math.cos(q * 1.3 + t) - vel[k + 2]) * hold;

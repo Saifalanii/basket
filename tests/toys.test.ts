@@ -188,3 +188,14 @@ test('the toxic canister wakes when it is shaken, clicks faster, and goes dark a
   run(4, 0);
   assert.ok(t.level.y < -0.98);
 });
+
+test('the snow hangs in the water for a while, and then lies down', async () => {
+  const { Globe, winter } = await import('../src/toys/globe.ts');
+  const g = new Globe(winter()), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { for (let i = 0; i < seconds * 60; i++) g.update(1 / 60, down, still, shake); };
+  run(1.5, 1);
+  run(6, 0);
+  assert.ok(g.flying > 0.7, `after 6 s ${g.flying}`);
+  run(30, 0);
+  assert.ok(g.flying < 0.05, `after 36 s ${g.flying}`);
+});
