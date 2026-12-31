@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { TOYS } from '../toys/list.ts';
 import { ToyRoom } from '../toys/toyroom.ts';
-import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts';
+import { BALLS, HOOPS, type BallDesign, type Kind, type Outfit } from '../game/progress.ts';
 import { flameOf, type Flame } from '../game/ranks.ts';
 import { BALL_R, BOARD, CASE, GRAVITY, RIM, RIM_R, ROOM, setAspect, sideAt } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
@@ -21,7 +21,8 @@ import { WeatherView } from './weather.ts';
 import { SeaView } from './sea.ts';
 import { GLASS_TOP, RoomView } from './room.ts';
 import { AWAY_DEEP, AWAY_FLAT, TABLE, TankView } from './tank.ts';
-import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS, paintPage } from './themes.ts';
+import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS, paintPage, photoOf as floorPhoto } from './themes.ts';
+import { boardReady } from './skins.ts';
 import type { Surface } from '../physics/world.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
@@ -40,6 +41,22 @@ const ORIGIN = new Vector3();
 const TAN = Math.tan(Math.PI / 10);
 const AWAY = new Vector3(0, 0, 40);
 const STEP_BACK = 0.33;
+const DOWN = new Vector3(0, -GRAVITY, 0), LEVEL = { pitch: 0, roll: 0 };
+/** So far off that not even its shade falls on the glass. */
+const GONE = new Vector3(0, -60, -20);
+/** How a ball lies in its picture. */
+const POSE = new Quaternion().setFromEuler(new Euler(0.35, 0.5, 0.25));
+/** Where the camera stands for a picture of each kind of thing, what it looks at, and how wide it sees. `low`: heights are above the court. */
+interface Shot { from: [number, number, number]; at: [number, number, number]; wide: number; low?: boolean }
+const SHOTS: Partial<Record<Kind, Shot>> & { theme: Shot } = {
+  net: { from: [0.5, 0.75, 1.9], at: [0, -0.14, RIM.z], wide: 18 },
+  hoop: { from: [0.45, 1.75, 1.3], at: [0, 0.05, RIM.z], wide: 19 },
+  board: { from: [0.45, 0.9, 3.2], at: [0, 0.42, BOARD.z], wide: 21 },
+  ball: { from: [0.2, 0.75, 1.9], at: [0, BALL_R, -0.9], wide: 13.5, low: true },
+  flame: { from: [0, 0.35, 2.6], at: [0, 0.1, -0.7], wide: 17 },
+  floor: { from: [0.4, 2.3, 1.5], at: [0, 0, -1.02], wide: 31, low: true },
+  theme: { from: [0.4, 1.0, 5.2], at: [0, -0.1, -1.4], wide: 27 },
+};
 
 /** How far to the right the eye goes to see the left wall: for the cat, and in the wind. */
 const ASIDE = { cat: 1.3, wind: 0.4 };
@@ -316,7 +333,7 @@ export class Stage {
     this.party = id === 'disco';
     this.ball.mirror?.setRoom(THEMES.find((x) => x.id === this.theme.split(' ')[0])?.wall[1] ?? '#8f3bff');
     if (this.party && !this.lights) this.scene.add((this.lights = new PartyLights()).mesh);
-    this.room.setBall(design.a);
+    this.room.setBall(design.glow ? new Color(design.glow) : new Color(design.a).lerp(new Color(design.b), 0.4));
   }
   /** The mirror ball is out, and throws its light about. */
   private party = false;
@@ -457,6 +474,74 @@ export class Stage {
   /** One more picture can be taken now. */
   onPortrait: () => void = () => {};
 
+  /** Whether a photograph can be taken now: only of a dry case in one piece. */
+  get posing(): boolean { return this.outside === 0 && this.outsideGoal === 0 && this.fallen === null; }
+
+  /**
+   * Photographs of things where they belong in the game, square and this many pixels wide. `as` is everything else
+   * that is worn. The place is left out, so that only the thing itself draws the eye.
+   */
+  async stills(kind: Kind, ids: string[], as: Outfit, pixels: number): Promise<Record<string, string>> {
+    // What is painted with a photograph needs that first.
+    await Promise.all(ids.map((id) => new Promise<void>((done) => {
+      const ball = BALLS.find((b) => b.id === id), floor = FLOORS.find((f) => f.id === id), board = BOARDS.find((b) => b.id === id);
+      const wait = () => { setTimeout(done, 4000); };
+      if (kind === 'ball' && ball?.photo && !photoOf(ball)) { wait(); void loadPhoto(ball).then(done, done); }
+      else if (kind === 'floor' && floor?.photo && !floorPhoto(floor, done)) wait();
+      else if (kind === 'board' && board?.art && !boardReady(board, done)) wait();
+      else done();
+    })));
+    const made: Record<string, string> = {};
+    if (!this.posing) return made;
+    const { renderer, fire, hoop, room, scene, world } = this, ratio = renderer.getPixelRatio(), shot = SHOTS[kind] ?? SHOTS.theme;
+    const out = document.createElement('canvas');
+    out.width = out.height = pixels;
+    const at = new Vector3(...shot.at), camera = new PerspectiveCamera(shot.wide, 1, 0.3, 30);
+    camera.position.set(...shot.from);
+    if (shot.low) { at.y += ROOM.floor; camera.position.y += ROOM.floor; }
+    at.x += RIM.x; camera.position.x += RIM.x; // it may have slid aside
+    camera.lookAt(at);
+    camera.updateMatrixWorld();
+    // The net hangs still in its picture, and swings on afterwards.
+    const { net } = world, swinging = [net.pos.slice(), net.prev.slice()];
+    net.hang();
+    const aside = [this.confetti.mesh, this.prizes.group, this.ice.lid, this.ice.icicles, this.cat_?.group, this.rescue_?.group, this.lights?.mesh, this.rail, fire.mesh, fire.embers]
+      .filter((o): o is NonNullable<typeof o> => !!o?.visible);
+    for (const o of aside) o.visible = false;
+    const { goal } = fire;
+    renderer.setPixelRatio(1);
+    renderer.setSize(pixels, pixels, false);
+    for (const id of ids) {
+      this.dress({ ...as, place: 'none', wall: 'theme', [kind]: id });
+      const shown = kind === 'ball' || kind === 'flame';
+      room.setHole(0, false);
+      room.update(shown ? at : GONE, 0, 0);
+      hoop.update(0, 0, LEVEL);
+      hoop.group.visible = !shown && kind !== 'floor';
+      this.ball.group.visible = shown;
+      this.ball.material.emissiveIntensity = 0;
+      this.ball.update(at, POSE, 0);
+      if (kind === 'flame') {
+        fire.goal = 1;
+        for (let i = 0; i < 70; i++) fire.update(at, DOWN, camera, 1 / 60);
+        this.ball.material.emissiveIntensity = 0.9;
+      }
+      renderer.render(scene, camera);
+      out.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+      made[id] = out.toDataURL('image/jpeg', 0.9);
+    }
+    if (kind === 'flame') { fire.goal = 0; for (let i = 0; i < 90; i++) fire.update(at, DOWN, camera, 1 / 30); }
+    fire.goal = goal;
+    hoop.group.visible = true;
+    net.pos.set(swinging[0]); net.prev.set(swinging[1]);
+    for (const o of aside) if (o !== fire.mesh && o !== fire.embers) o.visible = true;
+    this.dress(as);
+    renderer.setPixelRatio(ratio);
+    this.resize(this.width, this.height);
+    this.render(0, 1);
+    return made;
+  }
+
   // ---- toys: they share the renderer, and the game waits meanwhile ----
 
   private toyroom: ToyRoom | null = null;
@@ -469,8 +554,8 @@ export class Stage {
   }
 
   /** Pictures of toys, for the shelf. */
-  toyPictures(ids: string[]): Record<string, string> {
-    const { toys, renderer } = this, wide = 320, high = 340;
+  toyPictures(ids: string[], sharp = 1): Record<string, string> {
+    const { toys, renderer } = this, wide = 320 * sharp, high = 340 * sharp;
     const out = document.createElement('canvas');
     out.width = wide; out.height = high;
     const pictures: Record<string, string> = {}, ratio = renderer.getPixelRatio();

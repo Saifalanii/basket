@@ -203,6 +203,8 @@ export type Bounce = 'tennis' | 'plastic' | 'beach' | 'clack' | 'golf' | 'wool' 
 export interface BallDesign {
   id: string; name: string; pattern: number;
   a: string; b: string; seam: string; gloss: number; metal: number; needs: string | null; rank?: number; price?: number;
+  /** Its colour from afar, on the varnish of the court, if not that of `a` and `b` mixed. */
+  glow?: string;
   /** Covered with a picture from public/balls. */
   photo?: boolean;
   /** What it sounds like when it bounces, if not like a basketball. */
@@ -221,7 +223,7 @@ export const BALLS: BallDesign[] = [
   { id: 'tennis', name: 'Tennis ball', pattern: 9, a: '#c9e02a', b: '#c9e02a', seam: '#f4f3ea', gloss: 0, metal: 0, needs: null, sound: 'tennis' },
   { id: 'camo', name: 'Camouflage', pattern: 6, a: '#66713a', b: '#c4ad7c', seam: '#17160f', gloss: 0.1, metal: 0, needs: null, rank: 2 },
   { id: 'airless', name: '3D mesh', pattern: 12, a: '#f1ede4', b: '#f1ede4', seam: '#3b3650', gloss: 0, metal: 0, needs: null, rank: 5, sound: 'plastic' },
-  { id: 'beach', name: 'Beach ball', pattern: 11, a: '#ffffff', b: '#ffffff', seam: '#ffffff', gloss: 1, metal: 0, needs: null, rank: 6, sound: 'beach' },
+  { id: 'beach', name: 'Beach ball', pattern: 11, a: '#ffffff', b: '#ffffff', seam: '#ffffff', glow: '#b98a86', gloss: 1, metal: 0, needs: null, rank: 6, sound: 'beach' },
   { id: 'duo', name: 'Black and white', pattern: 26, a: '#1a1a1f', b: '#f3efe6', seam: '#8b8b92', gloss: 0.25, metal: 0, needs: null, rank: 9 },
   { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular', sound: 'football' },
   { id: 'leopard', name: 'Leopard', pattern: 7, a: '#e0a04a', b: '#a8622a', seam: '#24140c', gloss: 0.2, metal: 0, needs: null, rank: 15 },
@@ -236,7 +238,7 @@ export const BALLS: BallDesign[] = [
   { id: 'denim', name: 'Denim', pattern: 24, a: '#3c5f92', b: '#ff9a2a', seam: '#24385a', gloss: 0, metal: 0, needs: 'broken', photo: true },
   { id: 'showtime', name: 'Purple and gold', pattern: 26, a: '#5b1fa8', b: '#ffb81f', seam: '#17082c', gloss: 0.25, metal: 0, needs: 'eyes' },
   { id: 'jupiter', name: 'Jupiter', pattern: 22, a: '#a65f33', b: '#f0dcb8', seam: '#c98a55', gloss: 0.2, metal: 0, needs: 'giant' },
-  { id: 'stained', name: 'Stained glass', pattern: 25, a: '#ffffff', b: '#ffffff', seam: '#15151a', gloss: 1.6, metal: 0, needs: null, rank: 17 },
+  { id: 'rainbow', name: 'Rainbow', pattern: 25, a: '#a0646e', b: '#a0646e', seam: '#141318', gloss: 0.25, metal: 0, needs: null, rank: 17 },
   { id: 'nebula', name: 'Nebula', pattern: 21, a: '#3a2352', b: '#3a2352', seam: '#120a24', gloss: 0.4, metal: 0, needs: 'stars', photo: true },
   { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
   { id: 'tiger', name: 'Tiger', pattern: 8, a: '#1a120c', b: '#ff8a1c', seam: '#fff3dc', gloss: 0.2, metal: 0, needs: null, price: 5000 },
@@ -334,6 +336,7 @@ export class Progress {
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
+    if (this.data.ball === 'stained') this.data.ball = 'rainbow'; // which came in its place
     // Some have been taken out.
     for (const [kind, items] of Object.entries({ theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, wall: WALLS }) as [Kind, { id: string }[]][])
       if (!items.some((it) => it.id === this.data[kind])) this.data[kind] = FRESH[kind];

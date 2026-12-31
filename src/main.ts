@@ -692,7 +692,8 @@ const ui = new UI(document.getElementById('ui')!, progress, {
     showcase(mode);
     stage.cover(ui.panel());
   },
-  toyPictures: (ids) => stage.toyPictures(ids),
+  stills: (kind, ids, pixels) => stage.stills(kind, ids, progress.data, pixels),
+  toyPictures: (ids, sharp) => stage.toyPictures(ids, sharp),
   toyReady: (id) => stage.toys.ready(id),
   toy(id) {
     // iOS only starts the sensors from inside a tap. Without them, a finger still turns the toy.

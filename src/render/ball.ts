@@ -68,7 +68,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, WOOL = 19, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, CLOTH = 24, STAINED = 25, PANELS = 26;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, WOOL = 19, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, CLOTH = 24, RAINBOW = 25, PANELS = 26;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -130,19 +130,6 @@ vec4 yarn(vec3 p) {
   return found;
 }
 
-// Pieces of coloured glass: how far to the lead between them, and which piece.
-vec3 paneAt(float k) {
-  float z = clamp(1.0 - (2.0 * k + 1.0) / 42.0 + 0.09 * (hash(k * 1.7 + 5.0) - 0.5), -0.98, 0.98), a = k * 2.39996 + 0.45 * hash(k);
-  return vec3(cos(a) * sqrt(1.0 - z * z), sin(a) * sqrt(1.0 - z * z), z);
-}
-vec2 pane(vec3 p) {
-  float best = 9.0, id = 0.0, edge = 9.0;
-  for (int i = 0; i < 42; i++) { float d = distance(p, paneAt(float(i))); if (d < best) { best = d; id = float(i); } }
-  vec3 c = paneAt(id);
-  for (int i = 0; i < 42; i++) if (float(i) != id) { vec3 o = paneAt(float(i)); edge = min(edge, dot(0.5 * (c + o) - p, normalize(o - c))); }
-  return vec2(edge * 2.0, id);
-}
-
 float gore(vec3 p) { return atan(p.y, p.x) / (2.0 * PI) * 6.0 + 3.0; }
 
 float seamDistance(vec3 p) {
@@ -173,7 +160,6 @@ float height(vec3 p) {
   if (uPattern == GOLF) { float r = inverseSF(p, 300.0).y; return smoothstep(0.0, 0.094, r) * 0.021; }
   if (uPattern == BERRY) { vec2 q = inverseSF(p, 170.0); return smoothstep(0.02, 0.10, q.y) * 0.016 * smoothstep(0.62, 0.80, acos(p.z)) + leaf(p) * 0.03; }
   if (uPattern == WOOL) { vec4 y = yarn(p); return sqrt(max(0.0, 1.0 - y.x * y.x)) * 0.024 + 0.006 * abs(fract(y.w * 26.0 + y.x * 0.6) - 0.5) + smoothstep(0.0, 0.25, y.z) * 0.012; }
-  if (uPattern == STAINED) return smoothstep(0.035, 0.02, pane(p).x) * 0.012 + fbm(p * 9.0) * 0.006;
   if (uPattern == TENNIS) return smoothstep(0.02, 0.05, s) * 0.010 + (noise(p * 85.0) + noise(p * 47.0)) * 0.007;
   if (uPattern == FOOTBALL) return smoothstep(0.0, 0.05, s) * 0.030 + pebble * 0.002;
   if (uPattern == BEACH) return smoothstep(0.0, 0.03, s) * 0.006;
@@ -192,6 +178,10 @@ vec3 albedo(vec3 p) {
     col = f.z > 0.0 ? uB : uA;
   } else if (uPattern == PANELS) { // every panel in the other colour than its neighbours
     col = f.x * f.y * f.z > 0.0 ? uB : uA;
+  } else if (uPattern == RAINBOW) { // eight panels, eight colours
+    vec3 near = f.y > 0.0 ? vec3(0.80, 0.02, 0.03) : vec3(0.02, 0.13, 0.62), side = f.y > 0.0 ? vec3(0.95, 0.52, 0.01) : vec3(0.02, 0.40, 0.12);
+    vec3 near2 = f.y > 0.0 ? vec3(0.02, 0.42, 0.55) : vec3(0.92, 0.20, 0.01), side2 = f.y > 0.0 ? vec3(0.26, 0.03, 0.48) : vec3(0.85, 0.07, 0.30);
+    col = f.x > 0.0 ? (f.z > 0.0 ? side : near) : (f.z > 0.0 ? side2 : near2);
   } else if (uPattern == 3) {
     vec3 best = vec3(9.0);
     vec3 q = p * 5.5, c0 = floor(q);
@@ -320,12 +310,6 @@ vec3 albedo(vec3 p) {
     iris = mix(vec3(0.90, 0.62, 0.15), iris, smoothstep(0.22, 0.32, r + 0.06 * ray));
     col = mix(iris, col, smoothstep(edge - 0.012, edge + 0.018, r));
     return mix(uSeam, col, smoothstep(0.205, 0.222, r));
-  } else if (uPattern == STAINED) {
-    vec2 q = pane(p);
-    float k = hash(q.y * 7.7 + 1.0) * 6.0;
-    vec3 dye = k < 1.0 ? vec3(0.85, 0.03, 0.06) : k < 2.0 ? vec3(0.02, 0.20, 0.80) : k < 3.0 ? vec3(1.0, 0.58, 0.02) : k < 4.0 ? vec3(0.02, 0.50, 0.20) : k < 5.0 ? vec3(0.02, 0.58, 0.75) : vec3(0.45, 0.05, 0.62);
-    col = dye * (0.72 + 0.75 * fbm(p * vec3(6.0, 9.0, 5.0) + q.y)) * mix(0.75, 1.15, smoothstep(0.02, 0.22, q.x));
-    return mix(uSeam, col, smoothstep(0.024, 0.034, q.x));
   }
   // Handling marks and slightly uneven dye.
   float wear = fbm(p * 3.1 + 11.0);

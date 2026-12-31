@@ -155,7 +155,7 @@ const VARNISH = /* glsl */ `
     // The wall only shows where the court meets it; what is further off is lost in the grain.
     float f = uGloss * (0.04 + 0.96 * pow(1.0 - r.y, 5.0)) * (0.8 + 0.5 * grain);
     outgoingLight = mix(outgoingLight, c, min(0.5, f * 1.9 * exp(-2.2 * far)) * (1.0 - on));
-    outgoingLight = mix(outgoingLight, uSkin * lit * (0.5 + 0.5 * s.y + 0.2 * s.z), min(0.6, f * 7.0 * exp(-0.8 * max(t, 0.0))) * on);
+    outgoingLight = mix(outgoingLight, uSkin * lit * (0.5 + 0.5 * s.y + 0.2 * s.z), min(0.32, f * 3.6 * exp(-0.8 * max(t, 0.0))) * on);
     float a = length(o), near = max(0.0, o.y / a) * uBall.w * uBall.w / (a * a);
     outgoingLight += uSkin * diffuseColor.rgb * lit * near * 0.22 * min(1.0, uGloss);
   }
@@ -527,7 +527,11 @@ const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;\
     // Lit like the board itself. A glass one hardly shows.
     this.glass.uBoard.value.set(b.colour).multiplyScalar(b.finish !== 'glass' ? 0.86 : b.id === 'glass' ? 0.35 : 0.6);
   }
-  setBall(colour: string): void { this.glass.uSkin.value.set(colour); }
+  /** What the court and the glass show of the ball. A pale one would lie on the wood like spilt milk, so it is toned down. */
+  setBall(colour: Color): void {
+    const bright = 0.3 * colour.r + 0.6 * colour.g + 0.1 * colour.b;
+    this.glass.uSkin.value.copy(colour).multiplyScalar(Math.min(1, 0.3 / Math.max(0.01, bright)));
+  }
 
   update(ball: Vector3, lined: number, dt: number): void {
     this.track(ball, dt);

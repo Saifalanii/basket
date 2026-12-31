@@ -71,7 +71,9 @@ export interface Actions {
   onPortrait(then: () => void): void;
   /** Sets the ball alight, to show the fire. */
   burn(on: boolean): void;
-  toyPictures(ids: string[]): Record<string, string>;
+  /** Photographs of things in the game, or of none if it cannot be done just now. */
+  stills(kind: Kind, ids: string[], pixels: number): Promise<Record<string, string>>;
+  toyPictures(ids: string[], sharp?: number): Record<string, string>;
   /** Resolves when the toy's pictures have come. */
   toyReady(id: ToyId): Promise<void>;
   /** Take a toy off the shelf. */
@@ -511,11 +513,13 @@ export class UI {
       name = TOYS.find((t) => t.id === id)!.name;
       await Promise.race([this.act.toyReady(id as ToyId), new Promise((r) => setTimeout(r, 4000))]);
       if (!this.idle()) { this.touring = false; return; } // the player has gone on meanwhile; it comes the next time
-      picture = h('i', { cls: 'toy', style: `background-image:url(${this.act.toyPictures([id as ToyId])[id]})` });
+      picture = h('i', { cls: 'still', style: `background-image:url(${this.act.toyPictures([id as ToyId], 2.25)[id]})` });
     } else {
       const it = SHELVES.find((s) => s[1] === kind)![2].find((x) => x.id === id)!;
       name = it.name;
-      picture = h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, this.icon(kind, it));
+      const still = kind === 'place' ? `./places/${id}-small.jpg` : (await this.act.stills(kind, [id], 720))[id];
+      if (!still || !this.idle()) { this.touring = false; return; } // it comes the next time
+      picture = h('i', { cls: 'still', style: `background-image:url(${still})` });
     }
     /** Not now: straight back to where the player was. It does not ask again. */
     const skip = () => { d.close(); this.progress.guide(kind); this.touring = false; };

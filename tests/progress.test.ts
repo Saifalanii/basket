@@ -34,3 +34,13 @@ test('aim help High goes back to Mid once, and stays when it is chosen again', (
   assert.equal(new Progress(store).data.settings.aimHelp, 'high');
   assert.equal(new Progress(memory(JSON.stringify({ settings: { aimHelp: 'low' } }))).data.settings.aimHelp, 'low');
 });
+
+test('every net has its picture', async () => {
+  const { existsSync } = await import('node:fs');
+  const { NETS } = await import('../src/render/themes.ts');
+  for (const n of NETS) assert.ok(existsSync(new URL(`../public/nets/${n.id}.jpg`, import.meta.url)), n.id);
+});
+
+test('whoever wore the stained glass ball wears the one in its place', () => {
+  assert.equal(new Progress(memory(JSON.stringify({ ball: 'stained' }))).data.ball, 'rainbow');
+});

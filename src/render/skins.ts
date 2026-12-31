@@ -116,6 +116,9 @@ function photo(name: string, then: () => void): HTMLImageElement | null {
   return null;
 }
 
+/** Whether the photograph a board needs is there. If not, `then` is called once it is. */
+export const boardReady = (b: Board, then: () => void): boolean => !b.art || !PHOTOS[b.art] || !!photo(PHOTOS[b.art], then);
+
 /** What is painted on a board. `again` is called once a photograph it needs has come. */
 export function boardArt(b: Board, again: () => void): HTMLCanvasElement | null {
   if (!b.art) return null;
@@ -216,20 +219,5 @@ export function floorPicture(f: { id: string; pattern?: { kind: Pattern; colours
     x.fillStyle = f.pattern!.lines; x.fillRect(0, 126, 174, 9);
   });
 }
-export function netPicture(n: NetDesign): string {
-  return small(`net-${n.id}`, 174, 174, (x) => {
-    const rows = 5, cols = 5, at = (i: number, j: number): [number, number] => {
-      const t = j / rows, half = 74 - 34 * t + (j === rows ? 4 : 0);
-      return [87 + ((i + (j % 2) * 0.5) / cols - 0.5) * 2 * half, 20 + 138 * t];
-    };
-    x.lineCap = 'round';
-    for (let j = 0; j < rows; j++) for (let i = 0; i <= cols; i++) for (const to of j % 2 ? [i, i + 1] : [i, i - 1]) {
-      if (to < 0 || to > cols || (j % 2 && i === cols) || (!(j % 2) && to === cols)) continue;
-      const [a, b] = [at(i, j), at(to, j + 1)];
-      const line = (c: string, w: number, dash: number[] = []) => { x.strokeStyle = c; x.lineWidth = w; x.setLineDash(dash); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); };
-      line('rgba(20,0,50,.35)', 12);
-      if (n.chain) line(netColour(n, j / rows), 8, [5, 10]); else line(netColour(n, j / rows), 8);
-    }
-    x.setLineDash([]); x.strokeStyle = '#ff5a1f'; x.lineWidth = 11; x.beginPath(); x.moveTo(8, 17); x.lineTo(166, 17); x.stroke();
-  });
-}
+/** Nets are photographed in the game itself: see `stills` in stage.ts. */
+export const netPicture = (n: NetDesign): string => `./nets/${n.id}.jpg`;
