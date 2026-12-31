@@ -43,6 +43,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `paper` | Paper sliding across a table: eyesonlegs, https://freesound.org/s/464302/ |
 | `sand` | Sand running through an hourglass: Vrymaa, https://freesound.org/s/825859/ |
 | `marble-1..5` | Marbles rolling out of a glass bottle: Vampirella17, https://freesound.org/s/82424/ |
+| `cradle-1..3` | A Newton's cradle: drewtait, https://freesound.org/s/676377/ |
 | `slosh-1..3` | A small bottle of water being shaken: SmeckoGeck, https://freesound.org/s/852119/ |
 | `lava` | Bubbles under water: KolbyRFX, https://freesound.org/s/852478/ |
 | `rustle-1..3` | Leaves in a forest: giddster, https://freesound.org/s/437356/ |
