@@ -12,3 +12,6 @@
 | `bulb` | A picture made of https://polyhaven.com/a/lightbulb_01, lit and hung in a socket. CC0. |
 | `dust` | A piece of https://polyhaven.com/a/moon_macro_01, with the light of a low sun worked in. CC0. |
 | `moon` | Out of focus. The hills are from NASA's photograph of Taurus-Littrow, Apollo 17 (public domain, `Moon-apollo17-schmitt_boulder.jpg` on Wikimedia Commons). The Earth is made of NASA's Blue Marble and a map of clouds, both as they come with https://github.com/vasturiano/three-globe (MIT). The stars are drawn. |
+| `tar` | https://polyhaven.com/a/asphalt_02, warmer. CC0. |
+| `ruins` | Out of focus. The road is https://polyhaven.com/a/derelict_highway_midday, the sky and the trees are https://polyhaven.com/a/abandoned_hopper_terminal_03, and in front stand https://polyhaven.com/a/barrel_03 and https://polyhaven.com/a/old_tyre. All CC0. The broken towers and the sun are drawn. |
+| `grime` | The spots are from https://polyhaven.com/a/rusty_metal_02 and the dust from https://polyhaven.com/a/concrete_debris. CC0. The streaks of rain are computed. |

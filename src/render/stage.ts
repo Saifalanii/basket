@@ -29,6 +29,7 @@ import { BeachView } from './beach.ts';
 import { ForestView } from './forest.ts';
 import { MoonView } from './moon.ts';
 import { RoofView } from './roof.ts';
+import { RuinsView } from './ruins.ts';
 import { CatView } from './cat.ts';
 import { createStudioEnvironment } from './studio.ts';
 
@@ -54,6 +55,8 @@ const LIGHTS: Record<string, Light> = {
   roof: { sun: ['#ffe2b8', 0.8], sky: ['#93a6f0', 1.02], lamp: ['#ffc050', 3, 0.9, 0.9, -1.2], shine: 0.22 },
   // Hard sun and black shade: there is no air to soften it. The Earth adds a little blue.
   moon: { sun: ['#fffaf0', 3.1], sky: ['#8f9ecf', 0.3], lamp: ['#5f9dff', 2.2, 0.95, 1.3, -1.0], shine: 0.16 },
+  // A low sun through dust and smoke: orange from behind, brown from all around.
+  ruins: { sun: ['#ffd9ae', 1.7], sky: ['#dcb79a', 0.98], lamp: ['#ff8a3a', 1.1, 0.9, 0.5, -1.3], shine: 0.16 },
 };
 
 /**
@@ -77,7 +80,7 @@ export class Stage {
   private cracks_: CracksView | null = null;
   private water_: SeaView | null = null;
   /** Only built for who wants them. */
-  private readonly places: Record<string, BeachView | ForestView | RoofView | MoonView> = {};
+  private readonly places: Record<string, BeachView | ForestView | RoofView | MoonView | RuinsView> = {};
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
   private outside = 0;
@@ -244,10 +247,10 @@ export class Stage {
     if (this.arrived.has(id)) { this.showPlace(id); return; }
     let view = this.places[id];
     if (!view) {
-      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : new BeachView());
+      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : new BeachView());
       view.group.visible = false;
     }
-    this.arriving = view.loaded.then(() => this.prepare(view.group)).then(() => {
+    this.arriving = view.loaded.then(() => this.prepare(view.group, ...(id === 'ruins' ? [this.room.group] : []))).then(() => {
       this.arrived.add(id);
       if (this.place === id) this.showPlace(id);
     }, () => { // no connection: try again when it is next chosen
@@ -263,6 +266,7 @@ export class Stage {
     this.tank.table.visible = !clear;
     this.shine(id);
     this.room.setPlace(clear ? colours : null, this.solid);
+    void this.room.setDirty(id === 'ruins');
   }
   /** The light of the place falls on the toy as well. */
   private shine(id: string): void {

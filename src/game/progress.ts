@@ -33,7 +33,7 @@ export interface Totals {
   swish: number; rim: number; bank: number; lucky: number;
   buzzers: number; bestStreak: number; swishRound: number; precisionHits: number; charged: number; /** Baskets at the beach, swishes in the forest, the best streak on the roof, the most rounds of Power Play on the Moon, and balloons popped. */ beach: number; forest: number; roof: number; moon: number; popped: number;
   /** Times the ball got away from the cat, and times it did not. */ saved: number; clawed: number;
-  /** Rounds that began with a basket, prizes caught and cookies opened in Power Play, and baskets on the Moon. */ firsts: number; prizes: number; cookies: number; moonBaskets: number;
+  /** Rounds that began with a basket, prizes caught and cookies opened in Power Play, and baskets on the Moon. */ firsts: number; prizes: number; cookies: number; moonBaskets: number; /** The best game of Shatter in the Apocalypse. */ ruins: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
@@ -78,7 +78,7 @@ const FRESH: Save = {
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0, moon: 0, popped: 0,
-    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0,
+    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
   xp: null, bank: 0, bought: [], achievements: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
@@ -136,6 +136,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'heat', name: 'Heating Up', how: 'Reach a streak of 12 on the city roof', goal: 12, progress: (s) => s.totals.roof },
   { id: 'liftoff', name: 'Lift-Off', how: 'Score 5,000 baskets', goal: 5000, progress: (s) => s.totals.baskets },
   { id: 'homesick', name: 'Homesick', how: 'Win 5 rounds of one Power Play run on the Moon', goal: 5, progress: (s) => s.totals.moon },
+  { id: 'laststand', name: 'Last One Standing', how: 'Score 7,500 baskets', goal: 7500, progress: (s) => s.totals.baskets },
+  { id: 'fallout', name: 'Fallout', how: 'Score 40 in one Shatter game in the Apocalypse', goal: 40, progress: (s) => s.totals.ruins },
   { id: 'popper', name: 'Pop Star', how: 'Pop 5 balloons in Power Play', goal: 5, progress: (s) => s.totals.popped },
   { id: 'nine', name: 'Nine Lives', how: 'Save the ball from the cat 9 times in Power Play', goal: 9, progress: (s) => s.totals.saved },
   { id: 'scratched', name: 'Bad Kitty', how: 'Let the cat pop the ball 5 times', goal: 5, progress: (s) => s.totals.clawed },
@@ -443,6 +445,7 @@ export class Progress {
     if (this.data.place === 'roof') totals.roof = Math.max(totals.roof, s.bestStreak);
     if (this.data.place === 'moon' && s.mode === 'power') totals.moon = Math.max(totals.moon, s.result);
     if (this.data.place === 'moon') totals.moonBaskets += s.tally.baskets;
+    if (this.data.place === 'ruins' && s.mode === 'smash') totals.ruins = Math.max(totals.ruins, s.result);
     if (s.opened) totals.firsts++;
     if (s instanceof PowerSession) {
       totals.popped += s.popped;

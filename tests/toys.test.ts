@@ -169,3 +169,22 @@ test('a balloon floats on its thread, follows a pull, bursts at a tap, and a new
   assert.ok(t.gone === null && t.full === 1 && Math.abs(t.pos.y - rest.y) < 0.1);
   whole();
 });
+
+test('the toxic canister wakes when it is shaken, clicks faster, and goes dark again', async () => {
+  const { Toxic } = await import('../src/toys/toxic.ts');
+  const t = new Toxic(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { let n = 0; for (let i = 0; i < seconds * 60; i++) { t.update(1 / 60, down, still, shake); if (t.clicks()) n++; } return n; };
+  const asleep = run(20, 0);
+  assert.ok(t.energy < 0.01);
+  run(1.5, 1);
+  assert.ok(t.energy > 0.8, `awake ${t.energy}`);
+  const awake = run(2, 0.6);
+  assert.ok(awake / 2 > 5 * (asleep / 20 + 0.2), `${asleep} asleep, ${awake} awake`);
+  run(30, 0);
+  assert.ok(t.energy < 0.01, 'dark again');
+  assert.ok(t.level.y > 0.999, 'and level');
+  // Upside down the sludge runs to the other end.
+  t.group.quaternion.set(0, 0, 1, 0);
+  run(4, 0);
+  assert.ok(t.level.y < -0.98);
+});

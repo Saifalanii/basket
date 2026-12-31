@@ -58,6 +58,8 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `wipe-1..3` | Wiping a window: WolffVisuals, https://freesound.org/s/399587/ |
 | `beach` | Waves and seagulls: suukadi, https://freesound.org/s/410323/ |
 | `forest` | Birds in a forest: katjajansen1997, https://freesound.org/s/538001/, with a little wind in autumn leaves: bruno.auzet, https://freesound.org/s/718411/ |
+| `ruins` | Wind in an old factory in the ghost town of Humberstone, Chile: felix.blume, https://freesound.org/s/147863/ |
+| `geiger-1..3` | Single clicks of a Geiger counter: deleted_user_2906614, https://freesound.org/s/240714/ |
 | `moon` | A low hum in space: Elektrocell, https://freesound.org/s/20705/ |
 | `roof` | A city at night from a high roof in Berlin: Yakobb1, https://freesound.org/s/495866/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |

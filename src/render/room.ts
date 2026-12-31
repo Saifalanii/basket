@@ -1,9 +1,10 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
-  BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
-  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
+  BackSide, type BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Path, PlaneGeometry,
+  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector2, Vector3, Vector4,
 } from 'three';
 import { lay } from './patterns.ts';
+import { picture } from './pictures.ts';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
 import { BALL_R, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
@@ -241,12 +242,60 @@ export class RoomView {
     this.out.visible = !colours;
     this.back.visible = !colours || solid;
     this.pane.visible = !this.back.visible;
+    this.dirt.back.visible = this.pane.visible;
     this.far = colours && !solid ? paint(4, 256, (x) => {
       const f = x.createLinearGradient(0, 0, 0, 256);
       colours.forEach((c, i) => f.addColorStop(i / (colours.length - 1), c));
       x.fillStyle = f; x.fillRect(0, 0, 4, 256);
     }) : null;
     this.glass.uWall.value = this.far ?? this.back.material.map;
+  }
+  /** Old glass, with years of dust and rain on it: thick along the edges and in the corners, and next to nothing where one plays. */
+  async setDirty(on: boolean): Promise<void> {
+    const { dirt } = this;
+    dirt.on = on;
+    if (on) dirt.uDirt.value ??= await picture('grime.jpg', false).catch(() => null);
+    for (const m of dirt.all) m.visible = dirt.on && !!dirt.uDirt.value && !this.broken;
+  }
+  private broken = false;
+  private readonly dirt = { on: false, uDirt: { value: null as Texture | null }, all: [] as Mesh[], back: new Group() };
+  private grimy(width: number, high: number, mid: number, side: number): Mesh {
+    // The front one has a hole where it would be clean, so that a phone need not work on what does not show.
+    let sheet: BufferGeometry = new PlaneGeometry(width, high);
+    if (!side) {
+      const s = new Shape(), hole = new Path(), w = width / 2, h = high / 2, x = 0.55, top = 1.3 - mid, low = -1.05 - mid;
+      s.moveTo(-w, -h); s.lineTo(w, -h); s.lineTo(w, h); s.lineTo(-w, h); s.closePath();
+      hole.moveTo(-x, low); hole.lineTo(-x, top); hole.lineTo(x, top); hole.lineTo(x, low); hole.closePath();
+      s.holes.push(hole);
+      sheet = new ShapeGeometry(s);
+    }
+    const m = new Mesh(sheet, new ShaderMaterial({
+      transparent: true, depthWrite: false, side: side ? DoubleSide : FrontSide, uniforms: { uDirt: this.dirt.uDirt, uFloor: this.glass.uFloor, uSize: { value: new Vector2(width / 2, side) } },
+      vertexShader: 'varying vec3 vP; varying vec2 vQ; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vP; varying vec2 vQ; uniform sampler2D uDirt; uniform float uFloor; uniform vec2 uSize;
+        void main() {
+          float up = vP.y - uFloor, top = ${GLASS_TOP.toFixed(3)} - vP.y, wide = uSize.x - abs(vQ.x), side = uSize.y;
+          if (up < 0.0 || top < 0.0) discard;
+          // The corners of the case are round, but where a side meets the back.
+          bool beside = side > 0.5 && side < 1.5; if (beside) { top -= 0.26; if (top < 0.0) discard; }
+          float r = beside ? 0.02 : 0.26; vec2 q = max(vec2(r - wide, r - top), 0.0); if (length(q) > r) discard;
+          vec4 d = texture2D(uDirt, vec2(vQ.x * 0.55 + side * 0.37, vP.y * 0.275 + 0.1));
+          vec3 e = texture2D(uDirt, vec2(vQ.x * 0.19 + 0.6, vP.y * 0.11 + side * 0.2)).rgb;
+          float low = exp(-up / 0.38), high = exp(-top / 0.30), edge = exp(-max(0.0, wide) / (side < 0.5 ? 0.10 : 0.34));
+          float corner = exp(-length(vec2(max(0.0, wide), min(up, top))) / 0.42);
+          // In front almost all of it is along the edge, so that the ball is always clear to see.
+          float a = side < 0.5 ? 0.62 * low * (0.25 + e.r) + 0.50 * high * e.r + 0.42 * edge * (0.35 + e.r) + 0.90 * corner - 0.07
+            : 0.50 * low + 0.20 * high + 0.26 * edge + 0.40 * corner + (side < 1.5 ? 0.30 : 0.17) * e.r;
+          a = max(0.0, a);
+          if (beside) a *= smoothstep(0.0, 0.5, top);
+          float film = a * (0.12 + 1.15 * d.r), spots = smoothstep(0.12, 0.6, d.g) * min(1.0, a * 1.8) * 0.85;
+          vec3 c = mix(vec3(0.50, 0.38, 0.27), vec3(0.15, 0.10, 0.07), spots / max(0.001, film + spots));
+          gl_FragColor = vec4(c, min(0.86, film + spots));
+        }`,
+    }));
+    m.position.y = mid; m.visible = false;
+    this.dirt.all.push(m);
+    return m;
   }
   /** The wall behind the hoop is a solid one. */
   get walled(): boolean { return this.back.visible; }
@@ -262,6 +311,7 @@ export class RoomView {
   collapse(broken: boolean, k = 0): void {
     for (const m of this.panes) m.visible = !broken;
     if (broken) this.pane.visible = false;
+    if (broken !== this.broken) { this.broken = broken; void this.setDirty(this.dirt.on); }
     // It turns about where it meets the court.
     const a = (-Math.PI / 2) * k, y = ROOM.floor - 0.03 * k;
     this.back.rotation.x = a;
@@ -362,6 +412,18 @@ export class RoomView {
       transparent: true, depthWrite: false, premultipliedAlpha: true, uniforms: this.glass, vertexShader: GLASS_VERTEX, fragmentShader: FRONT_FRAGMENT,
     }));
     front.position.set(0, mid - 0.25, 0); front.renderOrder = 7; g.add(front); this.panes.push(front);
+
+    const near = this.grimy(1.98, H, mid, 0), behind = this.grimy(2 * W - 0.04, H, mid, 2), deep = D - 0.24, long = Math.hypot(deep, W - 1);
+    near.position.z = 0.002; near.renderOrder = 7.5;
+    behind.position.z = -D + 0.012; behind.renderOrder = 0.5;
+    const holder = new Group(); holder.add(behind);
+    this.dirt.back = holder;
+    g.add(near, holder);
+    for (const s of [-1, 1]) {
+      const m = this.grimy(long, H, mid, 1);
+      m.rotation.y = -s * (Math.PI / 2 - Math.atan((W - 1) / D)); m.position.x = s * ((1 + W) / 2 * 0.985); m.position.z = -D + deep / 2; m.renderOrder = 1.5;
+      g.add(m);
+    }
     return g;
   }
 

@@ -1,4 +1,4 @@
-export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle' | 'hourglass' | 'eight' | 'marbles' | 'lava' | 'earth' | 'balloon' | 'cradle';
+export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle' | 'hourglass' | 'eight' | 'marbles' | 'lava' | 'earth' | 'balloon' | 'cradle' | 'toxic';
 /** Prizes to play with, won with awards from any mode. */
 export const TOYS: { id: ToyId; name: string; needs: string; hint: string; /** The place it is won in, which has to be open first. */ place?: string }[] = [
   { id: 'juice', name: 'Juice Bottle', needs: 'thirst', hint: 'It fills up as you get closer to your next rank.' },
@@ -10,6 +10,7 @@ export const TOYS: { id: ToyId; name: string; needs: string; hint: string; /** T
   { id: 'eight', name: 'Mystery 8 Ball', needs: 'lucky', hint: 'Ask it a question, then shake your phone for the answer.' },
   { id: 'jungle', name: 'Jungle Globe', needs: 'expedition', place: 'forest', hint: 'Shake your phone to make the leaves fly. Spin it with a finger.' },
   { id: 'earth', name: 'The Earth', needs: 'homesick', place: 'moon', hint: 'Shake your phone to blow the clouds away. Spin it with a finger.' },
+  { id: 'toxic', name: 'Toxic Canister', needs: 'fallout', place: 'ruins', hint: 'Shake your phone to wake it up. Left alone, it goes dark again.' },
   { id: 'balloon', name: 'Balloon', needs: 'popper', hint: 'Pull the thread, tilt your phone to make it drift, or tap the balloon to pop it.' },
   { id: 'cradle', name: 'Swinging Balls', needs: 'click', hint: 'Pull one ball aside, or two, and let go. Tilting your phone moves them too.' },
 ];

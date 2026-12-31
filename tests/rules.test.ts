@@ -335,6 +335,25 @@ test('the lava lamp is won with a streak on the city roof', () => {
   assert.ok(p.unlocked(lamp));
 });
 
+test('the toxic canister is won with a game of Shatter in the Apocalypse', () => {
+  const toy = TOYS.find((t) => t.id === 'toxic')!, ruins = PLACES.find((x) => x.id === 'ruins')!;
+  assert.equal(new Progress(memory('{"totals":{"baskets":7499}}')).unlocked(ruins), false);
+  const p = new Progress(memory('{"totals":{"baskets":7500}}'));
+  assert.ok(p.unlocked(ruins));
+  const game = (mode: 'smash' | 'endless', points: number) => {
+    const s = new Session(mode);
+    while (s.result < points) { s.attempt(); s.basket({ kind: 'rim', flicked: true, boardHits: 0 } as never); }
+    s.finish();
+    return p.record(s).unlocked.map((a) => a.id);
+  };
+  game('smash', 60);
+  p.data.place = 'ruins';
+  game('endless', 60);
+  assert.equal(p.unlocked(toy), false);
+  assert.ok(game('smash', 40).includes(toy.needs));
+  assert.ok(p.unlocked(toy));
+});
+
 test('the Earth is won with five rounds of Power Play on the Moon', () => {
   const earth = TOYS.find((t) => t.id === 'earth')!, moon = PLACES.find((x) => x.id === 'moon')!;
   const p = new Progress(memory('{"totals":{"baskets":5000}}'));

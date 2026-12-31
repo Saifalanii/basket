@@ -22,6 +22,7 @@ import { pouring } from './toys/juice.ts';
 import { Hourglass } from './toys/hourglass.ts';
 import { Balloon } from './toys/balloon.ts';
 import { Cradle } from './toys/cradle.ts';
+import { Toxic } from './toys/toxic.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -343,7 +344,7 @@ function floorFor(mode: ModeId | null): void {
 
 /** What is heard around the case during a game: the place it stands in, and the weather over it. */
 function surround(playing = true): void {
-  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon'] as const).find((id) => id === progress.data.place) || null;
+  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins'] as const).find((id) => id === progress.data.place) || null;
   void sound.ambience(!playing ? null : place ?? (world.springy ? 'sea' : null));
   void sound.weather(!playing ? null : windy ? 'breeze' : raining ? 'rain' : null);
 }
@@ -845,6 +846,7 @@ function playToy(dt: number): void {
   else if (toys.toy instanceof Hourglass) sound.trickle(Math.min(1, (toys.toy.runs ? 0.45 : 0) + toys.toy.slides));
   else if (toys.toy instanceof Marbles) { const hit = toys.toy.knock(); if (hit) sound.marble(hit); }
   else if (toys.toy instanceof Cradle) { const hit = toys.toy.knock(); if (hit) sound.cradle(hit); }
+  else if (toys.toy instanceof Toxic) { if (toys.toy.clicks()) sound.click(); if (stirred > 0.12) sound.slosh(stirred * 0.6); }
   else if (id === 'eight') { if (stirred > 0.12) sound.slosh(stirred); ui.toySays(toys.toy.says ?? ''); }
   else if (toys.toy instanceof Balloon) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }
   else if (id === 'earth') sound.gust(stirred);

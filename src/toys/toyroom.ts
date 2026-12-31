@@ -12,6 +12,7 @@ import { Earth } from './earth.ts';
 import { Balloon } from './balloon.ts';
 import { Cradle } from './cradle.ts';
 import { Lava } from './lava.ts';
+import { Toxic } from './toxic.ts';
 import type { Toy } from './parts.ts';
 
 import { flavourAt, type ToyId } from './list.ts';
@@ -23,13 +24,13 @@ const UPRIGHT = new Euler();
 const MAKE: Record<ToyId, () => Toy> = {
   globe: () => new Globe(winter()), jungle: () => new Globe(jungle()), juice: () => new Juice(), bottle: () => new Bottle(),
   hourglass: () => new Hourglass(), eight: () => new EightBall(), marbles: () => new Marbles(), lava: () => new Lava(),
-  earth: () => new Earth(), balloon: () => new Balloon(), cradle: () => new Cradle(),
+  earth: () => new Earth(), balloon: () => new Balloon(), cradle: () => new Cradle(), toxic: () => new Toxic(),
 };
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
   globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.74, 0.13, 0.03],
   hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.84, 0.08, 0.02],
-  earth: [1.12, 1.3, 0, -0.04], balloon: [1.14, 1.3, 0, 0], cradle: [1.22, 1.3, 0.2, 0],
+  earth: [1.12, 1.3, 0, -0.04], balloon: [1.14, 1.3, 0, 0], cradle: [1.22, 1.3, 0.2, 0], toxic: [0.86, 1.62, 0.2, 0.02],
 };
 /**
  * The light in the room for each toy: how bright the wall is, the sun and all around, and the foot it stands on, if it
@@ -43,6 +44,7 @@ const MOOD: Record<ToyId, Mood> = {
   bottle: { ...DAY, foot: [-0.8, 0.75, 0.4] },
   lava: { wall: 0.3, sun: 0.7, sky: 0.42, foot: [-1.36, 0.515] },
   earth: { wall: 0.07, sun: 2, sky: 0.85, stars: true },
+  toxic: { wall: 0.2, sun: 1.0, sky: 0.45, foot: [-1.125, 0.62] },
   balloon: DAY,
   cradle: { ...DAY, foot: [-0.86, 1.1, 0.6] },
 };

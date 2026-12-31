@@ -16,10 +16,10 @@ export const FILES = {
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   aww: ['ooh-small'], ooh: ['ooh-big'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
-  cradle: ['cradle-1', 'cradle-2', 'cradle-3'],
+  cradle: ['cradle-1', 'cradle-2', 'cradle-3'], geiger: ['geiger-1', 'geiger-2', 'geiger-3'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon';
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins';
 /** A long recording that plays, or is on its way. */
 interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; level: number; from: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
@@ -32,6 +32,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   forest: { file: 'forest', level: 0.32, loop: 44 },
   roof: { file: 'roof', level: 0.3, loop: 44 },
   moon: { file: 'moon', level: 0.22, loop: 44 },
+  ruins: { file: 'ruins', level: 0.3, loop: 44 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
@@ -372,6 +373,8 @@ export class Sound {
     const { voice, name } = this.near;
     if (name === 'earth' && voice && this.ctx && this.ready('gust', 0.08)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, k > 0.1 ? 0.15 : 0.9);
   }
+  /** One click of a Geiger counter. */
+  click(): void { this.clip('geiger', 0.16 + 0.1 * Math.random(), { rate: 0.96 + 0.08 * Math.random() }); }
   /** Two steel balls on their threads meet. */
   cradle(speed: number): void {
     const k = Math.min(1, speed / 2.6);
