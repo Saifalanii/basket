@@ -500,7 +500,7 @@ test('the stars of a place are only won in that place, and not by practising', (
 });
 
 test('the third star of the far places takes its own feat', () => {
-  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7]] as const) {
+  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7], ['window', 45]] as const) {
     const stop = JOURNEY.find((x) => x.place === id)!, toy = TOYS.find((t) => t.needs === stop.last)!, p = new Progress(memory());
     const feat = (n: number) => {
       const s = new Session(stop.mode);

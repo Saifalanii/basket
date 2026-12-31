@@ -1,4 +1,4 @@
-export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle' | 'hourglass' | 'eight' | 'marbles' | 'lava' | 'earth' | 'balloon' | 'cradle' | 'toxic' | 'fuji' | 'eye' | 'lamp' | 'penguin' | 'tower' | 'pumpkin' | 'puffer';
+export type ToyId = 'globe' | 'bottle' | 'juice' | 'jungle' | 'hourglass' | 'eight' | 'marbles' | 'lava' | 'earth' | 'balloon' | 'cradle' | 'toxic' | 'fuji' | 'eye' | 'lamp' | 'penguin' | 'tower' | 'pumpkin' | 'puffer' | 'frog';
 /** Prizes to play with, won with awards from any mode. */
 export const TOYS: { id: ToyId; name: string; needs: string; hint: string; /** The place it is won in, which has to be open first. */ place?: string }[] = [
   { id: 'juice', name: 'Juice Bottle', needs: 'thirst', hint: 'It fills up as you get closer to your next rank.' },
@@ -18,6 +18,7 @@ export const TOYS: { id: ToyId; name: string; needs: string; hint: string; /** T
   { id: 'tower', name: 'Eiffel Tower', needs: 'encore', place: 'paris', hint: 'Shake your phone to light it up. Spin it with a finger.' },
   { id: 'pumpkin', name: 'Pumpkin', needs: 'spooked', place: 'graveyard', hint: 'Shake your phone and see what comes out. Spin it with a finger.' },
   { id: 'puffer', name: 'Pufferfish', needs: 'deepend', place: 'reef', hint: 'Shake your phone to make it puff up. Spin it with a finger.' },
+  { id: 'frog', name: 'Tin Frog', needs: 'raincheck', place: 'window', hint: 'Shake your phone to wind it up, then hold still and watch it hop.' },
   { id: 'balloon', name: 'Balloon', needs: 'popper', hint: 'Pull the thread, tilt your phone to make it drift, or tap the balloon to pop it.' },
   { id: 'cradle', name: 'Swinging Balls', needs: 'click', hint: 'Pull one ball aside, or two, and let go. Tilting your phone moves them too.' },
 ];

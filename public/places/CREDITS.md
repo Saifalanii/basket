@@ -27,3 +27,4 @@
 | `pave` | https://polyhaven.com/a/cobblestone_pavement. CC0. |
 | `graves` | https://polyhaven.com/a/forest_leaves_02. CC0. |
 | `stone` | https://polyhaven.com/a/mossy_rock. CC0. |
+| `window` | Made in Blender for this game: the window, the sill and every drop. The garden behind the glass is out of focus: https://polyhaven.com/a/tiergarten. CC0. |

@@ -276,6 +276,18 @@ test('the pufferfish puffs up, holds it, and lets it out', async () => {
   assert.ok(f.puff < 0.05);
 });
 
+test('the tin frog hops for as long as it was wound up, and then stands still', async () => {
+  const { TinFrog, HOPS } = await import('../src/toys/frog.ts');
+  const f = new TinFrog(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { const all: string[] = []; let high = 0; for (let i = 0; i < seconds * 60; i++) { f.update(1 / 60, down, still, shake); high = Math.max(high, f.height); assert.ok(f.height >= 0); for (let c = f.heard(); c; c = f.heard()) all.push(c); } return { all, high }; };
+  assert.deepEqual(run(3, 0.05), { all: [], high: 0 });
+  const winding = run(3, 0.9);
+  assert.ok(f.wound === 1 && winding.all.length >= 3 && winding.all.every((c) => c === 'wind') && winding.high === 0);
+  const hops = run(9, 0);
+  assert.ok(hops.all.every((c) => c === 'hop') && Math.abs(hops.all.length - HOPS) <= 1, `${hops.all.length} hops`);
+  assert.ok(hops.high > 0.2 && f.height === 0 && !f.hopping && Number(f.wound) === 0);
+});
+
 test('the penguin gets out when the ice is shaken to pieces, and it freezes over again', async () => {
   const { FrozenPenguin } = await import('../src/toys/penguin.ts');
   const p = new FrozenPenguin(), down = new Vector3(0, -1, 0), still = new Vector3();

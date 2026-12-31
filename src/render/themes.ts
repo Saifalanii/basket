@@ -117,6 +117,7 @@ export const PLACES: Place[] = [
   { id: 'paris', name: 'Paris', needs: 'bonjour', view: ['#5a78c0', '#a9a4cc', '#f0bfa0', '#ffcf80', '#8a7466', '#6d5f58'] },
   { id: 'graveyard', name: 'Graveyard', needs: 'midnight', view: ['#0d1226', '#1b2744', '#2f4260', '#22303a', '#33302a', '#231f1a'] },
   { id: 'reef', name: 'Coral Reef', needs: 'divein', view: ['#8fe6f4', '#2fb4dc', '#0f7fc0', '#0a5c96', '#5fa8a8', '#7fb0a0'] },
+  { id: 'window', name: 'Rainy Window', needs: 'cosy', view: ['#a4afb8', '#8f9088', '#a07a4a', '#6f7a3a', '#c9c1b2', '#b5ab9b'] },
 ];
 
 /** The wall behind the hoop, where there is something to see through it. */

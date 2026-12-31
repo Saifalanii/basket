@@ -18,9 +18,10 @@ export const FILES = {
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   aww: ['ooh-small'], ooh: ['ooh-big'], stab: ['stab'],
   cradle: ['cradle-1', 'cradle-2', 'cradle-3'], blast: ['blast'], shimmer: ['shimmer'], laugh: ['laugh'], bubbles: ['bubbles'], genie: ['genie'], firework: ['firework-1', 'firework-2'], penguin: ['penguin-1', 'penguin-2', 'penguin-3'], geiger: ['geiger-1', 'geiger-2', 'geiger-3'],
+  wind: ['wind-1', 'wind-2'], hop: ['hop-1', 'hop-2', 'hop-3', 'hop-4'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef';
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef' | 'window';
 /** A long recording that plays, or is on its way. */
 interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; level: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
@@ -47,10 +48,12 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   paris: { file: 'paris', level: 0.32, loop: 44 },
   graveyard: { file: 'graveyard', level: 0.36, loop: 44 },
   reef: { file: 'reef', level: 0.34, loop: 44 },
+  window: { file: 'window', level: 0.34, loop: 44 },
   pumpkin: { file: 'graveyard', level: 0.34, loop: 44 },
   puffer: { file: 'reef', level: 0.34, loop: 44 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
+  frog: { file: 'window', level: 0.2, loop: 44 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
   lava: { file: 'lava', level: 0.32, loop: 24 },
   earth: { file: 'breeze', level: 0.9, loop: 20 },
@@ -434,6 +437,9 @@ export class Sound {
   /** The pufferfish fills itself, and lets go. */
   gulp(): void { if (this.ready('gulp', 1.6)) this.clip('inflate', 0.5, { rate: 0.85, cutoff: 1400 }); }
   bubbles(): void { if (this.ready('bubbles', 1)) this.clip('bubbles', 0.5, { rate: 1 }); }
+  /** The key of the tin frog, and its clockwork at every hop. */
+  wind(): void { if (this.ready('wind', 0.6)) this.clip('wind', 0.55); }
+  hop(): void { this.clip('hop', 0.4, { rate: 0.96 + 0.08 * Math.random() }); }
   squawk(): void { this.clip('penguin', 0.5, { rate: 0.95 + 0.12 * Math.random() }); }
   /** One click of a Geiger counter. */
   click(): void { this.clip('geiger', 0.16 + 0.1 * Math.random(), { rate: 0.96 + 0.08 * Math.random() }); }
