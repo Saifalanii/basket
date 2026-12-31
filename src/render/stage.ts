@@ -420,7 +420,7 @@ export class Stage {
   }
 
   smash(point: Vector3): void {
-    this.cracks.smash(point);
+    this.cracks.smash(point, !this.room.walled);
     this.cracks.dye(this.tint);
     this.fallen = 0;
     this.shakeVel.y -= 3;

@@ -17,7 +17,7 @@ for k in range(3):
     face=np.zeros((M,M))
     def line(d,w,on):
         global light,dark
-        c=np.exp(-(d/w)**2)*on*glint;light=np.maximum(light,c);dark=np.maximum(dark,np.exp(-((d-w*1.9)/(w*1.5))**2)*on*.62)
+        c=np.exp(-(d/w)**2)*on*glint;light=np.maximum(light,c);dark=np.maximum(dark,np.exp(-((d-w*1.6)/(w*1.1))**2)*on*.36)
     thin=lambda R:.0030*(1.10-R)+.0010
     line(d0,thin(R),ss(reach[i]-R,0,.10));line(d1,thin(R)*.8,ss(reach[(i+1)%n]-R,0,.10))
     # the crack goes through at a slant, so beside many of them one sees its face
