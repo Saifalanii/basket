@@ -375,25 +375,35 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 @media (prefers-reduced-motion: reduce) { .debut .stage::before, .sign svg, .hole::after { animation: none; } }
 #challenge .prize span { display: none; }
 .star { width: 24px; height: 24px; fill: #ffffff26; stroke: #ffffff66; stroke-width: 2.6; stroke-linejoin: round; } .star.won { fill: #ffd23e; stroke: #e39a00; }
+.done b { color: var(--pop); }
 .trio { display: flex; justify-content: center; }
 #journey header h2, #stop header h2 { flex: none; }
 .count { display: flex; align-items: center; gap: 6px; margin: 4px auto 0 14px; font-size: 24px; font-weight: 800; }
-.map { position: relative; height: 474px; margin: 10px -12px 0; }
+.map { position: relative; height: 530px; margin: 4px -12px 0; }
+.map .home { left: 0; top: 0; width: 100%; translate: none; display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 12px; border-radius: 22px; background: color-mix(in srgb, var(--deep) 84%, #fff); text-align: left; font-size: 15px; color: var(--dim); }
+.map .home i { flex: none; width: 48px; height: 48px; border-width: 3px; box-shadow: none; } .map .home b { display: block; margin: 0 0 2px; color: var(--paper); }
 .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map > svg path { fill: none; stroke: #ffffff45; stroke-width: 7; stroke-linecap: round; stroke-dasharray: .1 15; vector-effect: non-scaling-stroke; } .map > svg path.gone { stroke: var(--pop); }
 .map button { position: absolute; width: 33%; translate: -50% 0; display: grid; justify-items: center; }
-.map i { display: grid; place-items: center; width: 92px; height: 92px; border: 4px solid #fff; border-radius: 50%; background: 50% 60% / cover; box-shadow: 0 5px 0 #1d0650; }
-.map b { margin-top: 11px; font: 800 23px/1 var(--big); }
+.map i { display: grid; place-items: center; width: 88px; height: 88px; border: 4px solid #fff; border-radius: 50%; background: 50% 60% / cover; box-shadow: 0 5px 0 #1d0650; }
+.map b { margin-top: 10px; font: 800 23px/1 var(--big); }
 .map .trio { margin-top: 2px; }
 .map .shut i { background: linear-gradient(145deg, #8f8b9d, #5f5b70); border-color: #a7a3b5; } .map .shut i svg { width: 40px; color: #dedbe6; } .map .shut b { color: #b9afd0; }
 .map .now i { border-color: var(--pop); box-shadow: 0 5px 0 #a86a00, 0 0 0 6px #ffd23e40; }
 .map [data-new]::before { content: 'New'; position: absolute; z-index: 1; top: -4px; left: calc(50% + 14px); padding: 4px 8px 3px; border-radius: 9px; background: var(--pop); color: #2a0f5c; font: 900 18px/1 var(--big); }
 .onward { flex: none; display: flex; align-items: center; gap: 13px; margin: 0 22px calc(var(--bottom) + 2px); padding: 12px 16px; border-radius: 20px; background: #ffffff1c; } .onward .star { flex: none; width: 34px; height: 34px; } .onward b { display: block; font: 800 24px/1.05 var(--big); } .onward p { font-size: 15px; }
 #stop { height: 56dvh; max-height: 56dvh; } #stop .body { flex: 1; padding-bottom: 8px; } #stop header .trio { margin: 4px auto 0 12px; }
-.goals { display: grid; gap: 7px; }
-.goals button { display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 60px; border-radius: 18px; background: #ffffff14; text-align: left; box-shadow: inset 0 0 0 2px transparent; }
+.goals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.goals button, .goal { box-sizing: border-box; width: 100%; min-width: 0; white-space: normal; display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 60px; border-radius: 18px; background: #ffffff14; text-align: left; box-shadow: inset 0 0 0 2px transparent; }
 .goals button[aria-pressed=true] { background: #ffffff2b; box-shadow: inset 0 0 0 2px #ffffffb8; }
-.goals .star { flex: none; width: 34px; height: 34px; } .goals div:not(.meter) { flex: 1; } .goals b { display: block; font-size: 16.5px; line-height: 1.2; } .goals small { display: block; font-size: 14px; color: var(--dim); } .goals .meter { width: 100%; height: 6px; margin-top: 6px; } .goals .meter i { background: var(--pop); } .goals .num { font-size: 23px; font-weight: 800; }
+.goals .star { flex: none; width: 34px; height: 34px; } .goals button > div, .goal > div { flex: 1; min-width: 0; } .goals b { display: block; font-size: 16.5px; line-height: 1.2; } .goals small { display: block; font-size: 14px; color: var(--dim); } .goals .gauge { margin-top: 3px; } .goals .meter { width: auto; min-width: 0; height: 6px; } .goals .meter i { background: var(--pop); } .goals .num { font-size: 23px; font-weight: 800; }
 .stand { flex: none; padding: 4px 22px calc(var(--bottom) + 6px); } .walls { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; } .walls b { font-weight: 700; }
 .won .starred .star { flex: none; width: 38px; height: 38px; margin: -3px 0; }
 .short #stop { height: 65dvh; max-height: 65dvh; } .short .goals { gap: 5px; } .short .goals button { padding-block: 6px; min-height: 48px; }
+.looks { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; margin: 6px -14px 0; } .looks .wallet { margin: 0; padding: 0 11px; grid-column: 2; } #look-theme { justify-self: start; } #look-wall { justify-self: end; grid-column: 3; }
+.looks button:not(.wallet) { display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 4px 11px 4px 5px; border-radius: 23px; background: var(--deep); text-align: left; font-size: 13.5px; line-height: 1.1; white-space: nowrap; color: #ffffffd9; pointer-events: auto; }
+.looks i { flex: none; width: 34px; height: 34px; border: 2px solid #fff; border-radius: 50%; } .looks b { display: block; font: 800 20px/1 var(--big); color: var(--paper); }
+.body > .walls { margin: 10px 0 6px; }
+.colours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 4px; justify-items: center; padding: 4px 0; } .colours button { padding: 4px; } .colours i { display: block; width: 44px; height: 44px; border-radius: 50%; } .colours [aria-pressed=true] i { outline: 3px solid var(--paper); outline-offset: 3px; }
+#more-themes { width: 100%; margin-bottom: 9px; }
+#journey { max-height: min(90dvh, 792px); }

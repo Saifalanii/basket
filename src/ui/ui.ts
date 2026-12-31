@@ -352,7 +352,7 @@ export class UI {
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
       this.versionEl,
-      h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(progress.data.bank)),
+      this.looks(h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(progress.data.bank))),
       h('div', { cls: 'foot panel' },
         h('div', { cls: 'pages', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
@@ -372,6 +372,28 @@ export class UI {
           link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards()),
           link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys))),
     );
+  }
+
+  /** The colour of the theme and the wall behind the hoop, on either side of the coins. */
+  private looks(wallet: HTMLElement): HTMLElement {
+    const { act, progress: { data } } = this, theme = THEMES.find((t) => t.id === data.theme) ?? THEMES[0], place = PLACES.find((p) => p.id === data.place)!;
+    const solid = !!WALLS.find((w) => w.id === data.wall)?.solid;
+    const look = (id: string, title: string, now: string, picture: string, go: () => void) => h('button', { id, 'aria-label': `${title}: ${now}. Change it`, onclick: () => { act.tap(); go(); } },
+      h('i', { style: picture }), h('span', {}, h('b', {}, title), now));
+    return h('div', { cls: 'looks' },
+      look('look-theme', 'Theme', theme.name, this.view(PLACES[0]), () => this.locker('theme')),
+      wallet,
+      data.place === 'none' ? null : look('look-wall', 'Back wall', solid ? 'Solid' : 'See-through', this.view(solid ? PLACES[0] : place), () => {
+        act.wear('wall', WALLS.find((w) => w.solid !== solid)!.id);
+        this.renderMenu();
+      }));
+  }
+
+  /** The two walls to choose from, wherever a place is up. */
+  private wallSwitch(then: () => void): HTMLElement {
+    const { act, progress: { data } } = this;
+    return h('div', { cls: 'walls' }, h('b', {}, 'Back wall'), h('div', { cls: 'pick', role: 'group', 'aria-label': 'Back wall' },
+      ...WALLS.map((w) => h('button', { 'data-wall': w.id, 'aria-pressed': data.wall === w.id, onclick: () => { act.tap(); act.wear('wall', w.id); then(); } }, w.solid ? 'Solid' : 'See-through'))));
   }
 
   /** Go to another mode, this many further on. The court behind changes with it. */
@@ -606,14 +628,14 @@ export class UI {
     const stops = JOURNEY.map((s) => ({ ...s, name: PLACES.find((p) => p.id === s.place)!.name, open: progress.unlocked(PLACES.find((p) => p.id === s.place)!), stars: starsOf(progress.data, s.place) }));
     const won = (s: (typeof stops)[number]) => s.stars.filter((x) => x.won).length;
     // Where there is something to do: the last one that is open, or else the first that still lacks a star.
-    const shut = stops.findIndex((s) => !s.open), now = shut > 0 ? stops[shut - 1] : shut === 0 ? null : stops.find((s) => won(s) < 3);
+    const shut = stops.findIndex((s) => !s.open), now = shut > 0 ? stops[shut - 1] : shut === 0 ? undefined : stops.find((s) => won(s) < 3);
     const all = stops.reduce((n, s) => n + won(s), 0);
     const next = h('div', { cls: 'onward', role: 'status' });
     const say = (title: string, line: string) => { next.innerHTML = starIcon(true); next.append(h('div', {}, h('b', {}, title), h('p', {}, line))); };
     const lacks = (i: number) => (i ? STARS_TO_GO_ON - won(stops[i - 1]) : 0);
     const locked = (i: number) => {
       const a = ACHIEVEMENTS.find((x) => x.id === PLACES.find((p) => p.id === stops[i].place)!.needs)!;
-      if (!i) say(`${stops[i].name} is the first stop`, `${a.how} to open it. You have ${Math.min(a.goal, a.progress(progress.data))}`);
+      if (!i) say(`${a.how} to open ${stops[i].name}`, `You have ${Math.min(a.goal, a.progress(progress.data))}. They count everywhere`);
       else if (stops[i - 1].open) say(`${lacks(i)} more ${lacks(i) === 1 ? 'star opens' : 'stars open'} ${stops[i].name}`, `You have ${won(stops[i - 1])} of 3 ${stops[i - 1].where}`);
       else say(`${stops[i].name} is still far away`, `${stops[i - 1].name} comes first`);
     };
@@ -621,19 +643,21 @@ export class UI {
     // The path runs to the right, turns, and comes back.
     const at = (i: number) => { const row = Math.floor(i / 3), c = i % 3; return [17 + 33 * (row % 2 ? 2 - c : c), row]; };
     const path = stops.slice(1).map((s, i) => {
-      const [x, r] = at(i), [to, q] = at(i + 1), y = (k: number) => 48 + 158 * k, side = x > 50 ? 18 : -18;
+      const [x, r] = at(i), [to, q] = at(i + 1), y = (k: number) => 122 + 152 * k, side = x > 50 ? 18 : -18;
       return `<path d="${r === q ? `M${x} ${y(r)}Q${(x + to) / 2} ${y(r) - 26} ${to} ${y(r)}` : `M${x} ${y(r)}C${x + side} ${y(r) + 55} ${x + side} ${y(q) - 55} ${to} ${y(q)}`}" class="${s.open ? 'gone' : ''}"/>`;
     }).join('');
     const map = h('div', { cls: 'map' });
-    map.innerHTML = `<svg viewBox="0 0 100 474" preserveAspectRatio="none" aria-hidden="true">${path}</svg>`;
+    map.innerHTML = `<svg viewBox="0 0 100 530" preserveAspectRatio="none" aria-hidden="true"><path d="M17 40V122" class="${stops[0].open ? 'gone' : ''}"/>${path}</svg>`;
+    const go = (place: string) => { on = true; d.close(); this.stop(place); };
+    map.append(h('button', { cls: `home${shut ? '' : ' now'}`, 'data-stop': 'none', onclick: () => { act.tap(); go('none'); } }, h('i', { style: this.view(PLACES[0]) }), h('span', {}, h('b', {}, 'Home'), 'A solid room in your own colour')));
     stops.forEach((s, i) => {
       const [x, row] = at(i), n = won(s), picture = h('i', { style: s.open ? `background-image:url(./places/${s.place}-small.jpg)` : null });
       if (!s.open) picture.innerHTML = LOCK;
       const marks = h('span', { cls: 'trio' }); marks.innerHTML = s.stars.map((_, k) => starIcon(k < n)).join('');
       map.append(h('button', {
-        'data-stop': s.place, cls: `${s.open ? '' : 'shut'}${s === now ? ' now' : ''}`, style: `left:${x}%;top:${row * 158}px`, 'data-new': fresh.includes(`place-${s.place}`) ? '' : null,
+        'data-stop': s.place, cls: `${s.open ? '' : 'shut'}${s === now ? ' now' : ''}`, style: `left:${x}%;top:${78 + row * 152}px`, 'data-new': fresh.includes(`place-${s.place}`) ? '' : null,
         'aria-label': s.open ? `${s.name}, ${n} of 3 stars` : `${s.name}, locked`,
-        onclick: () => { act.tap(); if (s.open) { on = true; d.close(); this.stop(s.place); } else locked(i); },
+        onclick: () => { act.tap(); if (s.open) go(s.place); else locked(i); },
       }, picture, h('b', {}, s.name), s.open ? marks : null));
     });
     let on = false;
@@ -641,12 +665,13 @@ export class UI {
     const d = this.sheet('Journey', [map], { id: 'journey', onclose: () => { if (!on) this.renderMenu(); } });
     d.querySelector('header h2')!.after(count);
     d.append(next);
-    const to = map.querySelector<HTMLElement>(from ? `[data-stop=${from}]` : '.now');
+    const to = map.querySelector<HTMLElement>(from && from !== 'none' ? `[data-stop=${from}]` : '.now');
     if (to) { const body = d.querySelector('.body')!; body.scrollTop = to.offsetTop - body.clientHeight / 2 + 70; }
   }
 
   /** One place up close, with the case standing in it above. Coming here takes the player to it. */
   private stop(place: string): void {
+    if (place === 'none') { this.home(); return; }
     const { act, progress } = this, { data } = progress, it = PLACES.find((p) => p.id === place)!, stop = JOURNEY.find((s) => s.place === place)!;
     const stars = starsOf(data, place), after = JOURNEY[JOURNEY.indexOf(stop) + 1], beyond = after && PLACES.find((p) => p.id === after.place)!;
     const n = stars.filter((s) => s.won).length, toy = TOYS.find((t) => t.needs === stop.last)!;
@@ -665,23 +690,47 @@ export class UI {
       if (guide && !data[SEEN[mode as keyof typeof SEEN]]) { act.locker(false); this.renderMenu(); guide(); } else { act.locker(false); act.play(mode); }
     } });
     const goals = h('div', { cls: 'goals', role: 'group', 'aria-label': 'Goals' });
-    const wall = h('div', { cls: 'pick', role: 'group', 'aria-label': 'Back wall' });
+    const wall = h('div');
     const draw = () => {
       goals.replaceChildren(...stars.map((s, i) => {
         const gift = s.won ? 'Done' : i === 2 ? `Wins a toy: ${toy.name}` : beyond && !progress.unlocked(beyond) && n === STARS_TO_GO_ON - 1 ? `Opens ${beyond.name}` : '';
         const b = h('button', { 'aria-pressed': i === chosen, 'data-goal': i, cls: s.won ? 'done' : '', onclick: () => { act.tap(); chosen = i; draw(); } },
-          h('div', {}, h('b', {}, s.how), gift ? h('small', {}, gift) : null, s.won ? null : meter(s.now, s.goal)));
+          h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), gift ? h('small', {}, gift) : null, s.won ? null : meter(s.now, s.goal)));
         b.insertAdjacentHTML('afterbegin', starIcon(s.won));
         return b;
       }));
-      wall.replaceChildren(...WALLS.map((w) => h('button', { 'data-wall': w.id, 'aria-pressed': data.wall === w.id, onclick: () => { act.tap(); act.wear('wall', w.id); draw(); } }, w.solid ? 'Solid' : 'See-through')));
+      wall.replaceChildren(this.wallSwitch(draw));
       play.textContent = `Play ${MODES.find((m) => m.id === stars[chosen].mode)!.name}`;
     };
     draw();
     const d = this.sheet(it.name, [goals], { clear: true, close: 'Back', id: 'stop', onclose: () => { if (leave === 'map') { act.locker(false); this.renderMenu(); this.journey(place); } } });
     const marks = h('span', { cls: 'trio', 'aria-label': `${n} of 3 stars` }); marks.innerHTML = stars.map((_, k) => starIcon(k < n)).join('');
     d.querySelector('header h2')!.after(marks);
-    d.append(h('div', { cls: 'stand' }, h('div', { cls: 'walls' }, h('b', {}, 'Back wall'), wall), play));
+    d.append(h('div', { cls: 'stand' }, wall, play));
+  }
+
+  /** The first stop: the room in the solid colour of the theme, and all the themes to choose from. */
+  private home(): void {
+    const { act, progress } = this, { data } = progress, a = ACHIEVEMENTS.find((x) => x.id === PLACES.find((p) => p.id === JOURNEY[0].place)!.needs)!;
+    act.locker(true);
+    act.wear('place', 'none');
+    let leave: 'map' | 'away' = 'map';
+    const away = (then: () => void) => { leave = 'away'; d.close(); act.locker(false); then(); };
+    const colours = h('div', { cls: 'colours', role: 'group', 'aria-label': 'Themes' }), name = h('span');
+    const draw = () => {
+      name.textContent = THEMES.find((t) => t.id === data.theme)!.name;
+      colours.replaceChildren(...THEMES.filter((t) => progress.unlocked(t)).map((t) => h('button', { 'data-theme-of': t.id, 'aria-label': t.name, 'aria-pressed': t.id === data.theme, onclick: () => {
+        act.tap(); progress.see([`theme-${t.id}`]); act.wear('theme', t.id); draw();
+      } }, this.icon('theme', t))));
+    };
+    draw();
+    const far = Math.min(a.goal, a.progress(data)), won = progress.unlocked(PLACES.find((p) => p.id === JOURNEY[0].place)!);
+    const goal = h('div', { cls: 'goals' }, h('div', { cls: `goal${won ? ' done' : ''}` }, h('div', {}, h('b', {}, a.how), h('small', {}, won ? 'Done' : 'Opens Beach'), won ? null : meter(far, a.goal))));
+    goal.firstElementChild!.insertAdjacentHTML('afterbegin', starIcon(won));
+    const d = this.sheet('Home', [goal, h('div', { cls: 'walls' }, h('b', {}, 'Theme'), name), colours], { clear: true, close: 'Back', id: 'stop', onclose: () => { if (leave === 'map') { act.locker(false); this.renderMenu(); this.journey('none'); } } });
+    d.append(h('div', { cls: 'stand' },
+      progress.data.settings.openAll || THEMES.every((t) => progress.unlocked(t)) ? null : h('button', { cls: 'secondary', id: 'more-themes', onclick: () => { act.tap(); away(() => this.locker('theme')); } }, 'More themes in the Locker'),
+      h('button', { cls: 'primary', id: 'play-here', onclick: () => { act.tap(); away(() => { this.mode = 'classic'; data.mode = 'classic'; act.play('classic'); }); } }, 'Play Classic')));
   }
 
   private toys(): void {
@@ -834,7 +883,7 @@ export class UI {
   /** The shelf that was open last. */
   private shelf: Kind = 'ball';
 
-  private locker(): void {
+  private locker(on?: Kind): void {
     const { progress, act } = this;
     act.locker(true);
     act.portraits(BALLS.filter((b) => b.price || progress.unlocked(b)).map((b) => b.id)); // all at once is quicker
@@ -842,7 +891,8 @@ export class UI {
     const tabs = h('nav', { cls: 'tabs', 'aria-label': 'Shelves' }), purse = h('span');
     const isNew = (kind: Kind, id = '') => progress.fresh.some((w) => (id ? w === `${kind}-${id}` : w.startsWith(`${kind}-`)));
     const { leadTo } = this;
-    if (leadTo && leadTo !== 'toy') this.shelf = leadTo;
+    if (on) this.shelf = on;
+    else if (leadTo && leadTo !== 'toy') this.shelf = leadTo;
     else if (!isNew(this.shelf)) this.shelf = SHELVES.find(([, kind]) => isNew(kind))?.[1] ?? this.shelf;
     let asked = '';
     /** What is owned, what is for sale, and what has to be won. It stays like this while the shelf is open. */
@@ -873,7 +923,7 @@ export class UI {
     const draw = () => {
       const { shelf } = this;
       purse.replaceChildren(coins(progress.data.bank));
-      body.replaceChildren(cells(shelf, order), ...(shelf === 'place' && progress.data.place !== 'none' ? [h('h3', {}, 'Back wall'), cells('wall', WALLS)] : []));
+      body.replaceChildren(...((shelf === 'place' || shelf === 'theme') && progress.data.place !== 'none' ? [this.wallSwitch(draw)] : []), cells(shelf, order));
       for (const b of tabs.querySelectorAll<HTMLElement>('button')) {
         b.setAttribute('aria-pressed', String(b.dataset.shelf === shelf));
         b.toggleAttribute('data-dot', isNew(b.dataset.shelf as Kind));
