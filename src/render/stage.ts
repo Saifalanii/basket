@@ -372,6 +372,13 @@ export class Stage {
   }
 
   /** The ball falls into the water, which puts its fire out. */
+  /** Where something is on the screen: from the left and from the top, 0 to 1. */
+  seen(at: Vector3): [x: number, y: number] {
+    const { x, y } = this.spot.copy(at).project(this.camera);
+    return [(x + 1) / 2, (1 - y) / 2];
+  }
+  private readonly spot = new Vector3();
+
   /** One rolls through High Tide, to the right or to the left. */
   wave(way: number): void { this.water_?.wave(way); }
   splash(at: Vector3, speed: number): void { this.water_?.splash(at.x, at.z, Math.max(0.15, Math.min(1, (speed - 4) / 9))); }

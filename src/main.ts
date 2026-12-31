@@ -940,6 +940,7 @@ function frame(now: number): void {
   stage.gild(run instanceof PowerSession && run.golden > 0);
   stage.showPrizes(run instanceof PowerSession ? run.prizes.all : [], state === 'paused' ? 0 : real);
   stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);
+  if (state === 'play') ui.passing(...stage.seen(world.pos), 0.1);
   if (!query.has('dpr')) stage.adapt(real, state !== 'play');
 }
 

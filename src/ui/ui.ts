@@ -1686,8 +1686,19 @@ export class UI {
     if (line !== null) this.beginEl.replaceChildren(h('div', {}, h('b', {}, call), line && h('p', {}, h('span', {}, line))));
   }
 
+  /** The words let a ball behind them show through. `x` and `y` are where it is on the screen, `r` its size there, 0 to 1. */
+  passing(x: number, y: number, r: number): void {
+    const { innerHeight: tall, innerWidth: wide } = window, [top, bottom] = this.words;
+    const over = y * tall + r * wide > top && y * tall - r * wide < bottom && Math.abs(x - 0.5) < 0.42;
+    if (over !== this.faint) this.callEl.classList.toggle('faint', (this.faint = over));
+  }
+  private faint = false;
+  /** Their upper and their lower edge. */
+  private words = [0, 0];
+
   private say(big: string, small: string, ms: number, strong: boolean): void {
     this.callEl.replaceChildren(big, small ? h('small', {}, small) : '');
+    this.words = [this.callEl.offsetTop, this.callEl.offsetTop + this.callEl.offsetHeight];
     this.callEl.getAnimations().forEach((a) => a.cancel());
     this.callEl.animate([
       { opacity: 0, transform: `translateY(14px) scale(${strong ? 0.8 : 0.95})`, easing: 'cubic-bezier(.2,1.5,.4,1)' },
