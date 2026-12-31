@@ -48,27 +48,32 @@ def join(objs,name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:o.select_set(True)
     bpy.context.view_layer.objects.active=objs[0];bpy.ops.object.join();o=bpy.context.object;o.name=name;return o
-FL=-.44
+FL=-.44;HIND,FRONT=.487,.388  # how far out the legs stand: right beside the shell
 parts={}
 # hind leg, seen from the side: (along y, up z). Thigh from the hip up to the knee and down to a long foot.
-hind=[(.40,-.02),(.62,.16),(.84,.12),(.93,-.05),(.86,-.22),(.74,-.33),(.56,-.37),(.10,-.375),(-.05,-.40),(-.05,-.435),(.10,-.44),(.70,-.44),(.90,-.42),(1.02,-.30),(1.07,-.08),(1.00,.16),(.80,.30),(.52,.28),(.28,.10),(.20,-.12),(.30,-.22),(.40,-.16)]
-hind=[(.24,.02),(.40,.22),(.64,.27),(.80,.12),(.82,-.08),(.72,-.26),(.60,-.355),(.36,-.375),(.02,-.385),(-.02,-.44),(.40,-.44),(.70,-.44),(.76,-.40),(.66,-.30),(.56,-.20),(.38,-.17),(.26,-.12)]
-front=[(-.44,.02),(-.34,.04),(-.27,-.04),(-.30,-.20),(-.36,-.35),(-.42,-.385),(-.62,-.39),(-.64,-.44),(-.40,-.44),(-.28,-.42),(-.20,-.22),(-.42,-.12)]
+hind=[(.24,.02),(.40,.22),(.64,.27),(.80,.12),(.82,-.08),(.76,-.24),(.79,-.36),(.76,-.44),(.40,-.44),(-.02,-.44),(.02,-.385),(.36,-.375),(.58,-.345),(.62,-.27),(.52,-.19),(.38,-.17),(.26,-.12)]
 front=[(-.42,.05),(-.30,.05),(-.26,-.06),(-.32,-.22),(-.36,-.36),(-.36,-.44),(-.62,-.44),(-.64,-.395),(-.50,-.37),(-.47,-.26),(-.47,-.08)]
 for sx,n in((1,'L'),(-1,'R')):
-    for nm,pts,x,pv in(('hind',hind,.515,(.46,.03)),('front',front,.445,(-.36,-.02))):
+    for nm,pts,x,pv in(('hind',hind,HIND,(.46,.03)),('front',front,FRONT,(-.36,-.02))):
         o=plate(pts,.05,.018,nm+n);co=[v.co.copy() for v in o.data.vertices]
         for v,c in zip(o.data.vertices,co):
             y,z,t=c;out=0
             foot=max(0,min(1,(-.30-z)/.09))  # the foot is bent outwards to stand on
             X=x+t+out; 
-            if nm=='hind':X+=.045*math.sin(max(0,(y-.2))*3)
+            if nm=='hind':X-=.42*max(0,y-.50)**1.3  # it follows the shell, which gets narrower
             v.co=(sx*X,y,z)
         if sx<0:o.data.flip_normals()
         # toes lie flat on the table
         tp=plate([(0,0),(.05,.10),(.14,.13),(.13,.05),(.24,.045),(.25,0),(.24,-.045),(.13,-.05),(.14,-.13),(.05,-.10)],.032,.012,'toe');y0=-.06 if nm=='hind' else -.60
         move(tp,(0,0,0),(0,0,-90));tp.scale=(1.05,1.05,1);move(tp,(sx*(x+.0),y0+.10,FL+.016),(0,0,sx*10))
-        r=cyl(.052,.05,(sx*(x+.03),pv[0],pv[1]),(0,90,0),'rivet',.018);o=smooth(join([o,tp,r],nm+n));parts[nm+n]=(o,(sx*x,pv[0],pv[1]))
+        r=cyl(.052,.05,(sx*(x+.03),pv[0],pv[1]),(0,90,0),'rivet',.018);
+        # the hip: a cone from inside the shell to the leg. It turns with the leg, round its own middle, so it never comes loose
+        a,b=(.29,.165) if nm=='hind' else (.20,.135);bpy.ops.mesh.primitive_cone_add(radius1=b,radius2=.088,depth=x-a,vertices=32,location=(sx*(a+x)/2,pv[0],pv[1]),rotation=(0,math.radians(90*sx),0));hip=bpy.context.object;d=hip.modifiers.new('b','BEVEL');d.width=.014;d.segments=3;d.limit_method='ANGLE';hip=apply(hip)
+        for q in(o,tp,r,hip):  # every face looks outwards
+            import bmesh;m_=bmesh.new();m_.from_mesh(q.data);bmesh.ops.remove_doubles(m_,verts=m_.verts,dist=.0008);bmesh.ops.recalc_face_normals(m_,faces=m_.faces)
+            if m_.calc_volume(signed=True)<0:bmesh.ops.reverse_faces(m_,faces=m_.faces)
+            print('volume',nm+n,q.name,round(m_.calc_volume(signed=True),4));m_.to_mesh(q.data);m_.free()
+        o=smooth(join([o,tp,r,hip],nm+n));parts[nm+n]=(o,(sx*x,pv[0],pv[1]))
 # --- the key on its left side
 kx,ky,kz=.70,.10,.10
 shaft=cyl(.032,.52,(.67,ky,kz),(0,90,0),'shaft',.008,16);coll=cyl(.05,.07,(.88,ky,kz),(0,90,0),'coll',.012,20)
@@ -138,7 +143,7 @@ for sx in(-1,1):
     white=near(e,.1585,.1555);c=mix(c,'#d79a12',M('MULTIPLY',white,near(q,.108,.102)));c=mix(c,'#080808',M('MULTIPLY',white,near(q,.076,.070)));c=mix(c,'#fbf6e6',M('MULTIPLY',white,near(q+Vector((.032,-.02,.045)),.022,.017)))
 leg=mix('#2a9a38','#3fae3e',step(Z,-.4,.2));leg=mix(leg,'#f3d23c',step(Z,FL+.045,FL+.038))
 c=mix(c,leg,isleg);tin='#c9c6be'
-riv=[near((sx*(x+.03),y,z),.0600,.0570) for sx in(-1,1) for x,y,z in((.515,.46,.03),(.445,-.36,-.02))];rv=riv[0]
+riv=[near((sx*(x+.03),y,z),.0600,.0570) for sx in(-1,1) for x,y,z in((HIND,.46,.03),(FRONT,-.36,-.02))];rv=riv[0]
 for r in riv[1:]:rv=M('MAXIMUM',rv,r)
 # worn on the edges and scratched: the bare tin comes through
 bw=N.new('ShaderNodeBevel');bw.inputs['Radius'].default_value=.022;bw.samples=8;dt=N.new('ShaderNodeVectorMath');dt.operation='DOT_PRODUCT';L.new(bw.outputs[0],dt.inputs[0]);L.new(geo.outputs['True Normal'],dt.inputs[1]);edge=step(dt.outputs['Value'],.985,.90)
@@ -159,7 +164,7 @@ if MODE=='look':
     area((-2.6,-3,3.6),1.6,190,(1,.96,.9));area((3,-1.5,1.5),1,40,(.8,.85,1));area((1.5,3,2.5),1.5,90,(.7,.75,1))
     bpy.ops.mesh.primitive_plane_add(size=30,location=(0,0,FL));g=bpy.context.object;gm=bpy.data.materials.new('g');gm.use_nodes=True;gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.22,.06,.62,1);g.data.materials.append(gm)
     cam=bpy.data.cameras.new('c');cam.lens=60;co=bpy.data.objects.new('c',cam);col.objects.link(co);s.camera=co;s.cycles.samples=40;s.cycles.use_denoising=True;s.view_settings.view_transform='Standard';s.render.resolution_x=560;s.render.resolution_y=480
-    for i,l in enumerate([(2.6,-4.3,1.7),(-3.6,-2.6,1.6)]):
+    for i,l in enumerate([(2.6,-4.3,1.7),(-3.6,-2.6,1.6),(.7,4.9,.75),(-3.2,3.6,1.6)]):
         co.location=l;co.rotation_euler=(Vector((0,0,.03))-co.location).to_track_quat('-Z','Y').to_euler();s.render.filepath=S+f'frog{i}.png';bpy.ops.render.render(write_still=True)
 else:
     R=1024;s.cycles.samples=12

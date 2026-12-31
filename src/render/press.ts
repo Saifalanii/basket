@@ -25,7 +25,7 @@ export function unpress(): void { uUnder.value.w = 1e3; }
 
 /** This gives way to what comes down on it. For one of the built-in materials, after its own changes to the shader. */
 export function yields<T extends Material>(m: T): T {
-  const own = m.onBeforeCompile, key = own.toString();
+  const own = m.onBeforeCompile, key = m.customProgramCacheKey(); // its own name if it has one: the same code can still write another shader for each place
   m.onBeforeCompile = (s, renderer) => {
     own.call(m, s, renderer);
     Object.assign(s.uniforms, { uUnder, uClimb });
