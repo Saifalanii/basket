@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { AMBIENCE, FILES, struck } from '../src/audio/sound.ts';
+import { AMBIENCE, FILES, MENU, songAt, struck } from '../src/audio/sound.ts';
 import { ROOM } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
@@ -57,4 +57,12 @@ test('one sound gives way to another without a cut, also when it turns round hal
   const before = b.heard(10.7), seconds = b.fade.go(1, 10.7);
   assert.ok(Math.abs(b.heard(10.7) - before) < 0.01 && before > 0.3 && before < 0.99);
   assert.ok(Math.abs(seconds - 0.7) < 1e-6);
+});
+
+test('the song of the menu goes on where it was left, and its whistle is heard only once', () => {
+  assert.equal(songAt(0, 5), 5); // still in its start
+  assert.ok(Math.abs(songAt(5, 20) - 25) < 1e-9);
+  const end = MENU.from + MENU.loop;
+  assert.ok(Math.abs(songAt(0, end + 3) - (MENU.from + 3)) < 1e-9);
+  for (let at = 0, i = 0; i < 40; i++) { at = songAt(at, 37.3); assert.ok(at < end && (i === 0 || at >= MENU.from), String(at)); }
 });

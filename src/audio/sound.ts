@@ -57,8 +57,13 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
 };
 /** Whether the menu has music at all. */
 export const MUSIC: boolean = true;
-/** The menu's tune. It repeats without a gap after this many seconds. */
-export const MENU = { file: 'menu', level: 0.9, loop: 63.2967 };
+/** The menu's song. After its start, with the whistle, it goes round without a gap: `loop` seconds, from `from` on. */
+export const MENU = { file: 'menu', level: 0.9, from: 12.81177, loop: 65.88236 };
+/** Where in the recording the song is after it has played for a while from a point. */
+export function songAt(start: number, played: number): number {
+  const at = start + played, end = MENU.from + MENU.loop;
+  return at < end ? at : MENU.from + ((at - MENU.from) % MENU.loop);
+}
 type Clip = keyof typeof FILES;
 /** What the ball struck. */
 export type Struck = 'floor' | 'glass' | 'back' | 'rim' | 'board' | 'ice';
@@ -114,7 +119,7 @@ export class Sound {
     this.effects = effects;
     this.loud = music;
     if (!this.ctx) return;
-    this.piano?.gain.gain.setTargetAtTime(MENU.level * music, this.ctx.currentTime, 0.05);
+    this.song?.gain.gain.setTargetAtTime(MENU.level * music, this.ctx.currentTime, 0.05);
     void this.tune();
     this.fx.gain.setTargetAtTime(effects, this.ctx.currentTime, 0.05);
   }
@@ -148,20 +153,20 @@ export class Sound {
     void this.tune();
   }
   private async tune(): Promise<void> {
-    const { ctx, limiter, piano } = this;
+    const { ctx, limiter, song } = this;
     if (!ctx || !limiter) return;
     const wanted = () => this.wanted && this.loud > 0;
-    if (piano) {
+    if (song) {
       const on = wanted();
-      if (on === piano.on) return;
-      piano.on = on;
-      const seconds = piano.fade.go(on ? 1 : 0, ctx.currentTime);
-      clearTimeout(piano.end);
-      if (!on) piano.end = setTimeout(() => {
+      if (on === song.on) return;
+      song.on = on;
+      const seconds = song.fade.go(on ? 1 : 0, ctx.currentTime);
+      clearTimeout(song.end);
+      if (!on) song.end = setTimeout(() => {
         // Next time it goes on from here.
-        this.bar = (this.bar + ctx.currentTime - piano.since) % MENU.loop;
-        piano.source.stop();
-        this.piano = null;
+        this.bar = songAt(this.bar, ctx.currentTime - song.since);
+        song.source.stop();
+        this.song = null;
       }, seconds * 1000 + 100);
       return;
     }
@@ -169,24 +174,24 @@ export class Sound {
     try {
       this.score ??= fetch(`./sounds/${MENU.file}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
       const buffer = await this.score;
-      if (!wanted() || this.piano) return; // a game has started meanwhile
+      if (!wanted() || this.song) return; // a game has started meanwhile
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = buffer;
-      source.loop = true; source.loopStart = 0.3; source.loopEnd = 0.3 + MENU.loop;
+      source.loop = true; source.loopStart = MENU.from; source.loopEnd = MENU.from + MENU.loop;
       gain.gain.value = MENU.level * this.loud;
       const veil = ctx.createGain(), fade = new Fade(veil.gain);
       source.connect(gain).connect(veil).connect(limiter);
-      source.start(0, 0.3 + this.bar);
+      source.start(0, this.bar);
       fade.go(1, ctx.currentTime);
-      this.piano = { source, gain, fade, on: true, since: ctx.currentTime, end: undefined };
+      this.song = { source, gain, fade, on: true, since: ctx.currentTime, end: undefined };
     } catch { this.score = null; }
   }
   private wanted = false;
   private loud = 0;
   private limiter: AudioNode | null = null;
   private score: Promise<AudioBuffer> | null = null;
-  private piano: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; on: boolean; since: number; end: ReturnType<typeof setTimeout> | undefined } | null = null;
-  /** Seconds into the tune at which it was last left. */
+  private song: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; on: boolean; since: number; end: ReturnType<typeof setTimeout> | undefined } | null = null;
+  /** Seconds into the recording at which it was last left. */
   private bar = 0;
 
   /** Stop near-identical contacts from machine-gunning. */
