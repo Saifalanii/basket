@@ -422,11 +422,11 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 /* The leaderboard. */
 .pick.wide { margin: 2px 0 10px; } .pick.wide button { flex: 1; min-height: 44px; font-size: 16.5px; }
 .places { display: grid; gap: 1px; min-height: 200px; align-content: start; }
-.places > button:not(.primary, .secondary) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 3px 12px; border-radius: 15px; text-align: left; }
+.places > button:not(.primary, .secondary), #invite .places > div { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 3px 12px; border-radius: 15px; text-align: left; }
 .places .n { flex: none; width: 34px; height: 30px; display: grid; place-items: center; font: 850 24px/1 var(--big); color: #ffffffa6; }
 .places [class^=medal] .n { width: 30px; margin: 0 2px; border-radius: 50%; font-size: 21px; color: #3a1c00; } .places .medal1 .n { background: #ffd23e; } .places .medal2 .n { background: #d5dbe6; } .places .medal3 .n { background: #e69a5c; }
 .places i, .who i { flex: none; width: 38px; height: 38px; border-radius: 50%; background: center / cover; } .places b { flex: 1; min-width: 0; font-size: 17.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .places .num { font-size: 28px; }
-.places > button.me:not(.primary) { background: var(--pop); color: #2a0f5c; } .places .me .n { color: #2a0f5c; }
+.places > .me:not(.primary) { background: var(--pop); color: #2a0f5c; } .places .me .n { color: #2a0f5c; }
 .places .gap { text-align: center; line-height: 16px; letter-spacing: 3px; font-weight: 800; } .places .primary { margin: 12px 0 6px; } .places .hush { padding: 26px 10px; }
 .hush, .board .when { text-align: center; text-wrap: balance; } .board .when { font-size: 14.5px; margin-top: 10px; }
 .who { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; } .who i { width: 72px; height: 72px; } .who b { font: 800 27px/1.1 var(--big); }
@@ -459,3 +459,7 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 #naming .nameline input:focus-visible { outline: none; }
 #naming .newball { width: min(124px, 15vh); height: min(124px, 15vh); }
 #leaderboard .places > button:not(.primary, .secondary) { padding-block: 2px; }
+
+#invite .places { width: 100%; max-width: 380px; min-height: 0; margin: 26px 0 10px; gap: 5px; } #invite .places > div { min-height: 58px; } #invite .places > div:not(.me) { background: #ffffff14; }
+#invite .places .me { scale: 1.05; min-height: 66px; animation: land .7s .25s both cubic-bezier(.2, 1.4, .4, 1); } #invite .primary { width: 100%; }
+dialog.debut#invite { background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--deep), #fff 14%) 0, var(--deep) 45%, #0b0620 100%); }

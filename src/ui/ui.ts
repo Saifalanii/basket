@@ -504,6 +504,7 @@ export class UI {
     this.debutIn = window.setTimeout(() => {
       if (this.act.online.news && !this.touring && this.idle()) { this.medalWon(); return; }
       const { debut } = this.progress;
+      if (!debut && this.act.online.stranger && !this.touring && this.idle()) { void this.invite(); return; }
       if (!debut || this.touring || !this.idle()) return;
       void this.unveil(debut.kind as Debut, debut.id);
     }, after);
@@ -542,6 +543,28 @@ export class UI {
         void this.tour(kind, id);
       } }, 'Show me'));
     d.addEventListener('cancel', (e) => { e.preventDefault(); skip(); });
+    d.addEventListener('close', () => d.remove());
+    this.root.append(d);
+    d.showModal();
+  }
+
+  /** Once, after a game of Classic: the place that is waiting on the leaderboard. */
+  private async invite(): Promise<void> {
+    const { act, act: { online } } = this, results = () => this.root.querySelector('.screen.on')?.id === 'results';
+    if (!results()) return;
+    const at = await online.preview().catch(() => null); // without a connection it comes another time
+    if (!at || !results() || !this.idle() || this.touring || !online.stranger) return;
+    online.invited();
+    const row = (r: { ball: string; emblem: string; score: number }, name: string, place: number, me = false) => h('div', { cls: me ? 'me' : '' },
+      h('span', { cls: 'n' }, String(place)), this.face(r), h('b', {}, name), h('span', { cls: 'num' }, String(r.score)));
+    const list = h('div', { cls: 'places' });
+    const draw = () => list.replaceChildren(...[at.above && row(at.above, at.above.name, at.above.place), row({ ...act.card(), score: at.score }, 'You', at.place, true),
+      at.below && row(at.below, at.below.name, at.below.score === at.score ? at.place : at.place + 1)].filter((x) => !!x));
+    draw();
+    act.onPortrait(() => { if (d.isConnected) draw(); });
+    const d = h('dialog', { cls: 'debut', id: 'invite', 'aria-label': 'The leaderboard' }, this.cross(() => d.close()),
+      h('p', { cls: 'first' }, 'The leaderboard'), h('h2', {}, `You\u2019d be ${nth(at.place)}`), h('p', {}, `with your ${at.score} ${at.score === 1 ? 'point' : 'points'} in Classic this week.`),
+      list, h('button', { cls: 'primary', id: 'take-place', onclick: () => { act.tap(); d.close(); this.join(() => { this.refill?.(); if (online.joined) this.leaderboard(); }); } }, 'Take your place'));
     d.addEventListener('close', () => d.remove());
     this.root.append(d);
     d.showModal();
@@ -1141,7 +1164,9 @@ export class UI {
   }
 
   /** After a game of Classic: where it puts the player this week. */
+  private refill?: () => void;
   private standingLine(s: Session): HTMLElement | null {
+    this.refill = undefined;
     const { act, act: { online } } = this;
     if (s.mode !== 'classic' || !s.score || (!online.joined && online.declined)) return null;
     const line = h('button', { cls: 'standing', id: 'standing' });
@@ -1160,6 +1185,7 @@ export class UI {
       }).catch(() => { line.textContent = 'No connection. Your score is sent later'; });
     };
     fill();
+    this.refill = fill;
     return line;
   }
 

@@ -29,10 +29,12 @@ interface Saved {
   last: { id: string; sent: number } | null;
   /** One of the first three of last week: worn until this week is over. */
   medal: { week: string; place: number; worn: boolean; told: boolean } | null;
+  /** Has been shown where they would stand. */
+  invited: boolean;
   /** Asked once, and not interested. */
   declined: boolean;
 }
-const NEW: Saved = { name: '', id: '', refresh: '', week: { id: '', best: 0, sent: 0 }, all: { best: 0, sent: 0 }, at: 0, as: '', last: null, medal: null, declined: false };
+const NEW: Saved = { name: '', id: '', refresh: '', week: { id: '', best: 0, sent: 0 }, all: { best: 0, sent: 0 }, at: 0, as: '', last: null, medal: null, invited: false, declined: false };
 const NUMBERS = ['score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision'] as const;
 
 type Value = { stringValue?: string; integerValue?: string };
@@ -60,6 +62,9 @@ export class Leaderboard {
   get name(): string { return this.s.name; }
   get id(): string { return this.s.id; }
   get declined(): boolean { return this.s.declined; }
+  /** Someone with a score who has not been asked yet. */
+  get stranger(): boolean { return !this.joined && !this.s.declined && !this.s.invited && this.week.best > 0; }
+  invited(): void { this.s.invited = true; this.save(); }
   decline(): void { this.s.declined = true; this.save(); }
   private save(): void { try { this.storage?.setItem(SAVED, JSON.stringify(this.s)); } catch { /* private mode or full */ } }
   private get week(): Saved['week'] {
@@ -185,8 +190,8 @@ export class Leaderboard {
 
   private board(span: Span): string { return span === 'all' ? 'all' : this.week.id; }
   private query(more: object): object { return { from: [{ collectionId: 'rows' }], ...more }; }
-  private above(score: number): object {
-    return { where: { fieldFilter: { field: { fieldPath: 'score' }, op: 'GREATER_THAN', value: { integerValue: String(score) } } } };
+  private above(score: number, op = 'GREATER_THAN'): object {
+    return { where: { fieldFilter: { field: { fieldPath: 'score' }, op, value: { integerValue: String(score) } } } };
   }
   private static order(direction: 'ASCENDING' | 'DESCENDING', limit: number): object { return { orderBy: [{ field: { fieldPath: 'score' }, direction }], limit }; }
 
@@ -208,12 +213,23 @@ export class Leaderboard {
     await this.send().catch(() => {}); // what is there can be looked at all the same
     const [found, mine] = await Promise.all([
       this.store('runQuery', { structuredQuery: this.query(Leaderboard.order('DESCENDING', SHOWN)) }, `/boards/${this.board(span)}`), this.place(span)]);
-    const rows = (found as { document?: Doc }[]).filter((x) => x.document).map(({ document: d }) => {
+    return { rows: Leaderboard.rows(found), mine };
+  }
+  private static rows(found: { document?: Doc }[]): Row[] {
+    return found.filter((x) => x.document).map(({ document: d }) => {
       const row = { id: d!.name.split('/').pop()!, name: d!.fields.name?.stringValue ?? '', ball: d!.fields.ball?.stringValue ?? '', emblem: d!.fields.emblem?.stringValue ?? '' } as Row;
       for (const k of NUMBERS) row[k] = Number(d!.fields[k]?.integerValue ?? 0);
       return row;
     });
-    return { rows, mine };
+  }
+
+  /** Where this week's best would come, and who is next to it, for someone who has not joined. */
+  async preview(): Promise<{ place: number; score: number; above?: Row & { place: number }; below?: Row }> {
+    const { id, best: score } = this.week, at = `/boards/${id}`;
+    const next = (op: string, way: 'ASCENDING' | 'DESCENDING') => this.store('runQuery', { structuredQuery: this.query({ ...this.above(score, op), ...Leaderboard.order(way, 1) }) }, at);
+    const [{ place }, above, below] = await Promise.all([this.standing(id, score), next('GREATER_THAN', 'ASCENDING'), next('LESS_THAN_OR_EQUAL', 'DESCENDING')]);
+    const [up] = Leaderboard.rows(above);
+    return { place, score, above: up && { ...up, place: (await this.standing(id, up.score)).place }, below: Leaderboard.rows(below)[0] };
   }
 }
 

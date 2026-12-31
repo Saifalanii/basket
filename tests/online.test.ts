@@ -90,3 +90,18 @@ test('equal scores share a place', () => {
   assert.deepEqual(placesOf([{ score: 9 }, { score: 9 }, { score: 7 }] as Row[]), [1, 1, 3]);
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 112].map(nth), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '112th']);
 });
+
+test('someone new is shown their place once, and not after saying no', async () => {
+  const { go } = net(), kept = memory(), b = new Leaderboard(kept, card, go);
+  assert.ok(!b.stranger, 'no score yet');
+  b.played(12);
+  assert.ok(b.stranger);
+  b.invited();
+  assert.ok(!new Leaderboard(kept, card, go).stranger);
+  const c = new Leaderboard(memory(), card, go);
+  c.played(12); c.decline();
+  assert.ok(!c.stranger);
+  const d = new Leaderboard(memory(), card, go);
+  d.played(12); await d.join('Golden Gecko');
+  assert.ok(!d.stranger);
+});
