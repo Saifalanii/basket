@@ -13,7 +13,7 @@ export const FILES = {
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
   toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], slice: ['slice'], paper: ['paper'],
   meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
-  tennis: ['tennis-1', 'tennis-2'], plastic: ['plastic-1', 'plastic-2'], beach: ['beach-1'], clack: ['clack-1'], golf: ['golf-1'], wool: ['wool-1', 'wool-2'], football: ['football-1', 'football-2'],
+  tennis: ['tennis-1', 'tennis-2'], plastic: ['plastic-1', 'plastic-2'], beach: ['beach-1'], clack: ['clack-1'], golf: ['golf-1'], football: ['football-1', 'football-2'],
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   aww: ['ooh-small'], ooh: ['ooh-big'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
@@ -79,8 +79,8 @@ const CHIMES = [79, 84, 91, 96];
 const CLIMB = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** Balls that hardly knock on the glass. */
-const SOFT = new Set<Bounce>(['beach', 'wool']);
-const LOUD: Record<Bounce, number> = { tennis: 1, plastic: 0.9, beach: 0.9, clack: 0.8, golf: 0.9, wool: 0.9, football: 1.2 };
+const SOFT = new Set<Bounce>(['beach']);
+const LOUD: Record<Bounce, number> = { tennis: 1, plastic: 0.9, beach: 0.9, clack: 0.8, golf: 0.9, football: 1.2 };
 
 /** What else is going on when the ball goes in. */
 export type Moment = 'usual' | 'fire' | 'won' | 'last';

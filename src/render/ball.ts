@@ -68,7 +68,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, WOOL = 19, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, CLOTH = 24, RAINBOW = 25, PANELS = 26;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, RAINBOW = 25, PANELS = 26, WORN = 28, SPECTRUM = 29, NEON = 30, SWIRL = 31, WOOD = 32, GALAXY = 33, CROWN = 34, DOTS = 35, PATCHES = 36;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -114,25 +114,13 @@ vec2 volley(vec3 p) {
   return vec2(min(e * 0.52, side * 0.7), k);
 }
 
-// Loops of yarn, each laid over the ones before: how far across its strand a point is (-1 to 1), which loop, how near that loop's edge, and how far along.
-vec4 yarn(vec3 p) {
-  vec4 found = vec4(0.0);
-  for (int i = 0; i < 15; i++) {
-    float k = float(i);
-    vec3 a = normalize(vec3(hash(k * 3.1 + 1.0), hash(k * 5.7 + 2.0), hash(k * 7.3 + 3.0)) - 0.5);
-    float off = (hash(k * 2.3 + 9.0) - 0.5) * 0.9, d = dot(p, a) - off, wide = 0.17 + 0.09 * hash(k + 4.0);
-    if (i == 0 || abs(d) < wide) {
-      float strand = (asin(clamp(dot(p, a), -1.0, 1.0)) + 2.0) * 17.0;
-      vec3 u = normalize(cross(a, vec3(0.31, 0.72, 0.62)));
-      found = vec4(fract(strand) * 2.0 - 1.0, k + floor(strand) * 0.013, i == 0 ? 1.0 : (wide - abs(d)) / wide, atan(dot(p, cross(a, u)), dot(p, u)));
-    }
-  }
-  return found;
-}
-
 float gore(vec3 p) { return atan(p.y, p.x) / (2.0 * PI) * 6.0 + 3.0; }
 
+// Eight wedges that wind from one pole to the other.
+float swirl(vec3 p) { return (atan(p.y, p.x) + 1.3 * p.z) / (2.0 * PI) * 8.0 + 8.0; }
+
 float seamDistance(vec3 p) {
+  if (uPattern == SWIRL) return abs(fract(swirl(p) + 0.5) - 0.5) * 0.785 * length(p.xy) * 0.80;
   if (uPattern == TENNIS) return abs(tennis(p)) * 0.62;
   if (uPattern == FOOTBALL) return football(p).x;
   if (uPattern == BEACH) return min(abs(fract(gore(p) + 0.5) - 0.5) * 1.05 * length(p.xy), max(0.0, acos(abs(p.z)) - 0.2));
@@ -149,7 +137,7 @@ vec3 photo(vec2 uv) { return texture(uPhoto, uv).rgb; }
 
 float height(vec3 p) {
   float s = seamDistance(p);
-  float land = smoothstep(0.020, 0.046, s);
+  float land = smoothstep(0.029, 0.055, s);
   float d = inverseSF(p, 5200.0).y;
   float pebble = 1.0 - smoothstep(0.004, 0.024, d);
   if (uPattern == 4 || uPattern == 5) pebble *= 0.35;
@@ -159,7 +147,6 @@ float height(vec3 p) {
   if (uPattern == SKY || uPattern == JUPITER) return pebble * 0.004 * land;
   if (uPattern == GOLF) { float r = inverseSF(p, 300.0).y; return smoothstep(0.0, 0.094, r) * 0.021; }
   if (uPattern == BERRY) { vec2 q = inverseSF(p, 170.0); return smoothstep(0.02, 0.10, q.y) * 0.016 * smoothstep(0.62, 0.80, acos(p.z)) + leaf(p) * 0.03; }
-  if (uPattern == WOOL) { vec4 y = yarn(p); return sqrt(max(0.0, 1.0 - y.x * y.x)) * 0.024 + 0.006 * abs(fract(y.w * 26.0 + y.x * 0.6) - 0.5) + smoothstep(0.0, 0.25, y.z) * 0.012; }
   if (uPattern == TENNIS) return smoothstep(0.02, 0.05, s) * 0.010 + (noise(p * 85.0) + noise(p * 47.0)) * 0.007;
   if (uPattern == FOOTBALL) return smoothstep(0.0, 0.05, s) * 0.030 + pebble * 0.002;
   if (uPattern == BEACH) return smoothstep(0.0, 0.03, s) * 0.006;
@@ -178,6 +165,53 @@ vec3 albedo(vec3 p) {
     col = f.z > 0.0 ? uB : uA;
   } else if (uPattern == PANELS) { // every panel in the other colour than its neighbours
     col = f.x * f.y * f.z > 0.0 ? uB : uA;
+  } else if (uPattern == SWIRL) {
+    col = mod(floor(swirl(p)), 2.0) < 0.5 ? uB : uA;
+  } else if (uPattern == WORN) { // leather that has cracked and faded in patches, with scuffs
+    float patches = fbm(p * 6.0 + 2.0 * noise(p * 11.0)), fine = noise(p * 26.0 + 3.0 * noise(p * 9.0));
+    col = mix(uA, uB, 0.62 * smoothstep(0.46, 0.60, patches) * (0.55 + 0.45 * fine));
+    col = mix(col, uA * 1.35 + 0.02, 0.55 * smoothstep(0.42, 0.30, patches));
+    float vein = abs(noise(p * 7.0 + 1.5 * noise(p * 15.0) + 4.0) - 0.5);
+    col = mix(col, vec3(0.80, 0.46, 0.28), 0.45 * smoothstep(0.016, 0.003, vein) * smoothstep(0.4, 0.6, noise(p * 4.0 + 9.0)));
+  } else if (uPattern == SPECTRUM) { // colours that run into each other all the way round
+    vec3 sum = vec3(0.0); float all = 0.0;
+    for (int i = 0; i < 7; i++) {
+      vec3 d = i == 0 ? vec3(0.75, -0.60, 0.25) : i == 1 ? vec3(0.45, 0.70, 0.55) : i == 2 ? vec3(-0.55, 0.45, 0.70) : i == 3 ? vec3(-0.10, -0.80, 0.60) : i == 4 ? vec3(-0.90, -0.30, -0.30) : i == 5 ? vec3(0.10, 0.60, -0.80) : vec3(0.40, -0.50, -0.77);
+      vec3 c = i == 0 ? vec3(0.07, 0.62, 0.78) : i == 1 ? vec3(0.98, 0.58, 0.04) : i == 2 ? vec3(0.90, 0.10, 0.10) : i == 3 ? vec3(0.12, 0.09, 0.74) : i == 4 ? vec3(0.50, 0.04, 0.52) : i == 5 ? vec3(0.86, 0.04, 0.26) : vec3(0.10, 0.50, 0.30);
+      float w = exp(8.0 * dot(p, normalize(d)));
+      sum += c * w; all += w;
+    }
+    col = sum / all;
+  } else if (uPattern == WOOD) { // boards' grain, bent a little, with the knife's cuts in it
+    vec3 q = p + 0.10 * vec3(noise(p * 2.3), noise(p * 2.3 + 4.0), noise(p * 2.3 + 8.0));
+    float grain = fbm(vec3(q.x * 1.6, q.y * 1.6, q.z * 15.0)), fine = noise(vec3(q.xy * 5.0, q.z * 70.0));
+    col = mix(uA, uB, 0.55 * smoothstep(0.42, 0.68, grain) + 0.16 * fine);
+    float cut = abs(fract(q.z * 6.5 + 0.5 * noise(q * vec3(2.0, 2.0, 3.0))) - 0.5);
+    col = mix(col, uB * 0.55, 0.85 * smoothstep(0.035, 0.010, cut) * smoothstep(0.46, 0.60, noise(vec3(q.xy * 3.4, floor(q.z * 6.5) * 3.7))));
+  } else if (uPattern == GALAXY) { // clouds in blue, violet and pink, with stars
+    vec3 q = p * 1.3 + 0.7 * vec3(noise(p * 1.8), noise(p * 1.8 + 5.0), noise(p * 1.8 + 9.0));
+    float puff = fbm(q * 2.1 + 3.0), side = smoothstep(0.36, 0.62, noise(p * 1.5 + 21.0));
+    col = mix(vec3(0.035, 0.03, 0.30), vec3(0.17, 0.035, 0.46), side);
+    vec3 cloud = mix(vec3(0.05, 0.30, 0.86), vec3(0.62, 0.10, 0.58), side);
+    col = mix(col, cloud, smoothstep(0.42, 0.62, puff));
+    col = mix(col, cloud * 1.25 + 0.12, 0.8 * smoothstep(0.56, 0.72, puff + 0.10 * (noise(p * 12.0) - 0.5)));
+    vec2 star = inverseSF(p, 520.0);
+    float size = hash(star.x + 3.0);
+    col += vec3(0.9, 0.92, 1.0) * smoothstep(0.006 + 0.013 * size * size, 0.0, star.y) * step(0.62, hash(star.x));
+    return mix(uSeam, col, smoothstep(0.026, 0.033, seamDistance(p)));
+  } else if (uPattern == CROWN) {
+    vec3 c = normalize(vec3(0.446, -0.868, 0.217)); // on a big panel, and on the one opposite
+    if (dot(p, c) < 0.0) c = -c;
+    vec3 right = normalize(cross(vec3(-0.301, 0.392, 0.869), c)), up = cross(c, right);
+    vec2 q = vec2(dot(p, right), dot(p, up)) / 0.235;
+    float x = abs(q.x), top = x < 0.5 ? mix(0.62, -0.05, x / 0.5) : mix(-0.05, 0.62, (x - 0.5) / 0.55);
+    float d = max(max(q.y - top, -0.62 - q.y), x - 0.86 - 0.20 * q.y);
+    col = mix(uB, uA, smoothstep(-0.02, 0.02, d));
+  } else if (uPattern == DOTS) { // printed dots that grow towards one side
+    vec2 near = inverseSF(p, 1500.0);
+    float g = dot(p, normalize(vec3(0.45, -0.75, 0.30))) + 0.12 * (noise(p * 3.0) - 0.5);
+    float r = 0.050 * smoothstep(-0.05, 0.95, g);
+    col = mix(uB, uA, smoothstep(r - 0.004, r + 0.004, near.y + (r > 0.004 ? 0.0 : 1.0)));
   } else if (uPattern == RAINBOW) { // eight panels, eight colours
     vec3 near = f.y > 0.0 ? vec3(0.80, 0.02, 0.03) : vec3(0.02, 0.13, 0.62), side = f.y > 0.0 ? vec3(0.95, 0.52, 0.01) : vec3(0.02, 0.40, 0.12);
     vec3 near2 = f.y > 0.0 ? vec3(0.02, 0.42, 0.55) : vec3(0.92, 0.20, 0.01), side2 = f.y > 0.0 ? vec3(0.26, 0.03, 0.48) : vec3(0.85, 0.07, 0.30);
@@ -211,6 +245,10 @@ vec3 albedo(vec3 p) {
     col = mix(col, uA, smoothstep(-edge, edge, fbm(q * 2.6 + 3.0) - 0.47));
     col = mix(col, uA * 0.30, smoothstep(-edge, edge, fbm(q * 2.9 + 21.0) - 0.54));
     col = mix(col, uSeam, smoothstep(-edge, edge, fbm(q * 3.6 + 47.0) - 0.61));
+  } else if (uPattern == PATCHES) { // camouflage in large, round shapes
+    vec3 q = p * vec3(1.0, 1.0, 1.5) + 0.10 * vec3(noise(p * 6.0), noise(p * 6.0 + 5.0), noise(p * 6.0 + 9.0));
+    col = mix(uA, uA * 0.62, smoothstep(-0.012, 0.012, noise(q * 3.1 + 7.0) - 0.56));
+    col = mix(col, uB, smoothstep(-0.012, 0.012, noise(q * 3.3 + 31.0) * 0.8 + noise(q * 6.4 + 3.0) * 0.2 - 0.57));
   } else if (uPattern == LEOPARD) {
     // Rings with gaps around darker centres, one near each point of a scattered lattice.
     vec3 w = normalize(p + 0.05 * (vec3(noise(p * 7.0), noise(p * 7.0 + 3.0), noise(p * 7.0 + 6.0)) - 0.5));
@@ -260,10 +298,6 @@ vec3 albedo(vec3 p) {
     col = mix(col, vec3(0.95, 0.62, 0.18), smoothstep(0.034, 0.024, q.y) * smoothstep(0.62, 0.72, r));
     vec3 cap = mix(vec3(0.05, 0.30, 0.03), vec3(0.20, 0.55, 0.07), 0.5 + 0.5 * cos(a * 7.0 + 0.5 * sin(a * 2.0))) * (0.8 + 0.4 * noise(p * 30.0));
     return mix(mix(col, col * 0.55, smoothstep(0.10, 0.0, r - 0.55) * 0.5), cap, green);
-  } else if (uPattern == WOOL) {
-    vec4 y = yarn(p);
-    float fibre = noise(vec3(y.w * 40.0, y.x * 5.0, y.y * 60.0));
-    return mix(uA, uB, hash(floor(y.y) + 0.5)) * mix(0.42, 1.08, pow(max(0.0, 1.0 - y.x * y.x), 0.6)) * (0.80 + 0.35 * fibre) * mix(0.6, 1.0, smoothstep(0.0, 0.22, y.z));
   } else if (uPattern == GOLF) {
     return uA * mix(0.80, 1.0, smoothstep(0.02, 0.09, inverseSF(p, 300.0).y));
   } else if (uPattern == SKY) {
@@ -272,7 +306,7 @@ vec3 albedo(vec3 p) {
     vec2 star = inverseSF(p, 420.0);
     float size = hash(star.x + 3.0);
     col += vec3(1.0, 0.95, 0.9) * smoothstep(0.004 + 0.016 * size * size * size, 0.0, star.y) * step(0.45, hash(star.x));
-    return mix(uSeam, col, smoothstep(0.010, 0.017, seamDistance(p)));
+    return mix(uSeam, col, smoothstep(0.024, 0.031, seamDistance(p)));
   } else if (uPattern == JUPITER) {
     // Belts drawn out by the wind, with eddies along their edges, and the great red storm.
     float z = p.z;
@@ -290,15 +324,6 @@ vec3 albedo(vec3 p) {
     float whirl = eye * 30.0 + atan(spot.y, spot.x) * 1.0;
     col = mix(col, uB * 1.05, smoothstep(0.32, 0.27, eye));
     return mix(col, vec3(0.66, 0.13, 0.05) * (0.85 + 0.25 * sin(whirl)), smoothstep(0.255, 0.215, eye));
-  } else if (uPattern == CLOTH) {
-    vec3 w = pow(abs(p), vec3(6.0)); w /= w.x + w.y + w.z;
-    col = photo(p.yz * 0.62) * w.x + photo(p.xz * 0.62 + 0.3) * w.y + photo(p.xy * 0.62 + 0.6) * w.z;
-    // Worn pale along the seams, with two rows of orange thread.
-    float d = seamDistance(p), row = min(abs(d - 0.048), abs(d - 0.084));
-    float along = fract((p.x * 1.7 + p.y * 2.3 + p.z * 2.9) * 9.0);
-    col = mix(col, vec3(0.42, 0.52, 0.66), 0.25 * smoothstep(0.03, 0.0, d) + 0.10 * fbm(p * 3.0));
-    col = mix(col, uB, smoothstep(0.0125, 0.0085, row) * smoothstep(0.0, 0.08, along) * smoothstep(0.78, 0.70, along));
-    return col * mix(0.45, 1.0, smoothstep(0.004, 0.014, d));
   } else if (uPattern == EYE) {
     float r = acos(clamp(p.x, -1.0, 1.0)), a = atan(p.z, p.y), edge = 0.50 + 0.008 * noise(vec3(cos(a), sin(a), 0.0) * 9.0);
     vec3 q = vec3(cos(a), sin(a), r * 0.6);
@@ -317,7 +342,8 @@ vec3 albedo(vec3 p) {
   col = mix(col, col * 0.72, smoothstep(0.58, 0.75, fbm(p * 9.0 + 2.0)) * 0.12);
   float d = inverseSF(p, 5200.0).y;
   col *= mix(0.86, 1.05, 1.0 - smoothstep(0.006, 0.026, d));
-  return mix(uSeam, col, smoothstep(0.017, 0.024, seamDistance(p)));
+  vec3 seam = uPattern == NEON ? mix(uB, uSeam, smoothstep(-0.30, 0.40, sin(p.x * 2.6 + p.y * 2.2 + p.z * 1.9 + 0.9))) : uSeam;
+  return mix(seam, col, smoothstep(0.026, 0.033, seamDistance(p)));
 }
 
 void main() {

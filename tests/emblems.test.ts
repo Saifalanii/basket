@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { placePicture, rimmed, RIMS, unrim } from '../src/game/emblems.ts';
-import { BALLS, Progress } from '../src/game/progress.ts';
+import { BALLS, Progress, ballNow } from '../src/game/progress.ts';
 import { Session } from '../src/game/rules.ts';
 
 const memory = (save: object) => { let kept = JSON.stringify(save); return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } }; };
@@ -40,4 +40,15 @@ test('baskets with a ball earn it better rims, and the one that is worn gets bet
   assert.equal(new Progress(kept).data.emblem, 'ballsclassic', 'nothing better than was earned');
   p.data.ball = 'tiger';
   assert.equal(round(80), null, 'a ball that is not owned earns nothing');
+});
+
+test('a ball that was taken out hands everything on to the one in its place', () => {
+  const save = { ball: 'sky', bought: ['sky', 'tiger'], mastery: { sky: 180, swirl: 30, classic: 5 }, emblem: 'ballbsky', bank: 70 };
+  const p = new Progress({ getItem: () => JSON.stringify(save), setItem: () => {} });
+  assert.equal(p.data.ball, 'swirl');
+  assert.deepEqual(p.data.bought, ['swirl', 'tiger']);
+  assert.deepEqual([p.data.mastery.swirl, p.data.mastery.sky, p.data.bank], [210, undefined, 70]);
+  assert.equal(p.data.emblem, 'ballsswirl');
+  for (const b of BALLS) assert.equal(ballNow(b.id), b.id);
+  for (const id of ['stained', 'pinkcamo', 'wool', 'denim', 'showtime', 'mintcandy', 'grass', 'sky', 'sorbet']) assert.ok(BALLS.some((b) => b.id === ballNow(id)), id);
 });

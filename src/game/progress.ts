@@ -204,7 +204,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'flurry', name: 'Snow Day', how: 'Earn 8 awards', goal: 8, progress: (s) => others(s) },
 ];
 
-export type Bounce = 'tennis' | 'plastic' | 'beach' | 'clack' | 'golf' | 'wool' | 'football';
+export type Bounce = 'tennis' | 'plastic' | 'beach' | 'clack' | 'golf' | 'football';
 /** Ball pattern ids match the ones in render/ball.ts. */
 export interface BallDesign {
   id: string; name: string; pattern: number;
@@ -218,12 +218,12 @@ export interface BallDesign {
 }
 
 export const BALLS: BallDesign[] = [
-  { id: 'classic', name: 'Classic', pattern: 0, a: '#ff7a1c', b: '#ff7a1c', seam: '#4a1a3a', gloss: 0.12, metal: 0, needs: null },
-  { id: 'street', name: 'Blacktop', pattern: 0, a: '#24262a', b: '#24262a', seam: '#d8a13c', gloss: 0.3, metal: 0, needs: 'first' },
+  { id: 'classic', name: 'Classic', pattern: 0, a: '#f2641c', b: '#f2641c', seam: '#1a1014', gloss: 0.12, metal: 0, needs: null },
+  { id: 'street', name: 'Blacktop', pattern: 0, a: '#26272c', b: '#26272c', seam: '#e6bd78', gloss: 0.3, metal: 0, needs: 'first' },
   { id: 'tricolour', name: 'Seventy-Six', pattern: 1, a: '#c2272d', b: '#24479c', seam: '#efe9dc', gloss: 0.25, metal: 0, needs: 'five' },
-  { id: 'varsity', name: 'Varsity', pattern: 2, a: '#7a2b22', b: '#ead9b8', seam: '#241511', gloss: 0.15, metal: 0, needs: 'net' },
-  { id: 'royal', name: 'Royal blue', pattern: 0, a: '#1f4fd0', b: '#1f4fd0', seam: '#0c1230', gloss: 0.25, metal: 0, needs: 'glass' },
-  { id: 'crimson', name: 'Crimson', pattern: 0, a: '#c4161f', b: '#c4161f', seam: '#16090c', gloss: 0.25, metal: 0, needs: 'half' },
+  { id: 'varsity', name: 'Varsity', pattern: 26, a: '#d2432f', b: '#ecce9c', seam: '#17100f', gloss: 0.15, metal: 0, needs: 'net' },
+  { id: 'royal', name: 'Royal blue', pattern: 0, a: '#2468dc', b: '#2468dc', seam: '#0c1230', gloss: 0.25, metal: 0, needs: 'glass' },
+  { id: 'crimson', name: 'Crimson', pattern: 0, a: '#dc3329', b: '#dc3329', seam: '#16090c', gloss: 0.25, metal: 0, needs: 'half' },
   { id: 'melon', name: 'Watermelon', pattern: 5, a: '#2f6b32', b: '#a9c96a', seam: '#1c3b1e', gloss: 0.45, metal: 0, needs: 'silk' },
   { id: 'gold', name: 'Trophy', pattern: 0, a: '#e2ab43', b: '#e2ab43', seam: '#5a3a10', gloss: 0.75, metal: 1, needs: 'unstoppable' },
   { id: 'tennis', name: 'Tennis ball', pattern: 9, a: '#c9e02a', b: '#c9e02a', seam: '#f4f3ea', gloss: 0, metal: 0, needs: null, sound: 'tennis' },
@@ -233,31 +233,37 @@ export const BALLS: BallDesign[] = [
   { id: 'duo', name: 'Black and white', pattern: 26, a: '#1a1a1f', b: '#f3efe6', seam: '#8b8b92', gloss: 0.25, metal: 0, needs: null, rank: 9 },
   { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular', sound: 'football' },
   { id: 'leopard', name: 'Leopard', pattern: 7, a: '#e0a04a', b: '#a8622a', seam: '#24140c', gloss: 0.2, metal: 0, needs: null, rank: 15 },
-  { id: 'pinkcamo', name: 'Pink camo', pattern: 6, a: '#ee4f97', b: '#ffd3e2', seam: '#3a0f2c', gloss: 0.1, metal: 0, needs: 'power8' },
+  { id: 'redcamo', name: 'Red camo', pattern: 36, a: '#d42c28', b: '#54292a', seam: '#170f12', gloss: 0.1, metal: 0, needs: 'power8' },
   { id: 'baseball', name: 'Baseball', pattern: 14, a: '#f4efe4', b: '#f4efe4', seam: '#d4202c', gloss: 0.3, metal: 0, needs: null, rank: 11 },
   { id: 'volley', name: 'Volleyball', pattern: 15, a: '#ffcf24', b: '#1f55c9', seam: '#122b66', gloss: 0.3, metal: 0, needs: null, rank: 14, sound: 'football' },
   { id: 'candy', name: 'Candy swirl', pattern: 17, a: '#f7263f', b: '#fff7f2', seam: '#fff7f2', gloss: 1.8, metal: 0, needs: null, rank: 18 },
   { id: 'eight', name: 'Eight ball', pattern: 13, a: '#0d0d10', b: '#f7f3ea', seam: '#0d0d10', gloss: 2, metal: 0, needs: 'smooth', sound: 'clack' },
   { id: 'berry', name: 'Strawberry', pattern: 18, a: '#e8142c', b: '#e8142c', seam: '#2f7d1c', gloss: 0.8, metal: 0, needs: null },
-  { id: 'wool', name: 'Ball of wool', pattern: 19, a: '#ff4f8d', b: '#ff7fb0', seam: '#a01850', gloss: 0, metal: 0, needs: 'nine', sound: 'wool' },
+  { id: 'violet', name: 'Purple', pattern: 0, a: '#9a35bd', b: '#9a35bd', seam: '#170d20', gloss: 0.2, metal: 0, needs: 'nine' },
   { id: 'golf', name: 'Golf ball', pattern: 20, a: '#f7f6f0', b: '#f7f6f0', seam: '#f7f6f0', gloss: 0.9, metal: 0, needs: 'hole', sound: 'golf' },
-  { id: 'denim', name: 'Denim', pattern: 24, a: '#3c5f92', b: '#ff9a2a', seam: '#24385a', gloss: 0, metal: 0, needs: 'broken', photo: true },
-  { id: 'showtime', name: 'Purple and gold', pattern: 26, a: '#5b1fa8', b: '#ffb81f', seam: '#17082c', gloss: 0.25, metal: 0, needs: 'eyes' },
+  { id: 'carved', name: 'Carved wood', pattern: 32, a: '#cf8848', b: '#7a431c', seam: '#1a110c', gloss: 0.35, metal: 0, needs: 'broken' },
+  { id: 'halftone', name: 'Halftone', pattern: 35, a: '#fcc11c', b: '#5a2292', seam: '#4a1c84', gloss: 0.25, metal: 0, needs: 'eyes' },
   { id: 'jupiter', name: 'Jupiter', pattern: 22, a: '#a65f33', b: '#f0dcb8', seam: '#c98a55', gloss: 0.2, metal: 0, needs: 'giant' },
   { id: 'rainbow', name: 'Rainbow', pattern: 25, a: '#a0646e', b: '#a0646e', seam: '#141318', gloss: 0.25, metal: 0, needs: null, rank: 17 },
   { id: 'nebula', name: 'Nebula', pattern: 21, a: '#3a2352', b: '#3a2352', seam: '#120a24', gloss: 0.4, metal: 0, needs: 'stars', photo: true },
   { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
   { id: 'tiger', name: 'Tiger', pattern: 8, a: '#1a120c', b: '#ff8a1c', seam: '#fff3dc', gloss: 0.2, metal: 0, needs: null, price: 5000 },
   { id: 'redblack', name: 'Red and black', pattern: 26, a: '#d41b26', b: '#17171b', seam: '#f3efe6', gloss: 0.25, metal: 0, needs: null, price: 4000 },
-  { id: 'leather', name: 'Vintage leather', pattern: 0, a: '#7c4422', b: '#7c4422', seam: '#24110a', gloss: 0.35, metal: 0, needs: null, price: 6000 },
-  { id: 'mintcandy', name: 'Mint swirl', pattern: 17, a: '#12b886', b: '#f4fffa', seam: '#f4fffa', gloss: 1.8, metal: 0, needs: null, price: 2500 },
-  { id: 'whiteball', name: 'White leather', pattern: 0, a: '#f1ece2', b: '#f1ece2', seam: '#1b1a1f', gloss: 0.2, metal: 0, needs: null, price: 1500 },
-  { id: 'hotpink', name: 'Hot pink', pattern: 0, a: '#ff3f98', b: '#ff3f98', seam: '#fff2f8', gloss: 0.25, metal: 0, needs: null, price: 1500 },
-  { id: 'lemon', name: 'Yellow', pattern: 0, a: '#ffcb1f', b: '#ffcb1f', seam: '#1b1a1f', gloss: 0.25, metal: 0, needs: null, price: 1500 },
-  { id: 'mintball', name: 'Mint', pattern: 0, a: '#4fd3b0', b: '#4fd3b0', seam: '#0f3a34', gloss: 0.25, metal: 0, needs: null, price: 1500 },
-  { id: 'grass', name: 'Forest green', pattern: 0, a: '#12703f', b: '#12703f', seam: '#f1ece2', gloss: 0.25, metal: 0, needs: null, price: 1500 },
-  { id: 'sky', name: 'Sky and white', pattern: 26, a: '#59b8f2', b: '#f5f3ee', seam: '#1b3a5c', gloss: 0.25, metal: 0, needs: null, price: 3000 },
-  { id: 'sorbet', name: 'Pink and orange', pattern: 26, a: '#ff5fa2', b: '#ff9a2e', seam: '#4a1430', gloss: 0.25, metal: 0, needs: null, price: 3000 },
+  { id: 'leather', name: 'Old leather', pattern: 28, a: '#c8602e', b: '#7e3417', seam: '#1c100c', gloss: 0.35, metal: 0, needs: null, price: 6000 },
+  { id: 'electric', name: 'Electric blue', pattern: 0, a: '#1747c4', b: '#1747c4', seam: '#58c8f0', gloss: 0.3, metal: 0, needs: null, price: 2500 },
+  { id: 'whiteball', name: 'Crown', pattern: 34, a: '#ece4da', b: '#17161a', seam: '#17161a', gloss: 0.2, metal: 0, needs: null, price: 1500 },
+  { id: 'hotpink', name: 'Hot pink', pattern: 2, a: '#f07a98', b: '#f2458c', seam: '#fdeee2', gloss: 0.25, metal: 0, needs: null, price: 1500 },
+  { id: 'lemon', name: 'Yellow', pattern: 0, a: '#fbb312', b: '#fbb312', seam: '#17151a', gloss: 0.25, metal: 0, needs: null, price: 1500 },
+  { id: 'mintball', name: 'Teal', pattern: 0, a: '#1fb8b2', b: '#1fb8b2', seam: '#0c1c20', gloss: 0.25, metal: 0, needs: null, price: 1500 },
+  { id: 'clover', name: 'Green and cream', pattern: 26, a: '#1c6b43', b: '#efdfc4', seam: '#14120f', gloss: 0.2, metal: 0, needs: null, price: 1500 },
+  { id: 'swirl', name: 'Blue swirl', pattern: 31, a: '#2a6cac', b: '#f3e8d6', seam: '#131318', gloss: 0.25, metal: 0, needs: null, price: 3000 },
+  { id: 'tealorange', name: 'Teal and orange', pattern: 26, a: '#22b2ae', b: '#f06a2a', seam: '#161114', gloss: 0.25, metal: 0, needs: null, price: 3000 },
+  { id: 'steelseam', name: 'Black and silver', pattern: 0, a: '#25262b', b: '#25262b', seam: '#c9c9d2', gloss: 0.3, metal: 0, needs: null, price: 1500 },
+  { id: 'bluewhite', name: 'White and blue', pattern: 0, a: '#e6e0da', b: '#e6e0da', seam: '#1c4fae', gloss: 0.2, metal: 0, needs: null, price: 1500 },
+  { id: 'cocoa', name: 'Brown and cream', pattern: 26, a: '#b06a35', b: '#efcf9e', seam: '#20130c', gloss: 0.15, metal: 0, needs: null, price: 3000 },
+  { id: 'blend', name: 'Spectrum', pattern: 29, a: '#c0803f', b: '#c0803f', seam: '#15121a', gloss: 0.25, metal: 0, needs: null, price: 6000 },
+  { id: 'glowseam', name: 'Neon', pattern: 30, a: '#1b1a26', b: '#b63cff', seam: '#20c4f4', gloss: 0.5, metal: 0, needs: null, price: 8000 },
+  { id: 'cosmos', name: 'Galaxy', pattern: 33, a: '#4a3cb4', b: '#4a3cb4', seam: '#0e0a1c', gloss: 0.35, metal: 0, needs: null, price: 10000 },
   { id: 'silver', name: 'Silver', pattern: 0, a: '#cfd6de', b: '#cfd6de', seam: '#2a2d35', gloss: 0.75, metal: 1, needs: null, price: 9000 },
 ];
 
@@ -307,6 +313,10 @@ function merge<T>(base: T, stored: unknown): T {
 /** What was for sale once and is no more: the coins go back. */
 /** The award that each theme came with before it had a price. Teal was there from the start. */
 const THEMES_WON: Record<string, string | null> = { teal: null, blue: 'warm', red: 'handful', green: 'hat', pink: 'quarter', yellow: 'century', black: 'double' };
+/** Balls that have been taken out, and the one that came in place of each. See `ballNow`. */
+const SWAPPED: Record<string, string> = { stained: 'rainbow', pinkcamo: 'redcamo', wool: 'violet', denim: 'carved', showtime: 'halftone', mintcandy: 'electric', grass: 'clover', sky: 'swirl', sorbet: 'tealorange' };
+/** The ball that a player with an older game is shown with. */
+export const ballNow = (id: string): string => SWAPPED[id] ?? id;
 const GONE: Record<string, number> = { snow: 6000, nero: 10000, sprinkles: 2500,
   'emblem-cherries': 2000, 'emblem-mushroom': 2000, 'emblem-cactus': 2000, 'emblem-doughnut': 3000, 'emblem-pizza': 3000, 'emblem-avocado': 3000, 'emblem-watermelon': 3000, 'emblem-dice': 4000, 'emblem-skateboard': 4000, 'emblem-headphones': 5000, 'emblem-guitar': 5000, 'emblem-gamepad': 6000, 'emblem-robot': 7000, 'emblem-alien': 7000, 'emblem-shark': 8000, 'emblem-trex': 10000, 'emblem-dragon': 12000, 'emblem-unicorn': 12000, 'emblem-diamond': 20000, 'emblem-crown': 30000 };
 
@@ -345,7 +355,11 @@ export class Progress {
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
-    if (this.data.ball === 'stained') this.data.ball = 'rainbow'; // which came in its place
+    for (const [old, ball] of Object.entries(SWAPPED)) { // bought, earned and played with, all of it goes on with the new one
+      if (this.data.ball === old) this.data.ball = ball;
+      if (this.data.bought.includes(old)) this.data.bought = this.data.bought.map((b) => (b === old ? ball : b));
+      if (this.data.mastery[old]) { this.data.mastery[ball] = this.scoredWith(ball) + this.data.mastery[old]; delete this.data.mastery[old]; }
+    }
     // Some have been taken out.
     for (const [kind, items] of Object.entries({ theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, wall: WALLS }) as [Kind, { id: string }[]][])
       if (!items.some((it) => it.id === this.data[kind])) this.data[kind] = FRESH[kind];
@@ -360,7 +374,7 @@ export class Progress {
       this.data.powerTwists = true;
     }
     const worn = unrim(this.data.emblem);
-    if (worn) this.wearBall(worn.ball); else this.data.emblem = '';
+    if (worn) this.wearBall(ballNow(worn.ball)); else this.data.emblem = '';
     this.data.flame = this.flame();
     const s = this.data.settings;
     // Version 1.73 could already read the turning sensor, and kept what it learned that way apart. Speeds of the old way hold, slants do not.

@@ -400,7 +400,7 @@ test('the newest prizes count the cat, cookies, caught prizes and first shots', 
   const { totals, achievements } = p.data;
   assert.deepEqual([totals.saved, totals.clawed, totals.cookies, totals.prizes], [9, 6, 6, 42]);
   for (const id of ['nine', 'scratched', 'sweet', 'eyes']) assert.ok(id in achievements, id);
-  assert.ok(p.unlocked(BALLS.find((b) => b.id === 'wool')!) && p.unlocked(BOARDS.find((b) => b.id === 'paws')!));
+  assert.ok(p.unlocked(BALLS.find((b) => b.id === 'violet')!) && p.unlocked(BOARDS.find((b) => b.id === 'paws')!));
   const first = new Session('classic');
   make(first, 'swish'); make(first, 'swish');
   p.record(first);

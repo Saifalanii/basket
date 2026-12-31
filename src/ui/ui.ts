@@ -4,7 +4,7 @@ import { flavourAt, TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
 import type { AimHelp } from '../game/launch.ts';
 import {
-  ACHIEVEMENTS, starsOf, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
+  ACHIEVEMENTS, starsOf, ballNow, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
   COINS_A_BASKET } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '../game/ranks.ts';
@@ -1047,10 +1047,10 @@ export class UI {
   /** How a player is shown: the ball in its rim, or without one. */
   private face({ ball, emblem }: { ball: string; emblem: string }, cls = ''): HTMLElement {
     const r = unrim(emblem);
-    return r ? this.coin(r.ball, r.rim, cls) : h('i', { cls, style: this.ballPicture(ball) });
+    return r ? this.coin(ballNow(r.ball), r.rim, cls) : h('i', { cls, style: this.ballPicture(ball) });
   }
   private ballPicture(id: string): string {
-    const known = BALLS.some((b) => b.id === id) ? id : 'classic';
+    const now = ballNow(id), known = BALLS.some((b) => b.id === now) ? now : 'classic';
     return `background-image:url(${this.act.portraits([known])[known] ?? 'data:,'})`;
   }
 
