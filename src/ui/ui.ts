@@ -8,7 +8,7 @@ import {
   COINS_A_BASKET } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
-import { boardPicture, hoopPicture, netPicture } from '../render/skins.ts';
+import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { PANES, ShatterSession } from '../game/glass.ts';
@@ -123,7 +123,7 @@ const DEBUTS: Record<Debut, [title: string, line: string]> = {
 
 /** Draws the locker anew once a photograph has come. */
 let redraw = () => {};
-const boardColours = (b: Board) => (b.art ? `background:url(${boardPicture(b, () => redraw())}) center/cover;` : '') + `--c:${b.finish === 'glass' ? '#ffffff2e' : b.colour};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
+const boardColours = (b: Board) => (b.art ? `background:url(${boardPicture(b, () => redraw())}) center/cover;` : '') + `--c:${b.finish !== 'glass' ? b.colour : b.id === 'glass' ? '#ffffff2e' : `${b.colour}a8`};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
 const wonBy = (c: Challenge): [Kind, Ware] | null => {
   for (const [kind, items] of [['board', BOARDS], ['hoop', HOOPS], ['net', NETS]] as [Kind, Ware[]][]) { const it = items.find((b) => b.win === c.id); if (it) return [kind, it]; }
   return null;
@@ -691,6 +691,7 @@ export class UI {
     const t = THEMES.find((x) => x.id === this.progress.data.theme) ?? THEMES[0];
     const ground = f.ground ?? t.ground, wood = f.ground ? f.wood : t.wood;
     const planks = wood ? 'repeating-linear-gradient(90deg,#0004 0 1.5px,#0000 1.5px 9px,#fff3 9px 18px),' : '';
+    if (f.pattern) return `background:url(${floorPicture(f)}) center/cover`;
     if (f.photo) return `background:linear-gradient(#0000 72%,${f.photo.lines} 72% 77%,${f.zone ?? '#0000'} 77%),url(./floors/${f.id}.jpg) center/150%`;
     return `background:${planks}linear-gradient(${ground} 70%,${f.zone ?? t.zone} 70%)`;
   }
@@ -705,7 +706,7 @@ export class UI {
   /** What it looks like, small. */
   private icon(kind: Kind, it: Ware): HTMLElement {
     if ('heart' in it) return flameIcon(it);
-    const style = kind === 'board' ? boardColours(it as Board) : 'pattern' in it ? `background-image:url(${this.act.portraits([it.id])[it.id] ?? 'data:,'})`
+    const style = kind === 'board' ? boardColours(it as Board) : kind === 'ball' ? `background-image:url(${this.act.portraits([it.id])[it.id] ?? 'data:,'})`
       : 'colours' in it ? `background-image:url(${netPicture(it)})`
       : 'colour' in it ? ('art' in it ? `background:url(${hoopPicture(it as HoopDesign)}) center/cover !important;border:0;box-shadow:none` : `--c:${it.colour}`)
         : 'wall' in it ? `background:linear-gradient(${it.wall[1]} 62%,${it.zone} 62% 80%,${it.ground} 80%)`

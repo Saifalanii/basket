@@ -1,3 +1,4 @@
+import { lay, type Pattern } from './patterns.ts';
 import type { Board, NetDesign } from './themes.ts';
 
 /** A board's picture is this many units wide and high, and starts this far below the rim's own height of zero. */
@@ -18,30 +19,6 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     x.save(); x.beginPath(); x.arc(512, 545, 262, 0, 7); x.clip(); x.fillStyle = s; x.fillRect(0, 0, PX, PX); x.restore();
     // The sun sinks in stripes that get wider.
     for (let i = 0; i < 6; i++) { const y = 520 + i * 48; x.fillStyle = f; x.fillRect(200, y, 624, 9 + i * 5); }
-  },
-  /** Rings to aim at, round the shooter's square. */
-  target(x) {
-    x.fillStyle = '#e8263a'; x.fillRect(0, 0, PX, PX);
-    for (let i = 5; i >= 0; i--) { x.fillStyle = i % 2 ? '#fffaf0' : '#e8263a'; x.beginPath(); x.arc(512, 552, 62 + i * 84, 0, 7); x.fill(); }
-  },
-  /** The flag at the end of a race, blowing a little. */
-  flag(x) {
-    const N = 11, step = PX / N, at = (i: number, j: number): [number, number] => [i * step + 9 * Math.sin(j * 0.9), j * step + 20 * Math.sin(i * 0.8 + 0.6)];
-    x.fillStyle = '#f8f6f2'; x.fillRect(0, 0, PX, PX);
-    x.fillStyle = '#1a1a20';
-    for (let j = -1; j <= N; j++) for (let i = -1; i <= N; i++) if ((i + j) % 2 === 0) { x.beginPath(); for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) x.lineTo(...at(i + a, j + b)); x.fill(); }
-  },
-  /** Rays and printed dots from a comic book. */
-  comic(x) {
-    x.fillStyle = '#ffd21f'; x.fillRect(0, 0, PX, PX);
-    x.fillStyle = '#ffab00';
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI, b = a + Math.PI / 14; x.beginPath(); x.moveTo(512, 552); x.lineTo(512 + 900 * Math.cos(a), 552 + 900 * Math.sin(a)); x.lineTo(512 + 900 * Math.cos(b), 552 + 900 * Math.sin(b)); x.fill(); }
-    x.fillStyle = '#ff2d4a';
-    for (let j = 0; j < 46; j++) for (let i = 0; i < 46; i++) {
-      const px = i * 24 + (j % 2) * 12, py = j * 24, d = Math.hypot((px - 512) / 1.15, py - 552);
-      const r = Math.min(11.5, Math.max(0, (d - 250) / 17));
-      if (r > 1) { x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); }
-    }
   },
   /** The coach's board, wiped many times, with a play drawn on it. */
   chalk(x) {
@@ -74,18 +51,6 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     for (let j = 0; j < 23; j++) for (let i = -1; i < 7; i++) {
       const px = i * R * 2 + (j % 2) * R, py = j * R * 0.5;
       [['#fdf6e6', 1], ['#1d5fa8', 0.88], ['#fdf6e6', 0.68], ['#2f86d0', 0.57], ['#fdf6e6', 0.37], ['#123f7d', 0.27]].forEach(([c, k]) => { x.fillStyle = c as string; x.beginPath(); x.arc(px, py, R * (k as number), 0, 7); x.fill(); });
-    }
-  },
-  /** Pink icing with sugar on it. */
-  sprinkles(x) {
-    const rnd = seeded(11), done: [number, number][] = [], colours = ['#ffffff', '#6a2bd9', '#ffd23e', '#19c3b2', '#ff3b5c', '#3f8dff'];
-    x.fillStyle = '#ff9cc4'; x.fillRect(0, 0, PX, PX);
-    x.lineCap = 'round';
-    for (let n = 0; n < 4000 && done.length < 210; n++) {
-      const px = rnd() * PX, py = rnd() * PX, a = rnd() * Math.PI, dx = 17 * Math.cos(a), dy = 17 * Math.sin(a);
-      if (done.some(([u, v]) => Math.hypot(u - px, v - py) < 56)) continue;
-      done.push([px, py]);
-      for (const [c, w, by] of [['#c2447c80', 17, 5], [colours[done.length % colours.length], 16, 0], ['#ffffff70', 4, -4]] as const) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(px - dx, py - dy + by); x.lineTo(px + dx, py + dy + by); x.stroke(); }
     }
   },
   /** The glowing hills and grid of an old arcade game. */
@@ -164,6 +129,7 @@ export function boardArt(b: Board, again: () => void): HTMLCanvasElement | null 
 const RING = { w: 1024, h: 128 };
 const HOOPS: Record<string, (x: Pen) => void> = {
   candy(x) { slants(x, 10, [['#ffffff', 1], ['#e3142f', 0.46], ['#ffffff', 0]]); slants(x, 10, [['#1fa551', 0.09]], 0.72, false); },
+  sailor(x) { slants(x, 8, [['#ffffff', 1], ['#1f55c9', 0.5]]); },
   caution(x) { slants(x, 10, [['#ffc800', 1], ['#17171a', 0.5]]); },
   rainbow(x) {
     const f = x.createLinearGradient(0, 0, RING.w, 0), c = ['#ff2f45', '#ff8a1c', '#ffd91f', '#22c55e', '#1f8bff', '#8a3dff', '#ff3fa4', '#ff2f45'];
@@ -241,6 +207,13 @@ export function hoopPicture(d: { id: string; art?: string; colour: string }): st
       else { x.fillStyle = i % 4 < 2 ? d.colour : '#a87c46'; x.transform(1, 0, 0.7, 1, 0, 0); x.fillRect(-wide / 2 + R * 0.7, -R - 13, wide, 27); }
       x.restore();
     }
+  });
+}
+/** A piece of a drawn floor with a line on it. */
+export function floorPicture(f: { id: string; pattern?: { kind: Pattern; colours: string[]; lines: string } }): string {
+  return small(`floor-${f.id}`, 174, 174, (x) => {
+    x.save(); x.scale(145, 145); x.translate(0.6, -0.5); lay(x, f.pattern!.kind, f.pattern!.colours); x.restore();
+    x.fillStyle = f.pattern!.lines; x.fillRect(0, 126, 174, 9);
   });
 }
 export function netPicture(n: NetDesign): string {

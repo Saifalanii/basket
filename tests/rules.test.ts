@@ -58,7 +58,7 @@ test('Precision ends after ten shots', () => {
 });
 
 test('every challenge can be won and lost', () => {
-  const kinds: Record<string, ShotKind[]> = { 'off-the-glass': ['bank'], carpenter: ['bank'], rattle: ['rim'], 'one-of-each': ['swish', 'rim', 'bank'], 'two-each': ['swish', 'rim', 'bank'], 'rim-run': ['rim'] };
+  const kinds: Record<string, ShotKind[]> = { 'off-the-glass': ['bank'], carpenter: ['bank'], rattle: ['rim'], 'one-of-each': ['swish', 'rim', 'bank'], 'two-each': ['swish', 'rim', 'bank'], 'rim-run': ['rim'], 'lucky-day': ['lucky'], window: ['bank'], 'three-each': ['swish', 'rim', 'bank'] };
   for (const c of CHALLENGES) {
     const w = new Session('challenge', c);
     if (c.id === 'last-second') {
@@ -396,6 +396,15 @@ test('what is for sale is only ever bought, costs coins once, and is not new aft
   p.reset();
   assert.ok(!p.unlocked(tiger));
   assert.equal(p.buy('ball', tiger), false, 'the coins are gone too');
+});
+
+test('what was taken out comes off, and what was paid for it comes back once', () => {
+  const store = memory('{"ball":"snow","board":"sprinkles","bank":100,"bought":["snow","sprinkles","tiger"],"achievements":{"half":1}}');
+  const p = new Progress(store);
+  assert.deepEqual([p.data.ball, p.data.board, p.data.bank, p.data.bought], ['classic', 'white', 8600, ['tiger']]);
+  assert.ok(p.unlocked(BALLS.find((b) => b.id === 'crimson')!), 'an award brings what took the place');
+  p.save();
+  assert.equal(new Progress(store).data.bank, 8600);
 });
 
 test('the practice goes from tilting to two baskets, and pays nothing', () => {

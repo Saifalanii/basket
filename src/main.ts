@@ -21,6 +21,7 @@ import { BALL_R, BIG_RIM_R, SMALL_RIM_R, GRAVITY, RIM, RIM_R, ROOM, setRim, USUA
 import { pouring } from './toys/juice.ts';
 import { Hourglass } from './toys/hourglass.ts';
 import { Balloon } from './toys/balloon.ts';
+import { Cradle } from './toys/cradle.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
 import { Stage } from './render/stage.ts';
@@ -843,6 +844,7 @@ function playToy(dt: number): void {
   if (id === 'bottle') sound.swell(stirred);
   else if (toys.toy instanceof Hourglass) sound.trickle(Math.min(1, (toys.toy.runs ? 0.45 : 0) + toys.toy.slides));
   else if (toys.toy instanceof Marbles) { const hit = toys.toy.knock(); if (hit) sound.marble(hit); }
+  else if (toys.toy instanceof Cradle) { const hit = toys.toy.knock(); if (hit) sound.cradle(hit); }
   else if (id === 'eight') { if (stirred > 0.12) sound.slosh(stirred); ui.toySays(toys.toy.says ?? ''); }
   else if (toys.toy instanceof Balloon) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }
   else if (id === 'earth') sound.gust(stirred);

@@ -53,6 +53,15 @@ export const CHALLENGES: Challenge[] = [
   { id: 'long-minute', name: 'Long minute', goal: 'Score 50 points in one minute', target: 50, seconds: 60, measure: (s) => s.score },
   { id: 'ten-straight', name: 'Ten straight', goal: 'Ten baskets in a row', target: 10, seconds: 150, measure: (s) => s.streak },
   { id: 'fifteen', name: 'Fifteen straight', goal: 'Fifteen baskets in a row', target: 15, seconds: 210, measure: (s) => s.streak },
+  { id: 'lucky-day', name: 'Lucky day', goal: 'Score 2 lucky bounces in 2 minutes', target: 2, seconds: 120, measure: (s) => s.tally.lucky },
+  { id: 'one-shot', name: 'One shot', goal: 'One shot, and it has to swish', target: 1, shots: 1, measure: (s) => s.tally.swish },
+  { id: 'turbo', name: 'Turbo', goal: 'Twelve baskets in 40 seconds', target: 12, seconds: 40, measure: (s) => s.tally.baskets },
+  { id: 'window', name: 'Window shopping', goal: 'Score 5 off the board in 2 minutes', target: 5, seconds: 120, measure: (s) => s.tally.bank + s.boardLucky },
+  { id: 'silk-road', name: 'Silk road', goal: 'Five swishes in a row', target: 5, seconds: 150, measure: (s) => s.swishRun },
+  { id: 'three-each', name: 'Three of each', goal: 'Three swishes, three rim, three board', target: 9, seconds: 200,
+    measure: (s) => Math.min(3, s.tally.swish) + Math.min(3, s.tally.rim) + Math.min(3, s.tally.bank + s.boardLucky) },
+  { id: 'sharp-fifteen', name: 'Sharp fifteen', goal: 'Thirteen baskets in 15 shots', target: 13, shots: 15, measure: (s) => s.tally.baskets },
+  { id: 'marathon', name: 'Marathon', goal: 'Score 100 points in 2 minutes', target: 100, seconds: 120, measure: (s) => s.score },
 ];
 
 export interface Award {

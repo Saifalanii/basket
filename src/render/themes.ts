@@ -1,3 +1,5 @@
+import type { Pattern } from './patterns.ts';
+
 /** Colours for the case, the court and the screens around them. */
 export interface Theme {
   id: string; name: string; needs: string | null; price?: number;
@@ -34,12 +36,18 @@ export const THEMES: Theme[] = [
     ground: '#f0c98a', zone: '#ff7a59', line: '#08294e', panel: '#0b3563', shade: '#0a3a66', button: '#ff5d3b', edge: '#b03217' },
   { id: 'mandarin', name: 'Mandarin', needs: null, price: 2500, out: ['#ff9d5c', '#ffbd8a', '#ffdcbd'], wall: ['#f4600c', '#ff7d2b', '#ffa05a'],
     ground: '#43233a', zone: '#ffd23e', line: '#9a3400', panel: '#7a2a05', shade: '#8f3300', button: '#6a24e8', edge: '#4312a0' },
+  { id: 'navy', name: 'Navy', needs: null, price: 3500, out: ['#3f5f9e', '#6a8ac4', '#a3bbe2'], wall: ['#101f4a', '#1a3068', '#2b4a90'],
+    ground: '#d9a464', zone: '#c4242f', wood: true, line: '#0a1433', panel: '#0f1d45', shade: '#0c1838', button: '#ff3b4e', edge: '#a3142a' },
+  { id: 'coral', name: 'Coral', needs: null, price: 3000, out: ['#ff9d92', '#ffbcb0', '#ffdcd2'], wall: ['#ff6b5e', '#ff877a', '#ffaa9c'],
+    ground: '#1f4a5c', zone: '#ffd9a0', line: '#a3322a', panel: '#7d2430', shade: '#a33a34', button: '#0fa3a3', edge: '#066464' },
 ];
 
 /** Floors and glass go with any theme. `rank` is the rank that brings it, instead of an award. */
 export interface Floor { id: string; name: string; needs: string | null; rank?: number; price?: number; ground: string | null; zone?: string; wood?: boolean;
   /** A photograph in public/floors: how often it repeats across, and the paint on it. Without `zone` only lines are painted. */
   photo?: { tiles: number; lines: string };
+  /** Drawn all over the court: see patterns.ts. `lines` is the paint on it. */
+  pattern?: { kind: Pattern; colours: string[]; lines: string };
   /** How much of a varnish shows on it: 1 unless given, 0 is dull. */
   gloss?: number }
 export const FLOORS: Floor[] = [
@@ -55,6 +63,15 @@ export const FLOORS: Floor[] = [
   { id: 'logs', name: 'Log slices', needs: 'hundred', ground: '#c98a45', gloss: 0.5, photo: { tiles: 1.6, lines: '#ffffff' } },
   { id: 'midnight', name: 'Midnight', needs: null, price: 2000, ground: '#1c1d4d', zone: '#ff2f92' },
   { id: 'flamingo', name: 'Flamingo', needs: null, price: 2000, ground: '#ffb3c9', zone: '#f2487f' },
+  { id: 'asphalt', name: 'Asphalt', needs: null, ground: '#5b5f5e', gloss: 0, photo: { tiles: 1.5, lines: '#ffffff' } },
+  { id: 'rubber', name: 'Rubber', needs: null, rank: 19, ground: '#a34a42', zone: '#3f78e0', gloss: 0, photo: { tiles: 1.5, lines: '#ffffff' } },
+  { id: 'gym', name: 'School gym', needs: null, price: 1500, ground: '#3c9a8c', gloss: 0.7, pattern: { kind: 'gym', colours: ['#3c9a8c'], lines: '#ffffff' } },
+  { id: 'mats', name: 'Rubber tiles', needs: null, rank: 20, ground: '#33353a', zone: '#e02b3a', gloss: 0, photo: { tiles: 1, lines: '#ffffff' } },
+  { id: 'herringbone', name: 'Herringbone', needs: null, price: 3000, ground: '#b98a55', zone: '#3560b8', photo: { tiles: 1.6, lines: '#ffffff' } },
+  { id: 'checker', name: 'Checkerboard', needs: null, price: 2500, ground: '#8f8c8a', pattern: { kind: 'checker', colours: ['#f4efe4', '#22222a'], lines: '#ff3b4e' } },
+  { id: 'honeycomb', name: 'Honeycomb', needs: null, price: 3000, ground: '#f2a71f', pattern: { kind: 'honeycomb', colours: ['#ffc53a', '#f7a71c', '#ea8a12', '#ffd76a'], lines: '#ffffff' } },
+  { id: 'mural', name: 'Street mural', needs: null, price: 5000, ground: '#ff6f61', gloss: 0.3, pattern: { kind: 'mural', colours: ['#ff5d6c', '#ffb52e', '#1fb8c9', '#5a35d6', '#ff9ec4', '#13357a'], lines: '#ffffff' } },
+  { id: 'seventies', name: 'Seventies', needs: null, price: 4000, ground: '#d9692a', pattern: { kind: 'waves', colours: ['#f6e3bd', '#f2a63a', '#dc5f2a', '#7a2f22'], lines: '#ffffff' } },
 ];
 /** Hold the photograph of a floor, once it is there. */
 const photos = new Map<string, HTMLImageElement>();
@@ -76,6 +93,10 @@ export const GLASSES: Glass[] = [
   { id: 'green', name: 'Green', needs: 'power5', tint: '#1fdc6a' },
   { id: 'violet', name: 'Violet', needs: null, price: 1500, tint: '#9a4dff' },
   { id: 'tangerine', name: 'Tangerine', needs: null, price: 1500, tint: '#ff7a2a' },
+  { id: 'aquamarine', name: 'Aqua', needs: null, price: 1500, tint: '#1fd6d0' },
+  { id: 'ruby', name: 'Ruby', needs: null, price: 2000, tint: '#f0263c' },
+  { id: 'indigo', name: 'Indigo', needs: null, price: 2000, tint: '#2a1cff' },
+  { id: 'smoke', name: 'Smoke', needs: null, price: 3000, tint: '#050509' },
 ];
 
 /** Where the case stands. Without a place it is in a plain room, and its back wall is solid. */
@@ -119,16 +140,21 @@ export const BOARDS: Board[] = [
   { id: 'teal', name: 'Teal', needs: null, win: 'two-each', colour: '#12b3a6', frame: '#fff3c4' },
   { id: 'gold', name: 'Gold', needs: null, win: 'long-minute', colour: '#d9a12c', frame: '#4a1a3a' },
   { id: 'chalk', name: 'Chalkboard', needs: null, win: 'no-mistakes', colour: '#24493d', frame: '#f6faf4', art: 'chalk' },
-  { id: 'comic', name: 'Comic', needs: null, win: 'back-to-back', colour: '#ffb62a', frame: '#1b1230', art: 'comic' },
-  { id: 'target', name: 'Bullseye', needs: null, win: 'off-the-glass', colour: '#e8263a', frame: '#1b1230', art: 'target' },
-  { id: 'flag', name: 'Chequered flag', needs: null, win: 'rush-hour', colour: '#55555c', frame: '#ff2d3f', art: 'flag' },
+  { id: 'glassblue', name: 'Blue glass', needs: null, win: 'back-to-back', colour: '#2f8dff', frame: '#ffffff', finish: 'glass' },
+  { id: 'glassgold', name: 'Amber glass', needs: null, win: 'off-the-glass', colour: '#ffb01f', frame: '#ffffff', finish: 'glass' },
+  { id: 'glassred', name: 'Red glass', needs: null, win: 'rush-hour', colour: '#f0263c', frame: '#ffffff', finish: 'glass' },
   { id: 'paws', name: 'Paw prints', needs: 'scratched', colour: '#ffb03a', frame: '#7a2f12', art: 'paws' },
   { id: 'barn', name: 'Barn door', needs: 'barn', colour: '#a52a26', frame: '#fff6e6', art: 'barn' },
   { id: 'steel', name: 'Bolted steel', needs: 'metal', colour: '#8f9aa3', frame: '#ffc21f', art: 'steel' },
   { id: 'glass', name: 'Real glass', needs: 'slam', colour: '#d5efee', frame: '#ffffff', finish: 'glass' },
   { id: 'waves', name: 'Waves', needs: null, price: 2500, colour: '#1d5fa8', frame: '#ff4d3d', art: 'waves' },
-  { id: 'sprinkles', name: 'Sprinkles', needs: null, price: 2500, colour: '#ff9cc4', frame: '#6a2bd9', art: 'sprinkles' },
+  { id: 'glassaqua', name: 'Aqua glass', needs: null, price: 3000, colour: '#1fd6d0', frame: '#ffffff', finish: 'glass' },
   { id: 'retro', name: 'Arcade', needs: null, price: 6000, colour: '#1a1147', frame: '#3df2ff', art: 'arcade' },
+  { id: 'glassgreen', name: 'Green glass', needs: null, win: 'lucky-day', colour: '#1fcf6a', frame: '#ffffff', finish: 'glass' },
+  { id: 'glassviolet', name: 'Violet glass', needs: null, win: 'silk-road', colour: '#c9a0ff', frame: '#ffffff', finish: 'glass' },
+  { id: 'glasspink', name: 'Pink glass', needs: null, win: 'one-shot', colour: '#ff4fa8', frame: '#ffffff', finish: 'glass' },
+  { id: 'navy', name: 'Navy and gold', needs: null, win: 'window', colour: '#14285c', frame: '#ffc83a' },
+  { id: 'glasssmoke', name: 'Smoked glass', needs: null, price: 5000, colour: '#23232c', frame: '#ffffff', finish: 'glass' },
 ];
 
 /** `colours` run from the ring down. */
@@ -146,6 +172,9 @@ export const NETS: NetDesign[] = [
   { id: 'mint', name: 'Mint', needs: null, price: 1000, colours: ['#8ff5cf'] },
   { id: 'reef', name: 'Reef', needs: null, price: 1500, colours: ['#1240b0', '#1f8be8', '#5fe0f5', '#e8ffff'] },
   { id: 'lava', name: 'Lava', needs: null, price: 3500, colours: ['#ffd23e', '#ff7a1c', '#e8202c', '#5a0f1c'] },
+  { id: 'bumblebee', name: 'Bumblebee', needs: null, win: 'marathon', colours: ['#ffcb1f', '#22222a', '#ffcb1f', '#22222a', '#ffcb1f', '#22222a'] },
+  { id: 'icicle', name: 'Icicle', needs: null, win: 'three-each', colours: ['#ffffff', '#d9f4ff', '#9fdcff', '#5fb8ff'] },
+  { id: 'aurora', name: 'Northern lights', needs: null, price: 2500, colours: ['#3df0a0', '#25c9c0', '#3f7df0', '#8a45f0', '#d94ad0'] },
 ];
 
 /** Colour the page around the canvas to match. */

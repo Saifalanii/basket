@@ -152,6 +152,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'barn', name: 'Can\u2019t Miss a Barn Door', how: 'Score 300 off the backboard', goal: 300, progress: (s) => s.totals.bank },
   { id: 'metal', name: 'Heavy Metal', how: 'Score 600 off the rim', goal: 600, progress: (s) => s.totals.rim },
   { id: 'sharp', name: 'Golden Hour', how: 'Score 22 in one Precision game', goal: 22, progress: (s) => s.best.precision },
+  { id: 'click', name: 'Chain Reaction', how: 'Score 400 off the rim', goal: 400, progress: (s) => s.totals.rim },
   { id: 'fragile', name: 'Handle with Care', how: 'Score 75 in one Shatter game', goal: 75, progress: (s) => s.best.smash },
   { id: 'hands', name: 'All Hands on Deck', how: 'Score 80 in one High Tide game', goal: 80, progress: (s) => s.best.glass },
   { id: 'neon', name: 'Neon Nights', how: 'Win 6 rounds in one Power Play run', goal: 6, progress: (s) => s.best.power },
@@ -175,18 +176,18 @@ export const BALLS: BallDesign[] = [
   { id: 'street', name: 'Blacktop', pattern: 0, a: '#24262a', b: '#24262a', seam: '#d8a13c', gloss: 0.3, metal: 0, needs: 'first' },
   { id: 'tricolour', name: 'Seventy-Six', pattern: 1, a: '#c2272d', b: '#24479c', seam: '#efe9dc', gloss: 0.25, metal: 0, needs: 'five' },
   { id: 'varsity', name: 'Varsity', pattern: 2, a: '#7a2b22', b: '#ead9b8', seam: '#241511', gloss: 0.15, metal: 0, needs: 'net' },
-  { id: 'terrazzo', name: 'Terrazzo', pattern: 3, a: '#e9e1d3', b: '#d9581c', seam: '#55605a', gloss: 0.55, metal: 0, needs: 'glass' },
-  { id: 'marble', name: 'Marble', pattern: 4, a: '#1f6b5c', b: '#dbe6d8', seam: '#0f2b26', gloss: 0.8, metal: 0, needs: 'half' },
+  { id: 'royal', name: 'Royal blue', pattern: 0, a: '#1f4fd0', b: '#1f4fd0', seam: '#0c1230', gloss: 0.25, metal: 0, needs: 'glass' },
+  { id: 'crimson', name: 'Crimson', pattern: 0, a: '#c4161f', b: '#c4161f', seam: '#16090c', gloss: 0.25, metal: 0, needs: 'half' },
   { id: 'melon', name: 'Watermelon', pattern: 5, a: '#2f6b32', b: '#a9c96a', seam: '#1c3b1e', gloss: 0.45, metal: 0, needs: 'silk' },
   { id: 'gold', name: 'Trophy', pattern: 0, a: '#e2ab43', b: '#e2ab43', seam: '#5a3a10', gloss: 0.75, metal: 1, needs: 'unstoppable' },
   { id: 'tennis', name: 'Tennis ball', pattern: 9, a: '#c9e02a', b: '#c9e02a', seam: '#f4f3ea', gloss: 0, metal: 0, needs: null, sound: 'tennis' },
-  { id: 'camo', name: 'Camouflage', pattern: 6, a: '#66713a', b: '#c4ad7c', seam: '#17160f', gloss: 0.1, metal: 0, needs: null, rank: 2 },
+  { id: 'white', name: 'White leather', pattern: 0, a: '#f1ece2', b: '#f1ece2', seam: '#1b1a1f', gloss: 0.2, metal: 0, needs: null, rank: 2 },
   { id: 'airless', name: '3D mesh', pattern: 12, a: '#f1ede4', b: '#f1ede4', seam: '#3b3650', gloss: 0, metal: 0, needs: null, rank: 5, sound: 'plastic' },
   { id: 'beach', name: 'Beach ball', pattern: 11, a: '#ffffff', b: '#ffffff', seam: '#ffffff', gloss: 1, metal: 0, needs: null, rank: 6, sound: 'beach' },
-  { id: 'zebra', name: 'Zebra', pattern: 8, a: '#17161a', b: '#f3efe6', seam: '#e8402c', gloss: 0.2, metal: 0, needs: null, rank: 9 },
+  { id: 'duo', name: 'Black and white', pattern: 26, a: '#1a1a1f', b: '#f3efe6', seam: '#8b8b92', gloss: 0.25, metal: 0, needs: null, rank: 9 },
   { id: 'football', name: 'Football', pattern: 10, a: '#f5f5f2', b: '#17181c', seam: '#54555c', gloss: 0.7, metal: 0, needs: 'regular', sound: 'football' },
   { id: 'leopard', name: 'Leopard', pattern: 7, a: '#e0a04a', b: '#a8622a', seam: '#24140c', gloss: 0.2, metal: 0, needs: null, rank: 15 },
-  { id: 'pinkcamo', name: 'Pink camo', pattern: 6, a: '#ee4f97', b: '#ffd3e2', seam: '#3a0f2c', gloss: 0.1, metal: 0, needs: 'power8' },
+  { id: 'hotpink', name: 'Hot pink', pattern: 0, a: '#ff3f98', b: '#ff3f98', seam: '#fff2f8', gloss: 0.25, metal: 0, needs: 'power8' },
   { id: 'baseball', name: 'Baseball', pattern: 14, a: '#f4efe4', b: '#f4efe4', seam: '#d4202c', gloss: 0.3, metal: 0, needs: null, rank: 11 },
   { id: 'volley', name: 'Volleyball', pattern: 15, a: '#ffcf24', b: '#1f55c9', seam: '#122b66', gloss: 0.3, metal: 0, needs: null, rank: 14, sound: 'football' },
   { id: 'candy', name: 'Candy swirl', pattern: 17, a: '#f7263f', b: '#fff7f2', seam: '#fff7f2', gloss: 1.8, metal: 0, needs: null, rank: 18 },
@@ -195,20 +196,26 @@ export const BALLS: BallDesign[] = [
   { id: 'wool', name: 'Ball of wool', pattern: 19, a: '#ff4f8d', b: '#ff7fb0', seam: '#a01850', gloss: 0, metal: 0, needs: 'nine', sound: 'wool' },
   { id: 'golf', name: 'Golf ball', pattern: 20, a: '#f7f6f0', b: '#f7f6f0', seam: '#f7f6f0', gloss: 0.9, metal: 0, needs: 'hole', sound: 'golf' },
   { id: 'denim', name: 'Denim', pattern: 24, a: '#3c5f92', b: '#ff9a2a', seam: '#24385a', gloss: 0, metal: 0, needs: 'broken', photo: true },
-  { id: 'eye', name: 'Eyeball', pattern: 23, a: '#f6f1ec', b: '#1787b8', seam: '#050507', gloss: 1.8, metal: 0, needs: 'eyes' },
+  { id: 'showtime', name: 'Purple and gold', pattern: 26, a: '#5b1fa8', b: '#ffb81f', seam: '#17082c', gloss: 0.25, metal: 0, needs: 'eyes' },
   { id: 'jupiter', name: 'Jupiter', pattern: 22, a: '#a65f33', b: '#f0dcb8', seam: '#c98a55', gloss: 0.2, metal: 0, needs: 'giant' },
   { id: 'stained', name: 'Stained glass', pattern: 25, a: '#ffffff', b: '#ffffff', seam: '#15151a', gloss: 1.6, metal: 0, needs: null, rank: 17 },
   { id: 'nebula', name: 'Nebula', pattern: 21, a: '#3a2352', b: '#3a2352', seam: '#120a24', gloss: 0.4, metal: 0, needs: 'stars', photo: true },
   { id: 'disco', name: 'Disco ball', pattern: 16, a: '#dfe6f5', b: '#ffffff', seam: '#23252e', gloss: 2, metal: 0, needs: 'target' },
   { id: 'tiger', name: 'Tiger', pattern: 8, a: '#1a120c', b: '#ff8a1c', seam: '#fff3dc', gloss: 0.2, metal: 0, needs: null, price: 5000 },
-  { id: 'snow', name: 'Snow leopard', pattern: 7, a: '#eef1f4', b: '#aab3bf', seam: '#2a2d35', gloss: 0.2, metal: 0, needs: null, price: 6000 },
-  { id: 'nero', name: 'Black marble', pattern: 4, a: '#121216', b: '#e8bd62', seam: '#d9a441', gloss: 0.9, metal: 0, needs: null, price: 10000 },
+  { id: 'redblack', name: 'Red and black', pattern: 26, a: '#d41b26', b: '#17171b', seam: '#f3efe6', gloss: 0.25, metal: 0, needs: null, price: 4000 },
+  { id: 'leather', name: 'Vintage leather', pattern: 0, a: '#7c4422', b: '#7c4422', seam: '#24110a', gloss: 0.35, metal: 0, needs: null, price: 6000 },
   { id: 'mintcandy', name: 'Mint swirl', pattern: 17, a: '#12b886', b: '#f4fffa', seam: '#f4fffa', gloss: 1.8, metal: 0, needs: null, price: 2500 },
+  { id: 'lemon', name: 'Yellow', pattern: 0, a: '#ffcb1f', b: '#ffcb1f', seam: '#1b1a1f', gloss: 0.25, metal: 0, needs: null, price: 1500 },
+  { id: 'mintball', name: 'Mint', pattern: 0, a: '#4fd3b0', b: '#4fd3b0', seam: '#0f3a34', gloss: 0.25, metal: 0, needs: null, price: 1500 },
+  { id: 'grass', name: 'Forest green', pattern: 0, a: '#12703f', b: '#12703f', seam: '#f1ece2', gloss: 0.25, metal: 0, needs: null, price: 1500 },
+  { id: 'sky', name: 'Sky and white', pattern: 26, a: '#59b8f2', b: '#f5f3ee', seam: '#1b3a5c', gloss: 0.25, metal: 0, needs: null, price: 3000 },
+  { id: 'sorbet', name: 'Pink and orange', pattern: 26, a: '#ff5fa2', b: '#ff9a2e', seam: '#4a1430', gloss: 0.25, metal: 0, needs: null, price: 3000 },
+  { id: 'silver', name: 'Silver', pattern: 0, a: '#cfd6de', b: '#cfd6de', seam: '#2a2d35', gloss: 0.75, metal: 1, needs: null, price: 9000 },
 ];
 
 export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string; price?: number;
   /** What is wound or painted round the ring: see skins.ts. */
-  art?: 'candy' | 'caution' | 'rainbow' | 'doughnut' | 'rope' | 'neon' }
+  art?: 'candy' | 'sailor' | 'caution' | 'rainbow' | 'doughnut' | 'rope' | 'neon' }
 
 export const HOOPS: HoopDesign[] = [
   { id: 'orange', name: 'Rim orange', colour: '#ff5a1f', metal: 0, needs: null },
@@ -230,6 +237,10 @@ export const HOOPS: HoopDesign[] = [
   { id: 'chrome', name: 'Chrome', colour: '#dfe6ee', metal: 1, needs: null, price: 3500 },
   { id: 'rose', name: 'Rose gold', colour: '#f0a08c', metal: 1, needs: null, price: 8000 },
   { id: 'amethyst', name: 'Amethyst', colour: '#7a35ee', metal: 0, needs: null, price: 1500 },
+  { id: 'turquoise', name: 'Turquoise', colour: '#12c4c0', metal: 0, needs: null, win: 'turbo' },
+  { id: 'copper', name: 'Copper', colour: '#d9774a', metal: 1, needs: null, win: 'sharp-fifteen' },
+  { id: 'emerald', name: 'Emerald', colour: '#0c9f57', metal: 0, needs: null, price: 1500 },
+  { id: 'sailor', name: 'Blue and white', colour: '#1f55c9', metal: 0, needs: null, price: 3000, art: 'sailor' },
 ];
 
 /** Deep-merge stored data over defaults, so old saves survive new fields. */
@@ -244,6 +255,9 @@ function merge<T>(base: T, stored: unknown): T {
   if (Object.keys(base).length === 0) Object.assign(out, src);
   return out as T;
 }
+
+/** What was for sale once and is no more: the coins go back. */
+const GONE: Record<string, number> = { snow: 6000, nero: 10000, sprinkles: 2500 };
 
 /** Raise when flicks are measured differently, so old habits are learned afresh. */
 const FLICK_READING = 3;
@@ -276,7 +290,13 @@ export class Progress {
     this.data = merge(FRESH, stored);
     if (this.data.settings.control !== 'motion') this.data.settings.control = 'unset'; // older saves could hold 'touch'
     if (typeof this.data.xp !== 'number' || !(this.data.xp >= 0)) this.data.xp = basketXp(this.data.totals); // old baskets count
-    if (!THEMES.some((t) => t.id === this.data.theme)) this.data.theme = FRESH.theme; // some have been taken out
+    // Some have been taken out.
+    for (const [kind, items] of Object.entries({ theme: THEMES, floor: FLOORS, glass: GLASSES, board: BOARDS, ball: BALLS, hoop: HOOPS, net: NETS, place: PLACES, wall: WALLS }) as [Kind, { id: string }[]][])
+      if (!items.some((it) => it.id === this.data[kind])) this.data[kind] = FRESH[kind];
+    for (const [id, price] of Object.entries(GONE)) if (this.data.bought.includes(id)) {
+      this.data.bank += price;
+      this.data.bought = this.data.bought.filter((b) => b !== id);
+    }
     if (!this.data.endlessLives) { this.data.best.endless = 0; this.data.endlessLives = true; }
     if (!this.data.powerTwists) {
       this.earn(); // what the old, easier rounds won is kept

@@ -16,6 +16,7 @@ export const FILES = {
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   aww: ['ooh-small'], ooh: ['ooh-big'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
+  cradle: ['cradle-1', 'cradle-2', 'cradle-3'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
 type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon';
@@ -370,6 +371,11 @@ export class Sound {
   gust(k: number): void {
     const { voice, name } = this.near;
     if (name === 'earth' && voice && this.ctx && this.ready('gust', 0.08)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, k > 0.1 ? 0.15 : 0.9);
+  }
+  /** Two steel balls on their threads meet. */
+  cradle(speed: number): void {
+    const k = Math.min(1, speed / 2.6);
+    if (this.ready('cradle', 0.05)) this.clip('cradle', 0.06 + 0.8 * k ** 1.2, { rate: 0.98 + 0.04 * Math.random(), cutoff: 4000 + 14000 * k });
   }
   /** Marbles knock together, or against the glass. */
   marble(speed: number): void {

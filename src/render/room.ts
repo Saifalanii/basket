@@ -3,6 +3,7 @@ import {
   BackSide, CanvasTexture, CircleGeometry, Color, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector3, Vector4,
 } from 'three';
+import { lay } from './patterns.ts';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
 import { BALL_R, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
@@ -292,8 +293,8 @@ export class RoomView {
     this.laid = floor;
     this.gloss.value = 1.4 * (floor.gloss ?? 1);
     const photo = photoOf(floor, () => { if (this.laid === floor) this.lay(floor, t); });
-    const look = floor.ground ? floor : { ...t, photo: undefined };
-    put(this.floorMesh.material, this.markings(look.ground!, look.zone ?? t.zone, look.wood, photo, floor.photo));
+    const look = floor.ground ? floor : { ...t, photo: undefined, pattern: undefined };
+    put(this.floorMesh.material, this.markings(look.ground!, look.zone ?? (floor.pattern ? look.ground! : t.zone), look.wood, photo, floor.photo ?? floor.pattern, floor.pattern));
     if (this.floorMesh.visible) this.glass.uCourt.value = this.floorMesh.material.map;
   }
   private laid: Floor | null = null;
@@ -365,7 +366,7 @@ export class RoomView {
   }
 
   /** A half court to scale, marked like the real thing. */
-  private markings(ground: string, paintwork: string, wood = false, photo: HTMLImageElement | null = null, over?: Floor['photo']): CanvasTexture {
+  private markings(ground: string, paintwork: string, wood = false, photo: HTMLImageElement | null = null, over?: { tiles?: number; lines: string }, pattern?: Floor['pattern']): CanvasTexture {
     const w = 2.7, d = ROOM.depth;
     return paint(2048, 2048, (x) => {
       const u = 0.0415; // one real foot
@@ -377,7 +378,8 @@ export class RoomView {
       const box = (hw: number, z0: number, z1: number) => { x.beginPath(); x.rect(X(-hw), Z(z0), X(hw) - X(-hw), Z(z1) - Z(z0)); };
       x.fillStyle = ground; x.fillRect(0, 0, 2048, 2048);
       if (wood) boards(x);
-      if (photo && over) {
+      if (pattern) { x.save(); x.scale(2048 / w, 2048 / d); x.translate(w / 2, 0); lay(x, pattern.kind, pattern.colours); x.restore(); }
+      if (photo && over?.tiles) {
         const wide = 2048 / over.tiles, high = (wide * w) / d; // square on the court
         for (let j = 0; j * high < 2048; j++) for (let i = 0; i < over.tiles; i++) x.drawImage(photo, i * wide, j * high, wide, high);
       }
@@ -461,7 +463,7 @@ const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;\
   /** The ball's main colour, for its mirror image. */
   setBoard(b: Board): void {
     // Lit like the board itself. A glass one hardly shows.
-    this.glass.uBoard.value.set(b.colour).multiplyScalar(b.finish === 'glass' ? 0.35 : 0.86);
+    this.glass.uBoard.value.set(b.colour).multiplyScalar(b.finish !== 'glass' ? 0.86 : b.id === 'glass' ? 0.35 : 0.6);
   }
   setBall(colour: string): void { this.glass.uSkin.value.set(colour); }
 

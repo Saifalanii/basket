@@ -68,7 +68,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, WOOL = 19, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, CLOTH = 24, STAINED = 25;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, WOOL = 19, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, CLOTH = 24, STAINED = 25, PANELS = 26;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -190,6 +190,8 @@ vec3 albedo(vec3 p) {
     if (f.z > 0.0 && f.y * f.x > 0.0) col = mix(uA, uB, step(0.0, f.y));
   } else if (uPattern == 2) {
     col = f.z > 0.0 ? uB : uA;
+  } else if (uPattern == PANELS) { // every panel in the other colour than its neighbours
+    col = f.x * f.y * f.z > 0.0 ? uB : uA;
   } else if (uPattern == 3) {
     vec3 best = vec3(9.0);
     vec3 q = p * 5.5, c0 = floor(q);

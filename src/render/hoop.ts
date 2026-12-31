@@ -232,7 +232,7 @@ export class HoopView {
     p.map = wood ? this.grain : this.painted(b);
     p.roughness = glass ? 0.08 : wood ? 0.7 : 0.95;
     p.transparent = glass;
-    p.opacity = glass ? 0.22 : 1;
+    p.opacity = !glass ? 1 : b.id === 'glass' ? 0.22 : 0.72;
     p.depthWrite = !glass;
     p.needsUpdate = true;
     this.framePaint.color.set(b.frame);

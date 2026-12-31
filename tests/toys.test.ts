@@ -10,6 +10,7 @@ const { Marbles, COUNT, inside } = await import('../src/toys/marbles.ts');
 const { EightBall, ANSWERS } = await import('../src/toys/eightball.ts');
 const { Earth } = await import('../src/toys/earth.ts');
 const { Balloon } = await import('../src/toys/balloon.ts');
+const { Cradle } = await import('../src/toys/cradle.ts');
 const { Lava } = await import('../src/toys/lava.ts');
 
 const DOWN = new Vector3(0, -1, 0), STILL = new Vector3(), OVER = new Quaternion(0, 0, 1, 0);
@@ -111,6 +112,36 @@ test('a shake blows the clouds off the Earth, and they come back', () => {
   assert.ok(t.gone > 0.3 && t.gone < 0.7, `${t.gone}`);
   run(t, 10);
   assert.equal(t.gone, 0);
+});
+
+test('as many balls swing out on one side as fall in on the other, for a good while', () => {
+  for (const n of [1, 2]) {
+    const t = new Cradle();
+    for (let i = 0; i < n; i++) t.angle[i] = -0.6;
+    let most = 0, hits = 0;
+    for (let i = 0; i < 80; i++) { run(t, 1 / 60); if (t.angle[4] > most) most = t.angle[4]; if (t.angle[4] > 0.5) for (let k = 0; k < 5; k++) assert.ok(k >= 5 - n ? t.angle[k] > 0.4 : Math.abs(t.angle[k]) < 0.08, `${n}: ${t.angle.map((a) => a.toFixed(2))}`); if (t.knock()) hits++; }
+    assert.ok(most > 0.54 && hits > 0, `${n}: ${most}`);
+    run(t, 12);
+    assert.ok(Math.max(...t.angle.map(Math.abs)) > 0.03 || Math.max(...t.speed.map(Math.abs)) > 0.1, 'still going');
+  }
+});
+
+test('the steel balls stay in their row whatever is done to them, and follow a finger', () => {
+  const t = new Cradle();
+  for (let i = 0; i < 900; i++) {
+    t.update(1 / 60, new Vector3(Math.sin(i * 0.9) * 3, -1 + Math.cos(i * 1.3) * 3, Math.sin(i)));
+    for (let k = 0; k < 5; k++) assert.ok(Math.abs(t.angle[k]) < 1.05 && (k === 0 || t.angle[k] > t.angle[k - 1] - 0.02), `${t.angle}`);
+  }
+  run(t, 90);
+  t.knock();
+  run(t, 1);
+  assert.equal(t.knock(), 0, 'quiet at last');
+  t.take('down', -0.33, -0.34); t.take('move', -0.75, -0.2);
+  run(t, 1);
+  assert.ok(t.angle[1] < -0.3 && t.angle[0] <= t.angle[1] + 0.01 && t.angle[2] > -0.05, `${t.angle}`);
+  t.take('up', -0.75, -0.2);
+  run(t, 0.7);
+  assert.ok(t.angle[4] > 0.2 && t.angle[3] > 0.2, `${t.angle}`);
 });
 
 test('a balloon floats on its thread, follows a pull, bursts at a tap, and a new one comes', () => {
