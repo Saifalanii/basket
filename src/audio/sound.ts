@@ -1,3 +1,4 @@
+import { Fade } from './fade.ts';
 import type { ToyId } from '../toys/list.ts';
 import type { Bounce } from '../game/progress.ts';
 import type { Surface } from '../physics/world.ts';
@@ -21,7 +22,7 @@ export const FILES = {
 };
 type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins';
 /** A long recording that plays, or is on its way. */
-interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; level: number; from: number } | null }
+interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; level: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
 export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loop: number }>> = {
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
@@ -85,7 +86,14 @@ export class Sound {
   }
 
   suspend(): void { void this.ctx?.suspend().catch(() => {}); }
-  resume(): void { void this.ctx?.resume().catch(() => {}); }
+  /** Back from another app: everything comes up softly. */
+  resume(): void {
+    const { ctx, whole } = this;
+    if (!ctx) return;
+    if (whole) { whole.go(0, ctx.currentTime, 0); whole.go(1, ctx.currentTime, 1); }
+    void ctx.resume().catch(() => {});
+  }
+  private whole: Fade | null = null;
 
   setVolumes(effects: number, music: number): void {
     this.effects = effects;
@@ -103,7 +111,10 @@ export class Sound {
     this.ctx = ctx;
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -8; limiter.ratio.value = 6; limiter.attack.value = 0.002; limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
+    const out = ctx.createGain();
+    this.whole = new Fade(out.gain);
+    this.whole.go(1, ctx.currentTime, 0);
+    limiter.connect(out).connect(ctx.destination);
     this.fx = ctx.createGain();
     this.fx.gain.value = this.effects;
     this.fx.connect(limiter);
@@ -125,15 +136,21 @@ export class Sound {
     const { ctx, limiter, piano } = this;
     if (!ctx || !limiter) return;
     const wanted = () => this.wanted && this.loud > 0;
-    if (!wanted()) {
-      if (!piano) return;
-      piano.gain.gain.cancelScheduledValues(ctx.currentTime);
-      piano.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-      piano.source.stop(ctx.currentTime + 1);
-      this.piano = null;
+    if (piano) {
+      const on = wanted();
+      if (on === piano.on) return;
+      piano.on = on;
+      const seconds = piano.fade.go(on ? 1 : 0, ctx.currentTime);
+      clearTimeout(piano.end);
+      if (!on) piano.end = setTimeout(() => {
+        // Next time it goes on from here.
+        this.bar = (this.bar + ctx.currentTime - piano.since) % MENU.loop;
+        piano.source.stop();
+        this.piano = null;
+      }, seconds * 1000 + 100);
       return;
     }
-    if (piano) return;
+    if (!wanted()) return;
     try {
       this.score ??= fetch(`./sounds/${MENU.file}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
       const buffer = await this.score;
@@ -142,16 +159,20 @@ export class Sound {
       source.buffer = buffer;
       source.loop = true; source.loopStart = 0.3; source.loopEnd = 0.3 + MENU.loop;
       gain.gain.value = MENU.level * this.loud;
-      source.connect(gain).connect(limiter);
-      source.start(0, 0.3);
-      this.piano = { source, gain };
+      const veil = ctx.createGain(), fade = new Fade(veil.gain);
+      source.connect(gain).connect(veil).connect(limiter);
+      source.start(0, 0.3 + this.bar);
+      fade.go(1, ctx.currentTime);
+      this.piano = { source, gain, fade, on: true, since: ctx.currentTime, end: undefined };
     } catch { this.score = null; }
   }
   private wanted = false;
   private loud = 0;
   private limiter: AudioNode | null = null;
   private score: Promise<AudioBuffer> | null = null;
-  private piano: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private piano: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; on: boolean; since: number; end: ReturnType<typeof setTimeout> | undefined } | null = null;
+  /** Seconds into the tune at which it was last left. */
+  private bar = 0;
 
   /** Stop near-identical contacts from machine-gunning. */
   private ready(key: string, gap: number): boolean {
@@ -324,7 +345,7 @@ export class Sound {
   private under(k: number): void {
     this.softer = k;
     const { voice } = this.near;
-    if (voice && this.ctx && this.ctx.currentTime > voice.from) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, 0.6);
+    if (voice && this.ctx) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, 0.6);
   }
   private softer = 1;
   /** Change what is heard in a layer. A recording is only loaded when it is wanted. */
@@ -334,10 +355,8 @@ export class Sound {
     const { ctx } = this;
     if (!ctx) return;
     if (layer.voice) {
-      const { source, gain } = layer.voice;
-      gain.gain.cancelScheduledValues(ctx.currentTime);
-      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
-      source.stop(ctx.currentTime + 0.8);
+      const { source, fade } = layer.voice;
+      source.stop(ctx.currentTime + fade.go(0, ctx.currentTime) + 0.05);
       layer.voice = null;
     }
     const sound = name && AMBIENCE[name];
@@ -350,18 +369,19 @@ export class Sound {
       source.buffer = buffer;
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
-      gain.gain.setValueAtTime(0, ctx.currentTime);
-      if (name !== 'rain' && name !== 'hourglass' && name !== 'earth') gain.gain.linearRampToValueAtTime(level * (layer === this.near ? this.softer : 1), ctx.currentTime + 0.9);
-      source.connect(gain).connect(this.fx);
+      // These three are only heard as something moves.
+      gain.gain.value = name === 'rain' || name === 'hourglass' || name === 'earth' ? 0 : level * (layer === this.near ? this.softer : 1);
+      const veil = ctx.createGain(), fade = new Fade(veil.gain);
+      source.connect(gain).connect(veil).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
-      layer.voice = { source, gain, level, from: ctx.currentTime + 1 };
+      fade.go(1, ctx.currentTime);
+      layer.voice = { source, gain, fade, level };
     } catch { /* quiet without it */ }
   }
   /** The waves grow as the bottle is shaken, 0 to 1. */
   swell(k: number): void {
-    // Not before it has faded in, or the two pull the volume to and fro.
     const { voice } = this.near;
-    if (voice && this.ctx && this.ctx.currentTime > voice.from && this.ready('swell', 0.15)) voice.gain.gain.setTargetAtTime(voice.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
+    if (voice && this.ctx && this.ready('swell', 0.15)) voice.gain.gain.setTargetAtTime(voice.level * (1 + 0.9 * k), this.ctx.currentTime, k > 0.1 ? 0.2 : 1.2);
   }
   /** Sand is heard as long as it moves, 0 to 1. */
   trickle(k: number): void {

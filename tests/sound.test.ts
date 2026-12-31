@@ -33,3 +33,28 @@ test('every sound the game asks for is there and not empty', () => {
     assert.ok(existsSync(path) && statSync(path).size > 2000, path);
   }
 });
+
+test('one sound gives way to another without a cut, also when it turns round halfway', async () => {
+  const { Fade, CROSS } = await import('../src/audio/fade.ts');
+  const make = () => {
+    let points: [number, number][] = [];
+    const param = { value: 0, cancelScheduledValues: () => { points = []; }, setValueAtTime: (v: number, t: number) => { points.push([t, v]); }, linearRampToValueAtTime: (v: number, t: number) => { points.push([t, v]); } };
+    const heard = (t: number) => {
+      const i = points.findIndex(([at]) => at > t);
+      if (i < 0) return points[points.length - 1][1];
+      const [a, b] = [points[i - 1], points[i]];
+      return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+    };
+    return { fade: new Fade(param as unknown as AudioParam), heard };
+  };
+  const a = make(), b = make();
+  a.fade.go(1, 0, 0);
+  assert.equal(a.heard(0), 1, 'at once, if it takes no time');
+  a.fade.go(0, 5); b.fade.go(1, 5);
+  for (let t = 5; t < 5 + CROSS; t += 0.05) assert.ok(Math.abs(a.heard(t) ** 2 + b.heard(t) ** 2 - 1) < 0.02, `as loud all the way, at ${t}`);
+  assert.ok(a.heard(9) < 1e-6 && b.heard(9) > 0.999);
+  b.fade.go(0, 10);
+  const before = b.heard(10.7), seconds = b.fade.go(1, 10.7);
+  assert.ok(Math.abs(b.heard(10.7) - before) < 0.01 && before > 0.3 && before < 0.99);
+  assert.ok(Math.abs(seconds - 0.7) < 1e-6);
+});
