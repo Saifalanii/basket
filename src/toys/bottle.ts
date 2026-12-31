@@ -2,7 +2,7 @@ import {
   BackSide, CylinderGeometry, DynamicDrawUsage, FrontSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
   Quaternion, SphereGeometry, Vector2, Vector3,
 } from 'three';
-import { dice, fuse, glass, part, picture, type Toy } from './parts.ts';
+import { dice, glass, part, picture, type Toy } from './parts.ts';
 import { ship, SHIP_LONG } from './ship.ts';
 import { bodyOf, liquid, Slosh, surfaceOf } from './water.ts';
 
@@ -34,7 +34,8 @@ const DROPS = 110;
 /** A corked bottle, half a sea inside it, and a ship that rides on whatever the sea does. */
 export class Bottle implements Toy {
   readonly group = new Group();
-  readonly ship = fuse(ship());
+  readonly ship = new Group();
+  readonly loaded = typeof document === 'undefined' ? Promise.resolve() : ship(this.ship).catch(() => { /* not there without a connection */ });
   private readonly water = new Slosh();
   /** Height of the surface above the bottle's middle, along `level`. */
   height = 0;
