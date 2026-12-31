@@ -22,6 +22,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `toss` | A coin pinging as it is flipped: el_boss, https://freesound.org/s/677853/ |
 | `coindrop` | A coin falling onto a table: Diim_1, https://freesound.org/s/854261/ |
 | `wobble` | A coin spinning on a table: magion, https://freesound.org/s/617234/ |
+| `pile-1..5` | Coins dropped one by one onto other coins: kinglseyzissou, https://freesound.org/s/435780/ |
 | `cookie` | A fortune cookie: Stervil98, https://freesound.org/s/581385/ |
 | `meow` | A cat: skymary, https://freesound.org/s/412017/ |
 | `scratch` | A razor blade on glass: y.t., https://freesound.org/s/266432/ |

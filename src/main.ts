@@ -435,6 +435,7 @@ function goMenu(): void {
   demoIn = 1.6;
   ui.ready(null);
   ui.show('menu');
+  ui.payOut();
   stage.cover(ui.panel());
   releaseScreen();
 }
@@ -674,6 +675,7 @@ const ui = new UI(document.getElementById('ui')!, progress, {
   wear(kind, id) { progress.data[kind] = id; progress.save(); dress(); },
   tryOn(kind, id) { const was = progress.data[kind]; progress.data[kind] = id; dress(); progress.data[kind] = was; },
   bought() { sound.prize('coin'); },
+  counted() { sound.counted(); },
   portraits: (ids) => stage.portraits(ids),
   onPortrait: (then) => { stage.onPortrait = then; },
   burn: (on) => { stage.fire.goal = on ? 1 : 0; },

@@ -64,6 +64,8 @@ export interface Actions {
   /** Put something on without keeping it. */
   tryOn(kind: Kind, id: string): void;
   bought(): void;
+  /** One of the coins of a game reaches the others. */
+  counted(): void;
   portraits(ids: string[]): Record<string, string>;
   /** Say when a picture that was still missing can be taken. */
   onPortrait(then: () => void): void;
@@ -329,8 +331,60 @@ export class UI {
 
   // ---- menu ------------------------------------------------------------
 
+  /** The coins that the menu has shown, and how far the count is while those of a game are added. */
+  private known: number | null = null;
+  private counting: number | null = null;
+  private counts = 0;
+
+  /** Back in the menu: the coins earned since fly up to the others, and each is heard as it lands. */
+  payOut(): void {
+    const to = this.progress.data.bank, from = this.known ?? to, earned = to - from, run = ++this.counts;
+    this.known = to;
+    this.counting = null;
+    if (earned <= 0) return;
+    const { menu } = this.screens, many = Math.max(4, Math.min(12, Math.round(earned / 10)));
+    const purse = () => menu.querySelector<HTMLElement>('#wallet')!;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const box = this.root.getBoundingClientRect();
+    const plus = h('b', { cls: 'earned num', 'aria-hidden': 'true' }, `+${earned.toLocaleString('en')}`), flying: HTMLElement[] = [plus];
+    /** Off to a game or another page: all of it is there at once. */
+    const done = () => { if (run === this.counts) this.counting = null; for (const el of flying) el.remove(); };
+    const land = (k: number) => {
+      if (!menu.classList.contains('on') || run !== this.counts) { done(); return; }
+      this.counting = Math.round(from + (earned * k) / many);
+      purse().replaceChildren(coins(this.counting));
+      purse().animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+      this.act.counted();
+      if (k === many) { this.counting = null; setTimeout(done, 900); }
+    };
+    this.counting = from;
+    purse().replaceChildren(coins(from));
+    setTimeout(() => {
+      if (!menu.classList.contains('on') || run !== this.counts) { done(); return; }
+      const at = purse().getBoundingClientRect(), x = at.left + at.width / 2 - box.left, y = at.top + at.height / 2 - box.top;
+      plus.style.cssText = `left:${x}px;top:${at.bottom - box.top + 8}px`;
+      this.root.append(plus);
+      for (let k = 1; k <= many; k++) {
+        const wait = (k - 1) * 120;
+        setTimeout(() => land(k), wait + 520);
+        if (still) continue;
+        const coin = h('i', { cls: 'flying' }), side = ((k * 5) % 7 - 3) * 24;
+        coin.innerHTML = COIN;
+        coin.style.cssText = `left:${x}px;top:${y}px`;
+        flying.push(coin);
+        this.root.append(coin);
+        coin.animate([
+          { transform: `translate(${side}px, ${box.height * 0.42}px) scale(.5)`, opacity: 0 },
+          { transform: `translate(${side * 1.25}px, ${box.height * 0.3}px) scale(1.5)`, opacity: 1, offset: 0.3 },
+          { transform: 'none', opacity: 1 },
+        ], { duration: 520, delay: wait, easing: 'cubic-bezier(.45,0,.75,.6)', fill: 'backwards' }).onfinish = () => coin.remove();
+      }
+    }, 550);
+  }
+
   private renderMenu(): void {
     const { act, progress } = this;
+    this.known = Math.min(this.known ?? Infinity, progress.data.bank); // some may have been spent
     const mode = MODES.find((m) => m.id === this.mode)!;
     const best = progress.bestFor(this.mode);
     const tag = this.mode === 'challenge' ? `${progress.data.challenges.length} of ${CHALLENGES.length} done`
@@ -353,7 +407,7 @@ export class UI {
     this.screens.menu.replaceChildren(
       h('h1', {}, 'Pocket Hoops'),
       this.versionEl,
-      this.looks(h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(progress.data.bank))),
+      this.looks(h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(this.counting ?? progress.data.bank))),
       h('div', { cls: 'foot panel' },
         h('div', { cls: 'pages', role: 'group', 'aria-label': 'Game mode' }, ...MODES.map((m) => h('button', {
           'aria-pressed': m.id === this.mode, 'data-mode': m.id, 'aria-label': m.name, onclick: () => this.turn(MODES.indexOf(m) - at),
@@ -1301,7 +1355,7 @@ export class UI {
       const up = this.shown.score >= 0 && (run ? headline < this.shown.score : headline > this.shown.score);
       this.shown.score = headline;
       this.scoreEl.textContent = String(headline);
-      if (up) this.scoreEl.animate([{ transform: 'scale(1.22) translateY(-3%)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+      if (up) this.scoreEl.animate([{ transform: 'scale(1.1) translateY(-3%)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });
     }
     let left = '', leftText = '', hurry = false;
     const tide = s instanceof TideSession ? s : null, glass = s instanceof ShatterSession ? s : null;

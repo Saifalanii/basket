@@ -9,7 +9,7 @@ export const FILES = {
   net: ['net-1', 'net-2'], tick: ['tick'], clapping: ['clapping-1', 'clapping-2'],
   chime: ['chime-79', 'chime-84', 'chime-91', 'chime-96'], ignite: ['ignite'],
   whistle: ['whistle'], tada: ['tada'], shock: ['shock'], ice: ['ice-1', 'ice-2', 'ice-3'], shatter: ['shatter'], wipe: ['wipe-1', 'wipe-2', 'wipe-3'],
-  crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
+  crack: ['crack-1', 'crack-2'], smash: ['smash'], splash: ['splash-1', 'splash-2'], coin: ['coin-1', 'coin-2'], pile: ['pile-1', 'pile-2', 'pile-3', 'pile-4', 'pile-5'], sleigh: ['sleigh-1', 'sleigh-2', 'sleigh-3'],
   rustle: ['rustle-1', 'rustle-2', 'rustle-3'], pour: ['pour'], fizz: ['fizz'], thunder: ['thunder-1', 'thunder-2', 'thunder-3'],
   toss: ['toss'], coindrop: ['coindrop'], wobble: ['wobble'], cookie: ['cookie'], slice: ['slice'], paper: ['paper'],
   meow: ['meow'], scratch: ['scratch'], clink: ['clink'],
@@ -300,6 +300,9 @@ export class Sound {
     const notes = { clock: [79, 84], star: [84, 91], gift: [79, 84, 91, 96] }[kind];
     notes.forEach((n, i) => this.note(n, 0.5, i * 0.08));
   }
+  /** One coin lands on the others, as what a game earned is counted. */
+  counted(): void { this.clip('pile', 0.8); }
+
   /** The coin that is tossed, and the fortune cookie. */
   rescue(what: 'pop' | 'slice' | 'toss' | 'coindrop' | 'wobble' | 'cookie' | 'paper' | 'rattle', level = 1): void {
     if (!this.ready(what, 0.08)) return;
