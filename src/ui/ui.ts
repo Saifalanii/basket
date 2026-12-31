@@ -1460,7 +1460,7 @@ export class UI {
     this.guide('smash', [
       [svg(WHOLE), 'Don\u2019t hit the glass', 'Hard shots crack it. Tilting and rolling never do.', chips('No clock, take your time')],
       [svg(CRACKED), `${PANES} cracks and it breaks`, 'Then the game is over.'],
-      [BALL, 'Score before that', 'The glass gets thinner with every shot.', chips(`After ${PAPER - 1} shots every miss cracks it`)],
+      [BALL, 'Score before that', 'The glass gets thinner, the ring smaller.', chips(`After ${PAPER - 1} shots every miss cracks it`)],
     ]);
   }
 
@@ -1702,6 +1702,7 @@ export class UI {
     const extra: string[] = [];
     if (a.bonusSeconds) this.addTime(a.bonusSeconds);
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
+    if (a.narrower) extra.push('The ring gets smaller');
     if (a.life) extra.push('One life back');
     if (a.again) {
       if (!a.again.star) extra.push(a.again.seconds ? 'Time doubled' : 'Prize doubled');
@@ -1710,7 +1711,7 @@ export class UI {
     if (a.tripled) extra.push(a.doubled ? 'Six times the points' : 'Triple points'); else if (a.doubled) extra.push('Double points');
     if (a.again?.star) extra.push('Next one too');
     if (a.coins) extra.push(`${a.coins} coins`);
-    if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.life ? 1 : 0)].join(', '), 2200, true); return; }
+    if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.narrower || a.life ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer || !!a.saved);
   }
 

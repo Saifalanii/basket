@@ -1,4 +1,6 @@
-import { Session } from './rules.ts';
+import { USUAL_RIM_R } from '../physics/dimensions.ts';
+import { Session, type Award } from './rules.ts';
+import type { Basket } from './shot.ts';
 
 /** The glass breaks at this many cracks. */
 export const PANES = 3;
@@ -17,6 +19,13 @@ const BRUSH = 1.8;
 export const PAPER = 21;
 
 /**
+ * The ring gets narrower every few baskets, or someone who aims well would never miss. A higher hoop would not
+ * do that: the flick is matched to it, and simulated players scored just as often.
+ */
+export const NARROWER = 6;
+const RINGS = [USUAL_RIM_R, 0.335, 0.32];
+
+/**
  * Shatter: a case of thin glass, and no clock. A wild shot cracks it, and at the last crack everything
  * comes down and the game is over. Only shots count: a ball that rolls into the glass because the phone
  * is tilted hits it just as hard, and nobody could line up a shot without that.
@@ -30,6 +39,17 @@ export class ShatterSession extends Session {
 
   /** The glass is gone. */
   get broken(): boolean { return this.cracks >= PANES; }
+
+  private get narrowed(): number { return Math.min(RINGS.length - 1, Math.floor(this.tally.baskets / NARROWER)); }
+  /** How wide the ring is now. */
+  get ring(): number { return RINGS[this.narrowed]; }
+
+  override basket(b: Basket): Award | null {
+    const before = this.narrowed;
+    const award = super.basket(b);
+    if (award && this.narrowed > before) award.narrower = true;
+    return award;
+  }
 
   /** What the glass still stands. The first shot meets it new. */
   get stands(): number { return Math.max(THINNEST, STRONG * THINNER ** Math.max(0, this.tally.attempts - 1)); }

@@ -2,15 +2,18 @@ import type { Basket, Miss } from './shot.ts';
 import { Session, type Award } from './rules.ts';
 
 /** Seconds the water takes from the bottom to the net: at first, and at its fastest. */
-const SLOWEST = 18, FASTEST = 1.5;
+const SLOWEST = 18, FASTEST = 1;
 /** Each basket makes it this much quicker. */
 const HOTTER = 0.945;
 /** How far a miss makes it leap. */
 export const LEAP = 0.14;
 /** The share of the way that a basket pushes it back down. */
 export const PUSH = { basket: 0.26, swish: 0.42 };
-/** What is left of that after each basket, so that no game goes on for ever. */
-const WEAKER = 0.98;
+/**
+ * What is left of that after each basket. As the water waits for a ball in the air, someone who never misses and
+ * shoots again at once could go on for minutes; like this even they last about 70 seconds, and most players 40.
+ */
+const WEAKER = 0.96;
 
 /**
  * High Tide: the ball lies in the water, and the water rises towards the hoop. Every basket pushes it

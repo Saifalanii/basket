@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PANES, PAPER, ShatterSession, STRONG } from '../src/game/glass.ts';
+import { NARROWER, PANES, PAPER, ShatterSession, STRONG } from '../src/game/glass.ts';
 import { LEAP, TideSession, PUSH } from '../src/game/tide.ts';
 import { World } from '../src/physics/world.ts';
 import { BALL_R, CASE, RIM, ROOM, waterAt, waterOver } from '../src/physics/dimensions.ts';
@@ -129,11 +129,24 @@ test('on the sea the ball bounces once and then lies in the water, on any phone 
   ROOM.floor = was;
 });
 
+test('in Shatter the ring gets narrower every few baskets, down to a ring that a ball still fits through well', () => {
+  const s = new ShatterSession();
+  const rings = [s.ring];
+  for (let i = 1; i <= NARROWER * 6; i++) {
+    const award = swish(s)!;
+    if (award.narrower) { assert.equal(i % NARROWER, 0); rings.push(s.ring); }
+  }
+  assert.equal(rings.length, 3);
+  rings.forEach((r, i) => assert.ok(!i || r < rings[i - 1]));
+  assert.ok(rings[2] > BALL_R * 1.35);
+  assert.equal(new ShatterSession().ring, rings[0], 'the next game starts wide');
+});
+
 test('High Tide ends, even for a player who never misses', () => {
   const s = new TideSession();
   let time = 0;
   for (; !s.over && time < 300; time += 0.9) { swish(s); s.tick(0.9); }
-  assert.ok(time > 25 && time < 90, `${time}`);
+  assert.ok(time > 25 && time < 60, `${time}`);
 });
 
 test('once the hoop has gone under, the ball floats over it', () => {

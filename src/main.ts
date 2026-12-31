@@ -77,7 +77,7 @@ function dress(): void {
 }
 
 const tracker = new ShotTracker({
-  attempt(flicked) { netHeard = false; if (flicked && state === 'play') session?.attempt(); },
+  attempt(flicked) { netHeard = false; if (session instanceof ShatterSession && state === 'play' && !session.over) sizeHoop(Math.min(RIM_R, session.ring)); if (flicked && state === 'play') session?.attempt(); },
   basket(b) {
     recorder.event(now(), 'basket', b.kind);
     if (state !== 'play' || !session) { stage.scored(b.kind === 'swish'); return; }
@@ -345,6 +345,14 @@ function sizeHoop(radius: number): void {
   world.net.hang();
   stage.hoop.fit();
   stage.ice.fit();
+}
+
+/** Shatter: the ring closes a little, once the ball has come down and the net hangs still again. */
+let settled = 0;
+function narrowRing(dt: number): void {
+  if (!(session instanceof ShatterSession) || state !== 'play' || session.over || RIM_R <= session.ring) { settled = 0; return; }
+  settled = tracker.active || world.net.touching > 0 || world.pos.y > RIM.y - 0.7 ? 0 : settled + dt;
+  if (settled > 0.35) sizeHoop(Math.max(session.ring, RIM_R - dt * 0.05));
 }
 
 /** Get the court ready for a mode, or for none. */
@@ -848,6 +856,7 @@ function tick(real: number): number {
     else if (session.timeLeft === 0 || session.over || session.resting) { if (!session.resting) honk(); }
     else if (before !== null && session.timeLeft! < 5 && Math.ceil(before) !== Math.ceil(session.timeLeft!)) sound.tick(false);
   }
+  narrowRing(dt);
   followToss();
   tellFate();
   raiseWater(dt);
