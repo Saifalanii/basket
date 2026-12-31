@@ -508,6 +508,12 @@ export class Stage {
     const aside = [this.confetti.mesh, this.prizes.group, this.ice.lid, this.ice.icicles, this.cat_?.group, this.rescue_?.group, this.lights?.mesh, this.rail, fire.mesh, fire.embers]
       .filter((o): o is NonNullable<typeof o> => !!o?.visible);
     for (const o of aside) o.visible = false;
+    // From here the end of the glass can be seen, which in the game is off the screen. So the case gets its foot.
+    const { tank } = this, deep = CASE.foot;
+    CASE.foot = CASE.shallow;
+    tank.update();
+    tank.group.visible = true;
+    room.setFoot(ROOM.floor - CASE.foot + 0.05);
     const { goal } = fire;
     renderer.setPixelRatio(1);
     renderer.setSize(pixels, pixels, false);
@@ -534,6 +540,9 @@ export class Stage {
     fire.goal = goal;
     hoop.group.visible = true;
     net.pos.set(swinging[0]); net.prev.set(swinging[1]);
+    CASE.foot = deep;
+    tank.group.visible = false;
+    room.setFoot(-99);
     for (const o of aside) if (o !== fire.mesh && o !== fire.embers) o.visible = true;
     this.dress(as);
     renderer.setPixelRatio(ratio);
