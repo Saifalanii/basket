@@ -4,7 +4,7 @@ import {
 } from 'three';
 import type { Flavour } from './list.ts';
 import { dice, fuse, glass, matte, part, picture, type Toy } from './parts.ts';
-import { bodyOf, liquid, Slosh, surfaceOf } from './water.ts';
+import { bodyOf, dropsOf, dropSize, liquid, putDrop, Slosh, surfaceOf } from './water.ts';
 
 /** It stands along x: a round body, a shoulder, and a short neck with a lid and a straw. */
 const BODY = 0.47, NECK = 0.23, FLOOR = -0.98, SHOULDER = 0.42, THROAT = 0.74, TOP = 0.92, CURVE = 0.14;
@@ -108,9 +108,9 @@ export class Juice implements Toy {
     this.slice.add(disc(0.2, 0.05, this.rind), disc(0.186, 0.054, white), disc(0.172, 0.058, this.flesh));
 
     this.stream = new Mesh(new CylinderGeometry(0.03, 0.022, 1, 14).rotateZ(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0.9 }));
-    this.drops = new InstancedMesh(new SphereGeometry(0.013, 10, 8), new MeshStandardMaterial({ roughness: 0.2, transparent: true, opacity: 0.9 }), DROPS);
+    this.drops = dropsOf(this.uniforms, DROPS);
     this.bubbles = new InstancedMesh(new SphereGeometry(0.011, 10, 8), new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), BUBBLES);
-    for (const m of [this.drops, this.bubbles]) { m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; }
+    this.bubbles.instanceMatrix.setUsage(DynamicDrawUsage); this.bubbles.frustumCulled = false;
 
     const back = new Mesh(outer, glass('#e8f4ff', BackSide, 0.5)), front = new Mesh(outer, glass('#f2f8ff'));
     back.renderOrder = 1; far.renderOrder = 2; this.surface.renderOrder = 3; this.drops.renderOrder = this.stream.renderOrder = 4; near.renderOrder = 5; this.bubbles.renderOrder = 6; front.renderOrder = 7; scale.renderOrder = 8;
@@ -132,7 +132,6 @@ export class Juice implements Toy {
     u.uDark.value.copy(light).lerp(deep, 0.5); u.uLight.value.copy(light);
     u.uClear.value = 0.52; // thicker than water
     this.stream.material.color.copy(light).lerp(deep, 0.3);
-    (this.drops.material as MeshStandardMaterial).color.copy(light);
     this.rind.color.set(flavour.deep);
     this.lid.color.set(flavour.light);
     this.flesh.map?.dispose();
@@ -212,7 +211,7 @@ export class Juice implements Toy {
       else { const from = this.points[Math.floor(this.random() * POINTS)]; d.p.copy(from).addScaledVector(up, this.height - from.dot(up) + 0.005); }
       if (Math.hypot(d.p.y, d.p.z) > radius(d.p.x) - 0.02) continue;
       d.v.set(this.random() - 0.5, this.random() - 0.5, this.random() - 0.5).multiplyScalar(0.9).addScaledVector(up, 0.6 + this.random() * 1.2 * Math.min(1.3, 0.5 + wild));
-      d.life = 2; d.size = 0.4 + this.random() * 0.9;
+      d.life = 2; d.size = dropSize(this.random());
     }
     this.flying.forEach((d, i) => {
       if (d.life > 0) {
@@ -224,8 +223,7 @@ export class Juice implements Toy {
         d.p.x = Math.max(FLOOR + 0.02, Math.min(TOP - 0.02, d.p.x));
         if (d.p.dot(up) < this.height - 0.01) d.life = 0;
       }
-      const s = d.life > 0 ? d.size * Math.min(1, d.life * 4) : 0;
-      this.drops.setMatrixAt(i, M.makeScale(s, s, s).setPosition(d.p));
+      putDrop(this.drops, i, d);
     });
     this.drops.instanceMatrix.needsUpdate = true;
   }

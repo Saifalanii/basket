@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { GIVES, WORN, NARROWER, PANES, PAPER, ShatterSession, STRONG } from '../src/game/glass.ts';
 import { LEAP, TideSession, PUSH } from '../src/game/tide.ts';
 import { World } from '../src/physics/world.ts';
@@ -144,6 +145,17 @@ test('on the sea the ball bounces once and then lies in the water, on any phone 
     assert.ok(Math.abs(over()) < BALL_R && w.pos.z > -0.75, `lies at ${over()}, ${w.pos.z}`);
   }
   ROOM.floor = was;
+});
+
+test('every dive into the sea splashes: the first, and the one after which the ball stays', () => {
+  const w = sea(0), dives: boolean[] = [];
+  w.onImpact = (hit) => { if (hit.surface === 'shell' && hit.normal.y > 0.7) dives.push(w.lies); };
+  for (let shot = 0; shot < 3; shot++) {
+    w.pos.set(0, RIM.y + 0.3, RIM.z); w.vel.set(0, 0, 0);
+    if (shot) w.launch(new Vector3(0, 1, 0), 0.02);
+    for (let i = 0; i < 240 * 4; i++) w.step();
+  }
+  assert.deepEqual(dives, [false, true, false, true, false, true]);
 });
 
 test('in Shatter the ring gets narrower every few baskets, down to a ring that a ball still fits through well', () => {

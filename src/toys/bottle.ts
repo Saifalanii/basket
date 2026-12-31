@@ -1,10 +1,10 @@
 import {
-  BackSide, CylinderGeometry, DynamicDrawUsage, FrontSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
-  Quaternion, SphereGeometry, Vector2, Vector3,
+  BackSide, CylinderGeometry, FrontSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
+  Quaternion, Vector2, Vector3,
 } from 'three';
 import { dice, glass, part, picture, type Toy } from './parts.ts';
 import { ship, SHIP_LONG } from './ship.ts';
-import { bodyOf, liquid, Slosh, surfaceOf } from './water.ts';
+import { bodyOf, dropsOf, dropSize, liquid, putDrop, Slosh, surfaceOf } from './water.ts';
 
 /** The bottle lies along x: its bottom at -1, a shoulder, and a neck up to the cork. */
 const BODY = 0.56, NECK = 0.165, FLOOR = -1.02, SHOULDER = 0.52, THROAT = 0.96, CORK = 1.13, CURVE = 0.13;
@@ -70,9 +70,7 @@ export class Bottle implements Toy {
     this.surface = new Mesh(new PlaneGeometry(2.7, 2.7, 72, 72).rotateX(-Math.PI / 2), surfaceOf(this.uniforms, RADIUS, this.group.matrixWorld));
     this.surface.frustumCulled = false;
 
-    this.drops = new InstancedMesh(new SphereGeometry(0.012, 10, 8), new MeshStandardMaterial({ color: '#8fdcec', roughness: 0.15, transparent: true, opacity: 0.85 }), DROPS);
-    this.drops.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.drops.frustumCulled = false;
+    this.drops = dropsOf(this.uniforms, DROPS);
 
     const bark = picture(256, 256, (c) => {
       c.fillStyle = '#c99a62'; c.fillRect(0, 0, 256, 256);
@@ -162,7 +160,7 @@ export class Bottle implements Toy {
       d.p.copy(from).addScaledVector(up, this.height - from.dot(up) + 0.005);
       if (Math.hypot(d.p.y, d.p.z) > radius(d.p.x) - 0.02) continue;
       d.v.set(this.random() - 0.5, this.random() - 0.5, this.random() - 0.5).multiplyScalar(0.9).addScaledVector(up, 0.8 + this.random() * 1.5 * Math.min(1.3, 0.5 + wild));
-      d.life = 2; d.size = 0.4 + this.random() * 0.9;
+      d.life = 2; d.size = dropSize(this.random());
     }
     this.flying.forEach((d, i) => {
       if (d.life > 0) {
@@ -179,8 +177,7 @@ export class Bottle implements Toy {
         d.p.x = Math.max(FLOOR + 0.02, Math.min(CORK - 0.02, d.p.x));
         if (d.p.dot(up) < this.height - 0.01) d.life = 0;
       }
-      const s = d.life > 0 ? d.size * Math.min(1, d.life * 4) : 0;
-      this.drops.setMatrixAt(i, M.makeScale(s, s, s).setPosition(d.p));
+      putDrop(this.drops, i, d);
     });
     this.drops.instanceMatrix.needsUpdate = true;
   }

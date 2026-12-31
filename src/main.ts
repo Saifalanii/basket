@@ -149,7 +149,7 @@ world.onImpact = (hit) => {
   if (world.popped !== null) return;
   if (hit.speed > 1) recorder.event(now(), 'hit', struck(hit.surface, hit.normal), hit.speed);
   stage.impact(hit.surface, hit.normal, hit.speed);
-  if (world.springy && hit.surface === 'shell' && hit.normal.y > 0.7) stage.splash(hit.point, hit.speed);
+  if (world.springy && hit.surface === 'shell' && hit.normal.y > 0.7) stage.splash(hit.point, hit.speed, world.lies);
   if (state === 'menu') return;
   const what = struck(hit.surface, hit.normal);
   if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);

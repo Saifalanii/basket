@@ -1,6 +1,8 @@
 import {
-  BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, Vector2, Vector3,
+  BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RedFormat, type Texture, RepeatWrapping, ShaderMaterial, Vector2, Vector3,
 } from 'three';
+import { fetchOcean, OCEAN, RIPPLED } from './ocean.ts';
+import { picture } from './pictures.ts';
 import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
 /** The swell, with the rings that something falling in sends out. */
@@ -43,7 +45,9 @@ function drawNet(): DataTexture {
   return t;
 }
 const BLEND = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
-const DROPS = 44, BUBBLES = 26, DEEP = 3.4, CORNER = 0.27, FRONT = 0.985;
+/** The film of the splash: how many stills there are and how they lie, how much of the sea one shows, and how high its middle is over the water. */
+const FILM = { stills: 35, across: 5, down: 7, wide: 1.9, high: 1.9 * 328 / 480, middle: 0.4 };
+const BUBBLES = 26, DEEP = 3.4, CORNER = 0.27, FRONT = 0.985;
 
 /** How far the water reaches to the side at this depth, round the corners of the glass. */
 function reach(z: number): number {
@@ -95,10 +99,11 @@ function face(): BufferGeometry {
 /** A clear blue sea in place of the court. */
 export class SeaView {
   readonly group = new Group();
-  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, /** Which way a wave rolls, and for how long it has. */ uWave: { value: new Vector2(0, 9) }, /** Where the case ends and its foot begins. */ uFoot: { value: -9 }, uNet: { value: drawNet() } };
-  private readonly drops: InstancedMesh<PlaneGeometry, ShaderMaterial>;
+  private readonly u = { uOcean: OCEAN, uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, /** Which way a wave rolls, and for how long it has. */ uWave: { value: new Vector2(0, 9) }, /** Where the case ends and its foot begins. */ uFoot: { value: -9 }, uNet: { value: drawNet() } };
+  private readonly crowns: { m: Mesh; uniforms: { uAt: { value: number }; uSide: { value: number }; uReach: { value: number }; uLast: { value: number } }; pace: number }[];
 
   constructor() {
+    fetchOcean();
     const top = new Mesh(sheet(), new ShaderMaterial({
       ...BLEND, uniforms: this.u,
       vertexShader: /* glsl */ `
@@ -111,22 +116,22 @@ export class SeaView {
           vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uPower; uniform vec3 uHit; ${NET} varying vec3 vW, vH; varying vec2 vP, vS;
+        uniform float uTime, uPower; uniform vec3 uHit; ${NET} ${RIPPLED} varying vec3 vW, vH; varying vec2 vP, vS;
         void main() {
           float h = vH.x;
-          vec2 fine = 0.05 * vec2(cos(vP.x * 19.0 + uTime * 2.3 + vP.y * 8.0), cos(vP.y * 23.0 - uTime * 2.7 + vP.x * 6.0));
+          vec3 sm = rippled(vP * 0.55, uTime * 1.5); vec2 fine = -0.24 * sm.xy;
           vec3 n = normalize(vec3(-vH.y - fine.x, 1.0, -vH.z - fine.y));
           vec3 v = normalize(cameraPosition - vW), r = reflect(-v, n);
           float f = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(n, v)), 4.0);
           // Bright and shallow at the front, deeper to the back.
           vec3 sea = mix(vec3(0.0, 0.60, 0.80), vec3(0.0, 0.40, 0.78), smoothstep(0.0, ${ROOM.depth.toFixed(2)}, -vP.y));
-          sea += vec3(0.10, 0.26, 0.22) * clamp(h * 22.0, -0.8, 1.0);
+          sea += vec3(0.10, 0.26, 0.22) * clamp(h * 22.0 + (sm.x - sm.y) * 0.75, -0.9, 1.1);
           sea += vec3(0.55, 0.75, 0.62) * net(vP * 3.4 + 20.0 + n.xz, uTime * 0.55) * 0.55;
           vec3 sky = mix(vec3(0.60, 0.88, 0.98), vec3(1.0), smoothstep(0.1, 0.9, r.y));
           float sun = pow(max(0.0, dot(r, normalize(vec3(-0.35, 0.62, -0.70)))), 160.0);
           float edge = min((1.0 - abs(vS.x)) * 1.1, min(-vP.y + 0.012, vP.y + ${ROOM.depth.toFixed(2)}));
           float d = distance(vP, uHit.xy);
-          float froth = smoothstep(0.035, 0.005, edge + h * 0.35) * 0.65 + 0.9 * uPower * exp(-d * d * 22.0) * exp(-uHit.z * 1.9) + smoothstep(0.035, 0.07, h) * 0.5;
+          float froth = smoothstep(0.035, 0.005, edge + h * 0.35) * 0.65 + 0.9 * uPower * exp(-d * d * 22.0) * exp(-uHit.z * 1.9) + smoothstep(0.035, 0.07, h) * 0.5 + smoothstep(0.45, 1.0, sm.z) * 0.35;
           vec3 c = mix(mix(sea, sky, f * 0.7), vec3(1.0), clamp(froth, 0.0, 0.95)) + sun * 1.2;
           float a = clamp(0.80 + froth * 0.2 + f * 0.15, 0.0, 1.0);
           gl_FragColor = vec4(c * a, a);
@@ -176,43 +181,47 @@ export class SeaView {
     }));
     light.position.z = -ROOM.depth + 0.012;
 
-    // Thrown up where the ball goes in.
-    this.drops = new InstancedMesh(new PlaneGeometry(1, 1), new ShaderMaterial({
-      ...BLEND, uniforms: this.u,
-      vertexShader: /* glsl */ `
-        attribute vec4 aGo; uniform vec3 uHit; uniform float uPower; varying vec2 vQ;
-        void main() {
-          float t = uHit.z; vQ = position.xy * 2.0;
-          vec3 at = vec3(uHit.x + aGo.x * t, 0.02 + aGo.y * uPower * t - 6.5 * t * t, uHit.y + aGo.z * t);
-          vec4 p = viewMatrix * modelMatrix * vec4(at, 1.0);
-          // Drawn out along the way it flies.
-          float fast = clamp((aGo.y * uPower - 13.0 * t) * 0.22, -0.9, 0.9);
-          p.xy += position.xy * vec2(1.0 - 0.25 * abs(fast), 1.0 + abs(fast)) * (at.y > 0.0 && t < 1.1 ? aGo.w * (0.35 + 0.65 * uPower) * (1.0 - 0.45 * t) : 0.0);
-          gl_Position = projectionMatrix * p;
-        }`,
-      fragmentShader: /* glsl */ `
-        varying vec2 vQ;
-        void main() {
-          float d = length(vQ); if (d > 1.0) discard;
-          float a = (1.0 - smoothstep(0.82, 1.0, d)) * 0.92, shine = smoothstep(0.34, 0.2, distance(vQ, vec2(-0.3, 0.36)));
-          vec3 c = mix(vec3(0.55, 0.95, 0.98), vec3(0.08, 0.68, 0.88), smoothstep(0.5, -0.7, vQ.y));
-          gl_FragColor = vec4(mix(c, vec3(1.0), shine) * a, a);
-        }`,
-    }), DROPS);
-    this.drops.geometry.setAttribute('aGo', new InstancedBufferAttribute(new Float32Array(Array.from({ length: DROPS }, (_, i) => {
-      const a = rnd(i + 300) * 6.283, out = 0.2 + rnd(i + 330) * 0.9;
-      return [Math.cos(a) * out, 1.8 + rnd(i + 360) * 3.2, Math.sin(a) * out, 0.022 + rnd(i + 390) ** 2 * 0.075];
-    }).flat()), 4));
+    // The water that the ball throws up and drags along as it leaps out again: a film of real water (tools/splash.py),
+    // on an upright picture where it goes in. Two of them, as the ball can be back before the first has come down.
+    const film = { value: null as Texture | null };
+    picture('splash.webp', false).then((t) => { t.generateMipmaps = false; t.minFilter = LinearFilter; film.value = t; }, () => { /* the rings alone */ });
+    this.crowns = [0, 1].map(() => {
+      const uniforms = { uFilm: film, uAt: { value: 0 }, uSide: { value: 1 }, uReach: { value: 1 }, uLast: { value: 1 } };
+      const m = new Mesh(new PlaneGeometry(FILM.wide, FILM.high).translate(0, FILM.middle, 0), new ShaderMaterial({
+        ...BLEND, uniforms,
+        vertexShader: 'varying vec2 vUv; varying float vX; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vX = w.x; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uFilm; uniform float uAt, uSide, uReach, uLast; varying vec2 vUv; varying float vX;
+          vec4 still(float n) {
+            vec2 at = clamp(vec2(uSide > 0.0 ? vUv.x : 1.0 - vUv.x, vUv.y), 0.004, 0.996);
+            vec4 c = texture2D(uFilm, (vec2(mod(n, ${FILM.across}.0), ${FILM.down - 1}.0 - floor(n / ${FILM.across}.0)) + at) / vec2(${FILM.across}.0, ${FILM.down}.0));
+            return vec4(c.rgb * c.a, c.a);
+          }
+          void main() {
+            vec4 c = still(floor(uAt)) * smoothstep(uLast, uLast - 6.0, uAt) * smoothstep(uReach, uReach - 0.03, abs(vX));
+            if (c.a < 0.004) discard;
+            gl_FragColor = c;
+          }`,
+      }));
+      m.visible = false;
+      return { m, uniforms, pace: 30 };
+    });
 
-    light.renderOrder = 1; top.renderOrder = 2; front.renderOrder = 3; bubbles.renderOrder = 4; this.drops.renderOrder = 5;
-    for (const m of [top, front, bubbles, this.drops]) m.frustumCulled = false;
+    light.renderOrder = 1; top.renderOrder = 2; front.renderOrder = 3; bubbles.renderOrder = 4; for (const { m } of this.crowns) m.renderOrder = 5;
+    for (const m of [top, front, bubbles]) m.frustumCulled = false;
     bubbles.position.z = 0.002;
-    this.group.add(light, top, front, bubbles, this.drops);
+    this.group.add(light, top, front, bubbles, ...this.crowns.map(({ m }) => m));
     this.group.visible = false;
   }
 
-  /** Something falls in, this hard (0 to 1). */
-  splash(x: number, z: number, power: number): void { this.u.uHit.value.set(x, z, 0); this.u.uPower.value = power; }
+  /** Something falls in, this hard (0 to 1). If it `stays` there it pulls no water up after it. */
+  splash(x: number, z: number, power: number, stays = false): void { 
+    this.u.uHit.value.set(x, z, 0); this.u.uPower.value = power;
+    const c = this.crowns.reverse()[0], size = 0.55 + 0.5 * power, front = Math.min(-0.03, z + 0.2);
+    c.m.position.set(x, 0, front); c.m.scale.setScalar(size); c.m.visible = true;
+    c.pace = 30 / Math.sqrt(size); // small water moves faster
+    c.uniforms.uAt.value = 0; c.uniforms.uLast.value = stays ? 15 : FILM.stills - 1; c.uniforms.uSide.value = -c.uniforms.uSide.value; c.uniforms.uReach.value = reach(front);
+  }
 
   wave(way: number): void { this.u.uWave.value.set(way, 0); }
 
@@ -224,6 +233,6 @@ export class SeaView {
     this.u.uTime.value = (this.u.uTime.value + dt) % 600;
     this.u.uHit.value.z = Math.min(9, this.u.uHit.value.z + dt);
     this.u.uWave.value.y = Math.min(9, this.u.uWave.value.y + dt);
-    this.drops.visible = this.u.uHit.value.z < 1.2;
+    for (const { m, uniforms, pace } of this.crowns) if (m.visible) m.visible = (uniforms.uAt.value += dt * pace) < uniforms.uLast.value;
   }
 }

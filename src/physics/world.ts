@@ -270,7 +270,7 @@ export class World {
       velocity = velocity(this.pos, this.vel);
     }
     this.scoop = null;
-    this.heavy = false;
+    this.heavy = this.wet = false;
     this.shot = true;
     this.steer = 0;
     this.thrust = { target: velocity.clone().clampLength(0, MAX_SPEED), left: duration };
@@ -653,6 +653,8 @@ export class World {
     vel.z += ((SEA_Z + 0.1 - pos.z) / SEA_LIE - vel.z) * SEA_AIM * STEP;
     return false;
   }
+  /** It has had its bounce, and stays in the water. */
+  get lies(): boolean { return this.heavy; }
   /** This time under, the splash has been heard. */
   private wet = false;
   private pushed = -1;
