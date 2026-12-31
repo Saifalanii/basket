@@ -1,4 +1,6 @@
-Drawn after Fluent Emoji (flat) by Microsoft, https://github.com/microsoft/fluentui-emoji, turned into metal and enamel pins.
+The emblems to earn and the three medals were made for this game with an image generator.
+
+The ones to buy with coins are drawn after Fluent Emoji (flat) by Microsoft, https://github.com/microsoft/fluentui-emoji, turned into metal and enamel pins.
 
 MIT License
 
