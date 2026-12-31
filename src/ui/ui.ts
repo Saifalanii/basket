@@ -252,7 +252,7 @@ const ICONS = {
   globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
   locker: '<path fill-rule="evenodd" d="M4.500 1.500h15a2 2 0 0 1 2 2v15.500a2 2 0 0 1-2 2v1.700h-3V21h-9v1.700h-3V21a2 2 0 0 1-2-2V3.500a2 2 0 0 1 2-2zM4.700 3.700v15.100h6.200V3.700zm8.400 0v15.100h6.200V3.700zM6 5.700h3.600v1.500H6zm0 2.700h3.600v1.500H6zm8.400-2.700H18v1.500h-3.600zm0 2.700H18v1.500h-3.600zM8.300 12.200h1.600v3.300H8.300zm5.800 0h1.600v3.300h-1.600z"/>',
   cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
-  bars: '<rect x="3.500" y="12" width="4.600" height="9" rx="1.200"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.200"/><rect x="15.900" y="8" width="4.600" height="13" rx="1.200"/>',
+  podium: '<circle cx="12" cy="4.200" r="2.700"/><path d="M8.700 9.700a1.200 1.200 0 0 1 1.200-1.200h4.200a1.200 1.200 0 0 1 1.200 1.200V21H8.700z"/><path d="M1.500 14.200A1.200 1.200 0 0 1 2.700 13h4.700v8H2.700a1.200 1.200 0 0 1-1.200-1.200z"/><path d="M16.600 15.500h4.700a1.200 1.200 0 0 1 1.200 1.200v3.100a1.200 1.200 0 0 1-1.200 1.200h-4.700z"/>',
   sliders: '<path d="M4 6h8.200a3 3 0 0 1 5.600 0H20v2.600h-2.200a3 3 0 0 1-5.600 0H4zM4 15.400h2.200a3 3 0 0 1 5.600 0H20V18h-8.200a3 3 0 0 1-5.600 0H4z"/>',
 };
 const CLOCK = '<circle cx="24" cy="26" r="18" fill="#fff"/><path d="M24 16v10l7 5" stroke="#ff3d6e" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4h10" stroke="#ff3d6e" stroke-width="5" stroke-linecap="round"/>';
@@ -434,7 +434,7 @@ export class UI {
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards()),
-          link('Stats', ICONS.bars, () => this.stats()), link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys))),
+          link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys), link('Leaderboard', ICONS.podium, () => this.leaderboard()))),
     );
   }
 
@@ -941,18 +941,6 @@ export class UI {
     return '';
   }
 
-  /** The player's own numbers, and next to them everyone's scores. */
-  private stats(tab: 'mine' | 'board' = 'mine'): void {
-    const { act } = this, page = h('div'), tabs = h('div', { cls: 'pick wide' });
-    const draw = () => {
-      tabs.replaceChildren(...([['mine', 'My stats'], ['board', 'Leaderboard']] as const).map(([id, label]) =>
-        h('button', { 'data-tab': id, 'aria-pressed': id === tab, onclick: () => { act.tap(); if (tab !== id) { tab = id; draw(); } } }, label)));
-      page.replaceChildren(...(tab === 'mine' ? this.numbers() : [this.leaderboard()]));
-    };
-    draw();
-    this.sheet('Stats', [tabs, page]);
-  }
-
   private numbers(): HTMLElement[] {
     const { totals: t, best } = this.progress.data;
     const mins = Math.floor(t.seconds / 60);
@@ -974,12 +962,13 @@ export class UI {
     return `background-image:url(${this.act.portraits([known])[known] ?? 'data:,'})`;
   }
 
-  private leaderboard(): HTMLElement {
-    const { act, act: { online } } = this, page = h('div', { cls: 'board' }), spans = h('div', { cls: 'spans' }), list = h('div', { cls: 'places' });
-    page.append(spans, list, h('p', { cls: 'when' }, 'Best game of Classic. A new week starts on Monday.'));
+  /** Everyone's scores, and from there each player's own numbers. */
+  private leaderboard(): void {
+    const { act, act: { online } } = this, page = h('div', { cls: 'board' }), spans = h('div', { cls: 'pick wide' }), list = h('div', { cls: 'places' });
+    page.append(spans, list, h('button', { cls: 'secondary', id: 'my-stats', onclick: () => { act.tap(); this.stats(load); } }, 'My stats'), h('p', { cls: 'when' }, 'Best game of Classic. A new week starts on Monday.'));
     const row = (r: Row, place: number) => {
       const me = r.id === online.id;
-      return h('button', { cls: me ? 'me' : place <= 3 ? `medal${place}` : '', onclick: () => { act.tap(); this.player(r, me, load); } },
+      return h('button', { cls: me ? 'me' : place <= 3 ? `medal${place}` : '', onclick: () => { act.tap(); if (me) this.stats(load); else this.player(r); } },
         h('span', { cls: 'n' }, String(place)), h('i', { style: this.ballPicture(r.ball) }), h('b', {}, me ? `${r.name} (you)` : r.name), h('span', { cls: 'num' }, String(r.score)));
     };
     const load = () => {
@@ -1005,13 +994,26 @@ export class UI {
           h('button', { cls: 'secondary', onclick: () => { act.tap(); list.replaceChildren(); load(); } }, 'Try again'));
       });
     };
+    this.sheet('Leaderboard', [page], { id: 'leaderboard' });
     load();
-    return page;
+  }
+
+  private who(ball: string, title: string, line: string): HTMLElement {
+    return h('div', { cls: 'who' }, h('i', { style: this.ballPicture(ball) }), h('div', {}, h('b', {}, title), h('p', {}, line)));
   }
 
   /** What others can see of one player. */
-  private player(r: Row, me: boolean, changed: () => void): void {
-    const { act, act: { online } } = this;
+  private player(r: Row): void {
+    this.sheet(r.name, [
+      this.who(r.ball, `${titleAt(r.rank)}, rank ${r.rank}`, `${r.score} in Classic`),
+      fact('Shot accuracy', `${r.accuracy}%`), fact('Baskets', r.baskets), fact('Longest streak', r.streak),
+      fact('Power Play rounds won', r.power), fact('High Tide best', r.tide), fact('Shatter best', r.smash), fact('Moving Target best', r.moving), fact('Precision best', r.precision),
+    ], { id: 'player' });
+  }
+
+  /** All of the player's own numbers, on the leaderboard or not. */
+  private stats(changed: () => void): void {
+    const { act, act: { online } } = this, { rank } = this.progress.standing;
     let sure = false;
     const leave = h('button', { cls: 'secondary', id: 'leave', onclick: () => {
       act.tap();
@@ -1019,11 +1021,10 @@ export class UI {
       leave.disabled = true; leave.textContent = 'Deleting…';
       online.leave().then(() => { d.close(); changed(); }, () => { leave.disabled = false; sure = false; leave.textContent = 'No connection. Try again later'; });
     } }, 'Leave the leaderboard');
-    const d = this.sheet(r.name, [
-      h('div', { cls: 'who' }, h('i', { style: this.ballPicture(r.ball) }), h('div', {}, h('b', {}, `${titleAt(r.rank)}, rank ${r.rank}`), h('p', {}, `${r.score} in Classic`))),
-      fact('Shot accuracy', `${r.accuracy}%`), fact('Baskets', r.baskets), fact('Longest streak', r.streak),
-      fact('Power Play rounds won', r.power), fact('High Tide best', r.tide), fact('Shatter best', r.smash), fact('Moving Target best', r.moving), fact('Precision best', r.precision),
-      me && h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'rename', onclick: () => { act.tap(); d.close(); this.join(changed); } }, 'Change name'), leave),
+    const d = this.sheet('My stats', [
+      this.who(this.progress.data.ball, online.joined ? online.name : `${titleAt(rank)}, rank ${rank}`, online.joined ? `${titleAt(rank)}, rank ${rank}` : 'Not on the leaderboard yet'),
+      ...this.numbers(),
+      online.joined && h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'rename', onclick: () => { act.tap(); d.close(); this.join(changed); } }, 'Change name'), leave),
     ], { id: 'player' });
   }
 
@@ -1051,7 +1052,7 @@ export class UI {
     const { act, act: { online } } = this;
     if (s.mode !== 'classic' || !s.score || (!online.joined && online.declined)) return null;
     const line = h('button', { cls: 'standing', id: 'standing' });
-    const look = () => { act.tap(); this.stats('board'); };
+    const look = () => { act.tap(); this.leaderboard(); };
     const fill = () => {
       if (this.progress.data.settings.aimHelp === 'high') { line.textContent = 'Aim help High does not count on the leaderboard'; line.onclick = look; return; }
       if (!online.joined) {

@@ -421,8 +421,6 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 
 /* The leaderboard. */
 .pick.wide { margin: 2px 0 10px; } .pick.wide button { flex: 1; min-height: 44px; font-size: 16.5px; }
-.spans { display: flex; justify-content: center; gap: 22px; margin-bottom: 4px; } .spans button { min-height: 44px; padding: 0 6px; font-weight: 700; font-size: 16.5px; color: var(--dim); }
-.spans button[aria-pressed=true] { color: var(--pop); box-shadow: inset 0 -3px 0 -0.5px var(--pop); }
 .places { display: grid; gap: 1px; min-height: 200px; align-content: start; }
 .places > button:not(.primary, .secondary) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 3px 12px; border-radius: 15px; text-align: left; }
 .places .n { flex: none; width: 34px; height: 30px; display: grid; place-items: center; font: 850 24px/1 var(--big); color: #ffffffa6; }
@@ -435,3 +433,4 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .newball { display: block; width: 104px; height: 104px; margin: 6px auto 0; border-radius: 50%; background: center / cover; } .newname { margin: 12px 0 6px; text-align: center; font: 900 46px/1.02 var(--big); }
 #naming .secondary { width: 100%; margin: 16px 0 12px; } #naming .hush:empty { display: none; } #naming .primary + .hush { margin-top: 16px; } .quiet { display: block; width: 100%; min-height: 48px; margin-top: 12px; font-weight: 650; color: var(--dim); }
 .standing { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; margin: 2px 0 10px; padding: 6px 12px; border-radius: 16px; background: #ffffff1c; font-weight: 700; font-size: 16px; } .standing strong { font: 850 27px/1 var(--big); color: var(--pop); }
+#my-stats { width: 100%; margin-top: 4px; } #leaderboard .when { margin-top: 6px; } #leaderboard .places .primary { margin: 8px 0 6px; }
