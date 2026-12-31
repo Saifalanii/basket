@@ -868,7 +868,8 @@ export class UI {
           act.tap(); progress.data.guided = []; progress.save(); (e.currentTarget as HTMLElement).textContent = 'Ready';
         } }, 'Show again')),
         row('Level each round', 'Uses your pose after the countdown', toggle('autoLevel', 'Level each round')),
-        row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
+        row('Flick sensor', s.direct ? 'New: quicker, and a clear twist steers and spins the ball' : 'Old: as it was', pick([['old', 'Old'], ['new', 'New']], s.direct ? 'new' : 'old', (v) => { s.direct = v === 'new'; set(); draw(); })),
+        row('Your flick', (s.direct ? s.turned?.flickShots ?? 0 : s.flickShots) >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
           act.tap(); sensing(() => this.measure(draw));
         } }, 'Relearn')),
         row('Tilt response', '', slider('tilt', 0.5, 1.8, 'Tilt response')),

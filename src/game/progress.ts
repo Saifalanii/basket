@@ -1,3 +1,4 @@
+import type { Habit } from '../input/learner.ts';
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
@@ -16,6 +17,9 @@ export interface Settings {
   flickShots: number;
   /** Which way of reading flicks the three values above were learned with. */
   flickReading: number;
+  /** Read flicks from the turning sensor, and what was learned of them that way. */
+  direct: boolean;
+  turned: Habit | null;
   autoLevel: boolean;
   aimHelp: AimHelp;
   effects: number;
@@ -72,7 +76,7 @@ export interface Save extends Outfit {
 
 const FRESH: Save = {
   settings: {
-    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
+    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, direct: false, turned: null, autoLevel: true,
     aimHelp: 'medium', effects: 0.8, music: 0.5, slowMotion: true, placeSound: true, openAll: false,
   },
   totals: {

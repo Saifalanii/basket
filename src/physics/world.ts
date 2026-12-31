@@ -249,6 +249,9 @@ export class World {
    * Push the ball towards a velocity over a few hundredths of a second, as the
    * wall of a flicked toy would. A force, not a teleport: contacts still apply.
    */
+  /** Spin of the next shot: backspin against the usual, and round its upright axis (rad/s). */
+  readonly twirl = { back: 1, side: 0 };
+
   launch(velocity: Vector3 | ((from: Vector3, moving: Vector3) => Vector3), duration = 0.06): void {
     if (typeof velocity === 'function') {
       // Tipping the phone away throws its contents towards the glass (inertia acts
@@ -410,7 +413,7 @@ export class World {
       if (th.left <= 0) {
         this.thrust = null;
         // Backspin rolls off the fingers: the top of the ball turns back towards the shooter.
-        spin.set(vel.z < 0 ? BACKSPIN : -BACKSPIN, 0, 0);
+        spin.set((vel.z < 0 ? BACKSPIN : -BACKSPIN) * this.twirl.back, this.twirl.side, 0);
       }
     }
     if (pos.y > RIM.y) this.dropped = true;

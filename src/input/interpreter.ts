@@ -57,6 +57,23 @@ const MOVED = 25;
 const REST = 1.5;
 const CALM = 4;
 const EASE = 0.6;
+/**
+ * Reading a throw from the turning sensor. It gives a smooth hill, so the shot can go at the first reading past the
+ * top. It reads a little higher than turning worked out from the pose; this makes the two agree.
+ */
+const TOP = 0.985;
+const AGREES = 0.95;
+/** How long after the top the jolt of the wrist braking still counts (s). */
+const BRAKES = 0.08;
+/**
+ * Straight throws of one player differ this much in how far the wrist twists for how far it tips, so less than that
+ * steers nothing. Beyond it, steering grows by `STEER` up to `MOST_STEER`. `CURL` turns twist into spin (rad/s).
+ */
+const WOBBLE = 0.2;
+const STEER = 0.35;
+const MOST_STEER = 0.2;
+const CURL = 12;
+const MOST_CURL = 6;
 /** After a shot the phone takes hold of the ball again over this long (s), so nothing jumps. */
 const HANDOVER = 0.1;
 
@@ -67,7 +84,7 @@ export const NEUTRAL_DOWN = new Vector3(0, -Math.cos(NEUTRAL_LEAN), Math.sin(NEU
 export const DEFAULT_FLICK = 0.85;
 
 export interface InterpreterEvents {
-  flick: (strength: number, side: number, rawSpeed: number, rawSlant: number) => void;
+  flick: (strength: number, side: number, rawSpeed: number, rawSlant: number, curl: number) => void;
   /** A quick move of the wrist or arm in any direction, as one tosses a coin. Every throw is one as well. */
   toss?: (strength: number) => void;
   /** One jerk of a shake. `first` marks the start of a new shake. */
@@ -100,6 +117,12 @@ export class MotionInterpreter {
   sensitivity = 1;
   /** The player's usual sideways slant, taken off every stroke. */
   usualSlant = 0;
+  /** Read throws from the turning sensor, where the phone hands it over, instead of from the pose. */
+  direct = false;
+  /** What the turning sensor says (rad/s, about the phone's axes), and how far it has turned in the throw under way. */
+  private readonly rate = new Vector3();
+  private sensed = false;
+  private readonly stroke = new Vector3();
 
   /** Unit gravity in the device frame. */
   readonly gravity = new Vector3(0, -Math.SQRT1_2, -Math.SQRT1_2);
@@ -146,6 +169,7 @@ export class MotionInterpreter {
   private restPitch = 45;
   private pitchRate = 0;
   private fastest = 0;
+  private fastestAt = -1;
   /** The hardest moment of a toss under way, and until when the last one is not over. */
   private tossing = 0;
   private tossedUntil = -1;
@@ -224,7 +248,10 @@ export class MotionInterpreter {
   motion(
     t: number, dt: number, acc: { x: number; y: number; z: number } | null,
     withGravity: { x: number; y: number; z: number } | null, inverted: boolean,
+    rate: { x: number; y: number; z: number } | null = null,
   ): void {
+    this.sensed = this.direct && !!rate;
+    if (rate) this.rate.set(rate.x, rate.y, rate.z);
     if (!this.hasOrientation && withGravity) {
       // No orientation events: fall back to a low-passed accelerometer.
       const s = inverted ? 1 : -1;
@@ -259,7 +286,7 @@ export class MotionInterpreter {
     this.trackPitch(dt);
     this.trackTurn(dt);
     this.trackPush(dt, mag);
-    this.detectThrow(t);
+    this.detectThrow(t, dt);
     this.detectToss(t, mag);
 
     // A shot's own movement, and a shake (which throws the ball itself), are not counted here.
@@ -311,26 +338,34 @@ export class MotionInterpreter {
   /** Degrees from the resting pitch; negative when the top is tipped away. */
   private tipped(): number { return ((this.pitch - this.restPitch + 540) % 360) - 180; }
 
-  private detectThrow(t: number): void {
-    const away = -this.pitchRate;
+  private detectThrow(t: number, dt: number): void {
+    const turn = this.sensed ? this.rate : this.turn;
+    const away = this.sensed ? (-this.rate.x / RAD) * AGREES : -this.pitchRate;
     const tipped = this.tipped();
     // Twisting the phone sideways also changes its pitch, but it is not a throw. A throw with
     // a crooked wrist is, so only turning that is mostly sideways is left out.
-    const twisting = Math.hypot(this.turn.y, this.turn.z) > SIDEWAYS * Math.abs(this.turn.x);
+    const twisting = Math.hypot(turn.y, turn.z) > SIDEWAYS * Math.abs(turn.x);
     if (t < this.returnUntil) {
       // The hand is coming back: nothing it does is a shot.
       if (tipped < -8) this.quietUntil = Math.max(this.quietUntil, t + 0.15);
       else if (t >= this.quietUntil) this.returnUntil = -1;
     }
-    if (t < this.quietUntil || t < this.shakeUntil || away < MAYBE || twisting) { this.fastest = 0; return; }
+    // In a soft throw the jolt comes as the wrist brakes, just after the top.
+    const braking = this.sensed && this.fastest >= SNAP / this.sensitivity && t - this.fastestAt < BRAKES;
+    if (t < this.quietUntil || t < this.shakeUntil || ((away < MAYBE || twisting) && !braking)) { this.fastest = 0; return; }
     if (this.fastest === 0 || Math.abs(this.vSide) > Math.abs(this.throwSide)) this.throwSide = this.vSide;
+    if (this.fastest === 0) this.stroke.set(0, 0, 0);
+    if (!braking || away >= this.fastest) this.stroke.addScaledVector(turn, dt);
+    if (away >= this.fastest) this.fastestAt = t;
     this.fastest = Math.max(this.fastest, away);
     this.holdUntil = t + 0.12; // freeze the aim while the wrist is moving
-    if (this.fastest < SNAP / this.sensitivity || this.jolt < JOLT || away > this.fastest * 0.88) return;
+    if (this.fastest < SNAP / this.sensitivity || this.jolt < JOLT || away > this.fastest * (this.sensed ? TOP : 0.88)) return;
     if (this.recentReversals(t, 0.5) >= 2) return;
     const speed = this.fastest * RAD * WRIST;
     this.returnUntil = t + 1.4;
-    this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
+    // The way the top of the phone goes: sideways for each bit away.
+    if (this.sensed) this.fire(t, speed, this.stroke.z / this.stroke.x, this.stroke.y / -this.stroke.x);
+    else this.fire(t, speed, this.throwSide / Math.max(0.3, speed));
   }
 
   /** How hard is told from the peak, so it counts just after it. */
@@ -345,16 +380,18 @@ export class MotionInterpreter {
     this.events.toss?.(strength);
   }
 
-  private fire(t: number, speed: number, slant: number): void {
+  private fire(t: number, speed: number, slant: number, twist = 0): void {
     const lean = slant - this.usualSlant;
-    const aimed = Math.abs(lean) < 0.18 ? 0 : (lean - Math.sign(lean) * 0.18) * 0.7;
+    const beyond = (v: number, free: number) => (Math.abs(v) < free ? 0 : v - Math.sign(v) * free);
+    const aimed = this.sensed ? Math.max(-MOST_STEER, Math.min(MOST_STEER, beyond(lean, WOBBLE) * STEER)) : beyond(lean, 0.18) * 0.7;
+    const curl = Math.max(-MOST_CURL, Math.min(MOST_CURL, beyond(twist, WOBBLE) * CURL));
     this.quietUntil = t + 0.42;
     this.holdUntil = t + 0.4;
     this.flightUntil = t + 1.2;
     this.grip = 0;
     this.vSide = this.fastest = 0;
     this.events.flick(
-      (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed, slant,
+      (speed * this.sensitivity) / this.nominalFlick, Math.max(-0.8, Math.min(0.8, aimed)), speed, slant, curl,
     );
   }
 

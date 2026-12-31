@@ -182,15 +182,21 @@ test('the game learns a player\'s own flick within a few shots', () => {
 });
 
 /** A phone turning about the wrist, with every reading worked out from the movement. */
-function wrist(ios: boolean, pitch: (t: number) => number, move: (t: number) => [number, number], hz = 60, rest = 50, seconds = 3, bias = 0) {
-  const shots: { t: number; strength: number; side: number }[] = [];
+function wrist(ios: boolean, pitch: (t: number) => number, move: (t: number) => [number, number], hz = 60, rest = 50, seconds = 3, bias = 0, crook: number | null = null) {
+  const shots: { t: number; strength: number; side: number; curl: number }[] = [];
   let t = 0, shove = 0;
-  const m = new MotionInterpreter({ flick: (strength, side) => shots.push({ t: t - 1, strength, side }), shake: () => assert.fail('shake') });
+  const m = new MotionInterpreter({ flick: (strength, side, _raw, _slant, curl) => shots.push({ t: t - 1, strength, side, curl }), shake: () => assert.fail('shake') });
+  m.direct = crook !== null;
   const at = (s: number) => {
     const b = ((rest + pitch(s - 1)) * Math.PI) / 180, [x, y] = move(s - 1);
     return new Vector3(x, y + Math.sin(b) * 0.14, -Math.cos(b) * 0.14);
   };
   const field = new Vector3(), e = 0.002, k = ios ? -1 : 1;
+  // `crook`: how far the wrist swings to the right for each bit that it tips away; the ball gets as much twist.
+  const turning = (s: number) => {
+    const x = (((pitch(s - 1 + e) - pitch(s - 1 - e)) / (2 * e)) * Math.PI) / 180;
+    return { x, y: -x * (crook ?? 0), z: x * (crook ?? 0) };
+  };
   for (let i = 0; i < seconds * hz; i++) {
     t = i / hz;
     const beta = rest + pitch(t - 1), b = (beta * Math.PI) / 180;
@@ -199,7 +205,7 @@ function wrist(ios: boolean, pitch: (t: number) => number, move: (t: number) => 
     const read = (v: Vector3) => ({ x: v.x * k, y: (v.y * Math.sin(b) - v.z * Math.cos(b)) * k, z: (v.y * Math.cos(b) + v.z * Math.sin(b)) * k });
     m.orientation(beta, 0);
     if (i === Math.round(hz / 3)) m.calibrate();
-    m.motion(t, 1 / hz, read(a), read(a.clone().add(new Vector3(0, 9.81, 0))), ios);
+    m.motion(t, 1 / hz, read(a), read(a.clone().add(new Vector3(0, 9.81, 0))), ios, turning(t));
     m.sample(t, 1 / hz, field);
     if (t > 0.95) shove += Math.max(0, field.y) / hz;
   }
@@ -488,4 +494,30 @@ test('small tilts, short ones, a restless hand and a shot in the air never level
   const busy = new Phone(true);
   assert.deepEqual(hold(busy, 15, 6, 0, true).at, []);
   assert.equal(hold(busy, 15, 0.5).at.length, 1);
+});
+
+test('read from the turning sensor, the same throws count, sooner, and nothing else does', () => {
+  const still = (): [number, number] => [0, 0];
+  for (const hz of [60, 100]) for (const size of [-35, -45, -70]) {
+    const pitch = there(size, 0.17, 0.05, 0.3);
+    const [old, now] = [null, 0].map((crook) => wrist(true, pitch, still, hz, 50, 3, 0, crook).shots);
+    assert.equal(old.length, 1);
+    assert.equal(now.length, 1);
+    assert.ok(now[0].t < old[0].t - 0.01, `${now[0].t} ${old[0].t}`);
+    assert.ok(Math.abs(now[0].strength / old[0].strength - 1) < 0.2, `${now[0].strength} ${old[0].strength}`);
+    assert.equal(now[0].side, 0);
+    assert.equal(now[0].curl, 0);
+  }
+  const run = (t: number) => { let s = 0; for (let i = 0; i < 10; i++) s += there(-45, 0.17, 0.05, 0.3)(t - i * 0.9); return s; };
+  assert.equal(wrist(true, run, still, 60, 50, 12, 0.08, 0).shots.length, 10);
+  for (const calm of [there(-35, 0.8, 0.1, 0.8), there(-30, 0.3, 0.3, 0.3), there(40, 0.17, 0.4, 0.8)]) assert.equal(wrist(true, calm, still, 60, 50, 3, 0, 0).shots.length, 0);
+  for (const high of [0.1, -0.12]) assert.equal(wrist(true, () => 0, (t) => [0, there(high, 0.22, 0.05, 0.3)(t)], 60, 50, 3, 0, 0).shots.length, 0);
+});
+
+test('read from the turning sensor, a clear twist steers and spins the ball a little, and a small one does nothing', () => {
+  const shot = (crook: number) => wrist(true, there(-45, 0.17, 0.05, 0.3), () => [0, 0], 60, 50, 3, 0, crook).shots[0];
+  for (const c of [0.1, -0.1, 0.18]) { assert.equal(shot(c).side, 0); assert.equal(shot(c).curl, 0); }
+  assert.ok(shot(0.5).side > 0.08 && shot(0.5).curl !== 0, `right ${shot(0.5).side}`);
+  assert.ok(shot(-0.5).side < -0.08, `left ${shot(-0.5).side}`);
+  assert.ok(shot(2).side <= 0.2 && Math.abs(shot(2).curl) <= 6);
 });

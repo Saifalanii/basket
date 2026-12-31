@@ -5,6 +5,7 @@ export type MotionStatus = 'idle' | 'active' | 'denied' | 'unsupported' | 'insec
 
 type Permissioned = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
+const RAD = Math.PI / 180;
 const NONE = { x: null, y: null, z: null };
 export const now = () => performance.now() / 1000;
 
@@ -86,6 +87,8 @@ export class MotionInput {
     const r = e.rotationRate;
     const { x, y, z } = acc ?? NONE, g = withGravity ?? NONE;
     this.onReading?.(t, 1, [x, y, z, g.x, g.y, g.z, r?.alpha ?? null, r?.beta ?? null, r?.gamma ?? null]);
-    this.interpreter.motion(t, dt, acc, withGravity, this.inverted);
+    this.interpreter.motion(t, dt, acc, withGravity, this.inverted,
+      // Only Apple's order and signs of these are known from real recordings.
+      this.inverted && r && r.alpha !== null && r.beta !== null && r.gamma !== null ? { x: r.alpha * RAD, y: r.beta * RAD, z: r.gamma * RAD } : null);
   };
 }
