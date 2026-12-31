@@ -96,6 +96,8 @@ const LOUD: Record<Bounce, number> = { tennis: 1, plastic: 0.9, beach: 0.9, clac
 export type Moment = 'usual' | 'fire' | 'won' | 'last';
 /** Seconds until the horn has rung out, and people can be heard clapping. */
 const HORN = 2.7;
+/** Seconds from one round of clapping for a basket to the next, at least. */
+const CLAPS = 7;
 
 /** Plays recorded clips (see public/sounds/CREDITS.md). Speed of impact sets loudness and brightness. */
 export class Sound {
@@ -263,12 +265,13 @@ export class Sound {
 
   /**
    * People clap for a basket, louder and longer for good ones and long runs. When there is something else to
-   * hear, the fire, the end of a round or the horn, they leave it at that.
+   * hear, the fire, the end of a round or the horn, they leave it at that. They clap once and then rest: for
+   * someone who scores every second it would never stop.
    */
   basket(kind: ShotKind, streak: number, moment: Moment = 'usual'): void {
-    if (moment !== 'usual' || !this.ready('basket', 0.1)) return;
+    if (moment !== 'usual' || !this.ready('basket', CLAPS)) return;
     const fine = kind === 'swish' || kind === 'lucky';
-    this.clip('clapping', Math.min(1, (fine ? 0.65 : 0.5) + streak * 0.05), { delay: streak > 1 ? 0.5 : 0.15, seconds: Math.min(3.2, (fine ? 2 : 1.5) + streak * 0.2) });
+    this.clip('clapping', Math.min(0.85, (fine ? 0.65 : 0.5) + streak * 0.03), { delay: streak > 1 ? 0.5 : 0.15, seconds: Math.min(2.2, (fine ? 1.8 : 1.5) + streak * 0.1) });
   }
 
   private note(midi: number, level: number, delay = 0): void {
