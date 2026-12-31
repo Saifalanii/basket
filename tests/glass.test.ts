@@ -81,6 +81,23 @@ test('when the case falls apart the ball falls too, wherever it is, and the next
   CASE.foot = CASE.deep;
 });
 
+test('when the glass is gone the ball rolls away to the side, however the phone is held', () => {
+  CASE.foot = CASE.shallow;
+  for (const [x, z, fx, fz] of [[0.5, -1.8, -4, -6], [-0.4, -0.3, 4, 5], [0, -1, 0, -8], [0.3, -1.9, 0, 0]]) {
+    const w = new World();
+    w.pos.set(x, 0.8, z);
+    w.vel.set(0, 1, -5);
+    w.field.x = fx; w.field.z = fz;
+    w.shatter();
+    let back = 0;
+    for (let i = 0; i < 240 * 2.5; i++) { w.step(); if (i > 240) back = Math.min(back, w.pos.z); }
+    assert.ok(Math.abs(w.pos.x) > 1.6, `${w.pos.toArray()}`);
+    if (x) assert.equal(Math.sign(w.pos.x), Math.sign(x));
+    assert.ok(back > -0.9, `${back}`);
+  }
+  CASE.foot = CASE.deep;
+});
+
 test('the water rises, faster after every basket, and a basket pushes it down', () => {
   const s = run();
   s.tick(8);

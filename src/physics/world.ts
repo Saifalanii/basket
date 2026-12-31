@@ -100,6 +100,8 @@ const SEA_GRIP = 4;
 const SEA_AIM = 16, SEA_AIR = 0.75, SEA_Z = -0.6;
 /** The speed of the one bounce after a shot, to half the way up to the net, however high the water stands. */
 const seaSpeed = (top: number) => Math.sqrt(GRAVITY * Math.max(0.5, RIM.y - 0.65 - top - BALL_R));
+/** Shatter, when the glass is gone: how fast the ball goes to the side as it falls and once it has touched the court, how far back that is, and where it is out of sight. */
+const OUT = { fall: 0.7, roll: 2.1, z: -0.4, far: 5 };
 /** After that the ball is heavy, and lies in the water: how hard it falls (times gravity), and how firmly it drifts to where a shot is easy. */
 const SEA_HEAVY = 1.35, SEA_LIE = 0.3;
 /** The water slows it on the way down (1/s), so that it stays in sight. */
@@ -333,6 +335,17 @@ export class World {
     this.shot = false;
     this.scoop = this.thrust = null;
     this.vel.multiplyScalar(0.35);
+    const heading = this.pos.x + this.vel.x * 0.3;
+    this.way = Math.abs(heading) > 0.02 ? Math.sign(heading) : this.way;
+    this.landed = false;
+  }
+  private landed = false;
+  /** With the glass gone it falls, comes forward past what lies at the back, and rolls away to the side it was going to, however the phone is held. */
+  private leave(): void {
+    const { pos, vel } = this;
+    vel.y -= GRAVITY * STEP;
+    vel.x += (this.way * (this.landed ? OUT.roll : OUT.fall) - vel.x) * STEP / 0.25;
+    vel.z += ((OUT.z - pos.z) * 16 - vel.z * 8) * STEP;
   }
 
   /** Seconds that the ball hangs where it is, struck by lightning. The hoop and the net wait with it. */
@@ -416,17 +429,18 @@ export class World {
       this.time += STEP;
       return;
     }
-    if (pos.y < ROOM.floor - 6) { vel.set(0, 0, 0); this.time += STEP; return; } // long gone
+    if (pos.y < ROOM.floor - 6 || (this.open && Math.abs(pos.x) > OUT.far)) { vel.set(0, 0, 0); this.time += STEP; return; } // long gone
 
     if (this.popped !== null) this.lose();
-    vel.addScaledVector(this.field, STEP);
+    if (this.open) this.leave();
+    else vel.addScaledVector(this.field, STEP);
     if (this.turning > 0) this.swing();
     const gust = this.wind > 0 ? this.gust : 0;
     // It pushes a ball in the air to the right, most of all in front of the hole. On the floor the ball stays put.
     if (gust > 0 && !this.grounded) vel.x += gust * (WIND.all + WIND.near * Math.exp(-((pos.y - HOLE.y) ** 2 + (pos.z - HOLE.z) ** 2) / 0.35) * Math.max(0, 1 - (pos.x + 1) / 1.6)) * STEP;
     // Only below the hoop, so that a ball on the rim is left to real forces, and never on a
     // sea, where the ball is in the air all the time and would be thrown about.
-    if (this.shot || this.springy || pos.y > RIM.y - BALL_R) this.steer = 0;
+    if (this.shot || this.springy || this.open || pos.y > RIM.y - BALL_R) this.steer = 0;
     else {
       this.steer = Math.min(1, this.steer + STEP / 0.1);
       // Each way by itself, or a phone leaning back would make a slight sideways tilt race too.
@@ -495,7 +509,8 @@ export class World {
     this.lately.lerp(this.field, STEP / 0.25);
     this.still = this.lately.distanceTo(this.field) > STILL_FIELD ? 0 : Math.min(1, this.still + STEP / 0.5);
 
-    if (this.grounded) {
+    if (this.open) this.landed ||= this.grounded;
+    else if (this.grounded) {
       const pull = ((ROLL_PULL * Math.max(0, -this.field.y)) / ROOM.home) * STEP;
       // Sideways it only holds back a ball rolling down a tilt, so a tilt sets how far it goes.
       // It never moves one by itself: with the phone level the ball stays where it is.
