@@ -352,7 +352,8 @@ dialog header button { min-height: 44px; padding: 0 18px; border-radius: 15px; b
 .dangers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 2px; margin-top: 8px; } .dangers span { display: grid; justify-items: center; gap: 3px; font-size: 13px; line-height: 1.1; font-weight: 700; white-space: nowrap; } .dangers svg { width: 32px; height: 32px; }
 .purse b { font: 800 29px/1 var(--big); } .purse p { margin-top: 3px; }
 .saving b { display: flex; align-items: center; justify-content: space-between; } .saving b .coins { display: inline-flex; height: auto; margin: 0; background: none; font-size: 27px; } .saving em { padding: 4px 11px; border-radius: 11px; background: #ffffff24; font-style: normal; font-size: 14.5px; }
-#locker .note > div { flex: 1; } .note b { display: flex; align-items: center; justify-content: space-between; font: 800 27px/1 var(--big); } .note .num { font-weight: 800; } #locker .note p { margin-top: 3px; font-size: 16px; }
+.go-there { flex: none; min-height: 48px; padding: 0 18px; border-radius: 16px; background: var(--button); box-shadow: 0 4px 0 var(--edge); color: #fff; font: 800 23px/1 var(--big); white-space: nowrap; }
+#locker .note > div { flex: 1; min-width: 0; } .note b { display: flex; align-items: center; justify-content: space-between; font: 800 27px/1 var(--big); } .note .num { font-weight: 800; } #locker .note p { margin-top: 3px; font-size: 16px; }
 #toy-view p b { display: block; font: 800 27px/1.1 var(--big); }
 
 /* The first of its kind: a light on it, and nothing else to look at. */

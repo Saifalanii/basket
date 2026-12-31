@@ -6,8 +6,9 @@ import { test } from 'node:test';
 import { PracticeSession } from '../src/game/practice.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
-import { ACHIEVEMENTS, BALLS, HOOPS, Progress, starsOf } from '../src/game/progress.ts';
+import { ACHIEVEMENTS, BALLS, HOOPS, Progress, starsOf, type Terms } from '../src/game/progress.ts';
 import { JOURNEY } from '../src/game/journey.ts';
+import { wayTo } from '../src/game/ways.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
 import type { ShotKind } from '../src/game/shot.ts';
 
@@ -517,5 +518,20 @@ test('the third star of the far places takes its own feat', () => {
     assert.equal(p.unlocked(toy), false);
     feat(points);
     assert.ok(p.unlocked(toy) && starsOf(p.data, id)[2].won);
+  }
+});
+
+test('every locked thing leads to where it is won', () => {
+  const words: [RegExp, string][] = [[/Power Play|balloon|the cat/, 'power'], [/High Tide/, 'glass'], [/Shatter/, 'smash'], [/Moving Target/, 'endless'], [/Precision/, 'precision'], [/Classic/, 'classic']];
+  const locked = [...BALLS, ...HOOPS, ...NETS, ...FLOORS, ...GLASSES, ...BOARDS, ...PLACES].filter((x) => !(x as Terms).price && (x.needs || (x as Terms).win || (x as Terms).rank));
+  assert.ok(locked.length > 60);
+  for (const it of locked as Terms[]) {
+    const way = wayTo(it), how = ACHIEVEMENTS.find((a) => a.id === it.needs)?.how ?? '';
+    if (it.win) { assert.ok('challenge' in way && CHALLENGES.some((c) => c.id === way.challenge), it.id); continue; }
+    const at = JOURNEY.find((s) => how.toLowerCase().endsWith(s.where.toLowerCase()));
+    if (at) { assert.deepEqual(way, { place: at.place }, how); continue; }
+    if (/challenge/.test(how)) { assert.deepEqual(way, { challenges: true }); continue; }
+    const mode = words.find(([w]) => w.test(how))?.[1];
+    if (mode) assert.deepEqual(way, { mode }, how); else assert.ok('mode' in way, how);
   }
 });

@@ -9,6 +9,7 @@ import {
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
+import { wayTo, type Way } from '../game/ways.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { PANES, ShatterSession } from '../game/glass.ts';
@@ -898,11 +899,24 @@ export class UI {
     let asked = '';
     /** What is owned, what is for sale, and what has to be won. It stays like this while the shelf is open. */
     let order: Ware[] = [];
+    /** What comes after the Locker, or that a game has begun already. */
+    let next: (() => void) | null = null, away = false;
+    const lead = (way: Way) => {
+      if ('challenge' in way) {
+        // Back from its card is back in the Locker.
+        this.challenge(CHALLENGES.find((c) => c.id === way.challenge)!, () => { away = true; this.mode = 'challenge'; act.locker(false); d.close(); });
+        return;
+      }
+      if ('challenges' in way) { this.mode = 'challenge'; next = () => this.challenges(); }
+      else if ('place' in way) next = () => (progress.unlocked(PLACES.find((p) => p.id === way.place)!) ? this.stop(way.place) : this.journey());
+      else this.mode = way.mode ?? (this.mode === 'challenge' ? 'classic' : this.mode);
+      d.close();
+    };
     const wear = (kind: Kind, it: Ware) => { asked = ''; progress.see([`${kind}-${it.id}`]); act.wear(kind, it.id); note.replaceChildren(); };
     const pick = (kind: Kind, it: Ware) => {
       if (progress.unlocked(it)) { wear(kind, it); return; }
       asked = kind + it.id;
-      if (!it.price) { act.wear(kind, progress.data[kind]); const [how, far] = this.toEarn(it); note.replaceChildren(h('div', {}, h('b', {}, it.name), h('p', {}, how), far)); return; }
+      if (!it.price) { act.wear(kind, progress.data[kind]); const [how, far] = this.toEarn(it); note.replaceChildren(h('div', {}, h('b', {}, it.name), h('p', {}, how), far), h('button', { cls: 'go-there', id: 'go-there', onclick: () => { act.tap(); lead(wayTo(it)); } }, 'Go there')); return; }
       // Put on to look at. It comes off again unless it is bought.
       act.tryOn(kind, it.id);
       const short = it.price - progress.data.bank;
@@ -950,7 +964,7 @@ export class UI {
       return b;
     }));
     act.onPortrait((redraw = () => { if (body.isConnected) draw(); }));
-    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { act.locker(false); this.renderMenu(); }, id: 'locker' });
+    const d = this.sheet('Locker', [body], { clear: true, onclose: () => { if (away) return; act.locker(false); this.renderMenu(); next?.(); }, id: 'locker' });
     d.querySelector('header h2')!.after(purse);
     d.querySelector('header')!.after(tabs);
     d.append(note);
