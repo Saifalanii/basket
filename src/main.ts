@@ -26,6 +26,9 @@ import { Fuji } from './toys/fuji.ts';
 import { LondonEye } from './toys/eye.ts';
 import { MagicLamp } from './toys/lamp.ts';
 import { FrozenPenguin } from './toys/penguin.ts';
+import { Tower } from './toys/tower.ts';
+import { Pumpkin } from './toys/pumpkin.ts';
+import { Pufferfish } from './toys/puffer.ts';
 import { Toxic } from './toys/toxic.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
@@ -348,7 +351,7 @@ function floorFor(mode: ModeId | null): void {
 
 /** What is heard around the case during a game: the place it stands in, and the weather over it. */
 function surround(playing = true): void {
-  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins', 'tokyo', 'london', 'sahara', 'antarctica'] as const).find((id) => id === progress.data.place) || null;
+  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins', 'tokyo', 'london', 'sahara', 'antarctica', 'paris', 'graveyard', 'reef'] as const).find((id) => id === progress.data.place) || null;
   void sound.ambience(!playing ? null : place ?? (world.springy ? 'sea' : null));
   void sound.weather(!playing ? null : windy ? 'breeze' : raining ? 'rain' : null);
 }
@@ -856,6 +859,9 @@ function playToy(dt: number): void {
   else if (toys.toy instanceof Fuji) { sound.stir('fuji', Math.min(1, toys.toy.heat * 1.1)); if (toys.toy.boom()) sound.erupt(); }
   else if (toys.toy instanceof MagicLamp) { sound.stir('lamp', toys.toy.rubbing); if (toys.toy.genie()) sound.genie(); }
   else if (toys.toy instanceof LondonEye) { for (let n = Math.min(2, toys.toy.bangs()); n > 0; n--) sound.firework(); }
+  else if (toys.toy instanceof Tower) { sound.stir('tower', toys.toy.sparkle); if (toys.toy.shimmer()) sound.shimmer(); }
+  else if (toys.toy instanceof Pumpkin) { if (toys.toy.laugh()) sound.laugh(); }
+  else if (toys.toy instanceof Pufferfish) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }
   else if (toys.toy instanceof FrozenPenguin) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) if (c === 'crack') sound.crack(1); else if (c === 'burst') sound.shatter(); else if (c === 'freeze') sound.freeze(); else sound.squawk(); }
   else if (id === 'earth') sound.gust(stirred);
   else if (id !== 'lava' && stirred > 0.12) { if (id === 'globe') sound.bells(stirred); else if (id === 'jungle') sound.rustle(stirred); else sound.fizz(stirred); }

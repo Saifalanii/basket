@@ -73,6 +73,13 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `lamp` | A brass lamp being rubbed: sweet_niche, https://freesound.org/s/617602/ |
 | `genie` | Magic smoke: craigsmith, https://freesound.org/s/675369/ |
 | `penguin-1..3` | Penguins on Gourdin Island, Antarctica: al.barbosa, https://freesound.org/s/150873/ |
+| `paris` | An accordion near the Centre Pompidou: lmartins, https://freesound.org/s/131481/, and a small street in Paris: MB-Paris, https://freesound.org/s/474261/ |
+| `graveyard` | Owls in the woods at night: DreamSavvyr, https://freesound.org/s/758441/, and a ghostly wind: kangaroovindaloo, https://freesound.org/s/267449/ |
+| `reef` | Under water: DCSFX, https://freesound.org/s/366159/ |
+| `sparkle` | Magic bells: DreamArtSoundDesigners, https://freesound.org/s/720502/ |
+| `shimmer` | The tower lights up: Qvantor, https://freesound.org/s/877981/ |
+| `laugh` | A witch laughs: mvVoiceActing, https://freesound.org/s/223851/ |
+| `bubbles` | Bubbles rising: Qvantor, https://freesound.org/s/882270/ |
 | `menu` | An original tune written for this game, played on an upright piano recorded note by note for the VSCO 2 Community Edition: sgossner, https://freesound.org/s/374303/ to https://freesound.org/s/374315/. The drums are the game's own basketball, backboard and net |
 
 Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.

@@ -36,6 +36,7 @@ export interface Totals {
   /** Times the ball got away from the cat, and times it did not. */ saved: number; clawed: number;
   /** Rounds that began with a basket, prizes caught and cookies opened in Power Play, and baskets on the Moon. */ firsts: number; prizes: number; cookies: number; moonBaskets: number; /** The best game of Shatter in the Apocalypse. */ ruins: number;
   /** The best streak in Tokyo, the best game of Moving Target in London, lucky bounces in the Sahara, and the best game of High Tide in Antarctica. */ tokyo: number; london: number; sahara: number; antarctica: number;
+  /** The best streak in Paris, the best game of Shatter in the Graveyard, and the most rounds of one Power Play run at the Coral Reef. */ paris: number; graveyard: number; reef: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
@@ -67,6 +68,8 @@ export interface Save extends Outfit {
   powerGuide: boolean;
   /** Its best was kept under the rules with twists. */
   powerTwists: boolean;
+  /** Themes cost coins since version 1.84. */
+  themesPaid: boolean;
   risingGuide: boolean;
   shatterGuide: boolean;
   endlessGuide: boolean;
@@ -82,10 +85,10 @@ const FRESH: Save = {
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0, moon: 0, popped: 0,
-    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0,
+    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0, paris: 0, graveyard: 0, reef: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, bought: [], achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -163,6 +166,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'wishes', name: 'Three Wishes', how: 'Score 60 lucky bounces in the Sahara', goal: 60, progress: (s) => s.totals.sahara },
   { id: 'frostbite', name: 'Frostbite', how: 'Earn 2 stars in the Sahara', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'sahara') },
   { id: 'breaker', name: 'Icebreaker', how: 'Score 70 in one High Tide game in Antarctica', goal: 70, progress: (s) => s.totals.antarctica },
+  { id: 'bonjour', name: 'Bonjour', how: 'Earn 2 stars in Antarctica', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'antarctica') },
+  { id: 'encore', name: 'Encore', how: 'Reach a streak of 20 in Paris', goal: 20, progress: (s) => s.totals.paris },
+  { id: 'midnight', name: 'Midnight Walk', how: 'Earn 2 stars in Paris', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'paris') },
+  { id: 'spooked', name: 'Spooked', how: 'Score 55 in one Shatter game in the Graveyard', goal: 55, progress: (s) => s.totals.graveyard },
+  { id: 'divein', name: 'Dive In', how: 'Earn 2 stars in the Graveyard', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'graveyard') },
+  { id: 'deepend', name: 'Off the Deep End', how: 'Win 7 rounds of one Power Play run at the Coral Reef', goal: 7, progress: (s) => s.totals.reef },
   { id: 'popper', name: 'Pop Star', how: 'Pop 5 balloons in Power Play', goal: 5, progress: (s) => s.totals.popped },
   { id: 'nine', name: 'Nine Lives', how: 'Save the ball from the cat 9 times in Power Play', goal: 9, progress: (s) => s.totals.saved },
   { id: 'scratched', name: 'Bad Kitty', how: 'Let the cat pop the ball 5 times', goal: 5, progress: (s) => s.totals.clawed },
@@ -286,6 +295,8 @@ function merge<T>(base: T, stored: unknown): T {
 }
 
 /** What was for sale once and is no more: the coins go back. */
+/** The award that each theme came with before it had a price. Teal was there from the start. */
+const THEMES_WON: Record<string, string | null> = { teal: null, blue: 'warm', red: 'handful', green: 'hat', pink: 'quarter', yellow: 'century', black: 'double' };
 const GONE: Record<string, number> = { snow: 6000, nero: 10000, sprinkles: 2500 };
 
 /** Raise when flicks are measured differently, so old habits are learned afresh. */
@@ -344,6 +355,13 @@ export class Progress {
     }
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
+    // Themes came with awards once. Who had one keeps it.
+    if (stored && !(stored as Partial<Save>).themesPaid) {
+      const { achievements, bought, totals } = this.data;
+      const had = Object.entries(THEMES_WON).filter(([, award]) => (award ? award in achievements : totals.rounds > 0)).map(([id]) => id);
+      this.data.bought = [...new Set([...bought, ...had])];
+      this.data.themesPaid = true;
+    }
     this.data.seen ??= this.earnedWares();
     this.data.guided ??= [...new Set(this.data.seen.filter((w) => !this.starters.has(w)).map((w) => w.split('-')[0]))];
   }
@@ -476,6 +494,9 @@ export class Progress {
     if (this.data.place === 'tokyo') totals.tokyo = Math.max(totals.tokyo, s.bestStreak);
     if (this.data.place === 'london' && s.mode === 'endless') totals.london = Math.max(totals.london, s.result);
     if (this.data.place === 'sahara') totals.sahara += s.tally.lucky;
+    if (this.data.place === 'paris') totals.paris = Math.max(totals.paris, s.bestStreak);
+    if (this.data.place === 'graveyard' && s.mode === 'smash') totals.graveyard = Math.max(totals.graveyard, s.result);
+    if (this.data.place === 'reef' && s.mode === 'power') totals.reef = Math.max(totals.reef, s.result);
     if (this.data.place === 'antarctica' && s.mode === 'glass') totals.antarctica = Math.max(totals.antarctica, s.result);
     const stop = s.mode === 'practice' ? undefined : JOURNEY.find((x) => x.place === this.data.place), won: Outcome['stars'] = [];
     stop?.goals.forEach((g, i) => {

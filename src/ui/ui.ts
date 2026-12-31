@@ -630,7 +630,7 @@ export class UI {
     const won = (s: (typeof stops)[number]) => s.stars.filter((x) => x.won).length;
     // Where there is something to do: the last one that is open, or else the first that still lacks a star.
     const shut = stops.findIndex((s) => !s.open), now = shut > 0 ? stops[shut - 1] : shut === 0 ? undefined : stops.find((s) => won(s) < 3);
-    const all = stops.reduce((n, s) => n + won(s), 0);
+    const all = stops.reduce((n, s) => n + won(s), 0), every = 3 * stops.length;
     const next = h('div', { cls: 'onward', role: 'status' });
     const say = (title: string, line: string) => { next.innerHTML = starIcon(true); next.append(h('div', {}, h('b', {}, title), h('p', {}, line))); };
     const lacks = (i: number) => (i ? STARS_TO_GO_ON - won(stops[i - 1]) : 0);
@@ -640,15 +640,15 @@ export class UI {
       else if (stops[i - 1].open) say(`${lacks(i)} more ${lacks(i) === 1 ? 'star opens' : 'stars open'} ${stops[i].name}`, `You have ${won(stops[i - 1])} of 3 ${stops[i - 1].where}`);
       else say(`${stops[i].name} is still far away`, `${stops[i - 1].name} comes first`);
     };
-    if (shut >= 0) locked(shut); else if (now) say('Every place is open', `${27 - all} stars to go`); else say('All 27 stars', 'You have been everywhere and won it all');
+    if (shut >= 0) locked(shut); else if (now) say('Every place is open', `${every - all} stars to go`); else say(`All ${every} stars`, 'You have been everywhere and won it all');
     // The path runs to the right, turns, and comes back.
-    const at = (i: number) => { const row = Math.floor(i / 3), c = i % 3; return [17 + 33 * (row % 2 ? 2 - c : c), row]; };
+    const at = (i: number) => { const row = Math.floor(i / 4), c = i % 4; return [12.5 + 25 * (row % 2 ? 3 - c : c), row]; };
     const path = stops.slice(1).map((s, i) => {
-      const [x, r] = at(i), [to, q] = at(i + 1), y = (k: number) => 122 + 152 * k, side = x > 50 ? 18 : -18;
+      const [x, r] = at(i), [to, q] = at(i + 1), y = (k: number) => 117 + 152 * k, side = x > 50 ? 17 : -17;
       return `<path d="${r === q ? `M${x} ${y(r)}Q${(x + to) / 2} ${y(r) - 26} ${to} ${y(r)}` : `M${x} ${y(r)}C${x + side} ${y(r) + 55} ${x + side} ${y(q) - 55} ${to} ${y(q)}`}" class="${s.open ? 'gone' : ''}"/>`;
     }).join('');
     const map = h('div', { cls: 'map' });
-    map.innerHTML = `<svg viewBox="0 0 100 530" preserveAspectRatio="none" aria-hidden="true"><path d="M17 40V122" class="${stops[0].open ? 'gone' : ''}"/>${path}</svg>`;
+    map.innerHTML = `<svg viewBox="0 0 100 530" preserveAspectRatio="none" aria-hidden="true"><path d="M12.5 40V117" class="${stops[0].open ? 'gone' : ''}"/>${path}</svg>`;
     const go = (place: string) => { on = true; d.close(); this.stop(place); };
     map.append(h('button', { cls: `home${shut ? '' : ' now'}`, 'data-stop': 'none', onclick: () => { act.tap(); go('none'); } }, h('i', { style: this.view(PLACES[0]) }), h('span', {}, h('b', {}, 'Home'), 'A solid room in your own colour')));
     stops.forEach((s, i) => {
@@ -662,7 +662,7 @@ export class UI {
       }, picture, h('b', {}, s.name), s.open ? marks : null));
     });
     let on = false;
-    const count = h('span', { cls: 'count num', 'aria-label': `${all} of 27 stars` }); count.innerHTML = `${starIcon(true)}${all} of 27`;
+    const count = h('span', { cls: 'count num', 'aria-label': `${all} of ${every} stars` }); count.innerHTML = `${starIcon(true)}${all} of ${every}`;
     const d = this.sheet('Journey', [map], { id: 'journey', onclose: () => { if (!on) this.renderMenu(); } });
     d.querySelector('header h2')!.after(count);
     d.append(next);

@@ -17,10 +17,10 @@ export const FILES = {
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
   aww: ['ooh-small'], ooh: ['ooh-big'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
-  cradle: ['cradle-1', 'cradle-2', 'cradle-3'], blast: ['blast'], genie: ['genie'], firework: ['firework-1', 'firework-2'], penguin: ['penguin-1', 'penguin-2', 'penguin-3'], geiger: ['geiger-1', 'geiger-2', 'geiger-3'],
+  cradle: ['cradle-1', 'cradle-2', 'cradle-3'], blast: ['blast'], shimmer: ['shimmer'], laugh: ['laugh'], bubbles: ['bubbles'], genie: ['genie'], firework: ['firework-1', 'firework-2'], penguin: ['penguin-1', 'penguin-2', 'penguin-3'], geiger: ['geiger-1', 'geiger-2', 'geiger-3'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica';
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef';
 /** A long recording that plays, or is on its way. */
 interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; level: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
@@ -28,6 +28,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   // The mountain, the lamp and the chimes: the first two are heard as they are shaken or rubbed.
   fuji: { file: 'eruption', level: 0.75, loop: 13 },
   lamp: { file: 'lamp', level: 0.7, loop: 14 },
+  tower: { file: 'sparkle', level: 0.5, loop: 24 },
   eye: { file: 'bigben', level: 0.32, loop: 0 },
   penguin: { file: 'antarctica', level: 0.3, loop: 40 },
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
@@ -43,6 +44,11 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   london: { file: 'london', level: 0.32, loop: 44 },
   sahara: { file: 'sahara', level: 0.32, loop: 44 },
   antarctica: { file: 'antarctica', level: 0.3, loop: 40 },
+  paris: { file: 'paris', level: 0.32, loop: 44 },
+  graveyard: { file: 'graveyard', level: 0.36, loop: 44 },
+  reef: { file: 'reef', level: 0.34, loop: 44 },
+  pumpkin: { file: 'graveyard', level: 0.34, loop: 44 },
+  puffer: { file: 'reef', level: 0.34, loop: 44 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
   jungle: { file: 'jungle', level: 0.8, loop: 40 },
   hourglass: { file: 'sand', level: 0.5, loop: 14 },
@@ -379,7 +385,7 @@ export class Sound {
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
       // These are only heard as something moves.
-      gain.gain.value = name === 'rain' || name === 'hourglass' || name === 'earth' || name === 'fuji' || name === 'lamp' ? 0 : level * (layer === this.near ? this.softer : 1);
+      gain.gain.value = name === 'rain' || name === 'hourglass' || name === 'earth' || name === 'fuji' || name === 'lamp' || name === 'tower' ? 0 : level * (layer === this.near ? this.softer : 1);
       const veil = ctx.createGain(), fade = new Fade(veil.gain);
       source.connect(gain).connect(veil).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
@@ -403,13 +409,18 @@ export class Sound {
     if (name === 'earth' && voice && this.ctx && this.ready('gust', 0.08)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, k > 0.1 ? 0.15 : 0.9);
   }
   /** The mountain rumbles, or the finger rubs the brass, 0 to 1. */
-  stir(what: 'fuji' | 'lamp', k: number): void {
+  stir(what: 'fuji' | 'lamp' | 'tower', k: number): void {
     const { voice, name } = this.near;
     if (name === what && voice && this.ctx && this.ready('stir', 0.05)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, what === 'fuji' ? 0.3 : 0.07);
   }
   erupt(): void { this.clip('blast', 0.8); }
   genie(): void { if (this.ready('genie', 4)) this.clip('genie', 0.6); }
   firework(): void { if (this.ready('firework', 0.12)) this.clip('firework', 0.3 + 0.25 * Math.random(), { rate: 0.85 + 0.3 * Math.random() }); }
+  shimmer(): void { if (this.ready('shimmer', 2)) this.clip('shimmer', 0.55); }
+  laugh(): void { if (this.ready('laugh', 4)) { this.pop(); this.clip('laugh', 0.6, { rate: 1 }); } }
+  /** The pufferfish fills itself, and lets go. */
+  gulp(): void { if (this.ready('gulp', 1.6)) this.clip('inflate', 0.5, { rate: 0.85, cutoff: 1400 }); }
+  bubbles(): void { if (this.ready('bubbles', 1)) this.clip('bubbles', 0.5, { rate: 1 }); }
   squawk(): void { this.clip('penguin', 0.5, { rate: 0.95 + 0.12 * Math.random() }); }
   /** One click of a Geiger counter. */
   click(): void { this.clip('geiger', 0.16 + 0.1 * Math.random(), { rate: 0.96 + 0.08 * Math.random() }); }

@@ -64,6 +64,12 @@ const LIGHTS: Record<string, Light> = {
   london: { sun: ['#e9edff', 1.3], sky: ['#aebdf0', 1.12], lamp: ['#ffc070', 1.7, 0.9, 0.4, -1.2], shine: 0.2 },
   // The sun goes down behind the dunes, and the sand glows.
   sahara: { sun: ['#ffe0b0', 2.1], sky: ['#ffcfae', 1.12], lamp: ['#ff9a4a', 1.2, 0.6, -0.9, -1.0], shine: 0.2 },
+  // The last sun of the day, straight down the lane.
+  paris: { sun: ['#ffe3b5', 2.0], sky: ['#ecd0dc', 1.15], lamp: ['#ffb050', 1.4, 0.8, 0.5, -1.3], shine: 0.2 },
+  // The moon, and the candle in the nearest pumpkin.
+  graveyard: { sun: ['#dfe8ff', 1.45], sky: ['#8fa4e6', 1.0], lamp: ['#ff8a2a', 1.1, 0.5, -0.35, -1.7], shine: 0.18 },
+  // Light that has come through water: blue from all around, and thrown back from the sand.
+  reef: { sun: ['#eafcff', 2.0], sky: ['#8fdcf2', 1.2], lamp: ['#50e0ff', 1.0, -0.5, 1.4, -1.0], shine: 0.24 },
   // Moonlight on snow, and green from the sky.
   antarctica: { sun: ['#e6f2ff', 1.7], sky: ['#a9cdf2', 1.0], lamp: ['#3dffa0', 1.5, -0.7, 1.3, -1.2], shine: 0.24 },
 };

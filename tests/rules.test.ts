@@ -149,6 +149,21 @@ test('a save from before floors and glass keeps its theme and gets the plain one
   assert.equal(new Progress(memory('{"theme":"sunset"}')).data.theme, 'purple', 'a theme that was taken out');
 });
 
+test('themes cost coins, but whoever had one keeps it', () => {
+  const p = new Progress(memory());
+  assert.deepEqual(THEMES.filter((t) => p.unlocked(t)).map((t) => t.id), ['purple'], 'only the first is free');
+  assert.ok(THEMES.every((t) => t.id === 'purple' || t.price! >= 1500));
+  p.data.achievements = { first: 1, warm: 1, hat: 1 }; p.data.totals.rounds = 9;
+  assert.equal(THEMES.filter((t) => p.unlocked(t)).length, 1, 'an award brings none any more');
+  p.data.bank = 1500;
+  assert.ok(p.buy('theme', THEMES.find((t) => t.id === 'teal')!) && p.data.bank === 0);
+  const store = memory('{"totals":{"rounds":12},"achievements":{"first":1,"warm":1,"double":1},"theme":"black","bought":["navy"]}');
+  const old = new Progress(store), open = () => THEMES.filter((t) => old.unlocked(t)).map((t) => t.id).sort();
+  assert.deepEqual([open(), old.data.theme], [['black', 'blue', 'navy', 'purple', 'teal'], 'black']);
+  old.save();
+  assert.equal(new Progress(store).data.bought.length, 4, 'only once');
+});
+
 test('awards added later count what an older save already did', () => {
   const p = new Progress(memory('{"totals":{"rounds":12,"baskets":160,"bestStreak":2},"achievements":{"first":1}}'));
   assert.equal(p.data.theme, 'purple');
@@ -484,11 +499,12 @@ test('the stars of a place are only won in that place, and not by practising', (
 });
 
 test('the third star of the far places takes its own feat', () => {
-  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70]] as const) {
+  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7]] as const) {
     const stop = JOURNEY.find((x) => x.place === id)!, toy = TOYS.find((t) => t.needs === stop.last)!, p = new Progress(memory());
     const feat = (n: number) => {
       const s = new Session(stop.mode);
-      if (id === 'tokyo') for (let i = 0; i < n; i++) make(s, 'rim');
+      if (id === 'reef') Object.defineProperty(s, 'result', { get: () => n });
+      else if (id === 'tokyo' || id === 'paris') for (let i = 0; i < n; i++) make(s, 'rim');
       else if (id === 'sahara') s.tally.lucky = n;
       else while (s.result < n) make(s, 'rim');
       s.finish();

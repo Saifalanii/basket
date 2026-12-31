@@ -240,6 +240,42 @@ test('the magic lamp smokes when it is rubbed, not when the finger is beside it'
   assert.ok(l.energy < 0.05 && l.rubbing < 0.01);
 });
 
+test('the Eiffel Tower lights up when it is shaken, and goes dark again', async () => {
+  const { Tower } = await import('../src/toys/tower.ts');
+  const t = new Tower(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { let n = 0; for (let i = 0; i < seconds * 60; i++) { t.update(1 / 60, down, still, shake); if (t.shimmer()) n++; } return n; };
+  assert.equal(run(6, 0.05), 0);
+  assert.ok(t.sparkle < 0.01);
+  assert.equal(run(4, 0.9), 1);
+  assert.ok(t.sparkle > 0.9);
+  assert.equal(run(20, 0), 0);
+  assert.ok(t.sparkle < 0.01);
+});
+
+test('the pumpkin is haunted once it has been shaken enough', async () => {
+  const { Pumpkin } = await import('../src/toys/pumpkin.ts');
+  const p = new Pumpkin(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { let n = 0; for (let i = 0; i < seconds * 60; i++) { p.update(1 / 60, down, still, shake); if (p.laugh()) n++; } return n; };
+  assert.equal(run(1, 0.9), 0);
+  assert.equal(run(1.5, 0.9), 1);
+  assert.ok(p.haunted > 5);
+  assert.equal(run(12, 0), 0);
+  assert.ok(p.haunted === 0 && p.energy < 0.05);
+});
+
+test('the pufferfish puffs up, holds it, and lets it out', async () => {
+  const { Pufferfish } = await import('../src/toys/puffer.ts');
+  const f = new Pufferfish(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { const all: string[] = []; for (let i = 0; i < seconds * 60; i++) { f.update(1 / 60, down, still, shake); assert.ok(f.puff >= 0 && f.puff < 1.1); for (let c = f.heard(); c; c = f.heard()) all.push(c); } return all; };
+  assert.deepEqual(run(5, 0.05), []);
+  assert.deepEqual(run(2, 0.9), ['gulp']);
+  assert.ok(f.puff > 0.9);
+  assert.deepEqual(run(2, 0), []);
+  assert.ok(f.puff > 0.9, 'it holds its breath');
+  assert.deepEqual(run(7, 0), ['bubbles']);
+  assert.ok(f.puff < 0.05);
+});
+
 test('the penguin gets out when the ice is shaken to pieces, and it freezes over again', async () => {
   const { FrozenPenguin } = await import('../src/toys/penguin.ts');
   const p = new FrozenPenguin(), down = new Vector3(0, -1, 0), still = new Vector3();

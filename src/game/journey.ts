@@ -34,4 +34,7 @@ export const JOURNEY: Stop[] = [
   { place: 'london', where: 'in London', last: 'fullcircle', mode: 'endless', goals: [score('precision', 'Precision', 18), baskets(500)] },
   { place: 'sahara', where: 'in the Sahara', last: 'wishes', mode: 'classic', goals: [score('glass', 'High Tide', 60), baskets(600)] },
   { place: 'antarctica', where: 'in Antarctica', last: 'breaker', mode: 'glass', goals: [score('classic', 'Classic', 60), baskets(750)] },
+  { place: 'paris', where: 'in Paris', last: 'encore', mode: 'classic', goals: [score('precision', 'Precision', 22), baskets(850)] },
+  { place: 'graveyard', where: 'in the Graveyard', last: 'spooked', mode: 'smash', goals: [{ ...score('endless', 'Moving Target', 30), how: 'Score 30 in Moving Target' }, swishes(200)] },
+  { place: 'reef', where: 'at the Coral Reef', last: 'deepend', mode: 'power', goals: [score('glass', 'High Tide', 85), baskets(1000)] },
 ];

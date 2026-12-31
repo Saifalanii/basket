@@ -5,6 +5,7 @@ import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
+import { corals, graves, WAVES, type Scenery } from './scenery.ts';
 
 /** What sets one place apart from the next. */
 interface Trip {
@@ -20,9 +21,14 @@ interface Trip {
   drift: Drift;
   stones?: { many: number; kinds: string[]; size: [least: number, more: number]; chosen: [x: number, z: number, size: number][]; flat: number };
   aurora?: boolean;
+  /** The ground needs a fine mesh, for its ripples. */
+  fine?: boolean;
+  /** Written before `paint`, outside of it. */
+  tools?: string;
+  more?(clock: { value: number }): Scenery;
 }
 /** Small things that the wind carries past, behind the case. */
-interface Drift { many: number; colours: [string, string]; size: [least: number, more: number]; pace: number; fall: number; low?: boolean; petals?: boolean; strength: number }
+interface Drift { many: number; colours: [string, string]; size: [least: number, more: number]; pace: number; fall: number; low?: boolean; petals?: boolean; /** Air, on its way up. */ bubbles?: boolean; strength: number }
 
 /** Level ground with a little bank where the case has sunk in, `deep` at most. */
 const bank = (x: number, z: number, deep: number, reach: number) => deep * (0.5 + 0.9 * noise(x * 2.3 + 7, z * 2.3)) * Math.exp(-Math.max(0, beside(x, z)) / reach);
@@ -87,7 +93,7 @@ const TRIPS: Record<string, Trip> = {
   },
   // Red sand in ripples, with the sun going down behind the dunes.
   sahara: {
-    far: 'sahara.jpg', floor: 'sand.jpg', wide: 1.0, ends: [2.7, 4.3], height: sahara,
+    far: 'sahara.jpg', floor: 'sand.jpg', wide: 1.0, ends: [2.7, 4.3], height: sahara, fine: true,
     light: (x, z, c) => { const k = facing(sahara, x, z, WEST), s = k * k * (3 - 2 * k); return c.setRGB(0.62 + 0.95 * s, 0.30 + 0.62 * s, 0.17 + 0.36 * s).multiplyScalar(1.12 * shade(x, z, 0.4)); },
     paint: `diffuseColor.rgb *= pow(ground, vec3(0.75)) * vec3(1.16, 0.98, 0.94);`,
     drift: { many: 60, colours: ['#ffd9a0', '#ffb870'], size: [0.004, 0.006], pace: 0.20, fall: 0.25, low: true, strength: 0.55 },
@@ -103,6 +109,38 @@ const TRIPS: Record<string, Trip> = {
     drift: { many: 90, colours: ['#ffffff', '#cfe9ff'], size: [0.006, 0.010], pace: 0.05, fall: 1.6, strength: 0.85 },
     stones: { many: 70, kinds: ['#8fd4ee', '#b7e8f6', '#6cb9de', '#d9f4fb'], size: [0.014, 0.05], flat: 0.8, chosen: [[-1.32, -0.7, 0.11], [1.3, -1.35, 0.15], [-0.72, -2.55, 0.16], [0.85, -2.6, 0.2], [0.45, -2.75, 0.1], [1.24, 0.06, 0.06], [-1.24, 0.1, 0.05]] },
     aurora: true,
+  },
+  // A lane in the last sun, with the tower at its end.
+  paris: {
+    far: 'paris.jpg', floor: 'pave.jpg', wide: 1.5, ends: [2.6, 4.4],
+    height: (x, z) => 0.012 * noise(x * 1.5 + 2, z * 1.5) - 0.01,
+    light: (x, z, c) => c.setRGB(1.5, 1.32, 1.18).multiplyScalar((0.84 + 0.34 * noise(x * 0.8 + 6, z * 0.8)) * shade(x, z, 0.5)),
+    // Sun through leaves, in long stripes towards us.
+    paint: `float sun = smoothstep(0.42, 0.66, 0.75 * vWear.x + 0.42 * (0.5 + 0.5 * sin((vAt.x * 3.2 - vAt.z * 0.55) * 2.0 + 0.35 * sin(uTime * 0.4 + vAt.z))));
+      diffuseColor.rgb *= pow(ground, vec3(0.9)) * mix(vec3(0.74, 0.72, 0.84), vec3(1.95, 1.50, 0.98), sun);`,
+    drift: { many: 30, colours: ['#ffd9e6', '#ff9fbe'], size: [0.016, 0.014], pace: 0.05, fall: 1.7, petals: true, strength: 0.95 },
+  },
+  // Midnight, with a full moon.
+  graveyard: {
+    far: 'graveyard.jpg', floor: 'graves.jpg', wide: 1.7, ends: [2.6, 4.3], fine: true,
+    height: (x, z) => bank(x, z, 0.05, 0.12) + 0.05 * noise(x * 1.6 + 3, z * 1.6) + 0.012 * noise(x * 9, z * 9) - 0.03,
+    light: (x, z, c) => c.setRGB(0.72, 0.90, 1.25).multiplyScalar((0.75 + 0.5 * noise(x * 0.9 + 2, z * 0.9)) * shade(x, z, 0.5)),
+    paint: `float grey = dot(ground, vec3(0.33)); diffuseColor.rgb *= mix(vec3(grey), ground, 0.45) * (0.55 + 1.1 * grey);
+      // What the lanterns throw on the leaves.
+      float near = exp(-7.0 * distance(vAt.xz, vec2(1.25, -0.30))) + exp(-9.0 * distance(vAt.xz, vec2(-1.26, -0.20))) + 0.8 * exp(-4.5 * distance(vAt.xz, vec2(0.2, -2.55)));
+      shine = vec3(1.0, 0.42, 0.08) * near * (0.25 + 1.5 * grey) * (0.8 + 0.08 * sin(uTime * 9.0));`,
+    drift: { many: 26, colours: ['#b8652a', '#7a3a1c'], size: [0.016, 0.014], pace: 0.07, fall: 1.5, petals: true, strength: 0.85 },
+    more: graves,
+  },
+  // Clear, warm water, a few metres down.
+  reef: {
+    far: 'reef.jpg', floor: 'sand.jpg', wide: 1.0, ends: [2.4, 4.0], fine: true,
+    height: (x, z) => bank(x, z, 0.055, 0.14) + 1.5 * ripples(x, z) + 0.05 * noise(x * 0.9 + 1, z * 0.9),
+    light: (x, z, c) => c.setRGB(0.62, 0.95, 1.02).multiplyScalar((0.80 + 0.3 * noise(x * 1.1 + 4, z * 1.1)) * shade(x, z, 0.45)),
+    tools: WAVES,
+    paint: `diffuseColor.rgb *= pow(ground, vec3(0.8)) * (0.80 + 1.15 * waves(vAt.xz, uTime)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.45, 0.62), 0.55 * smoothstep(0.8, 3.2, away));`,
+    drift: { many: 44, colours: ['#ffffff', '#c9f4ff'], size: [0.012, 0.022], pace: 0.055, fall: 0, bubbles: true, strength: 0.75 },
+    more: corals,
   },
 };
 
@@ -127,7 +165,7 @@ export class TravelView {
     vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
-    const flat = !trip.stones && id !== 'sahara', g = new PlaneGeometry(5.6, 6.4, ...(flat ? [80, 100] : [190, 230]) as [number, number]).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const flat = !trip.stones && !trip.fine, g = new PlaneGeometry(5.6, 6.4, ...(flat ? [80, 100] : [190, 230]) as [number, number]).rotateX(-Math.PI / 2).translate(0, 0, -2);
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3), wear = new Float32Array(p.count * 2), c = new Color();
     const surface = (x: number, z: number) => (beside(x, z) < -0.06 ? -0.25 : height(x, z));
     for (let i = 0; i < p.count; i++) {
@@ -149,7 +187,7 @@ export class TravelView {
     this.floor.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uFar: this.mirror, uTime: this.clock, uLow: this.low });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWear; varying vec3 vAt, vWorld; varying vec2 vWear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vWear = aWear; vWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vWorld; varying vec2 vWear; uniform sampler2D uFar; uniform float uTime, uLow;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vWorld; varying vec2 vWear; uniform sampler2D uFar; uniform float uTime, uLow;' + (trip.tools ?? ''))
         .replace('#include <map_fragment>', `float away = -vAt.z, soft = smoothstep(2.3, 4.0, away);
           vec3 ground = mix(texture2D(map, vMapUv).rgb, textureLod(map, vMapUv, 2.0 + 4.0 * soft).rgb, min(1.0, soft * 3.0)), shine = vec3(0.0);
           ${trip.paint}
@@ -163,8 +201,10 @@ export class TravelView {
     if (trip.stones) this.ground.add(this.blocks(trip.stones, height));
     if (trip.aurora) this.ground.add(this.aurora());
     this.ground.add(this.drifting(trip.drift));
+    const more = trip.more?.(this.clock);
+    if (more) this.ground.add(...more.things);
     this.group.add(this.ground);
-    this.loaded = this.load();
+    this.loaded = Promise.all([this.load(), more?.loaded]).then(() => {});
   }
 
   /** Blocks of old, blue ice. */
@@ -228,7 +268,7 @@ export class TravelView {
     return m;
   }
 
-  private drifting({ many, colours, size, pace, fall, low, petals, strength }: Drift): Object3D {
+  private drifting({ many, colours, size, pace, fall, low, petals, bubbles, strength }: Drift): Object3D {
     const corner = new Float32Array(many * 12), who = new Float32Array(many * 16), index: number[] = [];
     for (let i = 0; i < many; i++) {
       const r = (k: number) => { const v = Math.sin(i * 91.7 + k * 47.3) * 4375.5; return v - Math.floor(v); };
@@ -241,12 +281,12 @@ export class TravelView {
       transparent: true, depthWrite: false, uniforms: { uTime: this.clock },
       vertexShader: `attribute vec4 aWho; uniform float uTime; varying vec2 vQ; varying vec4 vC;
         void main() { float t = uTime * ${f(pace)} * (0.6 + 0.8 * aWho.w) + aWho.x, go = fract(t);
-          vec3 c = vec3(-2.9 + 5.8 * go, ${low ? '0.03 + 0.75 * aWho.y * aWho.y' : '0.1 + 4.6 * aWho.y'} + 0.16 * sin(uTime * (0.5 + aWho.z) + aWho.y * 30.0) - ${f(fall)} * (go - 0.5), -2.45 - 2.5 * aWho.z);
+          vec3 c = ${bubbles ? 'vec3(-2.6 + 5.2 * aWho.y + 0.05 * sin(uTime * 2.6 + aWho.x * 40.0), -0.1 + 5.4 * go, -2.45 - 2.5 * aWho.z)' : `vec3(-2.9 + 5.8 * go, ${low ? '0.03 + 0.75 * aWho.y * aWho.y' : '0.1 + 4.6 * aWho.y'} + 0.16 * sin(uTime * (0.5 + aWho.z) + aWho.y * 30.0) - ${f(fall)} * (go - 0.5), -2.45 - 2.5 * aWho.z)`};
           float turn = uTime * (0.6 + 2.0 * aWho.z) + aWho.y * 9.0; vec2 q = position.xy * (${f(size[0])} + ${f(size[1])} * aWho.z)${petals ? ' * vec2(1.0, 0.25 + 0.6 * abs(sin(turn * 0.8)))' : ''};
           q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q; vQ = position.xy;
           vC = vec4(mix(${rgb(colours[0])}, ${rgb(colours[1])}, aWho.w)${petals ? ' * (0.72 + 0.28 * sin(turn * 0.8))' : ''}, ${f(strength)} * smoothstep(0.0, 0.1, go) * smoothstep(1.0, 0.9, go) * smoothstep(0.0, 0.15, c.y));
           vec4 p = modelViewMatrix * vec4(c, 1.0); p.xy += q; gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `varying vec2 vQ; varying vec4 vC; void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, ${petals ? '0.8' : '0.2'}, length(vQ))); }`,
+      fragmentShader: bubbles ? 'varying vec2 vQ; varying vec4 vC; void main() { float d = length(vQ); gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.9, d) * (0.12 + 0.75 * smoothstep(0.55, 0.95, d) + smoothstep(0.30, 0.15, length(vQ - vec2(-0.35, 0.4))))); }' : `varying vec2 vQ; varying vec4 vC; void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, ${petals ? '0.8' : '0.2'}, length(vQ))); }`,
     }));
     m.frustumCulled = false;
     m.renderOrder = -4;
