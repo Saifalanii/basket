@@ -20,3 +20,7 @@ The pictures of the Earth are smaller copies of the pictures that come with http
 # The ship in the bottle
 
 `ship` and `ship-rig` are https://polyhaven.com/a/dutch_ship_medium (CC0; James Ray Cock, Rico Cilliers, Nicolò Zubbini), made lighter and painted with `tools/ship.py`. Its sails and pennants (`ship-sails`) were made for this game.
+
+# The insides of the two globes, and the Eiffel Tower
+
+`winter`, `rainforest`, `tower` and `tower-park` were made with Blender for this game, with `tools/winter.py`, `tools/rainforest.py` and `tools/tower.py`.

@@ -1,8 +1,8 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, type Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, type Material, Matrix4,
+  BoxGeometry, type BufferGeometry, type Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, type Material, Matrix4,
   Mesh, MeshLambertMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
-import { dice, fuse, glass, matte, part, picture, type Toy } from './parts.ts';
+import { dice, fuse, glass, matte, painted, part, picture, type Toy } from './parts.ts';
 
 /** Inside of the glass ball, which has a radius of 1. */
 const INSIDE = 0.965;
@@ -24,62 +24,14 @@ const BALLS: [x: number, y: number, z: number, r: number][] = [
 /** What stands in a globe, and what flies about in it. */
 export interface Inside {
   still: Group;
+  /** What was made for it in Blender (tools/winter.py, tools/rainforest.py). */
+  scene?: string;
   ground: (x: number, z: number) => number;
   /** Round things that flakes land on. */
   bumps: [x: number, y: number, z: number, r: number][];
   flakes: { geometry: BufferGeometry; material: Material; count: number; sink: number; /** Seconds until the water has calmed down. */ calms: number; /** The share that has yet to come down. */ aloft: number; /** Leaves have colours, and tumble. */ tint?: (i: number) => Color };
   alive?: { group: Group; update(dt: number, stir: number): void };
   foot: { base: string; plate: string; ink: string };
-}
-
-/** The ground as a mesh, a little wider than can be seen. */
-export function land(ground: Inside['ground']): BufferGeometry {
-  const rings = 26, spokes = 72, points: number[] = [], uv: number[] = [], faces: number[] = [];
-  for (let i = 0; i <= rings; i++) for (let j = 0; j < spokes; j++) {
-    const r = (i / rings) * 0.86, a = (j / spokes) * 2 * Math.PI, x = r * Math.cos(a), z = r * Math.sin(a);
-    points.push(x, i > rings - 3 ? Math.max(ground(x, z), -0.512) : ground(x, z), z); // no gap over the foot
-    uv.push(x * 0.55 + 0.5, z * 0.55 + 0.5);
-    if (i < rings) { const n = (j + 1) % spokes, p = i * spokes; faces.push(p + j, p + n, p + spokes + j, p + n, p + spokes + n, p + spokes + j); }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  g.setIndex(faces);
-  g.computeVertexNormals();
-  return g;
-}
-
-/** A ball of packed snow, not quite round. */
-function snowball(r: number): SphereGeometry {
-  const g = new SphereGeometry(r, 40, 28);
-  const p = g.attributes.position as BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r;
-    const k = 1 + 0.018 * Math.sin(6 * x + 2 * y) * Math.cos(5 * z - 3 * y) + 0.007 * Math.sin(17 * x + 13 * z) * Math.sin(15 * y);
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.96, p.getZ(i) * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/** A pine in layers, each with snow on it. */
-function pine(tall: number, snow: MeshStandardMaterial, needles: MeshStandardMaterial, bark: MeshStandardMaterial): Group {
-  const g = new Group();
-  g.add(part(new CylinderGeometry(tall * 0.035, tall * 0.05, tall * 0.24, 10), bark, 0, tall * 0.08));
-  for (let i = 0; i < 4; i++) {
-    const r = tall * (0.29 - i * 0.058), high = tall * (0.36 - i * 0.025), y = tall * (0.3 + i * 0.185);
-    const skirt = new ConeGeometry(r, high, 18, 3);
-    const p = skirt.attributes.position as BufferAttribute;
-    for (let k = 0; k < p.count; k++) { // branches stick out in points
-      const a = Math.atan2(p.getZ(k), p.getX(k)), low = 0.5 - p.getY(k) / high, out = 1 + 0.13 * low * Math.cos(a * 9 + i);
-      p.setXYZ(k, p.getX(k) * out, p.getY(k) - 0.05 * tall * low * Math.cos(a * 9 + i) * 0.5, p.getZ(k) * out);
-    }
-    skirt.computeVertexNormals();
-    g.add(part(skirt, needles, 0, y));
-    const cap = part(new ConeGeometry(r * 0.7, high * 0.68, 16), snow, 0, y + high * 0.185);
-    g.add(cap);
-  }
-  return g;
 }
 
 /** A little hoop, like the one in the game. */
@@ -120,75 +72,19 @@ export function basketball(r: number): Group {
   return g;
 }
 
-function snowman(snow: MeshStandardMaterial): Group {
-  const g = new Group();
-  const coal = matte('#1c1a24', 0.7), stick = matte('#6a4326', 0.95), felt = matte('#23202e', 0.95), scarf = matte('#ff2f8b', 0.95);
-  for (const [x, y, z, r] of BALLS) g.add(part(snowball(r), snow, x, y, z));
-  const [hx, hy, hz, hr] = BALLS[2], [bx, by, bz, br] = BALLS[1];
-  const on = (o: Mesh | Group, cx: number, cy: number, cz: number, r: number, side: number, up: number) => {
-    const n = new Vector3(Math.sin(side) * Math.cos(up), Math.sin(up), Math.cos(side) * Math.cos(up));
-    o.position.set(cx + n.x * r, cy + n.y * r * 0.96, cz + n.z * r);
-    g.add(o);
-    return n;
-  };
-  for (const s of [-0.36, 0.36]) on(part(new SphereGeometry(0.0175, 14, 10), coal), hx, hy, hz, hr * 0.98, s, 0.27);
-  for (let i = -2; i <= 2; i++) on(part(new SphereGeometry(0.009, 10, 8), coal), hx, hy, hz, hr * 0.985, i * 0.19, -0.42 + Math.abs(i) * 0.085);
-  const nose = part(new ConeGeometry(0.021, 0.15, 14), matte('#ff8a1f', 0.8), hx + 0.01, hy + 0.003, hz + hr + 0.055);
-  nose.rotation.x = Math.PI / 2;
-  g.add(nose);
-  for (const up of [0.32, -0.02, -0.36]) on(part(new SphereGeometry(0.0165, 14, 10), coal), bx, by, bz, br * 0.985, 0, up);
-  // A top hat, worn a little to one side.
-  const hat = new Group();
-  hat.add(part(new CylinderGeometry(0.155, 0.16, 0.017, 36), felt), part(new CylinderGeometry(0.1, 0.092, 0.17, 32), felt, 0, 0.09), part(new CylinderGeometry(0.0955, 0.0945, 0.036, 32), scarf, 0, 0.03));
-  hat.position.set(hx - 0.012, hy + hr * 0.76, hz - 0.01);
-  hat.rotation.set(-0.12, 0, 0.13);
-  g.add(hat);
-  const wrap = part(new TorusGeometry(0.118, 0.034, 14, 40), scarf, hx, hy - hr * 0.83, hz);
-  wrap.rotation.set(Math.PI / 2 + 0.06, 0, 0);
-  wrap.scale.set(1, 1, 0.85);
-  const tail = part(new CapsuleGeometry(0.031, 0.16, 6, 14), scarf, hx - 0.07, hy - hr * 0.83 - 0.1, hz + 0.158);
-  tail.scale.z = 0.5;
-  tail.rotation.set(-0.36, 0, -0.1);
-  g.add(wrap, tail);
-  // One arm waves, and the other holds the ball against his side.
-  const twig = (from: Vector3, to: Vector3, thick: number) => {
-    const t = part(new CylinderGeometry(thick * 0.7, thick, from.distanceTo(to), 8), stick);
-    t.position.copy(from).lerp(to, 0.5);
-    t.quaternion.setFromUnitVectors(UP, to.clone().sub(from).normalize());
-    g.add(t);
-  };
-  const shoulder = new Vector3(bx - br * 0.85, by + 0.03, bz), hand = new Vector3(bx - 0.36, by + 0.21, bz + 0.05);
-  twig(shoulder, hand, 0.013);
-  twig(hand, hand.clone().add(new Vector3(-0.05, 0.075, 0)), 0.008);
-  twig(hand, hand.clone().add(new Vector3(0.012, 0.085, 0.01)), 0.008);
-  twig(hand, hand.clone().add(new Vector3(-0.085, 0.02, 0.01)), 0.008);
-  const grip = new Vector3(bx + br + 0.135, by - 0.045, bz + 0.13);
-  twig(new Vector3(bx + br * 0.85, by + 0.03, bz + 0.03), new Vector3(bx + br + 0.13, by + 0.07, bz + 0.1), 0.013);
-  const ball = basketball(0.105);
-  ball.position.copy(grip);
-  g.add(ball);
-  return g;
-}
 const UP = new Vector3(0, 1, 0);
 
 /** A snowman, pines and a hoop in deep snow. */
 export function winter(): Inside {
-  const snow = new MeshStandardMaterial({ color: '#dfe6fb', roughness: 1, emissive: '#5f74c8', emissiveIntensity: 0.1 });
-  const still = new Group();
-  still.add(part(land(ground), snow));
-  const needles = matte('#0f7a55', 0.95), bark = matte('#5a3a24', 1);
-  for (const [x, z, tall] of [[-0.6, -0.2, 0.86], [-0.33, -0.55, 1.0], [0.13, -0.62, 0.74], [0.66, -0.2, 0.52]]) {
-    const tree = pine(tall, snow, needles, bark);
-    tree.position.set(x, ground(x, z) - 0.02, z);
-    tree.rotation.y = x * 9;
-    still.add(tree);
-  }
-  const net = hoop();
+  const still = new Group(), net = hoop();
   net.position.set(0.42, ground(0.42, -0.12) - 0.04, -0.12);
   net.rotation.y = -0.34;
-  still.add(snowman(snow), net);
+  // He holds the ball against his side.
+  const [x, y, z, r] = BALLS[1], ball = basketball(0.105);
+  ball.position.set(x + r + 0.135, y - 0.045, z + 0.13);
+  still.add(net, ball);
   return {
-    still, ground, bumps: BALLS,
+    still, scene: 'winter', ground, bumps: BALLS,
     flakes: { geometry: new IcosahedronGeometry(0.0105, 0), material: new MeshLambertMaterial({ color: '#ffffff', emissive: '#aab6e8', emissiveIntensity: 0.35 }), count: 2400, sink: 0.46, calms: 1.9, aloft: 0.2 },
     foot: { base: '#121116', plate: '#e3b04b', ink: '#5b3a0c' },
   };
@@ -198,6 +94,7 @@ export function winter(): Inside {
 export class Globe implements Toy {
   readonly group = new Group();
   readonly up = new Vector3(0, 1, 0);
+  readonly loaded: Promise<void>;
   private readonly flakes: InstancedMesh;
   private readonly inside: Inside;
   private readonly pos: Float32Array;
@@ -247,6 +144,9 @@ export class Globe implements Toy {
     back.renderOrder = 1; this.flakes.renderOrder = 2; front.renderOrder = 5;
     this.group.add(this.flakes, back, front);
     if (inside.alive) this.group.add(inside.alive.group);
+    this.loaded = !inside.scene || typeof document === 'undefined' ? Promise.resolve() : painted(inside.scene).then((g) => {
+      this.group.add(part(g, new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: DoubleSide })));
+    }, () => { /* not there without a connection */ });
   }
 
   update(dt: number, down: Vector3, spin: Vector3, shake: number): void {

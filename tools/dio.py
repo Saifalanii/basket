@@ -48,10 +48,10 @@ class Dio:
         "one leaf or petal, two triangles across a fold"
         p,way,up=(np.array(q,float) for q in(p,way,up));way/=np.linalg.norm(way);a=np.cross(way,up);a/=max(1e-6,np.linalg.norm(a));up=np.cross(a,way)
         P=[p,p+way*l*.5+a*w/2+up*bend*l*.5,p+way*l,p+way*l*.5-a*w/2+up*bend*l*.5];s.add(P,[(0,1,2),(0,2,3)],c,vary)
-    def write(s,name,ground=None,reach=.18,flat=(),scale=1.5,dark=.12,samples=32):
+    def write(s,name,ground=None,reach=.18,flat=(),scale=1.5,dark=.12,samples=32,crease=38):
         """ground: more to cast shade, that is not written. AO goes into the colours."""
         bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene
-        V=np.vstack(s.V);C=np.vstack(s.C);me=bpy.data.meshes.new(name);me.from_pydata([(p[0],-p[2],p[1]) for p in V],[],s.F);me.shade_smooth();me.set_sharp_from_angle(angle=math.radians(38))
+        V=np.vstack(s.V);C=np.vstack(s.C);me=bpy.data.meshes.new(name);me.from_pydata([(p[0],-p[2],p[1]) for p in V],[],s.F);me.shade_smooth();me.set_sharp_from_angle(angle=math.radians(crease))
         o=bpy.data.objects.new(name,me);sc.collection.objects.link(o)
         if ground is not None:
             P,F=ground;g=bpy.data.meshes.new('g');g.from_pydata([(p[0],-p[2],p[1]) for p in P],[],F);sc.collection.objects.link(bpy.data.objects.new('g',g))
@@ -71,6 +71,21 @@ class Dio:
         assert len(L)<65536,len(L);print(name,'verts',len(L),'tris',len(I)//3)
         with open(S+name+'.bin','wb') as f:
             f.write(np.array([len(L),len(I)],'<f4').tobytes());f.write((P.clip(-1,1)*32767).round().astype('<i2').tobytes());f.write((nn.clip(-1,1)*127).round().astype('i1').tobytes());f.write((np.sqrt(col.clip(0,1))*255).round().astype('u1').tobytes());f.write(I.astype('<u2').tobytes())
+class Round(Dio):
+    "the same, but what is closed all round always faces outwards, whichever way it was laid"
+    def grid(s,P,c,vary=0):
+        P=np.asarray(P,float);many=not isinstance(c,str) and np.ndim(c)>1;c=np.asarray(c).reshape(P.shape) if many else c
+        if np.allclose(P[:,0],P[:,-1],atol=1e-6):
+            mid=P[:,:-1].mean(1);a=P[1:,:-1]-P[:-1,:-1];b=P[:-1,1:]-P[:-1,:-1];out=P[:-1,:-1]-mid[:-1,None]
+            if (np.cross(b,a)*out).sum()<0:P=P[:,::-1];c=c[:,::-1] if many else c
+        Dio.grid(s,P,c.reshape(-1,3) if many else c,vary)
+    def inside(s,ground,most=.95,lift=.003,start=0):
+        "what grows too far bends along the glass, and lies on the ground"
+        for P in s.V[start:]:
+            for p in P:
+                if math.hypot(p[0],p[2])<.86:p[1]=max(p[1],ground(p[0],p[2])+lift if p[1]>-.6 else p[1])
+                l=np.linalg.norm(p)
+                if l>most:p*=(most+(l-most)*.02)/l
 def field(n,f0,seed,oct=5,gain=.5):
     "smooth noise on an n by n picture, that does not repeat, 0 to 1"
     from scipy.ndimage import zoom
