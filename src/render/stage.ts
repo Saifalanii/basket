@@ -372,6 +372,8 @@ export class Stage {
   }
 
   /** The ball falls into the water, which puts its fire out. */
+  /** One rolls through High Tide, to the right or to the left. */
+  wave(way: number): void { this.water_?.wave(way); }
   splash(at: Vector3, speed: number): void { this.water_?.splash(at.x, at.z, Math.max(0.15, Math.min(1, (speed - 4) / 9))); }
 
   /** The rail the hoop slides along. */

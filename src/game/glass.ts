@@ -17,6 +17,12 @@ const THINNEST = 0.4, THINNER = 0.94;
 const BRUSH = 1.8;
 /** From this shot on every miss cracks it, whether it touches the glass or not: a steady player hardly ever does. */
 export const PAPER = 21;
+/**
+ * And from this shot on it gives way by itself, at every few shots, in or not. So the game is over after
+ * WORN + (PANES - 1) * GIVES shots at the latest, however well somebody plays.
+ */
+export const WORN = 30;
+export const GIVES = 5;
 
 /**
  * The ring gets narrower every few baskets, or someone who aims well would never miss. A higher hoop would not
@@ -54,11 +60,21 @@ export class ShatterSession extends Session {
   /** What the glass still stands. The first shot meets it new. */
   get stands(): number { return Math.max(THINNEST, STRONG * THINNER ** Math.max(0, this.tally.attempts - 1)); }
 
+  /** After a basket: the glass may give way by itself. A crack that the same shot has made will do. */
+  wear(): 'crack' | 'smash' | null {
+    const { attempts } = this.tally;
+    if (this.over || attempts < WORN || (attempts - WORN) % GIVES || this.last === attempts) return null;
+    return this.crack();
+  }
+
   /** So thin by now that a miss is enough. */
   get paper(): boolean { return this.tally.attempts >= PAPER; }
 
   hit(speed: number, rising = false): 'crack' | 'smash' | null {
     if (this.over || !this.inFlight || speed < Math.max(this.stands, rising ? BRUSH : 0) || this.last === this.tally.attempts) return null;
+    return this.crack();
+  }
+  private crack(): 'crack' | 'smash' {
     this.last = this.tally.attempts;
     this.cracks++;
     this.over = this.broken;

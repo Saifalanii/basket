@@ -7,7 +7,7 @@ import { fetchPlace } from './render/pictures.ts';
 import { flickVelocity } from './game/launch.ts';
 import { BALLS, Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
-import { HIGH, PAPER, ShatterSession } from './game/glass.ts';
+import { HIGH, NARROWER, PAPER, ShatterSession, WORN } from './game/glass.ts';
 import { TideSession } from './game/tide.ts';
 import { PracticeSession } from './game/practice.ts';
 import type { Prize } from './game/prizes.ts';
@@ -91,7 +91,7 @@ const tracker = new ShotTracker({
     }
     const award = session.basket(b);
     if (!award) return;
-    if (session.mode !== 'practice') world.bounceAside();
+    if (session.mode !== 'practice') world.bounceAside(session instanceof ShatterSession ? Math.min(1.6, 1 + 0.15 * Math.floor(session.tally.baskets / NARROWER)) : 1);
     stage.scored(b.kind === 'swish');
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
     sound.basket(b.kind, award.streak, session.resting ? 'won' : session.over ? 'last' : lit ? 'fire' : 'usual');
@@ -100,8 +100,8 @@ const tracker = new ShotTracker({
     stage.fire.goal = award.heat < FIRE ? 0 : Math.min(1, 0.4 + (award.heat - FIRE) * 0.12);
     if (award.saved || award.life) sound.tick(true, 0.35);
     if (award.faster && session instanceof EndlessSession) world.slideHoop(...session.slide);
-    ui.award(award, lit);
-    if (session instanceof ShatterSession) warnPaper(session);
+    praise = { say: () => ui.award(award, lit), within: 0.45 };
+    if (session instanceof ShatterSession) { wearOut(session); warnPaper(session); }
     if (timeScale < 0.8) slowHold = 0.22;
   },
   miss(m) {
@@ -155,10 +155,11 @@ world.onImpact = (hit) => {
   if (what === 'floor' && world.springy) sound.splash(hit.speed); else sound.impact(what === 'back' && progress.data.place !== 'none' ? 'glass' : what, hit.speed, hit.point.x);
   if ((what === 'back' || (what === 'glass' && hit.normal.z > -0.7)) && state === 'play' && session instanceof ShatterSession) strain(session, hit);
 };
+world.onWave = (way) => stage.wave(way);
 /** Shatter: a hit that the glass may not stand. The front never cracks, as that is the phone's own screen. */
-function strain(run: ShatterSession, hit: Pick<Impact, 'speed' | 'point' | 'normal'>): boolean {
-  const result = hit.point.y > ROOM.floor + HIGH && run.hit(hit.speed, world.vel.y > 0);
+function strain(run: ShatterSession, hit: Pick<Impact, 'speed' | 'point' | 'normal'>, result = hit.point.y > ROOM.floor + HIGH && run.hit(hit.speed, world.vel.y > 0), scored = false): boolean {
   if (!result) return false;
+  praise = null;
   if (result === 'smash') {
     shattered = true; // once this step is done, as the ball is in the middle of its bounce
     stage.smash(hit.point);
@@ -167,19 +168,31 @@ function strain(run: ShatterSession, hit: Pick<Impact, 'speed' | 'point' | 'norm
   } else {
     stage.cracks.add(hit.point, hit.normal);
     sound.crack(run.cracks);
-    ui.cracked(run);
+    // After a basket the ball is still in the way of the words.
+    praise = { say: () => ui.cracked(run), within: scored ? 0.45 : 0 };
   }
   return true;
 }
 /** Shatter, late in a game: a miss cracks the back, behind where the ball comes down, if the shot has cracked nothing yet. */
 function giveWay(run: ShatterSession): boolean {
-  if (!run.paper) return false;
-  const { x, y } = world.pos;
-  return strain(run, { speed: Infinity, point: new Vector3(x, Math.max(y, ROOM.floor + HIGH + 0.1), -ROOM.depth), normal: new Vector3(0, 0, 1) });
+  return run.paper && strain(run, behind());
+}
+const behind = () => ({ speed: Infinity, point: new Vector3(world.pos.x, Math.max(world.pos.y, ROOM.floor + HIGH + 0.1), -ROOM.depth), normal: new Vector3(0, 0, 1) });
+/** Later still the glass gives way by itself, so that every game ends. */
+function wearOut(run: ShatterSession): void { strain(run, behind(), run.wear() ?? false, true); }
+
+/** What a basket earned is said once the ball is out of the way of the words. */
+let praise: { say: () => void; within: number } | null = null;
+function praised(dt: number): void {
+  if (!praise || ((praise.within -= dt) > 0 && world.pos.y > -1)) return;
+  const { say } = praise;
+  praise = null;
+  say();
 }
 /** Said once the last shot before that is over, and its own words have been read. */
 function warnPaper(run: ShatterSession): void {
-  if (run.tally.attempts === PAPER - 1) setTimeout(() => { if (session === run && state === 'play' && !run.over) ui.paperThin(); }, 1100);
+  const { attempts } = run.tally;
+  if (attempts === PAPER - 1 || attempts === WORN - 1) setTimeout(() => { if (session === run && state === 'play' && !run.over) { if (attempts < PAPER) ui.paperThin(); else ui.wornOut(); } }, 1100);
 }
 /** The hoop comes down with the glass. */
 stage.onCrash = () => { sound.impact('board', 9, 0); sound.impact('rim', 8, 0); };
@@ -501,6 +514,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
 }
 
 function getReady(): void {
+  praise = null;
   tracker.reset();
   world.frozen = smashedIce = 0;
   shocked = false;
@@ -851,6 +865,7 @@ function tick(real: number): number {
     const water = session instanceof TideSession ? session : null;
     const before = water ? water.left : session.timeLeft;
     session.tick(dt);
+    praised(dt);
     if (session instanceof PracticeSession) { const { step } = session; session.watch(world.pos.x); if (session.step !== step) sound.tick(true); ui.coach(session); }
     if (session instanceof PowerSession && session.saved) { session.saved = false; sound.tick(true); ui.lastChance(); }
     if (session instanceof PowerSession && session.struck) { session.struck = false; stage.weather.strike(); sound.thunder(); ui.charged(); }

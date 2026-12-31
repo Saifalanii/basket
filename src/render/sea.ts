@@ -1,14 +1,16 @@
 import {
-  BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, Vector3,
+  BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
 
 /** The swell, with the rings that something falling in sends out. */
 const SWELL = /* glsl */ `
-  uniform float uTime, uPower; uniform vec3 uHit;
+  uniform float uTime, uPower; uniform vec3 uHit; uniform vec2 uWave;
   float swell(vec2 p) {
     float t = uTime, h = 0.017 * sin(p.x * 2.3 + p.y * 1.4 + t * 1.5) + 0.011 * sin(p.x * -3.7 + p.y * 2.9 + t * 2.1) + 0.006 * sin(p.x * 7.1 + p.y * 5.3 - t * 2.9);
     float d = distance(p, uHit.xy), out_ = uHit.z * 1.25;
+    float w = p.x * uWave.x + 1.7 - uWave.y * 3.2; // a wave rolls in from one side
+    h += 0.17 * abs(uWave.x) * exp(-w * w * 9.0) * exp(-uWave.y * 0.9);
     return h + 0.085 * uPower * sin((d - out_) * 13.0) * exp(-pow((d - out_) * 3.2, 2.0)) * exp(-uHit.z * 1.5);
   }`;
 /**
@@ -93,7 +95,7 @@ function face(): BufferGeometry {
 /** A clear blue sea in place of the court. */
 export class SeaView {
   readonly group = new Group();
-  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, /** Where the case ends and its foot begins. */ uFoot: { value: -9 }, uNet: { value: drawNet() } };
+  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, /** Which way a wave rolls, and for how long it has. */ uWave: { value: new Vector2(0, 9) }, /** Where the case ends and its foot begins. */ uFoot: { value: -9 }, uNet: { value: drawNet() } };
   private readonly drops: InstancedMesh<PlaneGeometry, ShaderMaterial>;
 
   constructor() {
@@ -212,6 +214,8 @@ export class SeaView {
   /** Something falls in, this hard (0 to 1). */
   splash(x: number, z: number, power: number): void { this.u.uHit.value.set(x, z, 0); this.u.uPower.value = power; }
 
+  wave(way: number): void { this.u.uWave.value.set(way, 0); }
+
   /** `level` is how high it stands over the court. */
   update(dt: number, level: number): void {
     if (!this.group.visible) return;
@@ -219,6 +223,7 @@ export class SeaView {
     this.u.uFoot.value = ROOM.floor - CASE.deep + 0.07;
     this.u.uTime.value = (this.u.uTime.value + dt) % 600;
     this.u.uHit.value.z = Math.min(9, this.u.uHit.value.z + dt);
+    this.u.uWave.value.y = Math.min(9, this.u.uWave.value.y + dt);
     this.drops.visible = this.u.uHit.value.z < 1.2;
   }
 }

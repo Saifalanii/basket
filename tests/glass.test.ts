@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NARROWER, PANES, PAPER, ShatterSession, STRONG } from '../src/game/glass.ts';
+import { GIVES, WORN, NARROWER, PANES, PAPER, ShatterSession, STRONG } from '../src/game/glass.ts';
 import { LEAP, TideSession, PUSH } from '../src/game/tide.ts';
 import { World } from '../src/physics/world.ts';
 import { BALL_R, CASE, RIM, ROOM, waterAt, waterOver } from '../src/physics/dimensions.ts';
@@ -176,4 +176,28 @@ test('a ball that drops through the net comes back to where it can be shot', () 
     for (let i = 0; i < 240 * 5; i++) w.step();
     assert.ok(Math.abs(w.pos.x) < 0.3 && w.pos.z > RIM.z + 0.4, `${w.pos.toArray()}`);
   }
+});
+
+test('Shatter ends, even for a player who never misses, and a shot makes one crack at most', () => {
+  const s = new ShatterSession();
+  let shots = 0;
+  for (; !s.over && shots < 200; shots++) { swish(s); const before = s.cracks; s.wear(); s.wear(); assert.ok(s.cracks <= before + 1); }
+  assert.equal(shots, WORN + (PANES - 1) * GIVES);
+  assert.equal(s.cracks, PANES);
+});
+
+test('after a basket in High Tide a wave takes the ball to one side, a tilt brings it back sooner, and the wave passes', () => {
+  const far = (tilt: number, seconds: number) => {
+    const w = sea(0.3), ways: number[] = [];
+    w.onWave = (way) => ways.push(way);
+    w.pos.set(0, RIM.y - 0.3, RIM.z);
+    w.vel.y = -3;
+    w.bounceAside(1, () => 0.5);
+    for (let i = 0; i < 240 * seconds; i++) { w.field.x = tilt * Math.max(-5, Math.min(5, -9 * w.pos.x - 4 * w.vel.x)); w.step(); }
+    assert.equal(ways.length, 1);
+    return ways[0] * w.pos.x;
+  };
+  assert.ok(far(0, 0.8) > 0.2 && far(0, 0.8) < 0.6, `to one side: ${far(0, 0.8)}`);
+  assert.ok(far(1, 0.8) < far(0, 0.8) * 0.6, `with a tilt: ${far(1, 0.8)}`);
+  assert.ok(Math.abs(far(0, 5)) < 0.05, `passed: ${far(0, 5)}`);
 });

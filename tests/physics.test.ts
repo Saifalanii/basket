@@ -400,7 +400,7 @@ test('after a basket the ball comes off the floor to one side, as often left as 
   for (let i = 0; i < 60; i++) {
     w.pos.set(0, RIM.y - 0.6, ROOM.homeZ);
     w.vel.set(0, -5, 0); w.spin.set(0, 0, 0);
-    w.bounceAside(random);
+    w.bounceAside(1, random);
     run(w, 1.6);
     assert.ok(Math.abs(w.pos.x) > 0.1 && Math.abs(w.pos.x) < 0.8, `lies at ${w.pos.x}`);
     if (w.pos.x < 0) left++;

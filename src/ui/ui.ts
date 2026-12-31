@@ -15,7 +15,7 @@ import { LONGEST, nameTrouble, newName, tidy } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
-import { PANES, PAPER, ShatterSession } from '../game/glass.ts';
+import { PANES, PAPER, ShatterSession, WORN } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
 import { PracticeSession } from '../game/practice.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
@@ -1460,7 +1460,7 @@ export class UI {
     this.guide('smash', [
       [svg(WHOLE), 'Don\u2019t hit the glass', 'Hard shots crack it. Tilting and rolling never do.', chips('No clock, take your time')],
       [svg(CRACKED), `${PANES} cracks and it breaks`, 'Then the game is over.'],
-      [BALL, 'Score before that', 'The glass gets thinner, the ring smaller.', chips(`After ${PAPER - 1} shots every miss cracks it`)],
+      [BALL, 'Score before that', 'The glass gets thinner, the ring smaller.', chips(`From shot ${PAPER} every miss cracks it`, `From shot ${WORN} it cracks by itself`)],
     ]);
   }
 
@@ -1730,6 +1730,7 @@ export class UI {
   }
 
   paperThin(): void { this.say('Paper thin', 'Now every miss cracks the glass', 2200, true); }
+  wornOut(): void { this.say('Giving way', 'Now the glass cracks by itself', 2200, true); }
   cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} more and it breaks`, 1800, true); }
   charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }

@@ -115,6 +115,12 @@ const UNDER = 13;
 const POP = { air: 1.15, next: 2.1 };
 /** How fast the ball goes sideways after a basket, at least and at most. */
 const ASIDE = [0.35, 0.75];
+/** In High Tide: how far from the middle the ball then floats, as a share of that. */
+const WAVE = 0.6;
+/** The wave passes, and lets go of the ball in about this many seconds. Until then it takes a tilt. */
+const PASSES = 0.8;
+/** It leaves the net that way already, this hard, or a quick player would shoot before it has moved. */
+const SHOVE = 1.6;
 /** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
 export const WIND = { all: 0.32, near: 1.0, net: 10 };
 /** The ball floats: how deep it lies in the water at rest, and how fast the water slows it (1/s). */
@@ -311,6 +317,7 @@ export class World {
     this.water = waterAt(0);
     this.sunk = 0;
     this.heavy = false;
+    this.aside = this.drift = this.wave = 0;
     const { pos } = this;
     if (move) {
       pos.set(0, ROOM.floor + BALL_R + 0.6, on ? SEA_Z : ROOM.homeZ);
@@ -339,17 +346,20 @@ export class World {
    * After a basket the ball comes off the floor a little to one side. Straight up again it would lie where it was shot
    * from, and whoever holds the phone still and always flicks alike would never miss.
    */
-  bounceAside(random: () => number = Math.random): void {
-    if (this.springy) return; // water takes the ball back to the middle whatever it does
+  bounceAside(far = 1, random: () => number = Math.random): void {
     if (random() < 0.6) this.way = -this.way; // rarely one way for long
-    this.aside = this.way * (ASIDE[0] + (ASIDE[1] - ASIDE[0]) * random());
+    this.aside = this.way * far * (ASIDE[0] + (ASIDE[1] - ASIDE[0]) * random());
   }
+  /** On the sea it leaves the net to one side. A wave rolls in as it comes down, and it floats out there until that has passed. */
+  onWave?: (way: number) => void;
+  private drift = 0;
+  private wave = 0;
   private aside = 0;
   private way = 1;
 
   /** Lay the ball down in the middle of the court. */
   home(): void {
-    this.aside = 0;
+    this.aside = this.drift = this.wave = 0;
     if (this.springy) return;
     this.prevPos.copy(this.pos.set(0, ROOM.floor + BALL_R + 0.6, ROOM.homeZ));
     this.vel.set(0, 0, 0);
@@ -443,10 +453,17 @@ export class World {
       }
     }
     if (pos.y > RIM.y) this.dropped = true;
+    this.drift *= 1 - STEP / PASSES;
+    if (this.springy && this.aside && !this.launching && pos.y < RIM.y - 0.45) {
+      this.drift = this.aside * WAVE;
+      vel.x += this.aside * SHOVE;
+      this.wave = Math.sign(this.aside);
+      this.aside = 0;
+    }
     if (this.springy && !this.drowned && !this.shot && !this.launching && this.sunk === 0) {
       const { pull, slow } = CATCH;
       if (this.heavy) vel.y -= GRAVITY * (SEA_HEAVY - 1) * STEP;
-      vel.x -= (pos.x * pull + vel.x * slow) * STEP;
+      vel.x -= ((pos.x - this.drift) * pull + vel.x * slow) * STEP;
       const deep = SEA_Z - pos.z;
       // Out from under the hoop it has further to come, and only once it is below the net.
       vel.z += (deep < 0 ? deep * pull : this.dropped && pos.y < RIM.y ? Math.min(0.75, deep) * UNDER : 0) * STEP - vel.z * slow * STEP;
@@ -593,6 +610,7 @@ export class World {
       const closing = Math.max(0.5, -vel.y);
       this.push = (seaSpeed(top) * (1 - SEA_KEEPS) + closing * SEA_KEEPS) / closing;
       this.shot = false;
+      if (this.wave) { this.onWave?.(this.wave); this.wave = 0; }
       this.onImpact?.({ surface: 'shell', speed: closing, normal: new Vector3(0, 1, 0), point: new Vector3(pos.x, top, pos.z) });
     }
     this.sunk = depth;
@@ -601,7 +619,7 @@ export class World {
     if (this.pushed === this.time) return false;
     this.pushed = this.time;
     vel.y += (SEA_RATE ** 2 * depth * (vel.y > 0 ? this.push ** 2 : 1) + GRAVITY) * STEP;
-    vel.x += (-pos.x * SEA_HOME * 0.5 - vel.x * SEA_GRIP) * STEP;
+    vel.x += ((this.drift - pos.x) * SEA_HOME * 0.5 - vel.x * SEA_GRIP) * STEP;
     vel.z += ((SEA_Z - pos.z) / SEA_AIR - vel.z) * SEA_AIM * STEP;
     return false;
   }
@@ -616,7 +634,7 @@ export class World {
     this.float(depth);
     if (vel.y < 0) vel.y -= vel.y * SEA_THICK * STEP;
     this.dropped = false;
-    vel.x += (-pos.x * SEA_HOME - vel.x * SEA_GRIP) * STEP;
+    vel.x += ((this.drift - pos.x) * SEA_HOME - vel.x * SEA_GRIP) * STEP;
     vel.z += ((SEA_Z + 0.1 - pos.z) / SEA_LIE - vel.z) * SEA_AIM * STEP;
     return false;
   }
