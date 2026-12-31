@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PANES, ShatterSession, STRONG } from '../src/game/glass.ts';
+import { PANES, PAPER, ShatterSession, STRONG } from '../src/game/glass.ts';
 import { LEAP, TideSession, PUSH } from '../src/game/tide.ts';
 import { World } from '../src/physics/world.ts';
 import { BALL_R, CASE, RIM, ROOM, waterAt, waterOver } from '../src/physics/dimensions.ts';
@@ -45,12 +45,25 @@ test('a miss makes the water leap up, once', () => {
   assert.ok(Math.abs(s.water - before - LEAP) < 1e-9);
 });
 
-test('the glass gets thinner with every basket, but not without end', () => {
+test('the glass gets thinner with every shot, in or not, until a touch cracks it', () => {
   const s = thin();
-  swish(s);
-  assert.ok(s.stands < STRONG);
-  for (let i = 0; i < 80; i++) swish(s);
-  assert.ok(s.stands > 1);
+  assert.equal(s.stands, STRONG);
+  shoot(s);
+  const missed = s.stands;
+  assert.ok(missed < STRONG);
+  s.basket({ kind: 'swish', flicked: true } as never);
+  s.attempt();
+  assert.ok(s.stands < missed);
+  for (let i = 0; i < 40; i++) shoot(s);
+  assert.ok(s.stands < 0.5 && s.stands > 0.2, `${s.stands}`);
+  assert.equal(s.hit(0.5, true), null, 'brushed on the way up');
+  assert.equal(s.hit(0.5), 'crack');
+});
+
+test('after twenty shots the glass is paper thin', () => {
+  const s = thin();
+  for (let i = 1; i < PAPER; i++) { assert.equal(s.paper, false); shoot(s); }
+  assert.equal(s.paper, true);
 });
 
 test('when the case falls apart the ball falls too, wherever it is, and the next game starts whole', () => {

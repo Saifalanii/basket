@@ -247,7 +247,7 @@ export class Sound {
   }
 
   net(speed: number): void {
-    if (this.chained) { if (this.ready('net', 0.25)) this.clip('chain', Math.min(1.1, 0.6 + speed / 14)); return; }
+    if (this.chained) { if (this.ready('net', 0.25)) this.clip('chain', 0.78 * Math.min(1.1, 0.6 + speed / 14)); return; }
     if (this.ready('net', 0.25)) this.clip('net', Math.min(1, 0.55 + speed / 14));
   }
 

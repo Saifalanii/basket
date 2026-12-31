@@ -44,7 +44,7 @@ export const THEMES: Theme[] = [
 
 /** Floors and glass go with any theme. `rank` is the rank that brings it, instead of an award. */
 export interface Floor { id: string; name: string; needs: string | null; rank?: number; price?: number; ground: string | null; zone?: string; wood?: boolean;
-  /** A photograph in public/floors: how often it repeats across, and the paint on it. Without `zone` only lines are painted. */
+  /** A photograph in public/floors: how often it repeats across, and the paint on it. With the `zone` in the colour of the ground only lines are painted. */
   photo?: { tiles: number; lines: string };
   /** Drawn all over the court: see patterns.ts. `lines` is the paint on it. */
   pattern?: { kind: Pattern; colours: string[]; lines: string };
@@ -63,7 +63,7 @@ export const FLOORS: Floor[] = [
   { id: 'logs', name: 'Log slices', needs: 'hundred', ground: '#c98a45', gloss: 0.5, photo: { tiles: 1.6, lines: '#ffffff' } },
   { id: 'midnight', name: 'Midnight', needs: null, price: 2000, ground: '#1c1d4d', zone: '#ff2f92' },
   { id: 'flamingo', name: 'Flamingo', needs: null, price: 2000, ground: '#ffb3c9', zone: '#f2487f' },
-  { id: 'asphalt', name: 'Asphalt', needs: null, ground: '#5b5f5e', gloss: 0, photo: { tiles: 1.5, lines: '#ffffff' } },
+  { id: 'asphalt', name: 'Asphalt', needs: null, ground: '#64656a', zone: '#64656a', gloss: 0, photo: { tiles: 1.5, lines: '#ffffff' } },
   { id: 'rubber', name: 'Rubber', needs: null, rank: 19, ground: '#a34a42', zone: '#3f78e0', gloss: 0, photo: { tiles: 1.5, lines: '#ffffff' } },
   { id: 'gym', name: 'School gym', needs: null, price: 1500, ground: '#3c9a8c', gloss: 0.7, pattern: { kind: 'gym', colours: ['#3c9a8c'], lines: '#ffffff' } },
   { id: 'mats', name: 'Rubber tiles', needs: null, rank: 20, ground: '#33353a', zone: '#e02b3a', gloss: 0, photo: { tiles: 1, lines: '#ffffff' } },

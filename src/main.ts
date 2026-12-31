@@ -7,7 +7,7 @@ import { fetchPlace } from './render/pictures.ts';
 import { flickVelocity } from './game/launch.ts';
 import { BALLS, Progress } from './game/progress.ts';
 import { FIRE, Session, type Challenge, type ModeId } from './game/rules.ts';
-import { HIGH, ShatterSession } from './game/glass.ts';
+import { HIGH, PAPER, ShatterSession } from './game/glass.ts';
 import { TideSession } from './game/tide.ts';
 import { PracticeSession } from './game/practice.ts';
 import type { Prize } from './game/prizes.ts';
@@ -100,6 +100,7 @@ const tracker = new ShotTracker({
     if (award.saved || award.life) sound.tick(true, 0.35);
     if (award.faster && session instanceof EndlessSession) world.slideHoop(...session.slide);
     ui.award(award, lit);
+    if (session instanceof ShatterSession) warnPaper(session);
     if (timeScale < 0.8) slowHold = 0.22;
   },
   miss(m) {
@@ -107,13 +108,15 @@ const tracker = new ShotTracker({
     const spared = session instanceof PowerSession && session.spareMiss;
     const clock = session.timeLeft ?? 0;
     const chipped = session instanceof PowerSession && session.chipped;
-    const { streak } = session;
+    const { streak } = session, cracked = session instanceof ShatterSession && giveWay(session);
     session.miss(m);
+    if (session instanceof ShatterSession) warnPaper(session);
     if (streak > 1 && session.streak < 2 && !session.over) sound.comboOver(streak);
     const costly = session instanceof PowerSession && session.timeLeft! < clock;
     if (chipped) return;
     if (spared) { sound.tick(true); ui.spared(); return; }
     stage.fire.goal = 0;
+    if (cracked) return;
     ui.miss(m.near, m.hint);
     if (costly) ui.addTime(-MISS_SECONDS);
   },
@@ -149,12 +152,12 @@ world.onImpact = (hit) => {
   if (what === 'ice' && state === 'play' && session instanceof PowerSession) chip(session, hit.speed);
   if (what === 'rim' && state === 'play' && session instanceof PowerSession && session.shock()) shocked = true; // once this step is done
   if (what === 'floor' && world.springy) sound.splash(hit.speed); else sound.impact(what === 'back' && progress.data.place !== 'none' ? 'glass' : what, hit.speed, hit.point.x);
-  if (what === 'glass' && state === 'play' && session instanceof ShatterSession) strain(session, hit);
+  if ((what === 'back' || (what === 'glass' && hit.normal.z > -0.7)) && state === 'play' && session instanceof ShatterSession) strain(session, hit);
 };
-/** Shatter: a hit that the glass may not stand. */
-function strain(run: ShatterSession, hit: Impact): void {
-  const result = hit.point.y > ROOM.floor + HIGH && run.hit(hit.speed);
-  if (!result) return;
+/** Shatter: a hit that the glass may not stand. The front never cracks, as that is the phone's own screen. */
+function strain(run: ShatterSession, hit: Pick<Impact, 'speed' | 'point' | 'normal'>): boolean {
+  const result = hit.point.y > ROOM.floor + HIGH && run.hit(hit.speed, world.vel.y > 0);
+  if (!result) return false;
   if (result === 'smash') {
     shattered = true; // once this step is done, as the ball is in the middle of its bounce
     stage.smash(hit.point);
@@ -165,6 +168,17 @@ function strain(run: ShatterSession, hit: Impact): void {
     sound.crack(run.cracks);
     ui.cracked(run);
   }
+  return true;
+}
+/** Shatter, late in a game: a miss cracks the back, behind where the ball comes down, if the shot has cracked nothing yet. */
+function giveWay(run: ShatterSession): boolean {
+  if (!run.paper) return false;
+  const { x, y } = world.pos;
+  return strain(run, { speed: Infinity, point: new Vector3(x, Math.max(y, ROOM.floor + HIGH + 0.1), -ROOM.depth), normal: new Vector3(0, 0, 1) });
+}
+/** Said once the last shot before that is over, and its own words have been read. */
+function warnPaper(run: ShatterSession): void {
+  if (run.tally.attempts === PAPER - 1) setTimeout(() => { if (session === run && state === 'play' && !run.over) ui.paperThin(); }, 1100);
 }
 /** The hoop comes down with the glass. */
 stage.onCrash = () => { sound.impact('board', 9, 0); sound.impact('rim', 8, 0); };
@@ -487,7 +501,7 @@ function getReady(): void {
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
       : session?.mode === 'glass' ? 'Score to push the water down. A miss makes it leap'
-        : session?.mode === 'smash' ? 'Wild shots crack the glass' : '');
+        : session?.mode === 'smash' ? 'The glass gets thinner with every shot' : '');
 }
 
 function begin(byKey = false): void {

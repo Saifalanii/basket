@@ -15,7 +15,7 @@ import { LONGEST, nameTrouble, newName, tidy } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
-import { PANES, ShatterSession } from '../game/glass.ts';
+import { PANES, PAPER, ShatterSession } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
 import { PracticeSession } from '../game/practice.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
@@ -993,7 +993,7 @@ export class UI {
     const ground = f.ground ?? t.ground, wood = f.ground ? f.wood : t.wood;
     const planks = wood ? 'repeating-linear-gradient(90deg,#0004 0 1.5px,#0000 1.5px 9px,#fff3 9px 18px),' : '';
     if (f.pattern) return `background:url(${floorPicture(f)}) center/cover`;
-    if (f.photo) return `background:linear-gradient(#0000 72%,${f.photo.lines} 72% 77%,${f.zone ?? '#0000'} 77%),url(./floors/${f.id}.jpg) center/150%`;
+    if (f.photo) return `background:linear-gradient(#0000 72%,${f.photo.lines} 72% 77%,${f.zone && f.zone !== f.ground ? f.zone : '#0000'} 77%),url(./floors/${f.id}.jpg) center/150%`;
     return `background:${planks}linear-gradient(${ground} 70%,${f.zone ?? t.zone} 70%)`;
   }
 
@@ -1458,9 +1458,9 @@ export class UI {
 
   private howShatter(): void {
     this.guide('smash', [
-      [svg(WHOLE), 'Wild shots crack the glass', 'Tilting and rolling never do.', chips('No clock, take your time')],
+      [svg(WHOLE), 'Don\u2019t hit the glass', 'Hard shots crack it. Tilting and rolling never do.', chips('No clock, take your time')],
       [svg(CRACKED), `${PANES} cracks and it breaks`, 'Then the game is over.'],
-      [BALL, 'Score before that', 'The glass gets a little thinner with every basket.'],
+      [BALL, 'Score before that', 'The glass gets thinner with every shot.', chips(`After ${PAPER - 1} shots every miss cracks it`)],
     ]);
   }
 
@@ -1728,6 +1728,7 @@ export class UI {
     this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: less ? '#ff5470' : '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
   }
 
+  paperThin(): void { this.say('Paper thin', 'Now every miss cracks the glass', 2200, true); }
   cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} more and it breaks`, 1800, true); }
   charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }

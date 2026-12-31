@@ -3,13 +3,18 @@ import { Session } from './rules.ts';
 /** The glass breaks at this many cracks. */
 export const PANES = 3;
 /**
- * A shot that hits this hard cracks new glass. It gets thinner with every basket, down to the second.
- * A simulated careful player lasts about 38 shots, an average one 29, and one who throws wildly 7.
+ * A shot that hits this hard cracks new glass. It gets thinner with every shot, in or not, until a touch
+ * is enough: the misses of a player who aims well are soft, and would never crack it otherwise.
+ * Simulated, one who scores with 83 of 100 shots lasts about 26 shots, with 57 about 20 and with 27 about 9.
  */
 export const STRONG = 3.2;
 /** Only this far above the court. Lower down, a ball that was still rolling when it was shot meets the wall at once. */
 export const HIGH = 0.9;
-const THINNEST = 1.8, THINNER = 0.98;
+const THINNEST = 0.4, THINNER = 0.94;
+/** A shot from close to the front may brush it on its way up and still be perfect. Softer than this, that is nothing. */
+const BRUSH = 1.8;
+/** From this shot on every miss cracks it, whether it touches the glass or not: a steady player hardly ever does. */
+export const PAPER = 21;
 
 /**
  * Shatter: a case of thin glass, and no clock. A wild shot cracks it, and at the last crack everything
@@ -26,11 +31,14 @@ export class ShatterSession extends Session {
   /** The glass is gone. */
   get broken(): boolean { return this.cracks >= PANES; }
 
-  /** What the glass still stands. */
-  get stands(): number { return Math.max(THINNEST, STRONG * THINNER ** this.tally.baskets); }
+  /** What the glass still stands. The first shot meets it new. */
+  get stands(): number { return Math.max(THINNEST, STRONG * THINNER ** Math.max(0, this.tally.attempts - 1)); }
 
-  hit(speed: number): 'crack' | 'smash' | null {
-    if (this.over || !this.inFlight || speed < this.stands || this.last === this.tally.attempts) return null;
+  /** So thin by now that a miss is enough. */
+  get paper(): boolean { return this.tally.attempts >= PAPER; }
+
+  hit(speed: number, rising = false): 'crack' | 'smash' | null {
+    if (this.over || !this.inFlight || speed < Math.max(this.stands, rising ? BRUSH : 0) || this.last === this.tally.attempts) return null;
     this.last = this.tally.attempts;
     this.cracks++;
     this.over = this.broken;

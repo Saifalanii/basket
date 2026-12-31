@@ -4,7 +4,9 @@ import {
 import { ROOM, sideAt } from '../physics/dimensions.ts';
 
 const PX = 768;
-const SIZE = 1.5;
+const SIZE = 1.9;
+/** The furthest from the back that a side or the roof is marked. */
+const BACK = 0.18;
 
 /** How a pane really cracks: rays run out from the blow, shorter cracks join them in rings, and the middle is crushed white. */
 export function star(): CanvasTexture {
@@ -51,6 +53,17 @@ export function star(): CanvasTexture {
   return t;
 }
 
+/** The part of a crack that lies on one pane, around the blow at (x, y). It ends where the pane ends. */
+function patch(x: number, y: number, [left, right]: [number, number], [low, high]: [number, number], turn: number): PlaneGeometry {
+  const g = new PlaneGeometry(1, 1), at = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, r = SIZE / 2;
+  for (let i = 0; i < 4; i++) {
+    const px = Math.max(left - x, Math.min(right - x, at.getX(i) * 2 * r)), py = Math.max(low - y, Math.min(high - y, at.getY(i) * 2 * r));
+    at.setXY(i, px, py);
+    uv.setXY(i, 0.5 + (px * Math.cos(turn) - py * Math.sin(turn)) / SIZE, 0.5 + (px * Math.sin(turn) + py * Math.cos(turn)) / SIZE);
+  }
+  return g;
+}
+
 /** Cells of the pane as it falls apart. */
 const NX = 9, NY = 19;
 const TOP = 2.17;
@@ -94,19 +107,31 @@ export class CracksView {
     this.group.add(this.shards);
   }
 
-  /** Mark the pane that was struck. The top is seen edge-on, so its cracks run down the front. */
+  /**
+   * Mark the pane that was struck: a side, the back or the roof, never the front, which would look like
+   * a broken phone. Side and roof are seen edge-on, so the crack is drawn well back and runs round the corner.
+   */
   add(point: Vector3, normal: Vector3): void {
-    const m = new Mesh(new PlaneGeometry(SIZE, SIZE), new MeshBasicMaterial({ map: this.stars[this.next++ % this.stars.length], transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false }));
-    m.renderOrder = 8;
+    const map = this.stars[this.next++ % this.stars.length], turn = Math.random() * 6;
+    const z = Math.min(-ROOM.depth + BACK, point.z), wide = sideAt(-ROOM.depth), corner = -ROOM.depth - z;
+    const lay = (along: number, up: number, span: [number, number], tall: [number, number], put: (m: Mesh) => void) => {
+      const m = new Mesh(patch(along, up, span, tall, turn), new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false }));
+      m.renderOrder = 1;
+      put(m);
+      m.scale.setScalar(0.3);
+      this.marks.push(m);
+      this.group.add(m);
+    };
+    // On every pane, `along` and `up` say where the blow was, as if the panes were unfolded.
+    const back = (x: number, y: number) => lay(x, y, [-wide, wide], [ROOM.floor, ROOM.top], (m) => m.position.set(x, y, -ROOM.depth + 0.02));
     if (Math.abs(normal.x) > 0.7) {
       const s = Math.sign(point.x) || 1;
-      m.position.set(s * sideAt(point.z) * 0.98, point.y, Math.max(-ROOM.depth + 0.3, point.z));
-      m.rotation.y = (-s * Math.PI) / 2;
-    } else m.position.set(Math.max(-0.8, Math.min(0.8, point.x)), normal.y < -0.7 ? ROOM.top - 0.22 : point.y, 0.004);
-    m.rotateZ(Math.random() * 6);
-    m.scale.setScalar(0.3);
-    this.marks.push(m);
-    this.group.add(m);
+      lay(z, point.y, [-ROOM.depth, 0], [ROOM.floor, ROOM.top], (m) => { m.position.set(s * (sideAt(z) - 0.02), point.y, z); m.rotation.y = -Math.PI / 2; });
+      back(s * (wide - corner), point.y);
+    } else if (normal.y < -0.7) {
+      lay(point.x, -z, [-wide, wide], [0, ROOM.depth], (m) => { m.position.set(point.x, ROOM.top - 0.02, z); m.rotation.x = -Math.PI / 2; });
+      back(point.x, ROOM.top - corner);
+    } else back(point.x, point.y);
   }
 
   smash(point: Vector3): void {
