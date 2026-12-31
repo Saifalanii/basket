@@ -1,4 +1,4 @@
-import { AmbientLight, CircleGeometry, Color, DirectionalLight, Euler, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
+import { AmbientLight, CircleGeometry, Color, CustomBlending, DirectionalLight, Euler, Mesh, OneFactor, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, Vector3, type Texture, type WebGLRenderer } from 'three';
 import { GRAVITY } from '../physics/dimensions.ts';
 import { NEUTRAL_DOWN } from '../input/interpreter.ts';
 import { Bottle } from './bottle.ts';
@@ -118,9 +118,10 @@ export class ToyRoom {
     this.wall.position.z = -3;
     this.wall.renderOrder = -1;
     this.scene.add(this.wall);
-    // It is dark where the toy stands, and less so further out.
+    // It is dark where the toy stands, and less so further out. It is drawn right after the wall, before any toy: a tilted
+    // toy reaches below it, and must not be darkened by it. (What is marked transparent would come after the toy.)
     this.shadow = new Mesh(new CircleGeometry(1, 48).rotateX(-Math.PI / 2), new ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uDark: { value: 0 } },
+      blending: CustomBlending, blendSrcAlpha: OneFactor, depthTest: false, depthWrite: false, uniforms: { uDark: { value: 0 } },
       vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec2 vQ; uniform float uDark; void main(){ float away = clamp((length(vQ) - 0.5) / 0.5, 0.0, 1.0); gl_FragColor = vec4(0.03, 0.0, 0.1, uDark * pow(1.0 - away, 2.2)); }',
     }));
@@ -249,7 +250,15 @@ export class ToyRoom {
     this.camera.updateProjectionMatrix();
   }
 
-  render(): void { this.renderer.render(this.scene, this.camera); }
+  render(): void {
+    const { toy, id } = this, foot = id && MOOD[id].foot;
+    if (toy && foot) {
+      // Tilted, it stands on the edge of its foot, which is lower than the middle.
+      const tip = toy.up ? UP.copy(toy.up).applyQuaternion(toy.group.quaternion).y : 1, k = toy.group.scale.y;
+      this.shadow.position.y = k * Math.min(foot[0], foot[0] * tip - foot[1] * Math.sqrt(Math.max(0, 1 - tip * tip)));
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
 }
 const OVER = new Quaternion(0, 0, 1, 0);
 const REST = NEUTRAL_DOWN.clone().multiplyScalar(GRAVITY);
