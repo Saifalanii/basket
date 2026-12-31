@@ -1,3 +1,4 @@
+import { BOUNCE } from './render/bounce.ts';
 import { Leaderboard, type Card } from './online/board.ts';
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
@@ -1039,5 +1040,5 @@ if (import.meta.env.PROD && window.self === window.top && 'serviceWorker' in nav
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void updates.check(); });
 }
 if (query.has('debug')) {
-  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, motion, recorder, shoot, tracker, progress, ui, tick, state: () => state, session: () => session } });
+  Object.assign(window, { hoops: { world, stage, sound, viewport, room: ROOM, bounce: BOUNCE, motion, recorder, shoot, tracker, progress, ui, tick, state: () => state, session: () => session } });
 }

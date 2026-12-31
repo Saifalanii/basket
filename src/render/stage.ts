@@ -1,3 +1,4 @@
+import { BOUNCE, lit } from './bounce.ts';
 import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PointLight, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
@@ -60,6 +61,7 @@ const SHOTS: Partial<Record<Kind, Shot>> & { theme: Shot } = {
 };
 
 /** How far to the right the eye goes to see the left wall: for the cat, and in the wind. */
+const ALL = new Color();
 const ASIDE = { cat: 1.3, wind: 0.4 };
 
 /** Colour and strength of what falls on the toy: from above, from all around, and from a lamp or a bright thing close by. */
@@ -182,6 +184,7 @@ export class Stage {
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
     this.weather.frostPhoto = this.ice.frost;
+    lit(this.ball.material, 'ball');
     this.ball.material.emissiveIntensity = 0;
     // Two bars across the back wall, hidden behind the board where it stands.
     const steel = new MeshStandardMaterial({ color: '#d9dbe3', roughness: 0.45, metalness: 0.35 });
@@ -329,7 +332,19 @@ export class Stage {
     const board = BOARDS.find((b) => b.id === id) ?? BOARDS[0];
     this.hoop.setBoard(board);
     this.room.setBoard(board);
+    this.boardColour.set(board.colour);
   }
+
+  /** What the court, the wall and the board throw back, with the light that is there now. */
+  private glow(ball: Vector3): void {
+    const { sun, sky, room } = this, { uCourtLit, uWallLit, uBoardLit, uBallAt, uGroundAt } = BOUNCE;
+    const from = (out: Color, own: Color, share: number) => out.copy(sun.color).multiplyScalar(sun.intensity * share).add(ALL.copy(sky.color).multiplyScalar(sky.intensity * 0.8)).multiply(own);
+    from(uCourtLit.value, room.courtColour, 0.79);
+    if (room.walled) from(uWallLit.value, room.wallColour, 0.6); else uWallLit.value.set(0);
+    from(uBoardLit.value, this.boardColour, 0.6);
+    uBallAt.value.set(ball.x, ball.y, ball.z, BALL_R); uGroundAt.value = ROOM.floor;
+  }
+  private readonly boardColour = new Color('#ffffff');
 
   private setBall(id: string): void {
     const design = BALLS.find((b) => b.id === id) ?? BALLS[0];
@@ -654,6 +669,7 @@ export class Stage {
     const b = this.ballPos;
     const over = b.y > RIM.y + 0.05 && Math.hypot(b.x - RIM.x, b.z - RIM.z) < RIM_R - BALL_R * 0.35;
     this.lined += ((over ? 1 : 0) - this.lined) * (1 - Math.exp(-dt * 22));
+    this.glow(b);
     this.comeDown(dt);
     this.hoop.update(dt, this.lined, world.rim);
     const { room } = this;

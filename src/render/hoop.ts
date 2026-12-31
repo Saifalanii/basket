@@ -1,3 +1,4 @@
+import { lit } from './bounce.ts';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
   MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, ShaderMaterial, Vector2, Vector3,
@@ -202,6 +203,7 @@ export class HoopView {
       this.pivot.add(m);
     }
 
+    lit(this.boardPaint, 'board'); lit(this.framePaint, 'board'); lit(this.paint, 'thing'); lit(this.ringPaint, 'thing'); lit(cotton, 'thing');
     this.group.add(block, board, this.edge, target, plate, this.pivot);
     this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
     this.halo.castShadow = this.halo.receiveShadow = false;

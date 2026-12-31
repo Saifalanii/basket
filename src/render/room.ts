@@ -3,6 +3,7 @@ import {
   BackSide, type BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Path, PlaneGeometry,
   RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, TextureLoader, LinearFilter, Vector2, Vector3, Vector4,
 } from 'three';
+import { lit } from './bounce.ts';
 import { lay } from './patterns.ts';
 import { picture } from './pictures.ts';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
@@ -205,6 +206,15 @@ void main() {
  * front and sides; the back panel is solid. Same size as the walls the physics uses.
  */
 export const GLASS_TOP = 2.13;
+/** The colour of a picture, taken all together. */
+function average(c: HTMLCanvasElement): Color {
+  const s = document.createElement('canvas'), n = s.width = s.height = 16, x = s.getContext('2d', { willReadFrequently: true })!, sum = new Color(0, 0, 0), one = new Color();
+  x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n, n);
+  const d = x.getImageData(0, 0, n, n).data;
+  for (let i = 0; i < d.length; i += 4) sum.add(one.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, 'srgb'));
+  return sum.multiplyScalar(4 / d.length);
+}
+
 export class RoomView {
   readonly group = new Group();
   private readonly floor = new Group();
@@ -329,6 +339,9 @@ export class RoomView {
     if (g.tint) this.glass.uDye.value.set(g.tint);
   }
 
+  /** What the court and the wall look like from afar, for the light that they throw back. */
+  readonly courtColour = new Color(); readonly wallColour = new Color();
+
   /** Repaint everything for a theme and a floor. */
   setTheme(t: Theme, floor: Floor): void {
     const shades = (c: readonly string[], from: number, to: number) => paint(64, 1024, (x) => {
@@ -338,6 +351,7 @@ export class RoomView {
     });
     put(this.out.material, shades(t.out, 300, 760));
     put(this.back.material, shades(t.wall, 0, 900));
+    this.wallColour.set(t.wall[1]).lerp(new Color(t.wall[2]), 0.5);
     this.glass.uLine.value.set(t.line);
     this.glass.uWall.value = this.far ?? this.back.material.map;
     this.lay(floor, t);
@@ -350,6 +364,7 @@ export class RoomView {
     const photo = photoOf(floor, () => { if (this.laid === floor) this.lay(floor, t); });
     const look = floor.ground ? floor : { ...t, photo: undefined, pattern: undefined };
     put(this.floorMesh.material, this.markings(look.ground!, look.zone ?? (floor.pattern ? look.ground! : t.zone), look.wood, photo, floor.photo ?? floor.pattern, floor.pattern));
+    this.courtColour.copy(average(this.floorMesh.material.map!.image as HTMLCanvasElement));
     if (this.floorMesh.visible) this.glass.uCourt.value = this.floorMesh.material.map;
   }
   private laid: Floor | null = null;
@@ -379,7 +394,7 @@ export class RoomView {
     const bg = new ShapeGeometry(sh, 16);
     const pos = bg.attributes.position, uv = bg.attributes.uv;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * hw) + 0.5, (pos.getY(i) - low) / H);
-    const back = new Mesh(bg, new MeshLambertMaterial());
+    const back = new Mesh(bg, lit(new MeshLambertMaterial(), 'wall'));
     this.back = back;
     back.position.z = -D; back.receiveShadow = true; g.add(back);
     // The back wall when it is clear: a breath of white, brighter where the light falls across it.
@@ -505,7 +520,7 @@ export class RoomView {
       s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vP; uniform vec3 uSkin, uBoard; uniform vec4 uBall; uniform float uHoop, uGloss; uniform sampler2D uWall;
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;\nvoid main() {`).replace('#include <opaque_fragment>', `${VARNISH}\n#include <opaque_fragment>`);
     };
-    const m = new Mesh(g, look);
+    const m = new Mesh(g, lit(look, 'floor'));
     this.floorMesh = m;
     m.receiveShadow = true;
     group.add(m);
