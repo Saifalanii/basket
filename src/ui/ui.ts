@@ -11,7 +11,7 @@ import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '..
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
 import { EMBLEMS, emblemPicture, isEmblem, MEDALS, type Emblem } from '../game/emblems.ts';
 import { nth, placesOf, type Card, type Leaderboard, type Row, type Span } from '../online/board.ts';
-import { newName } from '../online/names.ts';
+import { LONGEST, nameTrouble, newName, tidy } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
@@ -250,7 +250,8 @@ const SEEN = { power: 'powerGuide', glass: 'risingGuide', smash: 'shatterGuide',
 const starIcon = (won: boolean) => `<svg class="star${won ? ' won' : ''}" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.500l5.900 12.400 13.600 1.800-9.900 9.500 2.400 13.500L24 35.200l-12 6.500 2.400-13.500-9.900-9.500 13.600-1.800z"/></svg>`;
 const ICONS = {
   path: '<path d="M7 21h9.500a3.700 3.700 0 0 0 0-7.400h-7a3.700 3.700 0 0 1 0-7.400H12" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-dasharray=".1 4.200"/><circle cx="5" cy="21" r="2.600"/><path fill-rule="evenodd" d="M17.800 1a5 5 0 0 1 5 5c0 3.300-5 8-5 8s-5-4.700-5-8a5 5 0 0 1 5-5zm0 3.100a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z"/>',
-  globe: '<path fill-rule="evenodd" d="M12 2a8 8 0 0 1 5.300 14H6.700A8 8 0 0 1 12 2zm0 2.600a2 2 0 0 0-1.500 3.300A3 3 0 0 0 12 13.500a3 3 0 0 0 1.500-5.600A2 2 0 0 0 12 4.600z"/><path d="M6 17.400h12l1.500 3.200a1 1 0 0 1-.9 1.400H5.400a1 1 0 0 1-.9-1.400z"/>',
+  /** From Material Design Icons, Apache 2.0. */
+  bear: '<path d="M15.75 19.13c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 11.25c-1.24 0-2.25-.84-2.25-1.87c0-1.04 1.01-1.88 2.25-1.88s2.25.84 2.25 1.88c0 1.03-1.01 1.87-2.25 1.87m-3.75 7.88c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 8.25c.41 0 .75.34.75.75s-.34.75-.75.75s-.75-.34-.75-.75s.34-.75.75-.75M18.75 12c-.32 0-.63.07-.91.2c-.48-.61-1.13-1.13-1.91-1.53c.57-.8.91-1.77.91-2.82v-.06c1.09-.23 1.91-1.2 1.91-2.37c0-1.33-1.09-2.42-2.42-2.42c-.69 0-1.33.29-1.75.75a4.81 4.81 0 0 0-5.16 0C9 3.29 8.36 3 7.67 3C6.34 3 5.25 4.09 5.25 5.42c0 1.16.82 2.13 1.9 2.37v.06c0 1.05.35 2.03.91 2.82c-.77.4-1.42.92-1.9 1.53A2.24 2.24 0 0 0 3 14.25c0 1.25 1 2.25 2.25 2.25h.06c-.04.24-.06.5-.06.75c0 2.07 1.34 3.75 3 3.75c1.01 0 1.9-.63 2.45-1.59c.42.06.85.09 1.3.09s.88-.03 1.3-.09c.55.96 1.44 1.59 2.45 1.59c1.66 0 3-1.68 3-3.75c0-.25-.02-.51-.06-.75h.06c1.25 0 2.25-1 2.25-2.25S20 12 18.75 12"/>',
   locker: '<path fill-rule="evenodd" d="M4.500 1.500h15a2 2 0 0 1 2 2v15.500a2 2 0 0 1-2 2v1.700h-3V21h-9v1.700h-3V21a2 2 0 0 1-2-2V3.500a2 2 0 0 1 2-2zM4.700 3.700v15.100h6.200V3.700zm8.400 0v15.100h6.200V3.700zM6 5.700h3.600v1.500H6zm0 2.700h3.600v1.500H6zm8.400-2.700H18v1.500h-3.600zm0 2.700H18v1.500h-3.600zM8.300 12.200h1.600v3.300H8.300zm5.800 0h1.600v3.300h-1.600z"/>',
   cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
   podium: '<circle cx="12" cy="4.200" r="2.700"/><path d="M8.700 9.700a1.200 1.200 0 0 1 1.200-1.200h4.200a1.200 1.200 0 0 1 1.200 1.200V21H8.700z"/><path d="M1.500 14.200A1.200 1.200 0 0 1 2.700 13h4.700v8H2.700a1.200 1.200 0 0 1-1.200-1.200z"/><path d="M16.600 15.500h4.700a1.200 1.200 0 0 1 1.200 1.200v3.100a1.200 1.200 0 0 1-1.200 1.200h-4.700z"/>',
@@ -435,7 +436,7 @@ export class UI {
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards(), progress.freshEmblems.length),
-          link('Settings', ICONS.sliders, () => this.settings()), link('Toys', ICONS.globe, () => this.toys(), toys), link('Leaderboard', ICONS.podium, () => this.leaderboard()))),
+          link('Leaderboard', ICONS.podium, () => this.leaderboard()), link('Toys', ICONS.bear, () => this.toys(), toys), link('Settings', ICONS.sliders, () => this.settings()))),
     );
   }
 
@@ -1103,23 +1104,40 @@ export class UI {
     ], { id: 'player' });
   }
 
-  /** Choose one of the names on offer. Nothing is sent before Join is tapped. */
+  /** Write a name, or take one on offer. Nothing is sent before Join is tapped. */
   private join(then: () => void): void {
     const { act, act: { online } } = this;
-    let name = online.name || newName();
-    const shown = h('h2', { cls: 'newname', 'aria-live': 'polite' }, name), problem = h('p', { cls: 'hush', role: 'status' });
-    const go = h('button', { cls: 'primary', id: 'join-now', onclick: () => {
+    const problem = h('p', { cls: 'hush', role: 'status' });
+    const field = h('input', { id: 'name', type: 'text', maxlength: LONGEST, autocomplete: 'off', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': 'Your player name',
+      oninput: () => { problem.textContent = ''; }, onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Enter') field.blur(); } });
+    field.value = online.name || newName();
+    const send = () => {
       act.tap();
+      const name = tidy(field.value), wrong = nameTrouble(name);
+      if (wrong) { problem.textContent = wrong; return; }
+      field.blur();
       go.disabled = true; go.textContent = 'One moment…'; problem.textContent = '';
-      online.join(name).then(() => { d.close(); then(); }, () => { go.disabled = false; go.textContent = 'Join'; problem.textContent = 'That did not work. Check the connection and try again.'; });
-    } }, online.joined ? 'Use this name' : 'Join');
+      online.join(name).then(() => { d.close(); then(); }, () => { go.disabled = false; go.textContent = label; problem.textContent = 'That did not work. Check the connection and try again.'; });
+    };
+    const label = online.joined ? 'Use this name' : 'Join', go = h('button', { cls: 'primary', id: 'join-now', onclick: send }, label);
+    // The keyboard lies over the page, so the sheet goes on top of it.
+    const view = window.visualViewport;
+    const lift = () => {
+      const typing = !!view && innerHeight - view.height > 120;
+      d.classList.toggle('typing', typing);
+      d.style.top = typing ? `${view!.offsetTop + view!.height}px` : '';
+      d.style.maxHeight = typing ? `${view!.height - 8}px` : '';
+    };
     const d = this.sheet('Your player name', [
-      this.face(act.card(), 'newball'), shown,
-      h('p', { cls: 'hush' }, 'Everyone can see this name, your emblem or ball, your rank, and your scores and shot stats.'),
-      h('button', { cls: 'secondary', id: 'another', onclick: () => { act.tap(); name = newName(name); shown.textContent = name; } }, 'Another name'),
+      this.face(act.card(), 'newball'),
+      h('label', { cls: 'nameline' }, field, h('span', {}, 'Tap the name to write your own')),
+      h('button', { cls: 'secondary', id: 'another', onclick: () => { act.tap(); field.value = newName(field.value); problem.textContent = ''; } }, 'Random name'),
       go, problem,
+      h('p', { cls: 'hush small' }, 'Everyone can see this name, your emblem or ball, your rank, and your scores and shot stats. Better not use your full name.'),
       h('button', { cls: 'quiet', id: 'not-now', onclick: () => { act.tap(); if (!online.joined) online.decline(); d.close(); then(); } }, online.joined ? 'Keep my name' : 'Not now'),
-    ], { close: null, id: 'naming' });
+    ], { close: null, id: 'naming', onclose: () => { view?.removeEventListener('resize', lift); view?.removeEventListener('scroll', lift); scrollTo(0, 0); } });
+    view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift);
+    (document.activeElement as HTMLElement | null)?.blur(); // the keyboard only comes when asked for
   }
 
   /** After a game of Classic: where it puts the player this week. */

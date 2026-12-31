@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Leaderboard, nth, placesOf, weekOf, type Card, type Row } from '../src/online/board.ts';
-import { FIRST, LAST, newName } from '../src/online/names.ts';
+import { FIRST, LAST, LONGEST, nameTrouble, newName, RUDE, tidy } from '../src/online/names.ts';
 
 const card = (): Card => ({ ball: 'gold', emblem: '', rank: 3, accuracy: 60.4, baskets: 10, streak: 4, power: 2, tide: 0, smash: 0, moving: 0, precision: 0 });
 const memory = () => { let kept: string | null = null; return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } }; };
@@ -20,11 +20,14 @@ const net = () => {
   return { written, state, go };
 };
 
-test('the rules of the store let in exactly the names on offer', () => {
-  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), lists = [...rules.matchAll(/\[(\d)\] in \[([^\]]*)\]/g)].map((m) => m[2].replaceAll("'", '').split(', '));
-  assert.deepEqual(lists, [FIRST, LAST]);
-  for (let i = 0; i < 200; i++) assert.match(newName(), /^[A-Z][a-z]+ [A-Z][a-z]+$/);
-  assert.equal(new Set(FIRST).size * new Set(LAST).size, 4096);
+test('names: those on offer and decent ones of one\u2019s own', () => {
+  for (const a of FIRST) for (const b of LAST) assert.equal(nameTrouble(`${a} ${b}`) || 'fine', [...`${a} ${b}`].length > LONGEST ? `Use at most ${LONGEST} letters.` : 'fine', `${a} ${b}`);
+  for (let i = 0; i < 300; i++) assert.equal(nameTrouble(newName()), '');
+  for (const good of ['Saif', 'Åsa', '\u0633\u064a\u0641', 'MJ 23', "O'Neal", 'J.R.', 'Jean-Luc', '李明', 'Scunny', 'Grape', 'Peacock']) assert.equal(nameTrouble(tidy(good)), '', good);
+  for (const bad of ['', 'A', 'x'.repeat(17), '<b>hi</b>', 'a\u202Eb', '...', 'Sh1t', 'F.u.c.k', 'big NAZI', 'f u c k']) assert.notEqual(nameTrouble(tidy(bad)), '', bad);
+  assert.equal(tidy('  Big   Al '), 'Big Al');
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.ok(rules.includes(`(${RUDE.join('|')})`), 'the store refuses the same words');
 });
 
 test('nothing is sent before joining, and then the best so far', async () => {

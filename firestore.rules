@@ -9,10 +9,11 @@ service cloud.firestore {
     function number(value, most) {
       return value is int && value >= 0 && value <= most;
     }
+    // Two to sixteen letters of any language, digits and a few signs, and none of the worst words.
     function goodName(name) {
-      return name is string && name.size() < 24 && name.split(' ').size() == 2
-        && name.split(' ')[0] in ['Turbo', 'Lucky', 'Mighty', 'Neon', 'Swift', 'Cosmic', 'Jolly', 'Rapid', 'Golden', 'Silver', 'Sunny', 'Brave', 'Clever', 'Happy', 'Electric', 'Magic', 'Royal', 'Super', 'Hyper', 'Mega', 'Bouncy', 'Sparky', 'Rocky', 'Frosty', 'Stormy', 'Dizzy', 'Funky', 'Groovy', 'Jazzy', 'Snappy', 'Zippy', 'Speedy', 'Nimble', 'Bold', 'Bright', 'Calm', 'Cheery', 'Daring', 'Dandy', 'Epic', 'Fearless', 'Flying', 'Friendly', 'Galactic', 'Gentle', 'Giant', 'Glowing', 'Grand', 'Heroic', 'Icy', 'Jumbo', 'Keen', 'Lively', 'Loyal', 'Lunar', 'Merry', 'Noble', 'Polar', 'Proud', 'Quick', 'Quiet', 'Solar', 'Steady', 'Witty']
-        && name.split(' ')[1] in ['Falcon', 'Comet', 'Otter', 'Rocket', 'Panther', 'Yeti', 'Shark', 'Moose', 'Gecko', 'Tiger', 'Panda', 'Koala', 'Dolphin', 'Eagle', 'Wolf', 'Fox', 'Bear', 'Lion', 'Lynx', 'Puma', 'Badger', 'Bison', 'Camel', 'Cobra', 'Condor', 'Coyote', 'Dragon', 'Hawk', 'Heron', 'Hippo', 'Husky', 'Jaguar', 'Kiwi', 'Lemur', 'Llama', 'Lobster', 'Mammoth', 'Meteor', 'Narwhal', 'Ninja', 'Octopus', 'Orca', 'Ostrich', 'Owl', 'Parrot', 'Pelican', 'Penguin', 'Phoenix', 'Pilot', 'Pirate', 'Puffin', 'Raccoon', 'Raven', 'Rhino', 'Robot', 'Salmon', 'Sloth', 'Sparrow', 'Squid', 'Toucan', 'Turtle', 'Viking', 'Walrus', 'Wizard'];
+      return name is string && name.size() >= 2 && name.size() <= 24
+        && name.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} ._'-]{0,22}[\\p{L}\\p{N}.]")
+        && !name.lower().matches('.*(fuck|fuk|shit|cunt|nigg|fagg|bitch|whore|slut|penis|vagina|pussy|porn|hitler|nazi|asshole|wank|rapist|kike|tranny|fitta|knull).*');
     }
     function goodRow(row) {
       return row.keys().hasOnly(['name', 'ball', 'emblem', 'score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision', 'at'])

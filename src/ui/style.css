@@ -449,3 +449,13 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .debut .still.pin { border-radius: 0; box-shadow: none; background-size: contain; background-repeat: no-repeat; }
 .won .wearpin { display: flex; align-items: center; gap: 5px; flex: none; min-height: 44px; margin: -6px -8px -6px 0; padding: 0 12px 0 5px; border-radius: 14px; background: var(--deep); color: var(--paper); font-weight: 700; font-size: 14.5px; } .wearpin img { width: 38px; height: 38px; }
 .won div:has(.wearpin) { gap: 9px; } .won div:has(.wearpin) > b { flex: 0 1 auto; } .won div:has(.wearpin) > span { flex: 1; font-size: 13px; line-height: 1.2; }
+
+/* Writing a name. */
+.nameline { display: grid; justify-items: center; gap: 2px; margin-top: 10px; text-align: center; font-size: 14.5px; color: var(--dim); }
+.nameline input { width: 100%; padding: 6px 8px 4px; border: 0; border-bottom: 3px solid #ffffff4d; border-radius: 12px 12px 0 0; background: #ffffff14; color: var(--paper); font: 900 40px/1.1 var(--big); text-align: center; pointer-events: auto; user-select: text; -webkit-user-select: text; outline: none; -webkit-appearance: none; appearance: none; }
+.nameline input:focus { border-color: var(--pop); }
+#naming .secondary { margin: 12px 0 10px; } #naming .small { margin-top: 14px; font-size: 14.5px; } #naming .quiet { margin-top: 4px; }
+#naming.typing .newball, #naming.typing .small, #naming.typing .nameline span { display: none; } #naming.typing { animation: none; } #naming.typing .body { padding-bottom: 12px; }
+#naming .nameline input:focus-visible { outline: none; }
+#naming .newball { width: min(124px, 15vh); height: min(124px, 15vh); }
+#leaderboard .places > button:not(.primary, .secondary) { padding-block: 2px; }
