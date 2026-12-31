@@ -131,6 +131,34 @@ void main() {
   gl_FragColor = vec4(sRGBTransferOETF(vec4(min(c, vec3(1.0)), 1.0)).rgb * a, a);
 }`;
 
+/**
+ * The varnish on the court. Each pixel follows one mirrored ray, to the ball, the board or the back wall. As on real
+ * varnish the image is weak seen from above and stronger seen flat, and the further off a thing is, the more it blurs.
+ * The grain of the wood breaks it up a little. Close to the floor the ball also throws its colour on it.
+ */
+const VARNISH = /* glsl */ `
+  if (uGloss > 0.0) {
+    vec3 d = normalize(vP - cameraPosition), r = vec3(d.x, -d.y, d.z), lit = 2.0 * reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.02));
+    float grain = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+    float rough = 0.03 + 0.05 * grain;
+    float far = (-D - vP.z) / min(r.z, -1e-3);
+    vec3 h = vP + r * far, c = texture2D(uWall, vec2(h.x / 2.11 + 0.5, (h.y - LOW) / (HIGH - LOW)), 4.0).rgb;
+    vec2 b = vec2(abs(h.x - uHoop), h.y);
+    float edge = b.y > 0.5 ? length(vec2(b.x / 0.72, (b.y - 0.5) / 0.55)) - 1.0 : max(b.x - 0.72 + max(0.0, 0.1 - b.y) * 1.9, -0.15 - b.y), soft = rough * far;
+    c = mix(uBoard * lit, c, smoothstep(-soft, soft, edge));
+    vec3 o = uBall.xyz - vP; float t = dot(o, r), q = sqrt(max(0.0, dot(o, o) - t * t));
+    soft = max(0.004, rough * t);
+    float on = step(0.0, t) * (1.0 - smoothstep(uBall.w - soft, uBall.w + soft, q));
+    vec3 s = normalize(vP + r * t - uBall.xyz - r * sqrt(max(0.0, uBall.w * uBall.w - q * q)));
+    // The wall only shows where the court meets it; what is further off is lost in the grain.
+    float f = uGloss * (0.04 + 0.96 * pow(1.0 - r.y, 5.0)) * (0.8 + 0.5 * grain);
+    outgoingLight = mix(outgoingLight, c, min(0.5, f * 1.9 * exp(-2.2 * far)) * (1.0 - on));
+    outgoingLight = mix(outgoingLight, uSkin * lit * (0.5 + 0.5 * s.y + 0.2 * s.z), min(0.6, f * 7.0 * exp(-0.8 * max(t, 0.0))) * on);
+    float a = length(o), near = max(0.0, o.y / a) * uBall.w * uBall.w / (a * a);
+    outgoingLight += uSkin * diffuseColor.rgb * lit * near * 0.22 * min(1.0, uGloss);
+  }
+`;
+
 /** How many places the ball's track on the front glass is made of, and how long it lasts (s). */
 const TRACK = 10;
 const TRACK_LIFE = 1.1;
@@ -262,6 +290,7 @@ export class RoomView {
   /** Lay a floor. One with a photograph has its plain colour until that is loaded. */
   private lay(floor: Floor, t: Theme): void {
     this.laid = floor;
+    this.gloss.value = 1.4 * (floor.gloss ?? 1);
     const photo = photoOf(floor, () => { if (this.laid === floor) this.lay(floor, t); });
     const look = floor.ground ? floor : { ...t, photo: undefined };
     put(this.floorMesh.material, this.markings(look.ground!, look.zone ?? t.zone, look.wood, photo, floor.photo));
@@ -386,6 +415,9 @@ export class RoomView {
     });
   }
 
+  /** How much of the varnish on the court shows: 0 is dull. */
+  readonly gloss = { value: 1 };
+
   private court(): Group {
     const group = new Group();
     const w = 2.7, d = ROOM.depth;
@@ -396,7 +428,14 @@ export class RoomView {
     const g = new ShapeGeometry(sh, 16).rotateX(-Math.PI / 2);
     const p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, -p.getZ(i) / d);
-    const m = new Mesh(g, new MeshLambertMaterial());
+    const look = new MeshLambertMaterial(), { uWall, uBall, uSkin, uBoard, uHoop } = this.glass;
+    look.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uWall, uBall, uSkin, uBoard, uHoop, uGloss: this.gloss });
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vP;\nvoid main() {\n  vP = (modelMatrix * vec4(position, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vP; uniform vec3 uSkin, uBoard; uniform vec4 uBall; uniform float uHoop, uGloss; uniform sampler2D uWall;
+const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;\nvoid main() {`).replace('#include <opaque_fragment>', `${VARNISH}\n#include <opaque_fragment>`);
+    };
+    const m = new Mesh(g, look);
     this.floorMesh = m;
     m.receiveShadow = true;
     group.add(m);
