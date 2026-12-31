@@ -1,8 +1,9 @@
 import { Backboard } from './backboard.ts';
+import { doughnut, gloss } from './doughnut.ts';
 import { lit } from './bounce.ts';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, ShaderMaterial, Vector2, Vector3,
+  MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HoopDesign } from '../game/progress.ts';
@@ -115,7 +116,7 @@ export class HoopView {
   /** The metal edge that holds a glass board. */
   private readonly edge: Mesh<BufferGeometry, Material>;
   private readonly grain = plywood();
-  private readonly ring = new Mesh<TorusGeometry, MeshStandardMaterial>(undefined, this.ringPaint);
+  private readonly ring = new Mesh<BufferGeometry, MeshStandardMaterial>(undefined, this.ringPaint);
   /** The light a neon tube gives off. */
   private readonly halo = new Mesh<TorusGeometry, ShaderMaterial>(undefined, new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uC: { value: new Color() } },
@@ -227,7 +228,7 @@ export class HoopView {
   /** Draw the ring at its present size. */
   fit(): void {
     this.ring.geometry.dispose();
-    this.ring.geometry = new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
+    this.ring.geometry = this.hooped?.art === 'doughnut' ? doughnut(RIM_R) : new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
     this.ring.position.set(0, RIM.y, RIM.z).sub(this.pivot.position);
     this.halo.geometry.dispose();
     this.halo.geometry = new TorusGeometry(RIM_R, RIM_TUBE * 2.5, 18, 72);
@@ -282,10 +283,15 @@ export class HoopView {
   private cotton!: MeshStandardMaterial;
 
   private hooped: HoopDesign | null = null;
+  private sweet: Texture | null = null;
   setDesign(d: HoopDesign): void {
     if (d === this.hooped) return;
+    const shaped = d.art === 'doughnut', was = this.hooped?.art === 'doughnut';
     this.hooped = d;
+    if (shaped !== was) this.fit();
     const ring = this.ringPaint, art = d.art ? hoopArt(d.art) : null;
+    ring.vertexColors = shaped;
+    ring.roughnessMap = shaped ? (this.sweet ??= gloss()) : null;
     ring.map?.dispose(); ring.bumpMap?.dispose();
     ring.map = ring.bumpMap = null;
     if (art) {
@@ -298,9 +304,9 @@ export class HoopView {
       for (const t of [ring.map!, ring.bumpMap!]) t.repeat.set(9, 1);
     }
     ring.bumpScale = 3;
-    this.ringBase.set(art ? '#ffffff' : d.colour);
+    this.ringBase.set(art || shaped ? '#ffffff' : d.colour);
     ring.metalness = d.metal;
-    ring.roughness = d.metal ? 0.42 : d.art === 'doughnut' ? 0.55 : 0.9;
+    ring.roughness = d.metal ? 0.42 : shaped ? 1 : 0.9;
     ring.needsUpdate = true;
     this.glowing = d.art === 'neon' ? 1 : 0;
     this.halo.visible = this.glowing > 0;

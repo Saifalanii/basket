@@ -5,7 +5,7 @@ import type { Board, NetDesign } from './themes.ts';
 export const ART = { size: 1.6, low: 0.32 };
 const PX = 1024;
 
-const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+export const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 type Pen = CanvasRenderingContext2D;
 
 const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
@@ -139,20 +139,6 @@ const HOOPS: Record<string, (x: Pen) => void> = {
     c.forEach((v, i) => f.addColorStop(i / (c.length - 1), v));
     x.fillStyle = f; x.fillRect(0, 0, RING.w, RING.h);
   },
-  /** Icing over the top half, which runs down a little, with sprinkles. */
-  doughnut(x) {
-    const rnd = seeded(9), { w, h } = RING;
-    x.fillStyle = '#d8964c'; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#f0c080'; x.fillRect(0, h * 0.6, w, 7); x.fillRect(0, h * 0.92, w, 7);
-    const edge = (at: number, k: number) => { for (let i = 0; i <= w; i += 8) x.lineTo(k > 0 ? i : w - i, at + 9 * Math.sin(((k > 0 ? i : w - i) / w) * 2 * Math.PI * 11) * k + 5 * Math.sin((i / w) * 2 * Math.PI * 7)); };
-    x.fillStyle = '#ff6fae'; x.beginPath(); edge(h * 0.52, 1); edge(-20, -1); x.fill();
-    x.fillStyle = '#ff6fae'; x.fillRect(0, h - 10, w, 10);
-    const dots = ['#ffffff', '#ffe03a', '#35c8ff', '#7a3dff', '#3ddc6a', '#ff2f45'];
-    for (let i = 0; i < 120; i++) {
-      x.save(); x.translate((i / 120) * w + 4 * rnd(), 5 + rnd() * h * 0.42); x.rotate(rnd() * 3.1); x.strokeStyle = dots[i % dots.length]; x.lineWidth = 5; x.lineCap = 'round';
-      x.beginPath(); x.moveTo(-5, 0); x.lineTo(5, 0); x.stroke(); x.restore();
-    }
-  },
 };
 /** Slanting bands that go round and meet: each colour from its share of one repeat. */
 function slants(x: Pen, times: number, bands: [string, number][], from = 0, fill = true): void {
@@ -203,14 +189,31 @@ export function hoopPicture(d: { id: string; art?: string; colour: string }): st
       x.shadowBlur = 0; x.strokeStyle = '#fff0fa'; x.lineWidth = 6; x.beginPath(); x.arc(87, 87, 62, 0, 7); x.stroke();
       return;
     }
+    if (d.art === 'doughnut') { doughnutAbove(x); return; }
     for (let i = 0; i < N; i++) {
       const wide = (2 * Math.PI * (R + 14)) / N + 1;
       x.save(); x.translate(87, 87); x.rotate((i / N) * 2 * Math.PI);
-      if (art) x.drawImage(art, (i / N) * art.width, 0, art.width / N, art.height * (d.art === 'doughnut' ? 0.5 : 1), -wide / 2, -R - 13, wide, 27);
+      if (art) x.drawImage(art, (i / N) * art.width, 0, art.width / N, art.height, -wide / 2, -R - 13, wide, 27);
       else { x.fillStyle = i % 4 < 2 ? d.colour : '#a87c46'; x.transform(1, 0, 0.7, 1, 0, 0); x.fillRect(-wide / 2 + R * 0.7, -R - 13, wide, 27); }
       x.restore();
     }
   });
+}
+/** The doughnut (see doughnut.ts) as it lies on a plate. */
+function doughnutAbove(x: Pen): void {
+  const rnd = seeded(9), ring = (r: number, w: number, c: string, wave = 0) => {
+    x.strokeStyle = c; x.lineWidth = w; x.beginPath();
+    for (let i = 0; i <= 180; i++) { const a = (i / 90) * Math.PI, k = r + wave * (Math.sin(a * 9) + 0.6 * Math.sin(a * 14 + 1)); x.lineTo(87 + k * Math.cos(a), 87 + k * Math.sin(a)); }
+    x.stroke();
+  };
+  ring(62, 46, '#a85c20'); ring(63, 40, '#e0a455');
+  ring(64, 30, '#e0468c', 2.2); ring(63, 30, '#ff6fae', 2.2); ring(58, 6, '#ff9ccb', 1);
+  const hues = ['#ffffff', '#ffd91f', '#22b8ff', '#7a35ff', '#2fd05c', '#ff2f45'];
+  for (let i = 0; i < 36; i++) {
+    const a = ((i + 0.6 * rnd()) / 36) * 2 * Math.PI, r = 53 + ((i * 7) % 20) + 2 * rnd();
+    x.save(); x.translate(87 + r * Math.cos(a), 87 + r * Math.sin(a)); x.rotate(rnd() * 3.1); x.strokeStyle = hues[i % 6]; x.lineWidth = 4.6; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(-3.6, 0); x.lineTo(3.6, 0); x.stroke(); x.restore();
+  }
 }
 /** A piece of a drawn floor with a line on it. */
 export function floorPicture(f: { id: string; pattern?: { kind: Pattern; colours: string[]; lines: string } }): string {
