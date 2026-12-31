@@ -70,6 +70,8 @@ export interface Save extends Outfit {
   powerTwists: boolean;
   /** Themes cost coins since version 1.84. */
   themesPaid: boolean;
+  /** Aim help High has left the settings, once. */
+  highMoved: boolean;
   risingGuide: boolean;
   shatterGuide: boolean;
   endlessGuide: boolean;
@@ -88,7 +90,7 @@ const FRESH: Save = {
     saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0, paris: 0, graveyard: 0, reef: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, bought: [], achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, highMoved: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -354,6 +356,8 @@ export class Progress {
       Object.assign(s, sound ? { flickSpeed: t!.flickSpeed, flickSlant: t!.flickSlant, flickShots: t!.flickShots } : { flickSlant: 0, flickShots: Math.min(s.flickShots, 3) }, { flickReading: FLICK_READING });
     }
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
+    // The strongest help made every mode too easy, and has moved in with the tuning.
+    if (!this.data.highMoved) { if (s.aimHelp === 'high') s.aimHelp = 'medium'; this.data.highMoved = true; }
     this.earn(); // awards added since the last visit count what was already done
     // Themes came with awards once. Who had one keeps it.
     if (stored && !(stored as Partial<Save>).themesPaid) {

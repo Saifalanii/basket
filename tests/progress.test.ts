@@ -21,3 +21,16 @@ test('a save from before knows the kinds that were looked at', () => {
   assert.ok(p.data.guided!.includes('ball'));
   assert.equal(p.debut?.kind, 'place');
 });
+
+const memory = (seed: string) => {
+  let kept = seed;
+  return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } };
+};
+test('aim help High goes back to Mid once, and stays when it is chosen again', () => {
+  const store = memory(JSON.stringify({ settings: { aimHelp: 'high' } })), p = new Progress(store);
+  assert.equal(p.data.settings.aimHelp, 'medium');
+  p.data.settings.aimHelp = 'high';
+  p.save();
+  assert.equal(new Progress(store).data.settings.aimHelp, 'high');
+  assert.equal(new Progress(memory(JSON.stringify({ settings: { aimHelp: 'low' } }))).data.settings.aimHelp, 'low');
+});

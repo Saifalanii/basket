@@ -517,7 +517,9 @@ export class UI {
       name = it.name;
       picture = h('div', { cls: `swatches ${kind === 'flame' ? 'flame-pick' : kind}` }, this.icon(kind, it));
     }
-    const d = h('dialog', { cls: 'debut', 'aria-label': title },
+    /** Not now: straight back to where the player was. It does not ask again. */
+    const skip = () => { d.close(); this.progress.guide(kind); this.touring = false; };
+    const d = h('dialog', { cls: 'debut', 'aria-label': title }, this.cross(skip),
       h('p', { cls: 'first' }, title), h('div', { cls: 'stage' }, picture), h('h2', {}, name), h('p', {}, line),
       h('button', { cls: 'primary', id: 'show-me', onclick: () => {
         this.act.tap();
@@ -525,10 +527,16 @@ export class UI {
         if (this.root.querySelector('.screen.on')?.id !== 'menu') this.act.menu();
         void this.tour(kind, id);
       } }, 'Show me'));
-    d.addEventListener('cancel', (e) => e.preventDefault());
+    d.addEventListener('cancel', (e) => { e.preventDefault(); skip(); });
     d.addEventListener('close', () => d.remove());
     this.root.append(d);
     d.showModal();
+  }
+
+  private cross(leave: () => void): HTMLElement {
+    const b = h('button', { cls: 'cross', 'aria-label': 'Close', onclick: (e: Event) => { e.stopPropagation(); this.act.tap(); leave(); } });
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    return b;
   }
 
   /** From the menu to the thing itself, one tap at a time. */
@@ -556,7 +564,7 @@ export class UI {
       let astray = 0;
       const hole = h('button', { cls: 'hole', 'aria-label': text }), sign = h('div', { cls: 'sign' }, h('b', {}, text));
       sign.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 3h14v27h13L24 56 4 30h13z"/></svg>');
-      const d = h('dialog', { cls: 'spot', 'aria-label': text }, hole, sign);
+      const d = h('dialog', { cls: 'spot', 'aria-label': text }, hole, sign, this.cross(() => end(false)));
       const end = (went: boolean) => { d.close(); d.remove(); if (went) find()?.click(); done(went); };
       hole.addEventListener('click', () => end(true));
       d.addEventListener('cancel', (e) => { e.preventDefault(); end(false); });
@@ -1092,7 +1100,7 @@ export class UI {
           const b = e.currentTarget as HTMLElement;
           sensing(() => { act.level(); b.textContent = 'Set'; });
         } }, 'Set level')),
-        row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.aimHelp, (v) => {
+        row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ...(this.tuning || s.aimHelp === 'high' ? [['high', 'High'] as [string, string]] : [])], s.aimHelp, (v) => {
           s.aimHelp = v as AimHelp; set(); draw();
         })),
         row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),

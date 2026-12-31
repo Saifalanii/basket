@@ -376,7 +376,7 @@ function changeWeather(dt: number): void {
 let windy = false;
 /** How long a windy round has been played, and when in it the cat comes. */
 let calm = 0;
-const CAT_COMES = 3.5;
+const CAT_COMES = 0.4;
 /** Seconds until it reaches through its hole for the ball. */
 let returns = 0;
 /** The wind of a round of Power Play, and the cat that lets it in while one plays. */
@@ -385,8 +385,8 @@ function changeWind(dt: number): void {
   if (!cat) return;
   if (!run) { calm = 0; if (cat.open || cat.playing) cat.stop(); }
   else if (state === 'play' && !run.over && !run.resting && !cat.playing && world.popped === null) {
-    // First it lets the wind in. After that nobody knows when it comes back for the ball.
-    if (!cat.open) { if ((calm += dt) > CAT_COMES) { cat.start(); returns = 3.5 + Math.random() * 5; } }
+    // First it lets the wind in, and reaches for the ball right after. From then on nobody knows when it comes back.
+    if (!cat.open) { if ((calm += dt) > CAT_COMES) { cat.start(); returns = Math.random(); } }
     else if ((returns -= dt) < 0) { cat.pounce(); ui.hunted(); returns = 4.5 + Math.random() * 6; }
   }
   for (let c = cat.heard(); c; c = cat.heard()) {

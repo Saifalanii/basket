@@ -88,7 +88,7 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
 /** Points needed in the first rounds, up to the end of the second time through the twists. */
-const TARGETS = [8, 16, 42, 24, 27, 29, 27, 17, 28, 89, 30, 34, 32, 30, 19, 29];
+const TARGETS = [8, 18, 50, 32, 34, 34, 36, 20, 27, 89, 35, 37, 36, 38, 21, 29];
 /** After those, how much more each further time through asks for. */
 const STEEPER = 1.25;
 /**

@@ -375,6 +375,7 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .sign { position: absolute; width: max-content; translate: -50% 0; display: grid; justify-items: center; gap: 4px; pointer-events: none; } .sign b { padding: 9px 18px 8px; border-radius: 16px; background: var(--pop); color: #2a0f5c; font: 900 30px/1 var(--big); }
 .sign svg { width: 40px; fill: var(--pop); translate: var(--to, 0) 0; animation: nudge .7s infinite alternate ease-in-out; } @keyframes nudge { to { transform: translateY(9px); } }
 @media (prefers-reduced-motion: reduce) { .debut .stage::before, .sign svg, .hole::after { animation: none; } }
+.cross { position: absolute; z-index: 1; top: calc(var(--top) + 8px); right: 18px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: #ffffff2b; } .cross svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
 #challenge .prize span { display: none; }
 .star { width: 24px; height: 24px; fill: #ffffff26; stroke: #ffffff66; stroke-width: 2.6; stroke-linejoin: round; } .star.won { fill: #ffd23e; stroke: #e39a00; }
 .done b { color: var(--pop); }

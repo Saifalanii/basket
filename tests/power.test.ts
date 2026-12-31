@@ -23,7 +23,7 @@ test('a round is won at its target, and the next one asks for more', () => {
   s.tick(5);
   assert.equal(s.timeLeft, left);
   s.next();
-  assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 16, 0, ROUND_SECONDS, 1]);
+  assert.deepEqual([s.round, s.target, s.roundScore, s.timeLeft, s.result], [2, 18, 0, ROUND_SECONDS, 1]);
   // The same kind of round asks for more each time it comes round. Kinds that cost shots ask for less than a plain one.
   assert.ok(targetOf(1) < targetOf(2));
   for (let r = 3; r < 40; r++) assert.ok(targetOf(r + 7) > targetOf(r) && secondsOf(r + 7) === secondsOf(r), `round ${r}`);
