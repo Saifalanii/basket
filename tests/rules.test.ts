@@ -173,6 +173,15 @@ test('a flick learned under the old reading is forgotten once, then kept', () =>
   assert.equal(new Progress(store).data.settings.flickSpeed, 1.1);
 });
 
+test('what the turning sensor taught the game in 1.73 is kept, and otherwise only the speed', () => {
+  const of = (more: string) => new Progress(memory(`{"settings":{"flickReading":2,"flickSpeed":1.2,"flickSlant":0.3,"flickShots":40${more}}}`)).data.settings;
+  const tried = of(',"direct":false,"turned":{"flickSpeed":1.4,"flickSlant":-0.1,"flickShots":12}');
+  assert.deepEqual([tried.flickSpeed, tried.flickSlant, tried.flickShots], [1.4, -0.1, 12]);
+  assert.ok(!('turned' in tried) && !('direct' in tried));
+  const never = of('');
+  assert.deepEqual([never.flickSpeed, never.flickSlant, never.flickShots], [1.2, 0, 3]);
+});
+
 test('the start of a shake is taken back, and baskets shaken in are only a bonus', () => {
   const s = new Session('precision');
   make(s, 'rim');

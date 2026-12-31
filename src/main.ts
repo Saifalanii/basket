@@ -211,11 +211,6 @@ world.onStep = (w, dt) => {
 
 // ---- input ---------------------------------------------------------------
 
-/** What is known of the player's flick, for the way it is read now. The new way starts from the speed learned in the old one. */
-function known(): Habit {
-  const s = settings();
-  return s.direct ? (s.turned ??= { flickSpeed: s.flickSpeed, flickSlant: 0, flickShots: 0 }) : s;
-}
 /** What was known of the player's flick before the last one, in case it was a shake. */
 let habit: Habit | null = null;
 
@@ -229,7 +224,7 @@ const motion = new MotionInput({
       flickSamples.values.push(raw);
       const { values, onCount } = flickSamples;
       if (values.length === 3) {
-        Object.assign(known(), { flickSpeed: [...values].sort((a, b) => a - b)[1], flickSlant: 0, flickShots: 5 });
+        Object.assign(settings(), { flickSpeed: [...values].sort((a, b) => a - b)[1], flickSlant: 0, flickShots: 5 });
         progress.save();
         applySettings();
         sound.applause();
@@ -239,12 +234,12 @@ const motion = new MotionInput({
     }
     if (state === 'rescue') return;
     const shots = session?.tally.attempts;
-    const { flickSpeed, flickSlant, flickShots } = known();
+    const { flickSpeed, flickSlant, flickShots } = settings();
     habit = { flickSpeed, flickSlant, flickShots };
-    Object.assign(world.twirl, settings().direct ? { back: Math.max(0.6, Math.min(1.5, strength)), side: curl } : { back: 1, side: 0 });
+    Object.assign(world.twirl, { back: Math.max(0.6, Math.min(1.5, strength)), side: curl });
     shoot(strength, side, motion.interpreter.aim);
     // Learn from real shots only, after they are away.
-    if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(known(), raw, slant, DEFAULT_FLICK); progress.save(); applySettings(); }
+    if (state === 'play' && session?.tally.attempts !== shots) { learnFlick(settings(), raw, slant, DEFAULT_FLICK); progress.save(); applySettings(); }
   },
   toss(strength) {
     // One that comes while the coin is still on its way counts as soon as it is there.
@@ -255,7 +250,7 @@ const motion = new MotionInput({
     if (state !== 'play' && state !== 'menu') return;
     if (first && tracker.shaken() && state === 'play') {
       session?.takeBack();
-      if (habit) { Object.assign(known(), habit); applySettings(); }
+      if (habit) { Object.assign(settings(), habit); applySettings(); }
     }
     world.rattle(direction, energy);
   },
@@ -280,10 +275,10 @@ async function sendRecording(): Promise<string> {
 }
 
 function startRecording(): void {
-  const { direct, tilt, sensitivity, aimHelp, autoLevel } = settings(), { flickSpeed, flickSlant, flickShots } = known();
+  const { flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel } = settings();
   recorder.begin(now(), {
     version: __APP_VERSION__, app: Boolean((navigator as { standalone?: boolean }).standalone), screen: [innerWidth, innerHeight],
-    direct, flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel,
+    flickSpeed, flickSlant, flickShots, tilt, sensitivity, aimHelp, autoLevel,
     levelled: motion.interpreter.levelled, ball: world.pos.toArray(), floor: ROOM.floor,
   });
 }
@@ -312,8 +307,7 @@ function applySettings(): void {
   const m = motion.interpreter;
   m.tiltGain = s.tilt;
   m.sensitivity = s.sensitivity;
-  m.direct = s.direct;
-  const { flickSpeed, flickSlant } = known();
+  const { flickSpeed, flickSlant } = s;
   m.nominalFlick = flickSpeed ?? DEFAULT_FLICK;
   m.usualSlant = flickSlant;
   sound.setVolumes(s.effects, s.music);

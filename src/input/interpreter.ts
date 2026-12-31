@@ -117,9 +117,7 @@ export class MotionInterpreter {
   sensitivity = 1;
   /** The player's usual sideways slant, taken off every stroke. */
   usualSlant = 0;
-  /** Read throws from the turning sensor, where the phone hands it over, instead of from the pose. */
-  direct = false;
-  /** What the turning sensor says (rad/s, about the phone's axes), and how far it has turned in the throw under way. */
+  /** What the turning sensor says (rad/s, about the phone's axes), if there is one; without it, turning is worked out from the pose. And how far it has turned in the throw under way. */
   private readonly rate = new Vector3();
   private sensed = false;
   private readonly stroke = new Vector3();
@@ -250,7 +248,7 @@ export class MotionInterpreter {
     withGravity: { x: number; y: number; z: number } | null, inverted: boolean,
     rate: { x: number; y: number; z: number } | null = null,
   ): void {
-    this.sensed = this.direct && !!rate;
+    this.sensed = !!rate;
     if (rate) this.rate.set(rate.x, rate.y, rate.z);
     if (!this.hasOrientation && withGravity) {
       // No orientation events: fall back to a low-passed accelerometer.

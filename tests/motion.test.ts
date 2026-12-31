@@ -186,7 +186,6 @@ function wrist(ios: boolean, pitch: (t: number) => number, move: (t: number) => 
   const shots: { t: number; strength: number; side: number; curl: number }[] = [];
   let t = 0, shove = 0;
   const m = new MotionInterpreter({ flick: (strength, side, _raw, _slant, curl) => shots.push({ t: t - 1, strength, side, curl }), shake: () => assert.fail('shake') });
-  m.direct = crook !== null;
   const at = (s: number) => {
     const b = ((rest + pitch(s - 1)) * Math.PI) / 180, [x, y] = move(s - 1);
     return new Vector3(x, y + Math.sin(b) * 0.14, -Math.cos(b) * 0.14);
@@ -205,7 +204,7 @@ function wrist(ios: boolean, pitch: (t: number) => number, move: (t: number) => 
     const read = (v: Vector3) => ({ x: v.x * k, y: (v.y * Math.sin(b) - v.z * Math.cos(b)) * k, z: (v.y * Math.cos(b) + v.z * Math.sin(b)) * k });
     m.orientation(beta, 0);
     if (i === Math.round(hz / 3)) m.calibrate();
-    m.motion(t, 1 / hz, read(a), read(a.clone().add(new Vector3(0, 9.81, 0))), ios, turning(t));
+    m.motion(t, 1 / hz, read(a), read(a.clone().add(new Vector3(0, 9.81, 0))), ios, crook === null ? null : turning(t));
     m.sample(t, 1 / hz, field);
     if (t > 0.95) shove += Math.max(0, field.y) / hz;
   }

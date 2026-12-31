@@ -1,4 +1,3 @@
-import type { Habit } from '../input/learner.ts';
 import type { AimHelp } from './launch.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
@@ -17,9 +16,6 @@ export interface Settings {
   flickShots: number;
   /** Which way of reading flicks the three values above were learned with. */
   flickReading: number;
-  /** Read flicks from the turning sensor, and what was learned of them that way. */
-  direct: boolean;
-  turned: Habit | null;
   autoLevel: boolean;
   aimHelp: AimHelp;
   effects: number;
@@ -76,7 +72,7 @@ export interface Save extends Outfit {
 
 const FRESH: Save = {
   settings: {
-    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, direct: false, turned: null, autoLevel: true,
+    control: 'unset', tilt: 1, sensitivity: 1, flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: 0, autoLevel: true,
     aimHelp: 'medium', effects: 0.8, music: 0.5, slowMotion: true, placeSound: true, openAll: false,
   },
   totals: {
@@ -250,7 +246,7 @@ function merge<T>(base: T, stored: unknown): T {
 }
 
 /** Raise when flicks are measured differently, so old habits are learned afresh. */
-const FLICK_READING = 2;
+const FLICK_READING = 3;
 /** What a basket puts in the bank outside Power Play, where they are earned faster but mostly spent. */
 export const COINS_A_BASKET = 5;
 
@@ -289,6 +285,12 @@ export class Progress {
     }
     this.data.flame = this.flame();
     const s = this.data.settings;
+    // Version 1.73 could already read the turning sensor, and kept what it learned that way apart. Speeds of the old way hold, slants do not.
+    if (s.flickReading === FLICK_READING - 1) {
+      const t = (stored as { settings: { turned?: Partial<Settings> | null } }).settings.turned;
+      const sound = [t?.flickSpeed, t?.flickSlant, t?.flickShots].every(Number.isFinite);
+      Object.assign(s, sound ? { flickSpeed: t!.flickSpeed, flickSlant: t!.flickSlant, flickShots: t!.flickShots } : { flickSlant: 0, flickShots: Math.min(s.flickShots, 3) }, { flickReading: FLICK_READING });
+    }
     if (s.flickReading !== FLICK_READING) Object.assign(s, { flickSpeed: null, flickSlant: 0, flickShots: 0, flickReading: FLICK_READING });
     this.earn(); // awards added since the last visit count what was already done
     this.data.seen ??= this.earnedWares();
