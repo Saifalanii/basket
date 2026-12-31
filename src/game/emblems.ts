@@ -1,4 +1,4 @@
-/** The pin a player wears on the leaderboard: earned with an award (gold edge), bought (silver edge), or won with a place last week. */
+/** The pin a player wears on the leaderboard: earned with an award (gold rim), bought (silver rim), or won with a place last week. */
 export interface Emblem { id: string; name: string; /** An award, or all stars of the Journey. */ needs?: string; price?: number }
 
 export const EMBLEMS: Emblem[] = [

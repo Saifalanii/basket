@@ -1,6 +1,6 @@
-The emblems to earn and the three medals were made for this game with an image generator.
+All emblems are 3D badges rendered for this game with three.js.
 
-The ones to buy with coins are drawn after Fluent Emoji (flat) by Microsoft, https://github.com/microsoft/fluentui-emoji, turned into metal and enamel pins.
+Most of the shapes on them are from Fluent Emoji (flat) by Microsoft, https://github.com/microsoft/fluentui-emoji (licence below). The ticket and the city were drawn for this game. The plates of bolt, target, cat, fallout, fish, trophy, first, second and third were made for this game with an image generator.
 
 MIT License
 
