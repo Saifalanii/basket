@@ -27,5 +27,3 @@
 | `pave` | https://polyhaven.com/a/cobblestone_pavement. CC0. |
 | `graves` | https://polyhaven.com/a/forest_leaves_02. CC0. |
 | `stone` | https://polyhaven.com/a/mossy_rock. CC0. |
-| `leather` | https://polyhaven.com/a/fabric_leather_02, in grey. CC0. |
-| `hands` | The shape of the generic hand from https://www.npmjs.com/package/@webxr-input-profiles/assets, with its fingers bent and gloves on. MIT License, Copyright (c) 2019 Amazon. |

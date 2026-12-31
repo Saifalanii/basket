@@ -10,7 +10,6 @@ export const FILES: Record<string, string[]> = {
   antarctica: ['snow.jpg', 'antarctica.jpg'],
   paris: ['pave.jpg', 'paris.jpg'],
   graveyard: ['graves.jpg', 'graveyard.jpg', 'stone.jpg'],
-  car: ['leather.jpg'],
   reef: ['sand.jpg', 'reef.jpg'],
   ruins: ['tar.jpg', 'ruins.jpg', 'grime.jpg'],
 };
