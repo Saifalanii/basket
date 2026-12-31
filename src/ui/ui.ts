@@ -383,7 +383,8 @@ export class UI {
     return h('div', { cls: 'looks' },
       look('look-theme', 'Theme', theme.name, this.view(PLACES[0]), () => this.locker('theme')),
       wallet,
-      data.place === 'none' ? null : look('look-wall', 'Back wall', solid ? 'Solid' : 'See-through', this.view(solid ? PLACES[0] : place), () => {
+      // Home is always solid, so there the way to other places stands here instead: the coins stay in the middle.
+      data.place === 'none' ? look('look-place', 'Place', 'Home', this.view(PLACES[0]), () => this.journey()) : look('look-wall', 'Back wall', solid ? 'Solid' : 'See-through', this.view(solid ? PLACES[0] : place), () => {
         act.wear('wall', WALLS.find((w) => w.solid !== solid)!.id);
         this.renderMenu();
       }));
@@ -724,10 +725,10 @@ export class UI {
       } }, this.icon('theme', t))));
     };
     draw();
-    const far = Math.min(a.goal, a.progress(data)), won = progress.unlocked(PLACES.find((p) => p.id === JOURNEY[0].place)!);
-    const goal = h('div', { cls: 'goals' }, h('div', { cls: `goal${won ? ' done' : ''}` }, h('div', {}, h('b', {}, a.how), h('small', {}, won ? 'Done' : 'Opens Beach'), won ? null : meter(far, a.goal))));
-    goal.firstElementChild!.insertAdjacentHTML('afterbegin', starIcon(won));
-    const d = this.sheet('Home', [goal, h('div', { cls: 'walls' }, h('b', {}, 'Theme'), name), colours], { clear: true, close: 'Back', id: 'stop', onclose: () => { if (leave === 'map') { act.locker(false); this.renderMenu(); this.journey('none'); } } });
+    // What opens the first place. It is no star of Home's own, and it is gone once that place is open.
+    const beach = PLACES.find((p) => p.id === JOURNEY[0].place)!;
+    const next = progress.unlocked(beach) ? null : h('div', { cls: 'goals' }, h('div', { cls: 'goal' }, hidden(), h('div', {}, h('b', {}, `Next stop: ${beach.name}`), h('small', {}, `${a.how} to open it`), meter(Math.min(a.goal, a.progress(data)), a.goal))));
+    const d = this.sheet('Home', [...(next ? [next] : []), h('div', { cls: 'walls' }, h('b', {}, 'Theme'), name), colours], { clear: true, close: 'Back', id: 'stop', onclose: () => { if (leave === 'map') { act.locker(false); this.renderMenu(); this.journey('none'); } } });
     d.append(h('div', { cls: 'stand' },
       progress.data.settings.openAll || THEMES.every((t) => progress.unlocked(t)) ? null : h('button', { cls: 'secondary', id: 'more-themes', onclick: () => { act.tap(); away(() => this.locker('theme')); } }, 'More themes in the Locker'),
       h('button', { cls: 'primary', id: 'play-here', onclick: () => { act.tap(); away(() => { this.mode = 'classic'; data.mode = 'classic'; act.play('classic'); }); } }, 'Play Classic')));
