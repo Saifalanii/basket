@@ -21,3 +21,9 @@
 | `antarctica` | The stars are from https://polyhaven.com/a/rogland_clear_night. CC0. The mountains are computed. |
 | `setts` | https://polyhaven.com/a/cobblestone_floor_08. CC0. |
 | `snow` | https://polyhaven.com/a/snow_02. CC0. |
+| `paris` | Out of focus: https://polyhaven.com/a/little_paris_eiffel_tower. CC0. The sky is coloured again. |
+| `graveyard` | Out of focus: https://polyhaven.com/a/snowy_cemetery, turned into night. CC0. The moon and the mist are drawn. |
+| `reef` | Out of focus: a panorama of the National Marine Sanctuary of American Samoa by the NOAA Office of National Marine Sanctuaries, https://archive.org/details/noaa-sanctuaries-american-samoa-pano-americansamoa-bigmomma-s-jpg (public domain). |
+| `pave` | https://polyhaven.com/a/cobblestone_pavement. CC0. |
+| `graves` | https://polyhaven.com/a/forest_leaves_02. CC0. |
+| `stone` | https://polyhaven.com/a/mossy_rock. CC0. |
