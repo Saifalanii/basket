@@ -1,7 +1,7 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   BackSide, type BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Path, PlaneGeometry,
-  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, Vector2, Vector3, Vector4,
+  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, TextureLoader, LinearFilter, Vector2, Vector3, Vector4,
 } from 'three';
 import { lay } from './patterns.ts';
 import { picture } from './pictures.ts';
@@ -53,25 +53,25 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = norma
  */
 const GLASS_FRAGMENT = /* glsl */ `
 varying vec3 vN, vP;
-uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uScratch, uOpen, uFoot; uniform sampler2D uWall, uCourt;
+uniform vec3 uLine, uSkin, uDye, uBoard; uniform vec4 uBall; uniform float uFloor, uDyed, uHoop, uScratch, uOpen, uFoot; uniform sampler2D uWall, uCourt, uRoom; uniform vec3 uAir;
 const vec3 HOLE = vec3(${HOLE.z.toFixed(3)}, ${HOLE.y.toFixed(3)}, ${HOLE.r.toFixed(3)});
 const float D = ${ROOM.depth.toFixed(3)}, LOW = ${LOW.toFixed(3)}, HIGH = 2.13;
 const vec3 TINT = vec3(0.50, 0.86, 0.80); // the green of iron in ordinary glass
 float lamp(vec2 p, vec2 c, vec2 h, float f) { vec2 d = abs(p - c) - h; return (1.0 - smoothstep(-f, f, d.x)) * (1.0 - smoothstep(-f, f, d.y)); }
-/** The room around the case: dim, with a window (two panes) to the left and a narrow lamp to the right. */
+/** The room around the case: a photographed one, laid out in a circle, in the colours of the place. Its window is far brighter than the rest. */
 vec3 outside(vec3 r) {
-  vec2 a = vec2(atan(r.x, r.z), r.y);
-  return vec3(0.16) + vec3(1.0, 0.98, 0.95) * (13.0 * lamp(a, vec2(-1.05, -0.19), vec2(0.13, 0.10), 0.02) * smoothstep(0.004, 0.008, abs(a.y + 0.17)) + 9.0 * lamp(a, vec2(1.15, -0.33), vec2(0.07, 0.07), 0.02));
+  float c = texture2D(uRoom, r.xy * inversesqrt(8.0 * max(1e-3, 1.0 + r.z)) + 0.5).r; c *= 2.6 * c;
+  return uAir * (0.10 + 0.55 * c + 5.0 * smoothstep(0.75, 1.5, c));
 }
 vec3 inside(vec3 p, vec3 r) {
-  vec3 c = outside(r) * 0.5; float far = 1e3;
+  vec3 c; float far = 1e3;
   if (r.z < -1e-3) {
     far = (-D - p.z) / r.z; vec3 h = p + r * far;
     c = texture2D(uWall, vec2(h.x / 2.11 + 0.5, (h.y - LOW) / (HIGH - LOW))).rgb;
     vec2 b = vec2(abs(h.x - uHoop), h.y); // the backboard
     float edge = b.y > 0.5 ? length(vec2(b.x / 0.72, (b.y - 0.5) / 0.55)) - 1.0 : max(b.x - 0.72 + max(0.0, 0.1 - b.y) * 1.9, -0.15 - b.y);
     c = mix(uBoard, c, smoothstep(-0.01, 0.01, edge));
-  }
+  } else c = outside(r) * 0.5; // looked up only where it is seen
   if (r.y < -1e-3) {
     float t = (uFloor - p.y) / r.y;
     if (t > 0.0 && t < far) { far = t; vec3 h = p + r * t; c = texture2D(uCourt, vec2(h.x / 2.7 + 0.5, h.z / D + 1.0), 2.5).rgb; }
@@ -100,7 +100,7 @@ void main() {
   vec3 r = reflect(d, n);
 #ifdef OUTSIDE
   float f = one, fade = smoothstep(0.0, 0.05, 1.0 - n.z); // no visible start to the bend
-  vec3 light = outside(r) * fade * (1.0 - 0.9 * smoothstep(0.9, 1.4, vP.y)); // clear of the buttons
+  vec3 light = f * fade < 0.012 ? vec3(0.0) : outside(r) * fade * (1.0 - 0.9 * smoothstep(0.9, 1.4, vP.y)); // clear of the buttons
 #else
   float f = min(0.34, 1.3 * one / (1.0 + one)); // less than real: the sides are to look like panes, not mirrors
   vec3 light = inside(vP, r) * mix(vec3(1.0), TINT, 0.12);
@@ -110,11 +110,12 @@ void main() {
   float rim = 1.0 - cosine;
   float bright = smoothstep(0.80, 0.86, rim) * (1.0 - smoothstep(0.88, 0.93, rim));
   float dark = smoothstep(0.92, 0.99, rim);
+  float body = smoothstep(0.30, 0.80, rim) * (1.0 - smoothstep(0.93, 0.97, rim)), inner = smoothstep(0.52, 0.56, rim) * (1.0 - smoothstep(0.58, 0.64, rim));
 #ifndef OUTSIDE
   // The polished edge where the sides meet the back panel.
   float seam = vP.z + D;
   dark = 0.0;
-  bright = 1.0 - smoothstep(0.03, 0.05, seam);
+  bright = 1.0 - smoothstep(0.03, 0.05, seam); body = inner = 0.0;
 #endif
 #ifdef OUTSIDE
   float a = f * fade;
@@ -125,6 +126,7 @@ void main() {
 #ifndef OUTSIDE
   add += uDye * 0.2 * uDyed; // coloured glass, seen at a slant
 #endif
+  add += edge * (0.13 * body + 0.22 * inner);
   add = mix(add, edge, bright * 0.7); a = mix(a, 1.0, bright * 0.7);
   add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
   add = mix(add, vec3(0.93, 1.0, 0.98), mark * 0.9); a = mix(a, 1.0, mark * 0.9);
@@ -230,6 +232,7 @@ export class RoomView {
   private floorMesh!: Mesh<ShapeGeometry, MeshLambertMaterial>;
   /** What the glass has to know to mirror the inside of the case. */
   private readonly glass = {
+    uRoom: { value: null as Texture | null }, uAir: { value: new Color('#ffffff') },
     uLine: { value: new Color() }, uDye: { value: new Color() }, uDyed: { value: 0 }, uScratch: { value: 0 }, uFoot: { value: -99 }, uOpen: { value: 0 }, uHoop: { value: 0 }, uBall: { value: new Vector4(0, 0, 0, BALL_R) }, uSkin: { value: new Color('#e8742c') }, uBoard: { value: new Color('#dcd4d6') },
     uTrack: { value: Array.from({ length: TRACK }, () => new Vector3()) }, uTracked: { value: 0 }, uFloor: { value: ROOM.floor }, uWall: { value: null as Texture | null }, uCourt: { value: null as Texture | null },
   };
@@ -249,6 +252,8 @@ export class RoomView {
       x.fillStyle = f; x.fillRect(0, 0, 4, 256);
     }) : null;
     this.glass.uWall.value = this.far ?? this.back.material.map;
+    // Something of the sky's colour is on everything the glass mirrors.
+    if (colours) this.glass.uAir.value.set(colours[0]).lerp(new Color('#ffffff'), 0.55); else this.glass.uAir.value.set('#ffffff');
   }
   /** Old glass, with years of dust and rain on it: thick along the edges and in the corners, and next to nothing where one plays. */
   async setDirty(on: boolean): Promise<void> {
@@ -398,6 +403,7 @@ export class RoomView {
       const three = corners.slice(i, i + 3);
       if (!three.every((k) => nm.getZ(k) > 0.9999 || q.getZ(k) < L / 2 - D)) kept.push(...three);
     }
+    if (typeof document !== 'undefined') { const t = new TextureLoader().load('./glass/around.jpg'); t.generateMipmaps = false; t.minFilter = LinearFilter; this.glass.uRoom.value = t; }
     box.setIndex(kept);
     box.clearGroups();
     for (const side of [BackSide, FrontSide]) {

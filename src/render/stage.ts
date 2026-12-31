@@ -266,7 +266,8 @@ export class Stage {
     this.setBall(o.ball);
     this.setHoop(o.hoop);
     this.hoop.setNet(NETS.find((n) => n.id === o.net) ?? NETS[0]);
-    this.room.setGlass(GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0]);
+    const glass = GLASSES.find((g) => g.id === o.glass) ?? GLASSES[0];
+    this.room.setGlass(glass); this.tint = glass.tint;
     this.setFlame(flameOf(o.flame));
     this.setBoard(o.board);
     this.solid = WALLS.find((w) => w.id === o.wall)?.solid ?? false;
@@ -405,9 +406,11 @@ export class Stage {
 
   smash(point: Vector3): void {
     this.cracks.smash(point);
+    this.cracks.dye(this.tint);
     this.fallen = 0;
     this.shakeVel.y -= 3;
   }
+  private tint: string | null | undefined;
   /** Seconds since the case fell apart. */
   private fallen: number | null = null;
   /** The hoop hits the court. */
@@ -658,7 +661,7 @@ export class Stage {
     room.under = !world.open && !world.drowned;
     this.water_?.update(dt, world.water);
     room.update(this.rescue_?.showing ? AWAY : b, this.lined, dt);
-    this.cracks_?.update(dt, world.field);
+    this.cracks_?.update(dt);
     this.ice.update(dt, world.field);
     this.confetti.update(dt, world.field);
 

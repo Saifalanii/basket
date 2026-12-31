@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OctahedronGeometry, Quaternion, RepeatWrapping, SphereGeometry, TextureLoader, Vector3, type CanvasTexture, type Texture,
+  BufferAttribute, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OctahedronGeometry, Quaternion, RepeatWrapping, SphereGeometry, TextureLoader, Vector3, type Texture,
 } from 'three';
 import { LID, lidCurve, RIM, RIM_R, RIM_TUBE } from '../physics/dimensions.ts';
 import { star } from './cracks.ts';
@@ -13,7 +13,7 @@ export class IceView {
   readonly pieces: InstancedMesh<OctahedronGeometry, MeshStandardMaterial>;
   readonly group = new Group();
   readonly frost: Texture = new TextureLoader().load('./frost.jpg');
-  private readonly u = { uHole: { value: 1 }, uCracks: { value: 0 }, uFrost: { value: this.frost }, uStar: { value: null as CanvasTexture | null } };
+  private readonly u = { uHole: { value: 1 }, uCracks: { value: 0 }, uFrost: { value: this.frost }, uStar: { value: null as Texture | null } };
   private readonly at = Array.from({ length: PIECES }, () => ({ p: new Vector3(), v: new Vector3(), q: new Quaternion(), axis: new Vector3(), turn: 0, size: 0 }));
   private left = 0;
   /** Icicles under the rim. */
