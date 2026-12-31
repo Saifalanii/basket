@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { ROOM, sideAt } from '../physics/dimensions.ts';
 import { picture } from './pictures.ts';
+import { yields } from './press.ts';
 
 /** A random number for each corner of a grid. Every one is asked for many times, so they are kept. */
 const SPAN = 512, kept = new Float64Array(SPAN * SPAN);
@@ -81,6 +82,8 @@ export class BeachView {
     });
     const vista = new Mesh(new PlaneGeometry(9, 14), this.sea);
     vista.position.set(0, -1, -6);
+    // The far end of a wall that has fallen reaches beyond it.
+    vista.renderOrder = -10; this.sea.depthWrite = false;
     this.group.add(vista);
 
     const nx = 130, nz = 160, g = new PlaneGeometry(5.6, 6.4, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, -2);
@@ -115,7 +118,7 @@ export class BeachView {
           outgoingLight += vec3(1.0, 0.93, 0.8) * glint * 0.75 * vColor.rgb * (1.0 - smoothstep(2.2, 3.4, -vAt.z));
           #include <opaque_fragment>`);
     };
-    const ground = new Mesh(g, this.floor);
+    const ground = new Mesh(g, yields(this.floor));
     ground.renderOrder = -5;
     ground.visible = false;
     this.sheet = ground;
@@ -126,7 +129,7 @@ export class BeachView {
     this.ground.add(ground);
 
     // Single grains, thrown up against the case and lying on its foot.
-    const many = 1100, grains = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshLambertMaterial(), many), o = new Object3D();
+    const many = 1100, grains = new InstancedMesh(new IcosahedronGeometry(1, 0), yields(new MeshLambertMaterial()), many), o = new Object3D();
     const colours = ['#e2b271', '#d19a55', '#f3d7a4', '#b97b40', '#fff0d2'];
     let seed = 7;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

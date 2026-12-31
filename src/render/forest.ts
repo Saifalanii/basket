@@ -4,6 +4,7 @@ import {
 import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
 import { picture } from './pictures.ts';
+import { yields } from './press.ts';
 
 /** Soft cushions of moss with leaves gathered between them. */
 const cushions = (x: number, z: number): number => {
@@ -34,6 +35,8 @@ export class ForestView {
   constructor() {
     const vista = new Mesh(new PlaneGeometry(9, 14), this.far);
     vista.position.set(0, 1.72, -6); // measured from the ground, so that the wood stands on it
+    // The far end of a wall that has fallen reaches beyond it.
+    vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
     const g = new PlaneGeometry(5.6, 6.4, 130, 160).rotateX(-Math.PI / 2).translate(0, 0, -2);
@@ -68,7 +71,7 @@ export class ForestView {
           diffuseColor.a = 1.0 - smoothstep(3.6, 5.0, vFar);`)
         .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale * (1.0 - mossy); normal = normalize(tbn * mapN);');
     };
-    const sheet = new Mesh(g, this.floor);
+    const sheet = new Mesh(g, yields(this.floor));
     sheet.renderOrder = -5;
     sheet.visible = false;
     this.sheet = sheet;
@@ -88,7 +91,7 @@ export class ForestView {
     }
     const fur = new BufferGeometry();
     fur.setAttribute('position', new BufferAttribute(spike, 3)); fur.setAttribute('color', new BufferAttribute(shade, 3)); fur.setAttribute('normal', new BufferAttribute(up, 3));
-    this.ground.add(new Mesh(fur, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, toneMapped: false })));
+    this.ground.add(new Mesh(fur, yields(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, toneMapped: false }))));
 
     // Specks that drift through the light, out of focus.
     const n = 26, at = new Float32Array(n * 4), quad = new PlaneGeometry(1, 1), many = new Float32Array(n * 4 * 3), who = new Float32Array(n * 4 * 4), idx: number[] = [];
@@ -126,7 +129,7 @@ export class ForestView {
     g.setIndex(new BufferAttribute(new Uint16Array(bytes, 8 + n * 10, m), 1));
     g.setAttribute('normal', new BufferAttribute(new Int8Array(bytes, 8 + n * 10 + m * 2, n * 3), 3, true));
     fern.flipY = false;
-    const near = new MeshLambertMaterial({ map: fern, alphaTest: 0.4, side: DoubleSide, color: '#f6ffd0', emissive: '#1c3a08' });
+    const near = yields(new MeshLambertMaterial({ map: fern, alphaTest: 0.4, side: DoubleSide, color: '#f6ffd0', emissive: '#1c3a08' }));
     for (const [x, z, size, turn] of FERNS) {
       const f = new Mesh(g, near);
       f.position.set(x, earth(x, z) - 0.02, z); f.rotation.y = turn; f.scale.setScalar(size);

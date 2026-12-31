@@ -4,6 +4,7 @@ import {
 import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
 import { picture } from './pictures.ts';
+import { yields } from './press.ts';
 
 /** A flat roof: the pebbles lie level with the court, all the way up to the glass. */
 function heap(x: number, z: number): number {
@@ -78,13 +79,13 @@ export class RoofView {
           diffuseColor.a = 1.0 - smoothstep(4.0, 4.6, vFar);`)
         .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale * (1.0 - min(1.0, soft * 3.0)); normal = normalize(tbn * mapN);');
     };
-    this.sheet = new Mesh(g, this.floor);
+    this.sheet = new Mesh(g, yields(this.floor));
     this.sheet.renderOrder = -5;
     this.sheet.visible = false;
     this.ground.add(this.sheet);
 
     // Loose pebbles, most of them against the case.
-    const many = 620, stones = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshLambertMaterial(), many), o = new Object3D(), own = new Color();
+    const many = 620, stones = new InstancedMesh(new IcosahedronGeometry(1, 1), yields(new MeshLambertMaterial()), many), o = new Object3D(), own = new Color();
     const kinds = ['#8c8a8c', '#a5a09a', '#6b6d75', '#c9c4bb', '#7d7068'];
     let seed = 5;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

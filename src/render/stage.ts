@@ -6,10 +6,11 @@ import { TOYS } from '../toys/list.ts';
 import { ToyRoom } from '../toys/toyroom.ts';
 import { BALLS, HOOPS, type BallDesign, type Outfit } from '../game/progress.ts';
 import { flameOf, type Flame } from '../game/ranks.ts';
-import { BALL_R, CASE, GRAVITY, RIM, RIM_R, ROOM, setAspect } from '../physics/dimensions.ts';
+import { BALL_R, BOARD, CASE, GRAVITY, RIM, RIM_R, ROOM, setAspect, sideAt } from '../physics/dimensions.ts';
 import type { World } from '../physics/world.ts';
 import { BallView, loadPhoto, photoOf } from './ball.ts';
 import { PartyLights } from './mirrorball.ts';
+import { press, unpress } from './press.ts';
 import type { Prize } from '../game/prizes.ts';
 import { PrizesView } from './prizes.ts';
 import { RescueView } from './rescue.ts';
@@ -350,6 +351,7 @@ export class Stage {
     this.room.setSea(wet);
     this.fallen = null;
     this.room.collapse(false);
+    unpress();
     this.hoop.fall(null);
   }
 
@@ -367,7 +369,11 @@ export class Stage {
     const was = this.fallen, t = (this.fallen += dt), land = this.hoop.lands;
     if (was < land && t >= land) { this.shakeVel.y -= 5; this.onCrash(); }
     this.hoop.fall(t);
-    this.room.collapse(true, Math.min(1, Math.max(0, t - 0.1) / 0.95) ** 2);
+    const k = Math.min(1, Math.max(0, t - 0.1) / 0.95) ** 2;
+    this.room.collapse(true, k);
+    // The ground gives way under what falls on it: the wall, or only the board where there is no wall.
+    if (this.room.walled) press(sideAt(-ROOM.depth) - 0.03, GLASS_TOP - ROOM.floor, -ROOM.depth, ROOM.floor - 0.03, (Math.PI / 2) * k);
+    else if (t >= land) press(0.85, 1.25, BOARD.z, ROOM.floor + 0.05 - BOARD.halfDepth, -this.hoop.group.rotation.x);
   }
 
   /** The fire, and the light it throws on the ball. */

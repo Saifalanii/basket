@@ -4,6 +4,7 @@ import {
 import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise } from './beach.ts';
 import { picture } from './pictures.ts';
+import { yields, yieldsToo } from './press.ts';
 
 /** Craters: where, how wide, how deep. Old ones, worn down: shallow, and none of them quite round. */
 const CRATERS = [[-0.62, -1.95, 0.42, 0.085], [0.95, -2.55, 0.55, 0.12], [1.42, -0.8, 0.2, 0.03], [-1.2, -0.5, 0.1, 0.018], [-0.2, -2.1, 0.17, 0.022], [0.62, -1.75, 0.09, 0.014], [-0.75, -1.72, 0.07, 0.012], [-0.4, -3.3, 0.45, 0.06]];
@@ -34,6 +35,8 @@ export class MoonView {
   constructor() {
     const vista = new Mesh(new PlaneGeometry(9, 14), this.far);
     vista.position.set(0, 1.72, -6);
+    // The far end of a wall that has fallen reaches beyond it.
+    vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
     const g = new PlaneGeometry(5.6, 5.6, 150, 150).rotateX(-Math.PI / 2).translate(0, 0, -1.6);
@@ -67,7 +70,7 @@ export class MoonView {
           diffuseColor.rgb *= grain;
           diffuseColor.a = 1.0 - smoothstep(2.9, 4.2, vFar);`);
     };
-    this.sheet = new Mesh(g, this.floor);
+    this.sheet = new Mesh(g, yields(this.floor));
     this.sheet.renderOrder = -5;
     this.sheet.visible = false;
     this.ground.add(this.sheet);
@@ -102,12 +105,12 @@ export class MoonView {
           #include <colorspace_fragment>
         }`,
     });
-    const rocks = new InstancedMesh(shape, rock, many);
-    const shades = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({
+    const rocks = new InstancedMesh(shape, yieldsToo(rock), many);
+    const shades = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), yieldsToo(new ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
       vertexShader: 'varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec2 vQ; void main() { float w = vQ.x < 0.0 ? 1.0 : 1.0 - 0.45 * vQ.x; float d = length(vec2(vQ.x, vQ.y / w)); gl_FragColor = vec4(0.012, 0.011, 0.012, 0.62 * smoothstep(1.0, 0.3, d)); }',
-    }), many);
+    })), many);
     const o = new Object3D(), turn = Math.atan2(SUN.z, -SUN.x), up = new Vector3(0, 1, 0), n = new Vector3();
     let seed = 9;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
