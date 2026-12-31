@@ -65,7 +65,7 @@ test('a new week starts empty on Monday, and all time goes on', async () => {
   assert.deepEqual(new Set(written.filter((w) => w.board === 'all').map((w) => w.score)), new Set([50]));
 });
 
-test('the first three of a week get a medal for the next week only', async () => {
+test('the first three of a week are told so in the next week only', async () => {
   let now = Date.UTC(2026, 11, 27, 20), ahead = 1;
   const { go } = net(), kept = memory();
   const counting = (async (url: string, o: never) => (url.includes('runAggregationQuery') ? Response.json([{ result: { aggregateFields: { n: { integerValue: String(ahead) } } } }])
@@ -76,12 +76,12 @@ test('the first three of a week get a medal for the next week only', async () =>
   assert.equal(b.medal, 0);
   now += 7 * 86_400_000;
   await b.send();
-  assert.equal(b.medal, 2); assert.ok(b.news); assert.ok(!b.medalWorn);
-  b.wearMedal(true); b.told();
-  assert.ok(new Leaderboard(kept, card, counting, () => now).medalWorn);
+  assert.equal(b.medal, 2); assert.ok(b.news);
+  b.told();
+  assert.ok(!new Leaderboard(kept, card, counting, () => now).news);
   now += 7 * 86_400_000;
   await b.send();
-  assert.equal(b.medal, 0); assert.ok(!b.medalWorn, 'and not a week longer');
+  assert.equal(b.medal, 0, 'and not a week longer');
   b.played(50); await b.send(); ahead = 3; now += 7 * 86_400_000; await b.send();
   assert.equal(b.medal, 0, 'fourth gets none');
 });

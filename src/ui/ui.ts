@@ -9,7 +9,7 @@ import {
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
-import { EMBLEMS, emblemPicture, isEmblem, MEDALS, type Emblem, type Rim, rimmed, rimPicture, RIMS, unrim } from '../game/emblems.ts';
+import { placePicture, type Rim, rimmed, rimPicture, RIMS, unrim } from '../game/emblems.ts';
 import { nth, placesOf, type Card, type Leaderboard, type Row, type Span } from '../online/board.ts';
 import { LONGEST, nameTrouble, newName, tidy } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
@@ -435,7 +435,7 @@ export class UI {
           else act.play(this.mode);
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
-          link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards(), progress.freshEmblems.length),
+          link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards()),
           link('Leaderboard', ICONS.podium, () => this.leaderboard()), link('Toys', ICONS.bear, () => this.toys(), toys), link('Settings', ICONS.sliders, () => this.settings()))),
     );
   }
@@ -556,7 +556,7 @@ export class UI {
     if (!at || !results() || !this.idle() || this.touring || !online.stranger) return;
     online.invited();
     const row = (r: { ball: string; emblem: string; score: number }, name: string, place: number, me = false) => h('div', { cls: me ? 'me' : '' },
-      h('span', { cls: 'n' }, String(place)), this.face(r), h('b', {}, name), h('span', { cls: 'num' }, String(r.score)));
+      this.spot(place), this.face(r), h('b', {}, name), h('span', { cls: 'num' }, String(r.score)));
     const list = h('div', { cls: 'places' });
     const draw = () => list.replaceChildren(...[at.above && row(at.above, at.above.name, at.above.place), row({ ...act.card(), score: at.score }, 'You', at.place, true),
       at.below && row(at.below, at.below.name, at.below.score === at.score ? at.place : at.place + 1)].filter((x) => !!x));
@@ -572,12 +572,12 @@ export class UI {
 
   /** One of the first three of last week. */
   private medalWon(): void {
-    const { act, act: { online } } = this, e = MEDALS[online.medal - 1];
+    const { act, act: { online } } = this;
     const leave = () => { online.told(); d.close(); this.debut(900); };
-    const d = h('dialog', { cls: 'debut', 'aria-label': e.name }, this.cross(leave),
-      h('p', { cls: 'first' }, 'Last week is over'), h('div', { cls: 'stage' }, h('i', { cls: 'still pin', style: `background-image:url(${emblemPicture(e.id)})` })),
-      h('h2', {}, `You came ${nth(online.medal)}`), h('p', {}, 'The medal is yours to wear on the leaderboard until this week is over.'),
-      h('button', { cls: 'primary', id: 'wear-medal', onclick: () => { act.tap(); online.wearMedal(true); void online.send().catch(() => {}); leave(); } }, 'Wear it'));
+    const d = h('dialog', { cls: 'debut', 'aria-label': 'Last week' }, this.cross(leave),
+      h('p', { cls: 'first' }, 'Last week is over'), h('div', { cls: 'stage' }, h('i', { cls: 'still pin', style: `background-image:url(${placePicture(online.medal)})` })),
+      h('h2', {}, `You came ${nth(online.medal)}`), h('p', {}, 'on the leaderboard. A new week has started, and everyone is back at zero.'),
+      h('button', { cls: 'primary', id: 'new-week', onclick: () => { act.tap(); online.told(); d.close(); this.leaderboard(); } }, 'See the leaderboard'));
     d.addEventListener('cancel', (ev) => { ev.preventDefault(); leave(); });
     d.addEventListener('close', () => d.remove());
     this.root.append(d);
@@ -714,16 +714,13 @@ export class UI {
     ], { close: 'Back', id: 'challenge' });
   }
 
-  /** The awards, and the pins that come with them. */
-  private awards(tab: 'awards' | 'emblems' | 'balls' = 'awards', onclose?: () => void): void {
-    const { act, progress } = this, page = h('div'), tabs = h('div', { cls: 'pick wide' });
-    let news = progress.freshEmblems.length;
+  /** The awards, and the balls with their rims. */
+  private awards(tab: 'awards' | 'balls' = 'awards', onclose?: () => void): void {
+    const { act } = this, page = h('div'), tabs = h('div', { cls: 'pick wide' });
     const draw = () => {
-      if (tab === 'emblems') news = 0;
-      tabs.replaceChildren(...([['awards', 'Awards'], ['emblems', 'Emblems'], ['balls', 'Balls']] as const).map(([id, label]) =>
-        h('button', { 'data-tab': id, 'aria-pressed': id === tab, onclick: () => { act.tap(); if (tab !== id) { tab = id; draw(); d.querySelector('.body')!.scrollTop = 0; } } }, label, id === 'emblems' && news > 0 && h('em', { cls: 'news num' }, String(news)))));
-      page.replaceChildren(...(tab === 'awards' ? this.prizes() : tab === 'emblems' ? this.emblems(draw) : this.balls(draw)));
-      if (tab === 'emblems' && progress.freshEmblems.length) { progress.see(progress.freshEmblems.map((e) => `emblem-${e.id}`)); }
+      tabs.replaceChildren(...([['awards', 'Awards'], ['balls', 'Balls']] as const).map(([id, label]) =>
+        h('button', { 'data-tab': id, 'aria-pressed': id === tab, onclick: () => { act.tap(); if (tab !== id) { tab = id; draw(); d.querySelector('.body')!.scrollTop = 0; } } }, label)));
+      page.replaceChildren(...(tab === 'awards' ? this.prizes() : this.balls(draw)));
     };
     const d = this.sheet('Awards', [tabs, page], { onclose: () => { if (onclose) onclose(); else this.renderMenu(); } });
     act.onPortrait(() => { if (page.isConnected && tab === 'balls') draw(); });
@@ -735,10 +732,10 @@ export class UI {
     return h('i', { cls: `coin ${rim ? '' : 'bare'} ${cls}` }, h('i', { style: this.ballPicture(ball) }), rim && h('img', { src: rimPicture(rim), alt: '' }));
   }
 
-  /** Every ball, with the rim that its baskets have earned: an emblem that gets better by playing. */
+  /** Every ball, with the rim that its baskets have earned: it is how others see the player. */
   private balls(redraw: () => void): HTMLElement[] {
-    const { act, progress, act: { online } } = this, { data } = progress, worn = unrim(act.card().emblem)?.ball;
-    const send = () => { online.wearMedal(false); progress.save(); void online.send().catch(() => {}); };
+    const { act, progress, act: { online } } = this, { data } = progress, shown = unrim(data.emblem)?.ball ?? data.ball;
+    const send = () => { progress.save(); void online.send().catch(() => {}); };
     act.portraits(BALLS.map((b) => b.id)); // all at once is quicker
     const open = (b: BallDesign) => {
       const n = progress.scoredWith(b.id), rim = progress.rimOf(b.id), next = RIMS.find((r) => n < r.at), mine = progress.unlocked(b);
@@ -747,58 +744,21 @@ export class UI {
         h('p', { cls: 'hush' }, !mine ? 'Get this ball in the Locker first' : next ? `${(next.at - n).toLocaleString('en')} more ${next.at - n === 1 ? 'basket' : 'baskets'} with it for ${next.name}` : 'The best rim there is'),
         meter(n, next?.at ?? RIMS[RIMS.length - 1].at),
         h('div', { cls: 'rims' }, ...RIMS.map((r) => h('div', { cls: n < r.at ? 'shut' : '' }, this.coin(b.id, r), h('b', {}, r.name), h('span', { cls: 'num' }, r.at.toLocaleString('en'))))),
-        rim && h('button', { cls: 'primary', id: 'wear-ball', onclick: () => { act.tap(); if (worn === b.id) data.emblem = ''; else progress.wearBall(b.id); send(); d.close(); redraw(); } }, worn === b.id ? 'Take off' : 'Wear as emblem'),
-        mine && data.ball !== b.id && h('button', { cls: rim ? 'secondary' : 'primary', id: 'use-ball', onclick: () => { act.tap(); act.wear('ball', b.id); d.close(); redraw(); } }, 'Play with this ball'),
+        rim && shown === b.id && h('p', { cls: 'hush now' }, 'This is the one others see on the leaderboard'),
+        rim && shown !== b.id && h('button', { cls: 'primary', id: 'wear-ball', onclick: () => { act.tap(); progress.wearBall(b.id); send(); d.close(); redraw(); } }, 'Show on the leaderboard'),
+        mine && data.ball !== b.id && h('button', { cls: rim && shown !== b.id ? 'secondary' : 'primary', id: 'use-ball', onclick: () => { act.tap(); act.wear('ball', b.id); d.close(); redraw(); } }, 'Play with this ball'),
       ], { id: 'mastery' });
     };
     const rank = (b: BallDesign) => (b.id === data.ball ? -1 : progress.unlocked(b) ? 0 : 1);
     const list = [...BALLS].sort((a, b) => rank(a) - rank(b) || progress.scoredWith(b.id) - progress.scoredWith(a.id));
-    return [h('p', { cls: 'hush' }, 'Score with a ball to earn better rims for it. Then wear it as your emblem.'),
+    return [h('p', { cls: 'hush' }, 'Score with a ball to earn better rims for it. Everyone sees them on the leaderboard.'),
       h('div', { cls: 'rims' }, ...RIMS.map((r) => h('div', {}, this.coin(data.ball, r), h('b', {}, r.name), h('span', { cls: 'num' }, r.at.toLocaleString('en'))))),
       h('div', { cls: 'shelfhead' }, h('h3', {}, 'Your balls'), h('p', {}, `${BALLS.filter((b) => progress.rimOf(b.id)).length} of ${BALLS.length} with a rim`)),
       h('div', { cls: 'pins' }, ...list.map((b) => {
         const n = progress.scoredWith(b.id), next = RIMS.find((r) => n < r.at), mine = progress.unlocked(b);
-        return h('button', { cls: mine ? '' : 'shut', 'data-ball': b.id, 'aria-pressed': worn === b.id, onclick: () => { act.tap(); open(b); } }, this.coin(b.id, progress.rimOf(b.id)), h('span', {}, b.name),
-          h('small', {}, !mine ? 'Locked' : worn === b.id ? 'Wearing' : next ? `${n} / ${next.at}` : 'Done'), mine && !!next && h('div', { cls: 'meter' }, h('i', { style: `width:${(n / next.at) * 100}%` })));
+        return h('button', { cls: mine ? '' : 'shut', 'data-ball': b.id, 'aria-pressed': shown === b.id, onclick: () => { act.tap(); open(b); } }, this.coin(b.id, progress.rimOf(b.id)), h('span', {}, b.name),
+          h('small', {}, !mine ? 'Locked' : next ? `${n} / ${next.at}` : 'Done'), mine && !!next && h('div', { cls: 'meter' }, h('i', { style: `width:${(n / next.at) * 100}%` })));
       }))];
-  }
-
-  private emblems(redraw: () => void): HTMLElement[] {
-    const { act, progress, act: { online } } = this, { data } = progress, worn = act.card().emblem;
-    const wear = (id: string) => {
-      const medal = MEDALS.some((m) => m.id === id);
-      online.wearMedal(medal);
-      if (!medal) { data.emblem = id; progress.save(); }
-      void online.send().catch(() => {});
-      redraw();
-    };
-    const how = (e: Emblem) => (e.needs === 'stars' ? `Win all ${3 * JOURNEY.length} stars on the Journey` : e.needs ? ACHIEVEMENTS.find((a) => a.id === e.needs)!.how : `Finish ${e.name.replace(' last week', '')} on the leaderboard in Classic when the week ends on Sunday`);
-    const pin = (e: Emblem, open: boolean) => h('button', { cls: open ? '' : 'shut', 'data-emblem': e.id, 'aria-pressed': e.id === worn, 'aria-label': `${e.name}${open ? '' : e.price ? `, ${e.price} coins` : ', locked'}`, onclick: () => {
-      act.tap();
-      if (open) wear(e.id === worn ? '' : e.id); else more(e);
-    } }, h('img', { src: emblemPicture(e.id), alt: '', loading: 'lazy', decoding: 'async' }), h('span', {}, e.name), open ? h('small', {}, e.id === worn ? 'Wearing' : 'Yours') : e.price ? coins(e.price) : null);
-    /** What to do for one that is not there yet. */
-    const more = (e: Emblem) => {
-      const a = ACHIEVEMENTS.find((x) => x.id === e.needs), short = (e.price ?? 0) - data.bank;
-      const all = JOURNEY.reduce((n, s) => n + starsOf(data, s.place).filter((x) => x.won).length, 0);
-      const d = this.sheet(e.name, [
-        h('img', { cls: `bigpin${e.price ? '' : ' shut'}`, src: emblemPicture(e.id), alt: '' }),
-        h('p', { cls: 'hush' }, e.price ? (short > 0 ? `${short.toLocaleString('en')} coins to go. A basket brings ${COINS_A_BASKET}` : `You have ${data.bank.toLocaleString('en')} coins`) : how(e)),
-        e.price && short > 0 ? meter(data.bank, e.price) : a ? meter(Math.min(a.goal, a.progress(data)), a.goal) : e.needs === 'stars' ? meter(all, 3 * JOURNEY.length) : null,
-        e.price && short <= 0 ? h('button', { cls: 'primary', id: 'buy-emblem', onclick: () => {
-          act.tap();
-          if (progress.buyEmblem(e)) { act.bought(); d.close(); wear(e.id); }
-        } }, 'Buy for ', coins(e.price)) : null,
-      ], { id: 'emblem' });
-    };
-    const shelf = (title: string, list: Emblem[], open: (e: Emblem) => boolean) => {
-      const mine = list.filter(open);
-      return [h('div', { cls: 'shelfhead' }, h('h3', {}, title), h('p', {}, `${mine.length} of ${list.length}`)), h('div', { cls: 'pins' }, ...mine.map((e) => pin(e, true)), ...list.filter((e) => !open(e)).map((e) => pin(e, false)))];
-    };
-    const has = (e: Emblem) => progress.hasEmblem(e);
-    const medals = shelf('Win a week', MEDALS, (e) => MEDALS.indexOf(e) === online.medal - 1);
-    return [h('p', { cls: 'hush' }, 'Your emblem is your picture on the leaderboard. Tap one to wear it.'), ...(online.medal ? medals : []),
-      ...shelf('Earn', EMBLEMS.filter((e) => !e.price), has), ...shelf('Buy', EMBLEMS.filter((e) => e.price), has), ...(online.medal ? [] : medals)];
   }
 
   private prizes(): HTMLElement[] {
@@ -810,12 +770,11 @@ export class UI {
       return h('div', { cls: open ? '' : 'shut', 'aria-label': `${f.name} fire, rank ${f.rank}${open ? '' : ', locked'}` }, icon, h('span', {}, f.name), h('small', {}, `Rank ${f.rank}`));
     }));
     return [this.rankBar(at, at.part), flames, ...ACHIEVEMENTS.map((a) => {
-      const emblem = EMBLEMS.find((e) => e.needs === a.id);
       const now = Math.min(a.goal, a.progress(data));
       const got = a.id in data.achievements;
       const prize = this.prize(a);
       return h('div', { cls: `row${got ? '' : ' dim'}` },
-        h('div', {}, h('b', {}, a.name), h('p', {}, a.how), !!(prize || emblem) && h('p', { cls: 'gift' }, `Unlocks ${[prize, emblem && 'an emblem'].filter(Boolean).join(' and ')}`),
+        h('div', {}, h('b', {}, a.name), h('p', {}, a.how), prize && h('p', { cls: 'gift' }, `Unlocks ${prize}`),
           !got && a.goal > 1 && meter(now, a.goal)),
         got && h('span', { cls: 'done' }, 'Earned'));
     })];
@@ -1085,11 +1044,10 @@ export class UI {
   // ---- the leaderboard -------------------------------------------------
 
   private span: Span = 'week';
-  /** How a player is shown: with the pin, or else with the ball. */
+  /** How a player is shown: the ball in its rim, or without one. */
   private face({ ball, emblem }: { ball: string; emblem: string }, cls = ''): HTMLElement {
     const r = unrim(emblem);
-    if (r) return this.coin(r.ball, r.rim, cls);
-    return isEmblem(emblem) ? h('i', { cls: `pin ${cls}`, style: `background-image:url(${emblemPicture(emblem)})` }) : h('i', { cls, style: this.ballPicture(ball) });
+    return r ? this.coin(r.ball, r.rim, cls) : h('i', { cls, style: this.ballPicture(ball) });
   }
   private ballPicture(id: string): string {
     const known = BALLS.some((b) => b.id === id) ? id : 'classic';
@@ -1102,8 +1060,8 @@ export class UI {
     page.append(spans, list, h('button', { cls: 'secondary', id: 'my-stats', onclick: () => { act.tap(); this.stats(load); } }, 'My stats'), h('p', { cls: 'when' }, 'Best game of Classic. A new week starts on Monday.'));
     const row = (r: Row, place: number) => {
       const me = r.id === online.id;
-      return h('button', { cls: me ? 'me' : place <= 3 ? `medal${place}` : '', onclick: () => { act.tap(); if (me) this.stats(load); else this.player(r); } },
-        h('span', { cls: 'n' }, String(place)), this.face(r), h('b', {}, me ? `${r.name} (you)` : r.name), h('span', { cls: 'num' }, String(r.score)));
+      return h('button', { cls: me ? 'me' : '', onclick: () => { act.tap(); if (me) this.stats(load); else this.player(r); } },
+        this.spot(place), this.face(r), h('b', {}, me ? `${r.name} (you)` : r.name), h('span', { cls: 'num' }, String(r.score)));
     };
     const load = () => {
       const span = this.span;
@@ -1132,6 +1090,11 @@ export class UI {
     load();
   }
 
+  /** The place in the list: a coin for the first three. */
+  private spot(place: number): HTMLElement {
+    return place <= 3 ? h('img', { cls: 'n', src: placePicture(place), alt: String(place) }) : h('span', { cls: 'n' }, String(place));
+  }
+
   private who(face: { ball: string; emblem: string }, title: string, line: string, more: Child = null): HTMLElement {
     return h('div', { cls: 'who' }, this.face(face), h('div', {}, h('b', {}, title), h('p', {}, line)), more);
   }
@@ -1157,7 +1120,7 @@ export class UI {
     } }, 'Leave the leaderboard');
     const d = this.sheet('My stats', [
       this.who(act.card(), online.joined ? online.name : `${titleAt(rank)}, rank ${rank}`, online.joined ? `${titleAt(rank)}, rank ${rank}` : 'Not on the leaderboard yet',
-        h('button', { cls: 'secondary', id: 'change-emblem', onclick: () => { act.tap(); d.close(); this.awards('emblems', () => { changed(); this.stats(changed); }); } }, 'Emblem')),
+        h('button', { cls: 'secondary', id: 'change-ball', onclick: () => { act.tap(); d.close(); this.awards('balls', () => { changed(); this.stats(changed); }); } }, 'Balls')),
       ...this.numbers(),
       online.joined && h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'rename', onclick: () => { act.tap(); d.close(); this.join(changed); } }, 'Change name'), leave),
     ], { id: 'player' });
@@ -1192,7 +1155,7 @@ export class UI {
       h('label', { cls: 'nameline' }, field, h('span', {}, 'Tap the name to write your own')),
       h('button', { cls: 'secondary', id: 'another', onclick: () => { act.tap(); field.value = newName(field.value); problem.textContent = ''; } }, 'Random name'),
       go, problem,
-      h('p', { cls: 'hush small' }, 'Everyone can see this name, your emblem or ball, your rank, and your scores and shot stats. Better not use your full name.'),
+      h('p', { cls: 'hush small' }, 'Everyone can see this name, your ball, your rank, and your scores and shot stats. Better not use your full name.'),
       h('button', { cls: 'quiet', id: 'not-now', onclick: () => { act.tap(); if (!online.joined) online.decline(); d.close(); then(); } }, online.joined ? 'Keep my name' : 'Not now'),
     ], { close: null, id: 'naming', onclose: () => { view?.removeEventListener('resize', lift); view?.removeEventListener('scroll', lift); scrollTo(0, 0); } });
     view?.addEventListener('resize', lift); view?.addEventListener('scroll', lift);
@@ -1815,32 +1778,17 @@ export class UI {
     const promoted = r.after.rank > r.before.rank;
     const won = r.firstWin && c ? wonBy(c) : null, prize = won ? `${won[1].name} ${won[0]}` : '';
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
-    /** A new pin, put on with one tap. */
-    const wearable = (e?: Emblem) => {
-      if (!e) return null;
-      const b = h('button', { cls: 'wearpin', 'aria-label': `Wear the ${e.name} emblem`, onclick: () => {
-        act.tap();
-        act.online.wearMedal(false);
-        this.progress.data.emblem = e.id;
-        this.progress.see([`emblem-${e.id}`]);
-        void act.online.send().catch(() => {});
-        b.replaceChildren(h('img', { src: emblemPicture(e.id), alt: '' }), 'Worn');
-      } }, h('img', { src: emblemPicture(e.id), alt: '' }), 'Wear');
-      return b;
-    };
     /** The ball has earned a better rim. */
     const ringed = () => {
-      const { data } = this.progress, { ball } = data, id = rimmed(ball, r.rim!), on = data.emblem === id;
+      const { data } = this.progress, { ball } = data, on = this.progress.shown === rimmed(ball, r.rim!);
       const b = h('button', { cls: 'wearpin', onclick: () => {
         act.tap();
-        act.online.wearMedal(false);
         this.progress.wearBall(ball); this.progress.save();
         void act.online.send().catch(() => {});
-        b.replaceChildren('Worn');
-      } }, 'Wear');
+        b.replaceChildren('Shown');
+      } }, 'Show');
       return h('div', { cls: 'up' }, this.coin(ball, r.rim), h('b', {}, `${r.rim!.name} rim`), h('span', {}, `${r.rim!.at.toLocaleString('en')} baskets with this ball`), !on && b);
     };
-    const starred = (r.stars.length > 0 || r.unlocked.some((a) => JOURNEY.some((x) => x.last === a.id))) && this.progress.freshEmblems.find((e) => e.needs === 'stars');
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
       total,
@@ -1852,15 +1800,14 @@ export class UI {
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
-      (promoted || prize || !!r.rim || !!starred || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
+      (promoted || prize || !!r.rim || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
         !!r.rim && ringed(),
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         ...r.stars.map((x) => { const el = h('div', { cls: 'starred' }, h('b', {}, `A star ${JOURNEY.find((s) => s.place === x.place)!.where}`), h('span', {}, x.how)); el.insertAdjacentHTML('afterbegin', starIcon(true)); return el; }),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         this.reveal(WARES.flatMap(([kind, items]) => items.filter((it) => it.needs === a.id).map((it): [Kind, Ware] => [kind, it])), TOYS.find((t) => t.needs === a.id)?.id),
-        h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how), wearable(EMBLEMS.find((e) => e.needs === a.id)))),
-        !!starred && h('div', {}, h('b', {}, starred.name), h('span', {}, 'Every star of the Journey'), wearable(starred))),
+        h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),
       h('div', { cls: 'pair' },
         h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),
         h('button', { cls: 'primary', id: 'again', onclick: () => {

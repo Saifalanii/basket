@@ -13,7 +13,7 @@ export const SHOWN = 8;
 export const weekOf = (now: number): string => `w${Math.floor((now - 4 * DAY) / (7 * DAY))}`;
 
 /** What others see of a player besides the name and the score. */
-export interface Card { ball: string; /** The pin worn instead of the ball, or none. */ emblem: string; rank: number; accuracy: number; baskets: number; streak: number; power: number; tide: number; smash: number; moving: number; precision: number }
+export interface Card { ball: string; /** The ball in the rim it has earned, or none: see emblems.ts. */ emblem: string; rank: number; accuracy: number; baskets: number; streak: number; power: number; tide: number; smash: number; moving: number; precision: number }
 export interface Row extends Card { id: string; name: string; score: number }
 export type Span = 'week' | 'all';
 /** `place` is 0 for whoever has no score there yet; `next` is the score to beat for the place above. */
@@ -28,7 +28,7 @@ interface Saved {
   /** The week before this one, until its result is known. */
   last: { id: string; sent: number } | null;
   /** One of the first three of last week: worn until this week is over. */
-  medal: { week: string; place: number; worn: boolean; told: boolean } | null;
+  medal: { week: string; place: number; told: boolean } | null;
   /** Has been shown where they would stand. */
   invited: boolean;
   /** Asked once, and not interested. */
@@ -88,8 +88,6 @@ export class Leaderboard {
 
   /** 1, 2 or 3 for whoever came that far last week, otherwise 0. */
   get medal(): number { return this.s.medal?.week === weekOf(this.now()) ? this.s.medal.place : 0; }
-  get medalWorn(): boolean { return !!this.medal && this.s.medal!.worn; }
-  wearMedal(on: boolean): void { if (this.s.medal) this.s.medal.worn = on; this.save(); }
   /** Just won, and the player does not know yet. */
   get news(): boolean { return !!this.medal && !this.s.medal!.told; }
   told(): void { if (this.s.medal) this.s.medal.told = true; this.save(); }
@@ -100,7 +98,7 @@ export class Leaderboard {
     if (!last) return;
     if (last.sent && last.id === weekOf(this.now() - 7 * DAY)) {
       const { place } = await this.standing(last.id, last.sent);
-      if (place <= 3) s.medal = { week: week.id, place, worn: false, told: false };
+      if (place <= 3) s.medal = { week: week.id, place, told: false };
     }
     s.last = null;
     this.save();

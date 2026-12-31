@@ -424,7 +424,7 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .places { display: grid; gap: 1px; min-height: 200px; align-content: start; }
 .places > button:not(.primary, .secondary), #invite .places > div { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 3px 12px; border-radius: 15px; text-align: left; }
 .places .n { flex: none; width: 34px; height: 30px; display: grid; place-items: center; font: 850 24px/1 var(--big); color: #ffffffa6; }
-.places [class^=medal] .n { width: 30px; margin: 0 2px; border-radius: 50%; font-size: 21px; color: #3a1c00; } .places .medal1 .n { background: #ffd23e; } .places .medal2 .n { background: #d5dbe6; } .places .medal3 .n { background: #e69a5c; }
+.places img.n { width: 42px; height: 42px; margin: 0 -4px; }
 .places i, .who i { flex: none; width: 38px; height: 38px; border-radius: 50%; background: center / cover; } .places b { flex: 1; min-width: 0; font-size: 17.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .places .num { font-size: 28px; }
 .places > .me:not(.primary) { background: var(--pop); color: #2a0f5c; } .places .me .n { color: #2a0f5c; }
 .places .gap { text-align: center; line-height: 16px; letter-spacing: 3px; font-weight: 800; } .places .primary { margin: 12px 0 6px; } .places .hush { padding: 26px 10px; }
@@ -435,19 +435,17 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .standing { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; margin: 2px 0 10px; padding: 6px 12px; border-radius: 16px; background: #ffffff1c; font-weight: 700; font-size: 16px; } .standing strong { font: 850 27px/1 var(--big); color: var(--pop); }
 #my-stats { width: 100%; margin-top: 4px; } #leaderboard .when { margin-top: 6px; } #leaderboard .places .primary { margin: 8px 0 6px; }
 
-/* Emblems. */
-.places i.pin, .who i.pin, .newball.pin { border-radius: 0; background-size: contain; background-repeat: no-repeat; } .places i.pin { width: 44px; height: 44px; margin: 0 -3px; } .newball.pin { width: 124px; height: 124px; margin-bottom: -4px; }
-#change-emblem { margin-left: auto; min-height: 44px; padding: 0 16px; flex: none; } .who > div { min-width: 0; }
+/* The balls and their rims. */
+#change-ball { margin-left: auto; min-height: 44px; padding: 0 16px; flex: none; } .who > div { min-width: 0; }
 .pick.wide .news { position: static; margin-left: 7px; }
 .shelfhead { display: flex; align-items: baseline; justify-content: space-between; margin-top: 20px; }
 .pins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; margin: 8px -6px 0; }
 .pins button { display: grid; align-content: start; justify-items: center; gap: 3px; min-height: 112px; padding: 8px 3px 9px; border-radius: 16px; text-align: center; }
-.pins img { width: 64px; height: 64px; } .pins span { font-size: 13.5px; font-weight: 700; line-height: 1.15; } .pins small { font-size: 12.5px; color: var(--dim); }
-.pins .shut img, .bigpin.shut { filter: grayscale(1) brightness(.62); opacity: .55; } .pins .shut > span:first-of-type { color: var(--dim); } .pins .coins { font-size: 17px; }
+.pins span { font-size: 13.5px; font-weight: 700; line-height: 1.15; } .pins small { font-size: 12.5px; color: var(--dim); }
+.pins .shut > span:first-of-type { color: var(--dim); }
 .pins [aria-pressed=true] { background: #ffffff24; box-shadow: inset 0 0 0 2.5px var(--pop); }
-.bigpin { display: block; width: 168px; height: 168px; margin: 4px auto 10px; } #emblem .hush { margin-bottom: 14px; } #emblem .primary { width: 100%; }
 .debut .still.pin { border-radius: 0; box-shadow: none; background-size: contain; background-repeat: no-repeat; }
-.won .wearpin { display: flex; align-items: center; gap: 5px; flex: none; min-height: 44px; margin: -6px -8px -6px 0; padding: 0 12px 0 5px; border-radius: 14px; background: var(--deep); color: var(--paper); font-weight: 700; font-size: 14.5px; } .wearpin img { width: 38px; height: 38px; }
+.won .wearpin { display: flex; align-items: center; gap: 5px; flex: none; min-height: 44px; margin: -6px -8px -6px 0; padding: 0 12px; border-radius: 14px; background: var(--deep); color: var(--paper); font-weight: 700; font-size: 14.5px; }
 .won div:has(.wearpin) { gap: 9px; } .won div:has(.wearpin) > b { flex: 0 1 auto; } .won div:has(.wearpin) > span { flex: 1; font-size: 13px; line-height: 1.2; }
 
 /* Writing a name. */

@@ -1,5 +1,5 @@
 import type { AimHelp } from './launch.ts';
-import { EMBLEMS, type Emblem, type Rim, rimAt, rimmed, unrim } from './emblems.ts';
+import { type Rim, rimAt, rimmed, unrim } from './emblems.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { JOURNEY, STARS_TO_GO_ON } from './journey.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
@@ -55,6 +55,7 @@ export interface Save extends Outfit {
   /** Looks that were bought, by id. No two that are for sale share one. */
   bought: string[];
   /** The pin worn on the leaderboard, or none. */
+  /** The ball worn on the leaderboard, in its rim, or none: then it is the one played with. */
   emblem: string;
   /** Baskets scored with each ball. */
   mastery: Record<string, number>;
@@ -306,7 +307,8 @@ function merge<T>(base: T, stored: unknown): T {
 /** What was for sale once and is no more: the coins go back. */
 /** The award that each theme came with before it had a price. Teal was there from the start. */
 const THEMES_WON: Record<string, string | null> = { teal: null, blue: 'warm', red: 'handful', green: 'hat', pink: 'quarter', yellow: 'century', black: 'double' };
-const GONE: Record<string, number> = { snow: 6000, nero: 10000, sprinkles: 2500 };
+const GONE: Record<string, number> = { snow: 6000, nero: 10000, sprinkles: 2500,
+  'emblem-cherries': 2000, 'emblem-mushroom': 2000, 'emblem-cactus': 2000, 'emblem-doughnut': 3000, 'emblem-pizza': 3000, 'emblem-avocado': 3000, 'emblem-watermelon': 3000, 'emblem-dice': 4000, 'emblem-skateboard': 4000, 'emblem-headphones': 5000, 'emblem-guitar': 5000, 'emblem-gamepad': 6000, 'emblem-robot': 7000, 'emblem-alien': 7000, 'emblem-shark': 8000, 'emblem-trex': 10000, 'emblem-dragon': 12000, 'emblem-unicorn': 12000, 'emblem-diamond': 20000, 'emblem-crown': 30000 };
 
 /** Raise when flicks are measured differently, so old habits are learned afresh. */
 const FLICK_READING = 3;
@@ -358,8 +360,7 @@ export class Progress {
       this.data.powerTwists = true;
     }
     const worn = unrim(this.data.emblem);
-    if (worn) this.wearBall(worn.ball);
-    else if (!EMBLEMS.some((e) => e.id === this.data.emblem && this.hasEmblem(e))) this.data.emblem = '';
+    if (worn) this.wearBall(worn.ball); else this.data.emblem = '';
     this.data.flame = this.flame();
     const s = this.data.settings;
     // Version 1.73 could already read the turning sensor, and kept what it learned that way apart. Speeds of the old way hold, slants do not.
@@ -415,24 +416,13 @@ export class Progress {
     return true;
   }
 
-  /** Pins count when earned or bought: others see them, so opening everything from the settings does not open these. */
-  hasEmblem(e: Emblem): boolean {
-    if (e.price) return this.data.bought.includes(`emblem-${e.id}`);
-    return e.needs === 'stars' ? JOURNEY.every((s) => stars(this.data, s.place) === 3) : e.needs! in this.data.achievements;
-  }
-  buyEmblem(e: Emblem): boolean {
-    if (!e.price || this.hasEmblem(e) || this.data.bank < e.price) return false;
-    this.data.bank -= e.price;
-    this.data.bought.push(`emblem-${e.id}`);
-    this.see([`emblem-${e.id}`]);
-    return true;
-  }
   /** Baskets scored with a ball, and the rim they earned it. */
   scoredWith(ball: string): number { return this.data.mastery[ball] ?? 0; }
   rimOf(ball: string): Rim | null { return BALLS.some((b) => b.id === ball) ? rimAt(this.scoredWith(ball)) : null; }
   /** Puts on a ball in the best rim it has. */
   wearBall(ball: string): void { const r = this.rimOf(ball); this.data.emblem = r ? rimmed(ball, r) : ''; }
-  get freshEmblems(): Emblem[] { return EMBLEMS.filter((e) => this.hasEmblem(e) && !this.data.seen?.includes(`emblem-${e.id}`)); }
+  /** How the player is shown: the ball that is worn, or else the one played with, if it has a rim. */
+  get shown(): string { const r = this.rimOf(this.data.ball); return this.data.emblem || (r ? rimmed(this.data.ball, r) : ''); }
 
   private wares(which: (it: Terms) => boolean): string[] {
     return Object.entries(KINDS).flatMap(([kind, items]) => (items as Terms[]).filter(which).map((it) => `${kind}-${it.id}`));
@@ -516,7 +506,7 @@ export class Progress {
     totals.attempts += s.tally.attempts;
     totals.baskets += s.tally.baskets;
     const { ball } = this.data, had = this.rimOf(ball);
-    // Like the emblems: a ball that was only opened from the settings earns nothing.
+    // Others see the rims: a ball that was only opened from the settings earns nothing.
     if (s.mode !== 'practice' && this.has(BALLS.find((b) => b.id === ball)!)) this.data.mastery[ball] = this.scoredWith(ball) + s.tally.baskets;
     const rim = this.rimOf(ball);
     if (rim && rim !== had && unrim(this.data.emblem)?.ball === ball) this.wearBall(ball); // the one that is worn gets better by itself
