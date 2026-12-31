@@ -81,7 +81,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `shimmer` | The tower lights up: Qvantor, https://freesound.org/s/877981/ |
 | `laugh` | A witch laughs: mvVoiceActing, https://freesound.org/s/223851/ |
 | `bubbles` | Bubbles rising: Qvantor, https://freesound.org/s/882270/ |
-| `menu` | An original tune written for this game, played on an upright piano recorded note by note for the VSCO 2 Community Edition: sgossner, https://freesound.org/s/374303/ to https://freesound.org/s/374315/. The drums are the game's own basketball, backboard and net |
+| `menu` | An original song made for this game out of basketball sounds alone. The melody is played on shoe squeaks, tuned to notes: shakaharu, https://freesound.org/s/88502/ and https://freesound.org/s/68247/, adegenerate, https://freesound.org/s/71224/. Claps: mistertrooth, https://freesound.org/s/205928/. The rest is the game's own ball, backboard, net and whistle |
 
 Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.
 Match: Freesound contributors. Collected from the npm package `game-sound-effects`.
