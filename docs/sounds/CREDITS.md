@@ -37,7 +37,6 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `beach-1` | A light plastic football: blindmanonacid, https://freesound.org/s/117111/ |
 | `clack-1` | Two billiard balls: Za-Games, https://freesound.org/s/539854/ |
 | `golf-1` | A table tennis ball: michorvath, https://freesound.org/s/269718/ |
-| `wool-1..2` | A pillow being hit: KoimeMatsuchiya, https://freesound.org/s/872227/ and daymonjlong, https://freesound.org/s/344669/ |
 | `football-1..2` | A football bouncing on the ground: 13GPanska_Lakota_Jan, https://freesound.org/s/378355/ |
 | `chain-1..2` | A chain-link fence rattling: Starvolt, https://freesound.org/s/189220/ and sadc0415, https://freesound.org/s/236970/ |
 | `slice` | A stick swung in the air: Dalesome, https://freesound.org/s/352719/ |
