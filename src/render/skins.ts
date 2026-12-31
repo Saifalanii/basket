@@ -202,12 +202,13 @@ export function hoopPicture(d: { id: string; art?: string; colour: string }): st
 }
 /** The rope and the ice of rims.ts, seen from above. */
 function ropeAbove(x: Pen): void {
-  const n = 26;
-  x.lineCap = 'round'; x.strokeStyle = '#5a3816'; x.lineWidth = 26; x.beginPath(); x.arc(87, 87, 70, 0, 7); x.stroke();
-  for (const [w, c, off] of [[15, '#9c6f38', 0], [11, '#dcb478', -0.02], [2, '#f3d6a4', -0.05]] as [number, string, number][]) for (let i = 0; i < n; i++) {
-    const a = (i / n) * 2 * Math.PI + off, b = a + 0.2;
-    x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(87 + 62 * Math.cos(a), 87 + 62 * Math.sin(a)); x.lineTo(87 + 78 * Math.cos(b), 87 + 78 * Math.sin(b)); x.stroke();
-  }
+  const n = 15, ring = (r: number, w: number, c: string) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(87, 87, r, 0, 7); x.stroke(); };
+  const across = (from: number, w: number, c: string) => {
+    x.strokeStyle = c; x.lineWidth = w;
+    for (let i = 0; i < n; i++) { x.beginPath(); for (let t = 0; t <= 8; t++) { const a = ((i + from) / n) * 2 * Math.PI + 0.62 * (t / 8), r = 57 + 27 * (t / 8); x.lineTo(87 + r * Math.cos(a), 87 + r * Math.sin(a)); } x.stroke(); }
+  };
+  ring(70.5, 28, '#d3ad74');
+  across(0.5, 7, '#ecd0a0'); across(0.12, 5, '#a87c46'); across(0, 4, '#5a3816');
 }
 function iceAbove(x: Pen): void {
   const rnd = seeded(5), band = (r: number, w: number, c: string, wave: number, from = 0, to = 2 * Math.PI) => {
