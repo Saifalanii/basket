@@ -9,7 +9,7 @@ import {
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
 import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
-import { EMBLEMS, emblemPicture, isEmblem, MEDALS, type Emblem } from '../game/emblems.ts';
+import { EMBLEMS, emblemPicture, isEmblem, MEDALS, type Emblem, type Rim, rimmed, rimPicture, RIMS, unrim } from '../game/emblems.ts';
 import { nth, placesOf, type Card, type Leaderboard, type Row, type Span } from '../online/board.ts';
 import { LONGEST, nameTrouble, newName, tidy } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
@@ -715,18 +715,52 @@ export class UI {
   }
 
   /** The awards, and the pins that come with them. */
-  private awards(tab: 'awards' | 'emblems' = 'awards', onclose?: () => void): void {
+  private awards(tab: 'awards' | 'emblems' | 'balls' = 'awards', onclose?: () => void): void {
     const { act, progress } = this, page = h('div'), tabs = h('div', { cls: 'pick wide' });
     let news = progress.freshEmblems.length;
     const draw = () => {
       if (tab === 'emblems') news = 0;
-      tabs.replaceChildren(...([['awards', 'Awards'], ['emblems', 'Emblems']] as const).map(([id, label]) =>
+      tabs.replaceChildren(...([['awards', 'Awards'], ['emblems', 'Emblems'], ['balls', 'Balls']] as const).map(([id, label]) =>
         h('button', { 'data-tab': id, 'aria-pressed': id === tab, onclick: () => { act.tap(); if (tab !== id) { tab = id; draw(); d.querySelector('.body')!.scrollTop = 0; } } }, label, id === 'emblems' && news > 0 && h('em', { cls: 'news num' }, String(news)))));
-      page.replaceChildren(...(tab === 'awards' ? this.prizes() : this.emblems(draw)));
+      page.replaceChildren(...(tab === 'awards' ? this.prizes() : tab === 'emblems' ? this.emblems(draw) : this.balls(draw)));
       if (tab === 'emblems' && progress.freshEmblems.length) { progress.see(progress.freshEmblems.map((e) => `emblem-${e.id}`)); }
     };
     const d = this.sheet('Awards', [tabs, page], { onclose: () => { if (onclose) onclose(); else this.renderMenu(); } });
+    act.onPortrait(() => { if (page.isConnected && tab === 'balls') draw(); });
     draw();
+  }
+
+  /** A ball in the rim it has earned, or without one. */
+  private coin(ball: string, rim: Rim | null, cls = ''): HTMLElement {
+    return h('i', { cls: `coin ${rim ? '' : 'bare'} ${cls}` }, h('i', { style: this.ballPicture(ball) }), rim && h('img', { src: rimPicture(rim), alt: '' }));
+  }
+
+  /** Every ball, with the rim that its baskets have earned: an emblem that gets better by playing. */
+  private balls(redraw: () => void): HTMLElement[] {
+    const { act, progress, act: { online } } = this, { data } = progress, worn = unrim(act.card().emblem)?.ball;
+    const send = () => { online.wearMedal(false); progress.save(); void online.send().catch(() => {}); };
+    act.portraits(BALLS.map((b) => b.id)); // all at once is quicker
+    const open = (b: BallDesign) => {
+      const n = progress.scoredWith(b.id), rim = progress.rimOf(b.id), next = RIMS.find((r) => n < r.at), mine = progress.unlocked(b);
+      const d = this.sheet(b.name, [
+        this.coin(b.id, rim, 'big'),
+        h('p', { cls: 'hush' }, !mine ? 'Get this ball in the Locker first' : next ? `${(next.at - n).toLocaleString('en')} more ${next.at - n === 1 ? 'basket' : 'baskets'} with it for ${next.name}` : 'The best rim there is'),
+        meter(n, next?.at ?? RIMS[RIMS.length - 1].at),
+        h('div', { cls: 'rims' }, ...RIMS.map((r) => h('div', { cls: n < r.at ? 'shut' : '' }, this.coin(b.id, r), h('b', {}, r.name), h('span', { cls: 'num' }, r.at.toLocaleString('en'))))),
+        rim && h('button', { cls: 'primary', id: 'wear-ball', onclick: () => { act.tap(); if (worn === b.id) data.emblem = ''; else progress.wearBall(b.id); send(); d.close(); redraw(); } }, worn === b.id ? 'Take off' : 'Wear as emblem'),
+        mine && data.ball !== b.id && h('button', { cls: rim ? 'secondary' : 'primary', id: 'use-ball', onclick: () => { act.tap(); act.wear('ball', b.id); d.close(); redraw(); } }, 'Play with this ball'),
+      ], { id: 'mastery' });
+    };
+    const rank = (b: BallDesign) => (b.id === data.ball ? -1 : progress.unlocked(b) ? 0 : 1);
+    const list = [...BALLS].sort((a, b) => rank(a) - rank(b) || progress.scoredWith(b.id) - progress.scoredWith(a.id));
+    return [h('p', { cls: 'hush' }, 'Score with a ball to earn better rims for it. Then wear it as your emblem.'),
+      h('div', { cls: 'rims' }, ...RIMS.map((r) => h('div', {}, this.coin(data.ball, r), h('b', {}, r.name), h('span', { cls: 'num' }, r.at.toLocaleString('en'))))),
+      h('div', { cls: 'shelfhead' }, h('h3', {}, 'Your balls'), h('p', {}, `${BALLS.filter((b) => progress.rimOf(b.id)).length} of ${BALLS.length} with a rim`)),
+      h('div', { cls: 'pins' }, ...list.map((b) => {
+        const n = progress.scoredWith(b.id), next = RIMS.find((r) => n < r.at), mine = progress.unlocked(b);
+        return h('button', { cls: mine ? '' : 'shut', 'data-ball': b.id, 'aria-pressed': worn === b.id, onclick: () => { act.tap(); open(b); } }, this.coin(b.id, progress.rimOf(b.id)), h('span', {}, b.name),
+          h('small', {}, !mine ? 'Locked' : worn === b.id ? 'Wearing' : next ? `${n} / ${next.at}` : 'Done'), mine && !!next && h('div', { cls: 'meter' }, h('i', { style: `width:${(n / next.at) * 100}%` })));
+      }))];
   }
 
   private emblems(redraw: () => void): HTMLElement[] {
@@ -1053,6 +1087,8 @@ export class UI {
   private span: Span = 'week';
   /** How a player is shown: with the pin, or else with the ball. */
   private face({ ball, emblem }: { ball: string; emblem: string }, cls = ''): HTMLElement {
+    const r = unrim(emblem);
+    if (r) return this.coin(r.ball, r.rim, cls);
     return isEmblem(emblem) ? h('i', { cls: `pin ${cls}`, style: `background-image:url(${emblemPicture(emblem)})` }) : h('i', { cls, style: this.ballPicture(ball) });
   }
   private ballPicture(id: string): string {
@@ -1792,6 +1828,18 @@ export class UI {
       } }, h('img', { src: emblemPicture(e.id), alt: '' }), 'Wear');
       return b;
     };
+    /** The ball has earned a better rim. */
+    const ringed = () => {
+      const { data } = this.progress, { ball } = data, id = rimmed(ball, r.rim!), on = data.emblem === id;
+      const b = h('button', { cls: 'wearpin', onclick: () => {
+        act.tap();
+        act.online.wearMedal(false);
+        this.progress.wearBall(ball); this.progress.save();
+        void act.online.send().catch(() => {});
+        b.replaceChildren('Worn');
+      } }, 'Wear');
+      return h('div', { cls: 'up' }, this.coin(ball, r.rim), h('b', {}, `${r.rim!.name} rim`), h('span', {}, `${r.rim!.at.toLocaleString('en')} baskets with this ball`), !on && b);
+    };
     const starred = (r.stars.length > 0 || r.unlocked.some((a) => JOURNEY.some((x) => x.last === a.id))) && this.progress.freshEmblems.find((e) => e.needs === 'stars');
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
@@ -1804,7 +1852,8 @@ export class UI {
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
-      (promoted || prize || !!starred || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
+      (promoted || prize || !!r.rim || !!starred || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
+        !!r.rim && ringed(),
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
         ...r.stars.map((x) => { const el = h('div', { cls: 'starred' }, h('b', {}, `A star ${JOURNEY.find((s) => s.place === x.place)!.where}`), h('span', {}, x.how)); el.insertAdjacentHTML('afterbegin', starIcon(true)); return el; }),
         promoted && h('div', { cls: 'up' }, this.reveal(gifts), h('b', {}, `Rank ${r.after.rank}`), h('span', {}, gifts.length ? `Unlocked ${named(gifts)}` : r.after.title)),

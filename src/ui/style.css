@@ -463,3 +463,16 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 #invite .places { width: 100%; max-width: 380px; min-height: 0; margin: 26px 0 10px; gap: 5px; } #invite .places > div { min-height: 58px; } #invite .places > div:not(.me) { background: #ffffff14; }
 #invite .places .me { scale: 1.05; min-height: 66px; animation: land .7s .25s both cubic-bezier(.2, 1.4, .4, 1); } #invite .primary { width: 100%; }
 dialog.debut#invite { background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--deep), #fff 14%) 0, var(--deep) 45%, #0b0620 100%); }
+
+/* A ball in the rim it has earned. */
+i.coin, .places i.coin, .who i.coin { position: relative; display: block; flex: none; width: 64px; height: 64px; background: none; border-radius: 50%; }
+.coin > i, .places .coin > i, .who .coin > i { position: absolute; inset: 9.5%; width: auto; height: auto; border-radius: 50%; background: center / cover; }
+.coin > img, .pins .coin > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.coin.bare { box-shadow: inset 0 0 0 2px #ffffff40; }
+.places i.coin { width: 44px; height: 44px; margin: 0 -3px; } .who i.coin { width: 78px; height: 78px; }
+i.coin.newball { width: min(124px, 15vh); height: min(124px, 15vh); margin: 6px auto 0; } i.coin.big { width: min(168px, 19vh); height: min(168px, 19vh); margin: 4px auto 10px; }
+.pins .shut .coin, .rims .shut .coin { filter: grayscale(1) brightness(.62); opacity: .55; }
+.pins .meter { width: 58px; margin-top: 2px; } .pins .meter i { background: var(--pop); }
+.rims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin: 12px -8px 14px; text-align: center; } .rims > div { display: grid; justify-items: center; gap: 1px; } .rims i.coin { width: 56px; height: 56px; margin-bottom: 3px; } .rims b { font-size: 13px; } .rims span { font-size: 17px; color: var(--pop); } .rims .shut b, .rims .shut span { color: var(--dim); }
+#mastery .hush { margin-bottom: 10px; text-align: center; } #mastery .primary, #mastery .secondary { width: 100%; margin-top: 8px; }
+.won .up i.coin { width: 46px; height: 46px; }

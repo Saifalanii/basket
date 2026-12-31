@@ -55,3 +55,19 @@ export const EMBLEMS: Emblem[] = [
 export const MEDALS: Emblem[] = [{ id: 'first', name: '1st last week' }, { id: 'second', name: '2nd last week' }, { id: 'third', name: '3rd last week' }];
 export const emblemPicture = (id: string): string => `./emblems/${id}.webp`;
 export const isEmblem = (id: string): boolean => [...EMBLEMS, ...MEDALS].some((e) => e.id === id);
+
+/** The rims that a ball earns, by the baskets scored with it. A ball in its rim is an emblem too. */
+export interface Rim { id: string; name: string; at: number }
+export const RIMS: Rim[] = [
+  { id: 'bronze', name: 'Bronze', at: 50 }, { id: 'silver', name: 'Silver', at: 200 }, { id: 'gold', name: 'Gold', at: 500 },
+  { id: 'platinum', name: 'Platinum', at: 1000 }, { id: 'obsidian', name: 'Obsidian', at: 2000 },
+];
+export const rimPicture = (r: Rim): string => `./emblems/rims/${r.id}.webp`;
+/** The best rim for so many baskets. */
+export const rimAt = (baskets: number): Rim | null => RIMS.filter((r) => baskets >= r.at).pop() ?? null;
+/** How it goes to the store, which takes up to 16 small letters: ball, the first letter of the rim, the ball. */
+export const rimmed = (ball: string, r: Rim): string => `ball${r.id[0]}${ball}`;
+export function unrim(emblem: string): { ball: string; rim: Rim } | null {
+  const rim = emblem.startsWith('ball') && RIMS.find((r) => r.id[0] === emblem[4]);
+  return rim && emblem.length > 5 ? { ball: emblem.slice(5), rim } : null;
+}

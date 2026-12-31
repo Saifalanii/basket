@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { EMBLEMS, MEDALS } from '../src/game/emblems.ts';
-import { ACHIEVEMENTS, Progress } from '../src/game/progress.ts';
+import { EMBLEMS, MEDALS, rimmed, RIMS, unrim } from '../src/game/emblems.ts';
+import { ACHIEVEMENTS, BALLS, Progress } from '../src/game/progress.ts';
+import { Session } from '../src/game/rules.ts';
 
 const at = (id: string) => EMBLEMS.find((e) => e.id === id)!;
 const memory = (save: object) => { let kept = JSON.stringify(save); return { getItem: () => kept, setItem: (_: string, v: string) => { kept = v; } }; };
@@ -27,4 +28,28 @@ test('an emblem comes with its award, or for coins, and opening everything does 
   assert.equal(new Progress(kept).data.emblem, 'cherries');
   p.data.emblem = 'crown'; p.save();
   assert.equal(new Progress(kept).data.emblem, '', 'nothing that is not owned');
+});
+
+test('baskets with a ball earn it better rims, and the one that is worn gets better by itself', () => {
+  for (const b of BALLS) for (const r of RIMS) {
+    assert.match(rimmed(b.id, r), /^[a-z]{1,16}$/, 'the store takes the name');
+    assert.deepEqual(unrim(rimmed(b.id, r)), { ball: b.id, rim: r });
+    assert.ok(existsSync(new URL(`../public/emblems/rims/${r.id}.webp`, import.meta.url)));
+  }
+  for (const e of [...EMBLEMS, ...MEDALS]) assert.equal(BALLS.some((b) => b.id === unrim(e.id)?.ball), false, e.id);
+  const kept = memory({ settings: { openAll: true }, mastery: { classic: 49 } }), p = new Progress(kept);
+  const round = (baskets: number, mode: 'classic' | 'practice' = 'classic') => { const s = new Session(mode); s.tally.baskets = baskets; return p.record(s).rim?.id ?? null; };
+  assert.equal(round(5, 'practice'), null);
+  assert.equal(p.scoredWith('classic'), 49, 'practice does not count');
+  assert.equal(round(1), 'bronze');
+  assert.equal(round(1), null, 'only told once');
+  p.wearBall('classic');
+  assert.equal(round(200), 'silver');
+  assert.equal(p.data.emblem, 'ballsclassic');
+  p.save();
+  assert.equal(new Progress(kept).data.emblem, 'ballsclassic');
+  p.data.emblem = 'balloclassic'; p.save();
+  assert.equal(new Progress(kept).data.emblem, 'ballsclassic', 'nothing better than was earned');
+  p.data.ball = 'tiger';
+  assert.equal(round(80), null, 'a ball that is not owned earns nothing');
 });

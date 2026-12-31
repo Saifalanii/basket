@@ -1,5 +1,5 @@
 import type { AimHelp } from './launch.ts';
-import { EMBLEMS, type Emblem } from './emblems.ts';
+import { EMBLEMS, type Emblem, type Rim, rimAt, rimmed, unrim } from './emblems.ts';
 import { basketXp, flameAt, FLAMES, roundXp, standing, type Standing } from './ranks.ts';
 import { JOURNEY, STARS_TO_GO_ON } from './journey.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS } from '../render/themes.ts';
@@ -56,6 +56,8 @@ export interface Save extends Outfit {
   bought: string[];
   /** The pin worn on the leaderboard, or none. */
   emblem: string;
+  /** Baskets scored with each ball. */
+  mastery: Record<string, number>;
   achievements: Record<string, number>;
   /** How far the player is with the first two goals of each place, as place and number. */
   journey: Record<string, number>;
@@ -93,7 +95,7 @@ const FRESH: Save = {
     saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0, paris: 0, graveyard: 0, reef: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
-  xp: null, bank: 0, bought: [], emblem: '', achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, highMoved: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
+  xp: null, bank: 0, bought: [], emblem: '', mastery: {}, achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, highMoved: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
 };
 
 export interface Achievement {
@@ -321,6 +323,8 @@ export interface Outcome {
   banked: number;
   /** Stars won on the Journey, without the third of a place, which is an award. */
   stars: { place: string; how: string }[];
+  /** A better rim for the ball that was played with. */
+  rim: Rim | null;
   /** A challenge completed for the first time. */
   firstWin: boolean;
 }
@@ -353,7 +357,9 @@ export class Progress {
       this.data.best.power = 0;
       this.data.powerTwists = true;
     }
-    if (!EMBLEMS.some((e) => e.id === this.data.emblem && this.hasEmblem(e))) this.data.emblem = '';
+    const worn = unrim(this.data.emblem);
+    if (worn) this.wearBall(worn.ball);
+    else if (!EMBLEMS.some((e) => e.id === this.data.emblem && this.hasEmblem(e))) this.data.emblem = '';
     this.data.flame = this.flame();
     const s = this.data.settings;
     // Version 1.73 could already read the turning sensor, and kept what it learned that way apart. Speeds of the old way hold, slants do not.
@@ -421,6 +427,11 @@ export class Progress {
     this.see([`emblem-${e.id}`]);
     return true;
   }
+  /** Baskets scored with a ball, and the rim they earned it. */
+  scoredWith(ball: string): number { return this.data.mastery[ball] ?? 0; }
+  rimOf(ball: string): Rim | null { return BALLS.some((b) => b.id === ball) ? rimAt(this.scoredWith(ball)) : null; }
+  /** Puts on a ball in the best rim it has. */
+  wearBall(ball: string): void { const r = this.rimOf(ball); this.data.emblem = r ? rimmed(ball, r) : ''; }
   get freshEmblems(): Emblem[] { return EMBLEMS.filter((e) => this.hasEmblem(e) && !this.data.seen?.includes(`emblem-${e.id}`)); }
 
   private wares(which: (it: Terms) => boolean): string[] {
@@ -504,6 +515,11 @@ export class Progress {
     totals.seconds += s.elapsed;
     totals.attempts += s.tally.attempts;
     totals.baskets += s.tally.baskets;
+    const { ball } = this.data, had = this.rimOf(ball);
+    // Like the emblems: a ball that was only opened from the settings earns nothing.
+    if (s.mode !== 'practice' && this.has(BALLS.find((b) => b.id === ball)!)) this.data.mastery[ball] = this.scoredWith(ball) + s.tally.baskets;
+    const rim = this.rimOf(ball);
+    if (rim && rim !== had && unrim(this.data.emblem)?.ball === ball) this.wearBall(ball); // the one that is worn gets better by itself
     if (this.data.place === 'beach') totals.beach += s.tally.baskets;
     if (this.data.place === 'forest') totals.forest += s.tally.swish;
     totals.swish += s.tally.swish;
@@ -552,6 +568,6 @@ export class Progress {
     }
     const unlocked = this.earn();
     this.save();
-    return { previousBest, isBest, unlocked, stars: won, firstWin, xp, banked, before, after: this.standing };
+    return { previousBest, isBest, unlocked, stars: won, rim: rim !== had ? rim : null, firstWin, xp, banked, before, after: this.standing };
   }
 }
