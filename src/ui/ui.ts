@@ -137,7 +137,7 @@ const DEBUTS: Record<Debut, [title: string, line: string]> = {
 
 /** Draws the locker anew once a photograph has come. */
 let redraw = () => {};
-const boardColours = (b: Board) => (b.art ? `background:url(${boardPicture(b, () => redraw())}) center/cover;` : '') + `--c:${b.finish !== 'glass' ? b.colour : b.id === 'glass' ? '#ffffff2e' : `${b.colour}a8`};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
+const boardColours = (b: Board) => (b.art ? `background:url(${boardPicture(b, () => redraw())}) center/cover;` : b.finish === 'wood' ? 'background:url(./hoop/plywood.jpg) center/160%;' : '') + `--c:${b.finish !== 'glass' ? b.colour : b.id === 'glass' ? '#ffffff2e' : `${b.colour}a8`};--f:${b.finish === 'glass' ? '#fff' : b.frame}`;
 const wonBy = (c: Challenge): [Kind, Ware] | null => {
   for (const [kind, items] of [['board', BOARDS], ['hoop', HOOPS], ['net', NETS]] as [Kind, Ware[]][]) { const it = items.find((b) => b.win === c.id); if (it) return [kind, it]; }
   return null;

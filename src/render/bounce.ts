@@ -4,7 +4,8 @@ import { BALL_R, ROOM } from '../physics/dimensions.ts';
 /** What a surface is, for the light that comes to it: the three that stand still have theirs worked out by tools/light.py. */
 export type Spot = 'wall' | 'floor' | 'board' | 'thing' | 'ball';
 
-/** Off until the light of every place is set for it. Then nothing of it is worked out, or loaded. */
+/** Off until the light of every place is set for it. Then nothing of it is worked out, or loaded.
+ * To switch it on: put tools/light in public, and set this to true. */
 const ON = false;
 
 const picture = (name: string): { value: Texture | null } => {
