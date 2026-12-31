@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, HOLE } from '../src/physics/dimensions.ts';
+import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, HOLE, NET_COLS, NET_LENGTH, NET_ROWS } from '../src/physics/dimensions.ts';
 import { ROLL_PULL, World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -332,5 +332,63 @@ test('a popped ball stays in the case and below the hoop, lies down, and a new o
     assert.ok(w.limp === 1 && w.pos.y < ROOM.floor + BALL_R + 0.1, `${w.pos.y}`);
     for (let i = 0; i < 0.3 * 240; i++) w.step();
     assert.ok(w.popped === null && w.pos.y > RIM.y);
+  }
+});
+
+/** Where the hem of the net is, from where it hangs when the phone is upright. */
+const hem = (w: World) => {
+  const at = [0, 0, 0], first = (NET_ROWS - 1) * NET_COLS;
+  for (let i = first; i < first + NET_COLS; i++) for (let c = 0; c < 3; c++) at[c] += (w.net.pos[i * 3 + c] - w.net.rest[i * 3 + c]) / NET_COLS;
+  return at;
+};
+/** The net alone, with the ball held out of the way. */
+const aside = (w: World, seconds: number, each?: (i: number) => void) => {
+  for (let i = 0; i < seconds * 240; i++) { w.pos.set(0, ROOM.floor + 0.3, -0.4); w.vel.set(0, 0, 0); each?.(i); w.step(); }
+};
+
+test('the net swings to the side the phone is tilted to, past it and back, and chain for longer than cord', () => {
+  const still = [false, true].map((chain) => {
+    const w = new World();
+    w.net.chain = chain;
+    aside(w, 1);
+    w.field.set(8, -17, 0);
+    let far = 0, last = 0;
+    const xs: number[] = [];
+    aside(w, 5, () => { const [x] = hem(w); far = Math.max(far, x); xs.push(x); });
+    const end = xs[xs.length - 1];
+    xs.forEach((x, i) => { if (Math.abs(x - end) > 0.01) last = i / 240; });
+    assert.ok(end > 0.07 && end < 0.15, `hangs ${end} over`);
+    assert.ok(far > end * 1.2, `swings to ${far}`);
+    return last;
+  });
+  assert.ok(still[1] > still[0] * 1.3, `${still}`);
+});
+
+test('a swish throws cords up, chain less, and they are down again soon', () => {
+  const [cord, chain] = [false, true].map((heavy) => {
+    const w = new World();
+    w.net.chain = heavy;
+    aside(w, 1);
+    w.pos.set(0, RIM.y + 0.3, RIM.z);
+    w.vel.set(0, -5, 0);
+    let up = 0, high = 0;
+    const look = () => { const y = hem(w)[1]; up = Math.max(up, y); if (y > 0.1) high += 1 / 240; };
+    while (w.pos.y > RIM.y - 0.7) { w.step(); look(); }
+    aside(w, 2, look);
+    assert.ok(high < 0.18, `up for ${high} s`);
+    return up;
+  });
+  assert.ok(cord > 0.15 && chain < cord * 0.85 && chain > 0.05, `${cord} ${chain}`);
+});
+
+test('however wildly the phone is shaken, the net stays in one piece on the ring', () => {
+  for (const chain of [false, true]) {
+    const w = new World();
+    w.net.chain = chain;
+    aside(w, 4, (i) => w.field.set(90 * Math.sin(i * 0.11), -18 + 90 * Math.sin(i * 0.17), 90 * Math.cos(i * 0.13)));
+    for (let k = 0; k < w.net.pos.length; k++) assert.ok(Math.abs(w.net.pos[k] - w.net.rest[k]) < NET_LENGTH * 1.6, `${chain} ${k}: ${w.net.pos[k] - w.net.rest[k]}`);
+    w.field.set(0, -GRAVITY, 0);
+    aside(w, 5);
+    assert.ok(Math.hypot(...hem(w)) < 0.02);
   }
 });

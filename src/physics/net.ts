@@ -7,6 +7,16 @@ const KNOT_MASS = 0.0026;
 const CORD = 0.017;
 /** The net is narrower than the ball, so it closes round it and rubs off its sideways speed and spin in about this long (s). */
 const GRASP = 0.03;
+/** How far over it hangs when the phone is tilted: this share of what a loose net would. */
+const LOOSE = 0.95;
+/**
+ * What it is made of. `swing` is how fast it swings (rad/s) and `calm` how soon that dies out, 1 being at once.
+ * `fall` is what draws a knot down that has been thrown up (1/s2), `keep` the speed that a knot keeps from one
+ * step to the next, and `toss` the same on its way up.
+ */
+interface Weave { swing: number; calm: number; fall: number; keep: number; toss: number }
+const CORDS: Weave = { swing: 9, calm: 0.32, fall: 300, keep: 0.985, toss: 0.975 };
+const CHAIN: Weave = { swing: 6.8, calm: 0.13, fall: 520, keep: 0.980, toss: 0.93 };
 
 export interface NetBall {
   px: number; py: number; pz: number;
@@ -24,8 +34,12 @@ export class Net {
   readonly rest = new Float32Array(COUNT * 3);
   /** Pairs of particle indices. */
   readonly links: Uint16Array;
-  private readonly g = [0, 0, 0];
   private readonly lengths: Float32Array;
+  /** Steel chain instead of cords: heavier, so it hardly flies up, and swings for longer. */
+  chain = false;
+  /** Where the hem hangs, sideways and back, from straight below the hoop. */
+  readonly sway = { x: 0, z: 0 };
+  private readonly swaying = { x: 0, z: 0 };
   /** Knots touched by the ball in the latest step. */
   touching = 0;
   /** Share of the ball's spin rubbed off in the latest step. */
@@ -60,6 +74,7 @@ export class Net {
         this.rest[k + 2] = RIM.z + Math.sin(a) * radius;
       }
     }
+    this.sway.x = this.sway.z = this.swaying.x = this.swaying.z = 0;
     this.pos.set(this.rest);
     this.prev.set(this.rest);
     const { links } = this;
@@ -76,17 +91,22 @@ export class Net {
     const { pos, prev, rest } = this;
     const dt2 = PHYSICS_DT * PHYSICS_DT;
     let deviation = 0;
-    const g = this.g;
-    g[0] = gx; g[1] = gy + GRAVITY; g[2] = gz; // the rest shape already hangs straight down
+    const w = this.chain ? CHAIN : CORDS;
+    const lift = (gy + GRAVITY) * 0.55; // the rest shape already hangs straight down
+    this.swingTo(gx, gy, gz, w);
+    const { sway } = this;
 
-    for (let k = NET_COLS * 3; k < COUNT * 3; k += 3) {
-      for (let c = 0; c < 3; c++) {
-        const p = pos[k + c];
-        const off = rest[k + c] - p;
-        deviation += Math.abs(off);
-        const vel = (p - prev[k + c]) * 0.985;
-        prev[k + c] = p;
-        pos[k + c] = p + vel + (off * 130 + g[c] * 0.55) * dt2;
+    for (let j = 1; j < NET_ROWS; j++) {
+      const t = j / (NET_ROWS - 1), sx = sway.x * t, sz = sway.z * t;
+      for (let i = 0; i < NET_COLS; i++) {
+        const k = (j * NET_COLS + i) * 3, x = pos[k], y = pos[k + 1], z = pos[k + 2];
+        const ox = rest[k] + sx - x, oy = rest[k + 1] - y, oz = rest[k + 2] + sz - z;
+        deviation += Math.abs(ox) + Math.abs(oy) + Math.abs(oz);
+        const vy = y - prev[k + 1];
+        pos[k] = x + (x - prev[k]) * w.keep + ox * 130 * dt2;
+        pos[k + 1] = y + vy * (vy > 0 ? w.toss : w.keep) + (oy * (oy < 0 ? w.fall : 130) + lift) * dt2;
+        pos[k + 2] = z + (z - prev[k + 2]) * w.keep + oz * 130 * dt2;
+        prev[k] = x; prev[k + 1] = y; prev[k + 2] = z;
       }
     }
     this.energy = deviation / COUNT;
@@ -111,6 +131,15 @@ export class Net {
     }
 
     this.collide(ball);
+  }
+
+  /** The net as a whole swings like a pendulum, towards where it would hang now. */
+  private swingTo(gx: number, gy: number, gz: number, w: Weave): void {
+    const { sway, swaying } = this, far = (LOOSE * NET_LENGTH) / Math.hypot(gx, gz, Math.max(9, -gy));
+    for (const [c, g] of [['x', gx], ['z', gz]] as const) {
+      swaying[c] += ((g * far - sway[c]) * w.swing * w.swing - 2 * w.calm * w.swing * swaying[c]) * PHYSICS_DT;
+      sway[c] += swaying[c] * PHYSICS_DT;
+    }
   }
 
   private collide(ball: NetBall): void {

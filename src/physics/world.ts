@@ -114,7 +114,7 @@ const UNDER = 13;
 /** A popped ball: seconds until its air is out, and until the next ball. */
 const POP = { air: 1.15, next: 2.1 };
 /** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
-export const WIND = { all: 0.32, near: 1.0, net: 24 };
+export const WIND = { all: 0.32, near: 1.0, net: 10 };
 /** The ball floats: how deep it lies in the water at rest, and how fast the water slows it (1/s). */
 const FLOAT = { deep: BALL_R * 0.85, drag: 3.2 };
 
