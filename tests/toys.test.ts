@@ -288,3 +288,16 @@ test('the penguin gets out when the ice is shaken to pieces, and it freezes over
   assert.ok(after.includes('freeze') && after.includes('squawk'));
   assert.ok(p.free === 0 && p.ice === 1 && p.cracked === 0);
 });
+
+test('the stream of the hourglass reaches the sand below, and stays inside the glass, however the phone is held', async () => {
+  const { bulb } = await import('../src/toys/hourglass.ts');
+  for (const lean of [[0, -1, 0], [0, -0.8, -0.6], [-0.35, -0.7, -0.62], [0.5, -0.7, -0.2], [0, -0.5, -0.86]]) {
+    const t = new Hourglass(), down = new Vector3(...lean).normalize();
+    for (let i = 0; i < 240; i++) t.update(1 / 60, down, new Vector3(), 0);
+    assert.ok(t.runs, String(lean));
+    const { path } = t, foot = path[path.length - 1];
+    assert.ok(path[0].length() < 1e-6 && foot.y < -0.25, `${lean}: ends at ${foot.y}`);
+    for (const p of path) assert.ok(Math.hypot(p.x, p.z) <= bulb(p.y), `${lean}: through the glass at ${p.y}`);
+    for (let i = 1; i < path.length; i++) assert.ok(path[i].distanceTo(path[i - 1]) > 0.002, 'even steps');
+  }
+});

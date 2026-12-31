@@ -44,6 +44,9 @@ const SAND = 0.6;
 export const MINUTE = 60;
 /** Sand lies still on a slope up to this steep (rad), and heaps up to nearly that. */
 const REPOSE = 0.58, HEAP = 0.52;
+/** The stream: how thick it is after some way, in how many pieces its path is, and how many rows close its top. */
+const STEPS = 24, CAP = 8;
+const thin = (s: number) => { const k = smooth(0, 0.085, s) ** 0.6; return (NECK - 0.0035) * (1 - k) + 0.0105 * k + 0.007 * smooth(0.15, 0.9, s); };
 const POINTS = 1200, GRAINS = 420, SOFT = 0.0012;
 
 /** The sand in one bulb: everything below a surface that leans along `n` and is a heap, or a pit, about `c`. */
@@ -60,6 +63,9 @@ export class Hourglass implements Toy {
   /** Across one pixel, at a distance of 1. */
   private readonly pixel = { value: 0.001 };
   private readonly stream: Mesh<CylinderGeometry, ShaderMaterial>;
+  /** Where it runs, from the neck to the sand below, in steps of the same length. */
+  readonly path = Array.from({ length: STEPS + 1 }, () => new Vector3());
+  private readonly trail: Vector3[] = Array.from({ length: 240 }, () => new Vector3());
   private readonly grains: InstancedMesh;
   private readonly loose = Array.from({ length: GRAINS }, () => ({ p: new Vector3(), v: new Vector3(), life: 0, size: 1 }));
   private next = 0;
@@ -129,15 +135,21 @@ void main() {
       u.uSky.value.set(0, 1, 0).applyQuaternion(back);
     };
     // It fills the neck, draws together as it falls faster, and frays towards its end.
-    this.stream = new Mesh(new CylinderGeometry(1, 1, 1, 20, 24, true).translate(0, 0.5, 0), new ShaderMaterial({
-      uniforms: { uLong: { value: 1 }, uTime: { value: 0 }, uPixel: this.pixel },
+    this.stream = new Mesh(new CylinderGeometry(1, 1, 1, 20, STEPS + CAP, true).translate(0, 0.5, 0), new ShaderMaterial({
+      uniforms: { uLong: { value: 1 }, uAll: { value: 1 }, uPath: { value: this.path }, uTime: { value: 0 }, uPixel: this.pixel },
       vertexShader: /* glsl */ `
-uniform float uLong; varying vec3 vN, vE; varying vec2 vA;
+uniform float uLong, uAll; uniform vec3 uPath[${STEPS + 1}]; varying vec3 vN, vE; varying vec2 vA;
 void main() {
-  float s = position.y * uLong, r = mix(${f(NECK - 0.0035)}, 0.0105, pow(smoothstep(0.0, 0.085, s), 0.6)) + 0.007 * smoothstep(0.15, 0.9, s);
+  // The first rows are a round top that plugs the neck, so there is no way to look into it from any side.
+  float row = position.y * ${f(STEPS + CAP)}, turn = min(1.0, row / ${f(CAP)}) * 1.5707963, s = max(0.0, row - ${f(CAP)}) / ${f(STEPS)} * uLong;
+  float r = (mix(${f(NECK - 0.0035)}, 0.0105, pow(smoothstep(0.0, 0.085, s), 0.6)) + 0.007 * smoothstep(0.15, 0.9, s)) * sin(turn);
+  float at = min(s / uAll, 0.9999) * ${f(STEPS)}; int i = int(at);
+  vec3 way = normalize(uPath[i + 1] - uPath[i]), side = normalize(cross(way, vec3(0.0, 0.0, 1.0))), front = cross(side, way);
+  vec3 p = mix(uPath[i], uPath[i + 1], fract(at)) - way * cos(turn) * ${f(NECK - 0.0035)};
+  s -= cos(turn) * ${f(NECK - 0.0035)};
   vA = vec2(atan(position.x, position.z), s);
-  vec4 e = modelViewMatrix * vec4(position.x * r, s, position.z * r, 1.0);
-  vN = normalMatrix * vec3(position.x, 0.0, position.z); vE = -e.xyz;
+  vec4 e = modelViewMatrix * vec4(p + (side * position.x + front * position.z) * r, 1.0);
+  vN = normalMatrix * ((side * position.x + front * position.z) * sin(turn) - way * cos(turn)); vE = -e.xyz;
   gl_Position = projectionMatrix * e;
 }`,
       fragmentShader: /* glsl */ `
@@ -149,7 +161,7 @@ void main() {
   vec3 at = vec3(vec2(sin(vA.x), cos(vA.x)) * 3.4, (s - uTime * 0.9) * ${f(GRAINY)} * mix(0.95, 0.6, fast)).xzy;
   vec3 col = grain(at + 40.0, lean, glint);
   float loose = mix(dice(floor(at * 2.3 + 90.0)).x, dice(floor(at * vec3(1.1, 0.5, 1.1) + 60.0)).y, 0.35);
-  if (loose > smoothstep(0.0, mix(0.10, 0.75, fast), face) * (1.0 - 0.22 * fast * smoothstep(0.3, 1.0, s / max(0.2, uLong)))) discard;
+  if (s > 0.02 && loose > smoothstep(0.0, mix(0.10, 0.75, fast), face) * (1.0 - 0.22 * fast * smoothstep(0.3, 1.0, s / max(0.2, uLong)))) discard;
   float sun = max(0.0, dot(normalize(n + lean * 0.6), normalize(vec3(-2.4, 4.2, 3.6))));
   gl_FragColor = vec4(mix(col, MEAN, 0.25) * (0.52 + 0.75 * sun) * mix(0.70, 1.0, fast), 1.0);
   #include <colorspace_fragment>
@@ -232,7 +244,8 @@ void main() {
       const k = 1 - Math.exp(-dt * 0.45);
       from.slope += (-HEAP - from.slope) * k; from.c.lerp(P.set(0, 0, 0), k);
       long = this.fall(to, up);
-      to.slope += (HEAP - to.slope) * k * 1.6; to.c.lerp(P.copy(up).multiplyScalar(-long), Math.min(1, k * 4));
+      const foot = this.path[STEPS];
+      to.slope += (HEAP - to.slope) * k * 1.6; to.c.lerp(foot, Math.min(1, k * 4));
     }
     this.level();
     this.pour(dt, up, long, sliding);
@@ -241,23 +254,35 @@ void main() {
     this.heaps.forEach((h, i) => { u.uN.value[i].copy(h.n); u.uC.value[i].copy(h.c); u.uHigh.value[i] = h.high; u.uSlope.value[i] = h.slope; });
   }
 
-  /** How far the stream falls before it meets sand or glass. */
+  /** Lets the stream fall until it meets sand, and gives how long it is. Where the glass is in its way it slides down that. */
   private fall(to: Heap, up: Vector3): number {
-    let t = 0.03;
-    for (; t < 1.2; t += 0.012) {
-      P.copy(up).multiplyScalar(-t);
-      if (Math.abs(P.y) > END - 0.005 || Math.hypot(P.x, P.z) > bulb(P.y) - 0.012 || this.over(to, P) < 0) break;
+    const { trail, path } = this, step = 0.008; let n = 0, long = 0;
+    trail[0].set(0, 0, 0); FLOW.copy(up).multiplyScalar(-0.5);
+    while (n < trail.length - 1) {
+      const from = trail[n], p = trail[n + 1];
+      FLOW.addScaledVector(up, -6 * step); p.copy(from).addScaledVector(FLOW, step);
+      const out = Math.hypot(p.x, p.z), room = Math.max(0, bulb(p.y) - thin(long) - 0.003);
+      if (out > room) { p.x *= room / out; p.z *= room / out; FLOW.subVectors(p, from).divideScalar(step); }
+      n++; long += p.distanceTo(from);
+      if (Math.abs(p.y) > END - 0.012 || (long > 0.03 && this.over(to, p) < 0)) break;
     }
-    return t;
+    // The same way again in even steps.
+    for (let i = 0, k = 0, gone = 0; i <= STEPS; i++) {
+      const want = (long * i) / STEPS; let piece = trail[k].distanceTo(trail[k + 1]);
+      while (gone + piece < want && k < n - 1) { gone += piece; k++; piece = trail[k].distanceTo(trail[k + 1]); }
+      path[i].lerpVectors(trail[k], trail[k + 1], piece > 0 ? Math.min(1, (want - gone) / piece) : 0);
+    }
+    return long;
   }
+  /** The point of the stream after a part of its way. */
+  private along(part: number): Vector3 { const at = Math.min(0.9999, Math.max(0, part)) * STEPS, i = Math.floor(at); return P.lerpVectors(this.path[i], this.path[i + 1], at - i); }
 
   private pour(dt: number, up: Vector3, long: number, sliding: number): void {
     const { stream, random } = this, reach = Math.min(long, 4 * this.ran * this.ran + 0.02);
     stream.visible = this.runs;
     if (this.runs) {
-      stream.quaternion.setFromUnitVectors(Y.set(0, 1, 0), P.copy(up).negate());
       const u = stream.material.uniforms;
-      u.uLong.value = reach; u.uTime.value = this.ran % 60;
+      u.uLong.value = reach; u.uAll.value = long; u.uTime.value = this.ran % 60;
     }
     const throwOne = (p: Vector3, spread: number, lift: number) => {
       const d = this.loose[this.next++ % GRAINS];
@@ -265,8 +290,8 @@ void main() {
       d.v.set(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(spread).addScaledVector(up, lift);
     };
     if (this.runs) {
-      for (let i = 0; i < 3; i++) if (random() < dt * 60) throwOne(P.set((random() - 0.5) * 0.034, 0, (random() - 0.5) * 0.034).addScaledVector(up, -random() * reach), 0.06, -1.2);
-      if (reach >= long) for (let i = 0; i < 5; i++) if (random() < dt * 55) throwOne(P.set((random() - 0.5) * 0.03, 0, (random() - 0.5) * 0.03).addScaledVector(up, -long + 0.012), 0.75, 0.2 + random() ** 3 * 0.8);
+      for (let i = 0; i < 3; i++) if (random() < dt * 60) throwOne(this.along((random() * reach) / long).add(B.set((random() - 0.5) * 0.034, 0, (random() - 0.5) * 0.034)), 0.06, -1.2);
+      if (reach >= long) for (let i = 0; i < 5; i++) if (random() < dt * 55) throwOne(this.along(1).addScaledVector(up, 0.012).add(B.set((random() - 0.5) * 0.03, 0, (random() - 0.5) * 0.03)), 0.75, 0.2 + random() ** 3 * 0.8);
     }
     // Loose grains run ahead of sand that slides.
     if (sliding > 0.6) for (const h of this.heaps) for (let i = 0; i < Math.min(6, sliding * 2 * h.share * 3); i++) {
@@ -291,4 +316,4 @@ void main() {
     this.grains.instanceMatrix.needsUpdate = true;
   }
 }
-const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), P = new Vector3(), UP = new Vector3(), G = new Vector3(), Q = new Quaternion(), M = new Matrix4(), SIZE = new Vector2();
+const Y = new Vector3(0, 1, 0), A = new Vector3(), B = new Vector3(), P = new Vector3(), FLOW = new Vector3(), UP = new Vector3(), G = new Vector3(), Q = new Quaternion(), M = new Matrix4(), SIZE = new Vector2();

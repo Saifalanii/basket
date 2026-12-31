@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, ConeGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, Points, Quaternion, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CapsuleGeometry, ConeGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, Points, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
 import { noise } from '../render/beach.ts';
 import { dice, fuse, matte, part, type Toy } from './parts.ts';
 
@@ -17,6 +17,19 @@ function skin(d: Vector3, puff: number, out: Vector3): Vector3 {
   return out.copy(calm).lerp(big, puff);
 }
 const CALM = new Vector3(), BIG = new Vector3();
+/** The lips as one ring: wide, thickest in the middle of each, thin in the corners, which lie further back. */
+function pout(): BufferGeometry {
+  const g = new BufferGeometry(), n = 72, m = 18, at: number[] = [], index: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), up = s > 0;
+    // The upper one dips a little in its middle.
+    const full = 0.011 + (up ? 0.017 : 0.021) * Math.abs(s) ** 0.9 - (up ? 0.004 * Math.exp(-((c / 0.22) ** 2)) : 0);
+    const x = 0.083 * c, y = 0.047 * s - (up ? 0.004 * Math.exp(-((c / 0.25) ** 2)) : 0), z = 0.010 - 0.020 * c * c, l = Math.hypot(c / 0.083, s / 0.047), nx = c / 0.083 / l, ny = s / 0.047 / l;
+    for (let j = 0; j < m; j++) { const b = (j / m) * Math.PI * 2, o = full * Math.cos(b); at.push(x + nx * o, y + ny * o, z + full * 1.05 * Math.sin(b)); const q = i * m + j, r = i * m + (j + 1) % m, w = ((i + 1) % n) * m + j, v = ((i + 1) % n) * m + (j + 1) % m; index.push(q, w, r, r, w, v); }
+  }
+  g.setIndex(index); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.computeVertexNormals();
+  return g;
+}
 
 /** A pufferfish over a bit of reef. Shaken, it gulps itself full until its spines stand up, and lets it all out again. */
 export class Pufferfish implements Toy {
@@ -104,9 +117,14 @@ export class Pufferfish implements Toy {
       const lid = part(new SphereGeometry(0.127, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), lidded); g.add(lid);
       this.eyes.push({ at: new Vector3(s * 0.62, 0.40, 0.68).normalize(), g, lid }); this.fish.add(g);
     }
-    const lips = matte('#ef9a86', 0.42), ring = part(new TorusGeometry(0.062, 0.030, 18, 40), lips), dark = part(new SphereGeometry(0.060, 20, 14), matte('#4a1418', 0.7), 0, 0, -0.012); dark.scale.z = 0.35;
-    this.mouth.add(ring, dark);
-    for (const s of [-1, 1]) { const t = part(new SphereGeometry(0.024, 14, 10), white, s * 0.020, 0.036, 0.004); t.scale.set(0.85, 1, 0.45); this.mouth.add(t); }
+    // Two full lips that meet in the corners, dark between them, and the four teeth of its beak.
+    const lips = part(pout(), matte('#df7a5c', 0.36)), dark = part(new SphereGeometry(1, 28, 16), new MeshStandardMaterial({ color: '#2a0709', roughness: 0.9, envMapIntensity: 0.2 }), 0, 0, 0.006);
+    dark.scale.set(0.080, 0.046, 0.013); this.mouth.add(dark, lips);
+    const bone = new MeshStandardMaterial({ color: '#fff3da', roughness: 0.25 });
+    for (const s of [-1, 1]) for (const up of [1, -1]) {
+      const t = part(new SphereGeometry(1, 18, 14), bone, s * 0.0185, up * (up > 0 ? 0.026 : 0.029), 0.013);
+      t.scale.set(0.0185, up > 0 ? 0.022 : 0.014, 0.010); this.mouth.add(t);
+    }
   }
 
   /** Fins of thin skin between rays. */
