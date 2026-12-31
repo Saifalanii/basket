@@ -1,3 +1,4 @@
+import { Backboard } from './backboard.ts';
 import { lit } from './bounce.ts';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
@@ -107,6 +108,7 @@ export class HoopView {
   private readonly ringPaint = new MeshStandardMaterial({ roughness: 0.9 });
   private readonly boardPaint = new MeshStandardMaterial({ roughness: 0.95 });
   private readonly framePaint = new MeshStandardMaterial({ roughness: 0.95 });
+  private readonly modelled = new Backboard(this.boardPaint, this.paint);
   private readonly blockPaint = new MeshStandardMaterial({ color: '#5a17c4', roughness: 1 });
   private readonly board: Mesh;
   private readonly block: Mesh;
@@ -209,6 +211,14 @@ export class HoopView {
     this.halo.castShadow = this.halo.receiveShadow = false;
     this.setNet({ id: '', name: '', needs: null, colours: ['#ffffff'] });
     target.castShadow = false;
+    // The modelled board, when it is here, instead of the plain slab.
+    if (typeof document !== 'undefined') void this.modelled.load().then((parts) => {
+      this.group.remove(target, plate);
+      // The plain one still throws the shadow, which would be ragged from anything finer.
+      board.material = this.edge.material = new MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+      this.group.add(...parts);
+      if (this.worn) this.modelled.wear(this.worn);
+    });
   }
 
   /** Something that hangs on the ring, and moves and bends with it. */
@@ -238,6 +248,7 @@ export class HoopView {
     p.depthWrite = !glass;
     p.needsUpdate = true;
     this.framePaint.color.set(b.frame);
+    this.modelled.wear(b);
     this.edge.visible = glass;
     this.board.castShadow = !glass;
     this.block.visible = !glass;
@@ -331,6 +342,8 @@ export class HoopView {
     this.paint.emissive.lerp(LIT, lined * 0.55);
     this.ringPaint.color.copy(this.ringBase).lerp(LIT, lined);
     this.ringPaint.emissive.copy(this.paint.emissive);
+    const { plate } = this.modelled;
+    plate.color.copy(this.paint.color); plate.emissive.copy(this.paint.emissive); plate.metalness = this.paint.metalness; plate.roughness = this.paint.roughness;
     if (this.glowing) {
       this.tube.value = 0.75 + 0.25 * this.glow;
       this.ringPaint.emissive.copy(this.base).multiplyScalar(0.9 + 0.5 * this.glow).lerp(LIT, lined);

@@ -96,7 +96,7 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     if (photo) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) x.drawImage(photo, i * 512, j * 512, 512, 512);
     x.globalCompositeOperation = 'soft-light'; x.fillStyle = 'rgba(230,240,255,.55)'; x.fillRect(0, 0, PX, PX);
     x.globalCompositeOperation = 'source-over';
-    for (const [px, py] of [[92, 720], [92, 560], [168, 372], [320, 240], [512, 198], [704, 240], [856, 372], [932, 560], [932, 720]]) {
+    for (const [px, py] of [[128, 700], [128, 550], [196, 390], [334, 274], [512, 234], [690, 274], [828, 390], [896, 550], [896, 700]]) {
       x.fillStyle = 'rgba(10,14,20,.45)'; x.beginPath(); x.arc(px + 3, py + 6, 25, 0, 7); x.fill();
       const g = x.createRadialGradient(px - 7, py - 9, 2, px, py, 24); g.addColorStop(0, '#f2f6fa'); g.addColorStop(0.55, '#a9b4bd'); g.addColorStop(1, '#5d6871');
       x.fillStyle = g; x.beginPath(); x.arc(px, py, 22, 0, 7); x.fill();
