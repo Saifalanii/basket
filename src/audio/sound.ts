@@ -16,7 +16,7 @@ export const FILES = {
   tennis: ['tennis-1', 'tennis-2'], plastic: ['plastic-1', 'plastic-2'], beach: ['beach-1'], clack: ['clack-1'], golf: ['golf-1'], football: ['football-1', 'football-2'],
   chain: ['chain-1', 'chain-2'],
   pop: ['pop-1', 'pop-2'], inflate: ['inflate'], deflate: ['deflate'],
-  aww: ['ooh-small'], ooh: ['ooh-big'], tomlow: ['tom-low'], tommid: ['tom-mid'], tomhigh: ['tom-high'],
+  aww: ['ooh-small'], ooh: ['ooh-big'], stab: ['stab'],
   cradle: ['cradle-1', 'cradle-2', 'cradle-3'], blast: ['blast'], shimmer: ['shimmer'], laugh: ['laugh'], bubbles: ['bubbles'], genie: ['genie'], firework: ['firework-1', 'firework-2'], penguin: ['penguin-1', 'penguin-2', 'penguin-3'], geiger: ['geiger-1', 'geiger-2', 'geiger-3'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
@@ -74,9 +74,19 @@ export function struck(surface: Surface, normal: { y: number; z: number }): Stru
   return normal.y > 0.7 ? 'floor' : normal.z > 0.7 ? 'back' : 'glass';
 }
 
-/** The recorded glockenspiel notes, and how far the drums of a combo climb, in half-tones. */
+/** The recorded glockenspiel notes. */
 const CHIMES = [79, 84, 91, 96];
-const CLIMB = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+/**
+ * The hits that an orchestra plays for so many baskets in a row: when, in seconds, and how many half-tones up.
+ * One a step higher each time, three in a row for every fifth basket and five for every tenth. After ten it goes
+ * round the higher ones.
+ */
+export function hits(count: number): [at: number, up: number][] {
+  if (count % 10 === 0) return [[0, 0], [0.1, 0], [0.32, 2], [0.54, 4], [0.76, 7]];
+  if (count % 5 === 0) return [[0, 0], [0.1, 2], [0.36, 5]];
+  if (count > 10) return [[0, 2 + (count % 5)]];
+  return [[0, count - (count < 5 ? 2 : 3)]];
+}
 
 /** Balls that hardly knock on the glass. */
 const SOFT = new Set<Bounce>(['beach']);
@@ -203,14 +213,14 @@ export class Sound {
     return true;
   }
 
-  private clip(name: Clip, level: number, o: { rate?: number; pan?: number; cutoff?: number; delay?: number; seconds?: number } = {}): void {
+  private clip(name: Clip, level: number, o: { rate?: number; pan?: number; cutoff?: number; delay?: number; seconds?: number; exact?: boolean } = {}): void {
     const ctx = this.ctx;
     const set = this.clips[name];
     if (!ctx || !set || level < 0.004) return;
     const t = ctx.currentTime + (o.delay ?? 0);
     const s = ctx.createBufferSource();
     s.buffer = set[this.turn++ % set.length];
-    s.playbackRate.value = (o.rate ?? 1) * (0.97 + Math.random() * 0.06);
+    s.playbackRate.value = (o.rate ?? 1) * (o.exact ? 1 : 0.97 + Math.random() * 0.06);
     const f = ctx.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.value = o.cutoff ?? 18000;
@@ -275,24 +285,16 @@ export class Sound {
     s.start(ctx.currentTime + delay);
   }
 
-  /**
-   * How many baskets in a row, on drums: three up when a combo starts, and at each one after it a short beat
-   * that has climbed a little further. Every fifth is a small roll.
-   */
+  /** How many baskets in a row: an orchestra plays a short chord, higher and higher. */
   combo(count: number): void {
     if (count < 2 || !this.ready('combo', 0.1)) return;
-    const { drum } = this;
-    if (count === 2) { drum('tomlow', 0, 0.6); drum('tommid', 0.11, 0.7); drum('tomhigh', 0.22, 0.9); return; }
-    const up = CLIMB[Math.min(CLIMB.length, count - 2) - 1];
-    if (count % 5 === 0) { drum('tomlow', 0, 0.5, up); drum('tommid', 0.08, 0.6, up); drum('tommid', 0.16, 0.7, up); }
-    else drum('tommid', 0.13, 0.5, up);
-    drum('tomhigh', 0.24, 0.9, up);
+    const all = hits(count);
+    all.forEach(([at, up], i) => this.clip('stab', i < all.length - 1 ? 0.71 : 0.95, { delay: 0.05 + at, rate: 2 ** (up / 12), exact: true }));
   }
   /** A miss ends a combo of this many: a few people go "aww", louder the longer it was, and from ten on a crowd gasps. */
   comboOver(count: number): void {
     if (this.ready('combo', 0.1)) this.clip(count < 10 ? 'aww' : 'ooh', Math.min(1, 0.5 + count * 0.05));
   }
-  private readonly drum = (name: Clip, delay: number, level: number, up = 0): void => this.clip(name, level, { delay: 0.1 + delay, rate: 1.12 * 2 ** (up / 12) });
 
   crack(cracks: number): void { if (this.ready('crack', 0.1)) this.clip('crack', 0.75 + 0.08 * cracks); }
   /** The ball goes into the water. */

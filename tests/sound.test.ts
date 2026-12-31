@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { AMBIENCE, FILES, MENU, songAt, struck } from '../src/audio/sound.ts';
+import { AMBIENCE, FILES, hits, MENU, songAt, struck } from '../src/audio/sound.ts';
 import { ROOM } from '../src/physics/dimensions.ts';
 import { World } from '../src/physics/world.ts';
 
@@ -65,4 +65,15 @@ test('the song of the menu goes on where it was left, and its whistle is heard o
   const end = MENU.from + MENU.loop;
   assert.ok(Math.abs(songAt(0, end + 3) - (MENU.from + 3)) < 1e-9);
   for (let at = 0, i = 0; i < 40; i++) { at = songAt(at, 37.3); assert.ok(at < end && (i === 0 || at >= MENU.from), String(at)); }
+});
+
+test('a combo climbs a step with each basket, has a run of hits every fifth, and never sounds the same twice in a row', () => {
+  const single = [2, 3, 4, 6, 7, 8, 9].map((n) => hits(n));
+  single.forEach((h, i) => { assert.equal(h.length, 1); assert.equal(h[0][1], i); });
+  assert.deepEqual([5, 10, 15, 20].map((n) => hits(n).length), [3, 5, 3, 5]);
+  for (let n = 2; n < 60; n++) {
+    const h = hits(n);
+    assert.notDeepEqual(h, hits(n + 1), `${n}`);
+    h.forEach(([at, up], i) => { assert.ok(up >= 0 && up <= 7); assert.ok(!i || at > h[i - 1][0]); });
+  }
 });
