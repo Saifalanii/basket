@@ -63,6 +63,16 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `moon` | A low hum in space: Elektrocell, https://freesound.org/s/20705/ |
 | `roof` | A city at night from a high roof in Berlin: Yakobb1, https://freesound.org/s/495866/ |
 | `waves` | Waves on the shore: jamgypsy, https://freesound.org/s/795445/ |
+| `tokyo` | The crossing in Shibuya, Tokyo: Heigh-hoo, https://freesound.org/s/31791/ |
+| `london` | London: kiefspoon, https://freesound.org/s/269406/ |
+| `sahara` | Wind in the desert: Vrymaa, https://freesound.org/s/825860/ |
+| `antarctica` | Wind in Antarctica: guyburns, https://freesound.org/s/473815/ |
+| `eruption`, `blast` | The volcano Yasur, Vanuatu: Hendrik, https://freesound.org/s/176589/ |
+| `bigben` | Big Ben: SometimesJasmine, https://freesound.org/s/403131/ |
+| `firework-1..2` | Single fireworks: LOVEBURD, https://freesound.org/s/376660/, and P4INKILLA, https://freesound.org/s/841958/ |
+| `lamp` | A brass lamp being rubbed: sweet_niche, https://freesound.org/s/617602/ |
+| `genie` | Magic smoke: craigsmith, https://freesound.org/s/675369/ |
+| `penguin-1..3` | Penguins on Gourdin Island, Antarctica: al.barbosa, https://freesound.org/s/150873/ |
 | `menu` | An original tune written for this game, played on an upright piano recorded note by note for the VSCO 2 Community Edition: sgossner, https://freesound.org/s/374303/ to https://freesound.org/s/374315/. The drums are the game's own basketball, backboard and net |
 
 Net, ticks and `coin-1..2` (coins in a hand): Kenney (kenney.nl). Applause and campfire: OpenGameArt contributors.

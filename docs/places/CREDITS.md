@@ -15,3 +15,9 @@
 | `tar` | https://polyhaven.com/a/asphalt_02, warmer. CC0. |
 | `ruins` | Out of focus. The road is https://polyhaven.com/a/derelict_highway_midday, the sky and the trees are https://polyhaven.com/a/abandoned_hopper_terminal_03, and in front stand https://polyhaven.com/a/barrel_03 and https://polyhaven.com/a/old_tyre. All CC0. The broken towers and the sun are drawn. |
 | `grime` | The spots are from https://polyhaven.com/a/rusty_metal_02 and the dust from https://polyhaven.com/a/concrete_debris. CC0. The streaks of rain are computed. |
+| `tokyo` | Out of focus: a street in Shinjuku, photographed by lumoplank, `Shinjuku - Shinjuku258.jpg` on Wikimedia Commons. CC0. |
+| `london` | Out of focus. Big Ben and its stone are from Peter Rimar's photograph, https://archive.org/details/big-ben-at-6-11 (public domain). The clouds are from https://polyhaven.com/a/klippad_sunrise_1. CC0. The river, the lamps and the long building are put together from it. |
+| `sahara` | Out of focus. The dunes are from Mustang Joe's photograph, `Watching the sunset in the Sahara - Morocco.jpg` on Wikimedia Commons. CC0. The sky is https://polyhaven.com/a/klippad_sunrise_1. CC0. The sun is drawn. |
+| `antarctica` | The stars are from https://polyhaven.com/a/rogland_clear_night. CC0. The mountains are computed. |
+| `setts` | https://polyhaven.com/a/cobblestone_floor_08. CC0. |
+| `snow` | https://polyhaven.com/a/snow_02. CC0. |
