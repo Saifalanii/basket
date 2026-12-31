@@ -1,14 +1,15 @@
 import {
-  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, type Camera, type Texture, type Vector3, type WebGLRenderer,
+  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, type Camera, type Texture, type Vector3, type WebGLRenderer,
 } from 'three';
 import { Fog } from './fog.ts';
-import { BALL_R, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
+import { Bolt, LEAD, Ring } from './bolt.ts';
+import { BALL_R } from '../physics/dimensions.ts';
 
-/** Seconds a bolt can be seen, and how much weaker the light is for whoever asked their phone for less motion. */
-const BOLT = 0.42, GENTLE = 0.3;
-const SEGMENTS = 150, ARCS = 7;
+/** How much weaker the light is for whoever asked their phone for less motion. */
+const GENTLE = 0.3;
+const SEGMENTS = 90;
 
-/** Sparks and lightning: short glowing lines that face the screen. */
+/** Sparks: short glowing lines that face the screen. */
 class Sparks {
   private readonly at = new Float32Array(SEGMENTS * 12);
   private readonly along = new Float32Array(SEGMENTS * 16);
@@ -59,7 +60,7 @@ class Sparks {
 
 const RAIN = /* glsl */ `
 varying vec2 vUv;
-uniform sampler2D uSeen, uFog, uFrost; uniform vec2 uSize; uniform float uTime, uStorm, uFlash, uRain, uFoggy, uCold;
+uniform sampler2D uSeen, uFog, uFrost; uniform vec2 uSize; uniform vec4 uBolt; uniform float uTime, uStorm, uFlash, uRain, uFoggy, uCold;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float soft(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h3(i).x, h3(i + vec2(1, 0)).x, f.x), mix(h3(i + vec2(0, 1)).x, h3(i + vec2(1, 1)).x, f.x), f.y); }
@@ -111,7 +112,12 @@ void main() {
   // The night, deepest at the edges. Lightning turns it into day.
   vec2 e = vUv - vec2(0.5, 0.55);
   vec3 night = mix(vec3(1.0), vec3(0.40, 0.46, 0.66) * (1.0 - 0.75 * dot(e, e)), uStorm);
-  vec3 dark = seen * night, day = seen * vec3(1.02, 1.08, 1.15) + vec3(0.10, 0.14, 0.20);
+  // How near this is to the bolt: what is next to it gets the most light.
+  float shape = uSize.y / uSize.x; vec2 foot = vec2(uBolt.x / shape, uBolt.y), up = vec2(uBolt.z / shape, uBolt.w) - foot, from = p - foot;
+  vec2 bolt = from - up * clamp(dot(from, up) / max(dot(up, up), 1e-4), 0.0, 1.0);
+  float near_ = exp(-length(bolt) * 5.5);
+  vec3 dark = seen * night, day = seen * (vec3(0.80, 0.90, 1.12) + vec3(0.62, 0.74, 0.95) * near_) + vec3(0.05, 0.08, 0.16) * (0.4 + near_);
+  day = min(day, 0.70 + (day - 0.70) * 0.45); // white things stay a little darker than the bolt itself
   vec3 col = mix(dark, day, uFlash);
   if (b.z > 0.0) {
     // A drop is a tiny lens and shows everything behind it, small and upside down.
@@ -121,6 +127,7 @@ void main() {
     lens = mix(lens * mix(night, vec3(1.0), 0.30), lens + vec3(0.2, 0.24, 0.3), uFlash);
     lens *= 1.0 - 0.55 * smoothstep(0.55, 1.0, l) * smoothstep(-0.7, 0.8, b.y);
     lens += vec3(0.50, 0.60, 0.75) * smoothstep(0.62, 0.95, l) * smoothstep(-0.1, -0.9, b.y) * (0.35 + uFlash);
+    lens += vec3(0.75, 0.88, 1.0) * uFlash * (0.35 + near_) * smoothstep(0.55, 0.9, l) * smoothstep(0.35, 0.95, dot(b.xy / max(l, 1e-3), -normalize(bolt + 1e-4))); // the bolt in its rim
     lens += vec3(0.95) * smoothstep(0.26, 0.12, distance(b.xy, vec2(-0.32, 0.44)));
     col = mix(col, lens, b.z);
   }
@@ -179,13 +186,13 @@ export class WeatherView {
   private readonly gentle = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   private seen: FramebufferTexture | null = null;
   private readonly size = new Vector2();
-  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture }, uCold: { value: 0 }, uFrost: { value: null as Texture | null } };
+  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture }, uCold: { value: 0 }, uFrost: { value: null as Texture | null }, uBolt: { value: new Vector4(0.5, 0.6, 0.5, 1.2) } };
   set frostPhoto(t: Texture) { this.u.uFrost.value = t; }
   private readonly pane = new Scene();
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly air = new Scene();
-  private readonly bolt = new Sparks();
-  private readonly arcs = new Sparks();
+  private readonly bolt = new Bolt();
+  private readonly ring = new Ring();
   private readonly skin = new Sparks();
   /** The ball, and how strongly lightning runs over it, 0 to 1. */
   struck: { at: Vector3; power: number } | null = null;
@@ -194,36 +201,18 @@ export class WeatherView {
     const pane = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: RAIN }));
     pane.frustumCulled = false;
     this.pane.add(pane);
-    this.air.add(this.bolt.mesh, this.arcs.mesh, this.skin.mesh);
+    this.air.add(this.bolt.mesh, this.ring.mesh, this.skin.mesh);
   }
 
   /** Have the shaders ready before they are needed. */
   prepare(renderer: WebGLRenderer, camera: Camera): void {
+    this.bolt.ready(); this.ring.ready();
     renderer.compile(this.pane, this.flat);
     renderer.compile(this.air, camera);
   }
 
   /** Lightning strikes the hoop. */
-  strike(): void {
-    this.flash = 0;
-    const { bolt } = this, any = () => Math.random() * 2 - 1;
-    bolt.clear();
-    const branch = (x: number, y: number, tx: number, ty: number, n: number, wide: number, bright: number, forks: number): void => {
-      let ax = x, ay = y;
-      for (let i = 1; i <= n; i++) {
-        const k = i / n, loose = i === n ? 0 : 1;
-        const bx = x + (tx - x) * k + any() * 0.085 * loose, by = y + (ty - y) * k + any() * 0.03 * loose;
-        bolt.line(ax, ay, RIM.z, bx, by, RIM.z, wide * (1 - 0.35 * k), bright);
-        if (forks > 0 && i > 1 && i < n - 1 && Math.random() < 0.42) {
-          const side = Math.sign(any()) || 1, long = 0.25 + Math.random() * 0.4;
-          branch(bx, by, bx + side * long * 0.8, by - long, 5, wide * 0.5, bright * 0.6, forks - 1);
-        }
-        ax = bx; ay = by;
-      }
-    };
-    branch(RIM.x + any() * 0.7, ROOM.top + 0.5, RIM.x + any() * RIM_R * 0.6, RIM.y + 0.02, 15, 0.2, 1, 2);
-    bolt.done();
-  }
+  strike(): void { this.flash = -LEAD; this.bolt.strike(); }
 
   /** Draws over what has just been drawn. */
   render(renderer: WebGLRenderer, camera: Camera, dt: number): void {
@@ -236,7 +225,7 @@ export class WeatherView {
     this.flash += dt;
     const { u, flash: t } = this;
     // It flickers once and then fades.
-    const light = Math.exp(-t * 11) + (t > 0.13 ? 0.8 * Math.exp(-(t - 0.13) * 5.5) : 0);
+    const light = t < 0 ? 0 : Math.exp(-t * 11) + (t > 0.13 ? 0.8 * Math.exp(-(t - 0.13) * 5.5) : 0);
     u.uFlash.value = Math.min(1, light) * (this.gentle ? GENTLE : 1);
     u.uTime.value = this.time;
     u.uStorm.value = this.dark;
@@ -253,8 +242,9 @@ export class WeatherView {
     }
     renderer.copyFramebufferToTexture(this.seen);
 
-    this.bolt.mesh.visible = t < BOLT;
-    this.bolt.mesh.material.uniforms.uGlow.value = Math.min(1, light * 1.6);
+    this.bolt.show(t, Math.min(1, light * 1.4));
+    if (t < 1) { this.bolt.onScreen(camera, FOOT, HEAD); u.uBolt.value.set(FOOT.x, FOOT.y, HEAD.x, HEAD.y); }
+    this.ring.update(this.charged && t > 0, dt);
     this.crackle(dt);
     const { autoClear } = renderer, { autoUpdate } = renderer.shadowMap;
     renderer.autoClear = renderer.shadowMap.autoUpdate = false;
@@ -265,11 +255,9 @@ export class WeatherView {
   }
 
   private crackle(dt: number): void {
-    if (!this.charged) { this.arcs.clear(); this.arcs.done(); }
     if (!this.struck) { this.skin.clear(); this.skin.done(); }
     if ((this.flicker -= dt) > 0) return;
     this.flicker = 0.055;
-    if (this.charged) this.ring();
     if (this.struck) this.cage(this.struck.at, this.struck.power);
   }
 
@@ -300,19 +288,5 @@ export class WeatherView {
     }
     skin.done();
   }
-
-  /** Sparks run round the charged rim. */
-  private ring(): void {
-    const { arcs } = this;
-    arcs.clear();
-    const any = () => Math.random() * 2 - 1, r = RIM_R + RIM_TUBE * 0.9, round = 22;
-    const spot = (a: number, wild: number): [number, number, number] => [RIM.x + Math.cos(a) * (r + any() * wild), RIM.y + RIM_TUBE * 0.9 + any() * wild, RIM.z + 0.03 + Math.sin(a) * (r + any() * wild)];
-    for (let i = 0; i < round; i++) arcs.line(...spot((i / round) * 2 * Math.PI, 0.004), ...spot(((i + 1) / round) * 2 * Math.PI, 0.004), 0.17, 0.5 + 0.25 * Math.random());
-    for (let i = 0; i < ARCS; i++) {
-      let a = Math.random() * 2 * Math.PI, from = spot(a, 0.01);
-      const n = 4 + Math.floor(Math.random() * 5), way = Math.random() < 0.5 ? 0.16 : -0.16;
-      for (let k = 1; k <= n; k++) { const to = spot((a += way), k === n ? 0.01 : 0.08); arcs.line(...from, ...to, 0.1, 0.9); from = to; }
-    }
-    arcs.done();
-  }
 }
+const FOOT = new Vector2(), HEAD = new Vector2();
