@@ -1542,7 +1542,7 @@ export class UI {
 
   resetHud(s: Session): void {
     for (const f of ['word', 'ink', 'edge']) new Image().src = `./combo/${f}.webp`; // there at once when the first is due
-    this.shown = { score: -1, left: '', right: '' };
+    this.shown = { score: -1, left: '-', right: '-' }; // nothing it can ever say, so that what the last game left is cleared
     this.screens.hud.classList.toggle('tide', s instanceof TideSession);
     this.screens.hud.classList.toggle('power', s instanceof PowerSession);
     this.screens.hud.classList.toggle('practice', s instanceof PracticeSession);
