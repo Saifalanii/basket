@@ -6,6 +6,7 @@ r=np.random.default_rng(8);A=lambda *v:np.array(v,float);UP=A(0,1,0);unit=lambda
 # the same sizes as in tower.ts
 FOOT,TIP=-1.13,1.2;FIRST,SECOND,THIRD=FOOT+.42,FOOT+.82,FOOT+1.95
 wide=lambda y:.028+.437*math.exp(-(y-FOOT)*1.55)*max(0,1-(y-FOOT)/6)
+BASE=FOOT+.045   # where the iron stands on the stone
 thick=lambda y:.155*(1-(y-FOOT)/(SECOND-FOOT))+.075
 d=Round(4)
 def iron(y):  # painted in shades, lighter towards the top, as it is
@@ -20,7 +21,7 @@ def girder(a,b,side,gap,k,rungs):
     a,b=np.asarray(a,float),np.asarray(b,float);o=unit(np.cross(unit(b-a),side))*gap/2;bar(a+o,b+o,k,sides=3);bar(a-o,b-o,k,sides=3)
     for i in range(rungs):s=1 if i%2 else -1;bar(a+(b-a)*i/rungs+o*s,a+(b-a)*(i+1)/rungs-o*s,k*.62,sides=3)
 # --- four legs up to the second floor
-low=[FOOT+.045+(FIRST-.03-FOOT-.045)*i/6 for i in range(7)];high=[FIRST+.03+(SECOND-.02-FIRST-.03)*i/6 for i in range(7)]
+low=[BASE+(FIRST-.03-BASE)*i/6 for i in range(7)];high=[FIRST+.03+(SECOND-.02-FIRST-.03)*i/6 for i in range(7)]
 for sx in(-1,1):
     for sz in(-1,1):
         for steps in(low,high):
@@ -35,6 +36,11 @@ for sx in(-1,1):
                         girder(a[c],b[e],n,.0085,.0028,4);girder(a[e],b[c],n,.0085,.0028,4);m=(a[c]+b[c])/2;m2=(a[e]+b[e])/2;bar(m,m2,.0036)
                         for f in(1/3,2/3):bar(a[c]+(a[e]-a[c])*f,b[c]+(b[e]-b[c])*f,.0024,sides=3)
                     else:bar(a[c],b[e],.0042,sides=3);bar(a[e],b[c],.0042,sides=3)
+for sx in(-1,1):
+    for sz in(-1,1):
+        w,t=wide(BASE),thick(BASE)
+        for x,z in((w,w),(w-t,w),(w,w-t),(w-t,w-t)):
+            with d.at(sx*x,BASE,sz*z):d.box(.034,.010,.034,iron(BASE)*.8,y=.005,b=.002);d.box(.022,.014,.022,iron(BASE),y=.016,b=.002)
 # --- one mast from there to the top
 n=21;up=lambda i:SECOND+.03+(THIRD-.02-SECOND-.03)*(1-(1-i/n)**1.22);K=((1,1),(-1,1),(-1,-1),(1,-1))
 for i in range(n):
@@ -56,6 +62,10 @@ for s in range(4):
         a,b=pi*i/N,pi*(i+1)/N
         for k,t in((R,.0085),(R+.017,.0040),(R+.040,.0068)):bar(at(a,k),at(b,k),t)
         bar(at(a,R+.017),at(b,R+.040),.0024,sides=3);bar(at(b,R+.017),at(a,R+.040),.0024,sides=3);bar(at(a,R),at(a,R+.017),.0026,sides=3)
+    # and down to the stone, where they stand
+    for e in(-1,1):
+        for k,t in((R,.0085),(R+.017,.0040),(R+.040,.0068)):bar(at(0 if e>0 else pi,k),turn(A(e*k,BASE,wide(BASE)+.003)),t)
+        for q in(.33,.66,1):y=cy+(BASE+.004-cy)*q;bar(turn(A(e*R,y,zf(y)+.003)),turn(A(e*(R+.040),y,zf(y)+.003)),.0030)
     # the girder under the first floor
     y0,y1=FIRST-.064,FIRST-.028;w=wide(y0)-.03;M=20;q=lambda i,y:turn(A(w*(2*i/M-1),y,zf(y)+.004))
     bar(q(0,y0),q(M,y0),.0062);bar(q(0,y1),q(M,y1),.0052)
@@ -95,8 +105,8 @@ slab(-E,-E,E,E,.001,gravel,m=.025)
 mow=lambda x,z:grass[int((x+z)*26+100)%2]
 for sx in(-1,1):
     for sz in(-1,1):
-        slab(*sorted((sx*.075,sx*.225))[:1],sz*.30 if sz>0 else sz*.535,sorted((sx*.075,sx*.225))[1],sz*.535 if sz>0 else sz*.30,.009,grass[0],mow)
-        x0,x1=sorted((sx*.30,sx*.535));z0,z1=sorted((sz*.075,sz*.225));slab(x0,z0,x1,z1,.009,grass[0],mow)
+        slab(*sorted((sx*.075,sx*.160))[:1],sz*.30 if sz>0 else sz*.535,sorted((sx*.075,sx*.160))[1],sz*.535 if sz>0 else sz*.30,.009,grass[0],mow)
+        x0,x1=sorted((sx*.30,sx*.535));z0,z1=sorted((sz*.075,sz*.160));slab(x0,z0,x1,z1,.009,grass[0],mow)
 for i in range(-9,10):
     for j in range(-9,10):
         x,z=i*.026,j*.026
@@ -106,17 +116,17 @@ for i in range(-9,10):
 stone=[lin(c) for c in('#d9cdb6','#c8bba2','#e4dac6')]
 for sx in(-1,1):
     for sz in(-1,1):
-        w=wide(FOOT)-.075
+        w=wide(BASE)-thick(BASE)/2;T=thick(BASE)+.052;H=BASE-G0
         with d.at(sx*w,0,sz*w):
             y=G0
-            for k,(W,h) in enumerate(((.236,.020),(.216,.022),(.204,.022),(.196,.022),(.206,.010))):
-                m=5 if k not in(0,4) else 4
+            for k,(W,h) in enumerate(((T+.030,.20*H),(T+.016,.23*H),(T+.006,.23*H),(T-.004,.22*H),(T+.004,.12*H))):
+                m=6 if k not in(0,4) else 5
                 for i in range(m):
                     for j in range(m):
-                        if 0<i<m-1 and 0<j<m-1:continue
-                        with d.at(W*((i+.5)/m-.5),y+h/2,W*((j+.5)/m-.5)):d.box(W/m-.0022,h-.002,W/m-.0022,stone[r.integers(3)]*(.92+.14*r.random()),b=.0028)
+                        if k<4 and 0<i<m-1 and 0<j<m-1:continue
+                        with d.at(W*((i+.5)/m-.5),y+h/2,W*((j+.5)/m-.5)):d.box(W/m-.0022,h-.0016,W/m-.0022,stone[r.integers(3)]*(.92+.14*r.random()),b=.0024)
                 y+=h
-            d.box(.17,.08,.17,stone[1]*.7,y=G0+.05,b=.002);d.box(.19,.006,.20,stone[2],y=y+.001,b=.002)
+            d.box(T-.03,H*.8,T-.03,stone[1]*.9,y=G0+H*.4,b=.002)     # flat on top, and the iron stands on it
 def tree(x,z,k,c):
     y=G0+.006;d.tube([(x,y,z),(x+.003,y+k*.9,z),(x,y+k*1.6,z+.002)],lambda t:k*.13*(1-.5*t),lin('#5e4028'),6)
     for i in range(5):
@@ -127,9 +137,9 @@ for sx in(-1,1):
         for u in(.268,.335,.402,.469):
             for flip in(0,1):x,z=(sx*.515,sz*(u-.245)) if flip else (sx*(u-.245),sz*.515);tree(x+(r.random()-.5)*.012,z+(r.random()-.5)*.012,.030+.011*r.random(),leafy[r.integers(4)])
         # clipped hedges round the lawns' inner corners and beds of flowers
-        for x,z,w_,l_ in((sx*.15,sz*.305,.15,.012),(sx*.305,sz*.15,.012,.15)):
+        for x,z,w_,l_ in((sx*.1175,sz*.305,.085,.012),(sx*.305,sz*.1175,.012,.085)):
             with d.at(x,G0+.018,z):d.box(w_,.020,l_,lin('#2c6b2c'),b=.004)
-        for cx,cz in((sx*.15,sz*.365),(sx*.365,sz*.15)):
+        for cx,cz in((sx*.1175,sz*.365),(sx*.365,sz*.1175)):
             for i in range(26):
                 a=i*2.4;q=.036*math.sqrt(i/26);c=(lin('#ff3f8e'),lin('#ffcf2e'),lin('#ffffff'),lin('#ff6a3c'))[int(q*110)%4];d.blob(cx+cos(a)*q,G0+.0145,cz+sin(a)*q,.0052,c,1,.3,.9,.2)
         # lamps along the paths, with a warm globe, and benches

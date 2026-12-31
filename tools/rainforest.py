@@ -11,7 +11,7 @@ mix=lambda a,b,t:a+(b-a)*min(1,max(0,t))
 earth,moss,light=lin('#5b4327'),lin('#4b8f2e'),lin('#86b83c');P=[];C=[]
 for i in range(46):
     q=i/45*.86;row=[];cr=[]
-    for a in np.linspace(0,2*pi,115):
+    for a in np.linspace(0,2*pi,105):
         x,z=q*cos(a),q*sin(a);y=ground(x,z)+.006*n3(x,0,z,14)+.004*n3(x,0,z,38);row.append((x,max(y,-.512) if i>42 else y,z));m=n3(x,3,z,5)*1.6+.62+.5*n3(x,9,z,30);cr.append(mix(mix(earth,moss,m),light,(m-.75)*1.2)*(1+.35*n3(x,5,z,60)))
     P.append(row);C.append(cr)
 d.grid(np.array(P),np.array(C));first=len(d.V)
@@ -52,6 +52,8 @@ def block(w,h,dp,x,y,z,mossy):
     with d.at(x+j(.004),y+j(.003),z+j(.006),j(.05),1,j(.03),j(.03)):
         b=.007;V=[];c=stone[r.integers(4)]*(.85+.3*r.random())
         d.box(w-.002,h-.002,dp-.002,c,b=b)
+        if not mossy:  # a top with enough points to take the shade evenly
+            n=5;d.grid(np.array([[(w*.49*u,h/2+.0015+.003*n3(x+u,y,z+v,4)*(1-u*u)*(1-v*v),dp*.49*v) for u in np.linspace(-1,1,n)] for v in np.linspace(1,-1,n)]),c*(.95+.1*r.random()))
         if mossy:
             n=7;G=[[(w*.52*u,h/2+.006+.010*max(0,1-u*u*v*v)*(1+n3(x+u,y,z+v,3))-(.018 if max(abs(u),abs(v))>.99 else 0),dp*.52*v) for u in np.linspace(-1,1,n)] for v in np.linspace(1,-1,n)]
             K=[[mix(lin('#3f8a2c'),lin('#8cc63f'),.5+n3(x+u*w,y,z+v*dp,30)) for u in np.linspace(-1,1,n)] for v in np.linspace(1,-1,n)];d.grid(np.array(G),np.array(K))
@@ -91,7 +93,7 @@ def fern(x,z,L,n):
             for s in(-1,1):d.leaf(p,side*s+way*.45,UP,l,l*.34,c*(.8+.5*t),.1,.1)
 for q in((.26,.12,.17,9),(-.70,-.06,.18,8),(.50,.60,.12,8),(.07,.46,.10,7),(-.22,.64,.11,7),(.76,.24,.12,7)):fern(*q)
 # grass between it all
-for i in range(170):
+for i in range(110):
     a=r.random()*2*pi;q=.80*math.sqrt(r.random());x,z=q*cos(a),q*sin(a)
     if abs(x-.36)<.36 and abs(z+.36)<.28 or n3(x,3,z,5)<-.12:continue
     p=A(x,ground(x,z)-.002,z)
@@ -132,9 +134,9 @@ for x,h,k in((-.13,.030,.020),(-.105,.020,.013),(.155,.026,.017)):
 with d.at(X,by+.005,Z,.5):
     ink,blue,cream,yolk=lin('#15131f'),lin('#2b3566'),lin('#fff6d2'),lin('#ffd84a')
     # one body, from the tail to the crown: where its middle is, and how wide and deep
-    key=[(0,-.135,.055,.030,.024),(.10,-.11,.115,.066,.060),(.25,-.055,.205,.120,.118),(.42,-.012,.300,.146,.148),(.58,.018,.395,.130,.132),(.70,.030,.465,.100,.102),(.80,.036,.525,.104,.106),(.90,.040,.585,.100,.102),(.97,.038,.640,.062,.064),(1,.036,.668,.012,.012)]
+    key=[(0,-.135,.055,.030,.024),(.10,-.11,.115,.066,.060),(.25,-.055,.205,.120,.118),(.42,-.012,.300,.146,.148),(.58,.018,.395,.130,.132),(.70,.030,.465,.100,.102),(.80,.036,.525,.104,.106),(.90,.040,.585,.100,.102),(.945,.040,.626,.084,.086),(.98,.039,.654,.052,.054),(1,.038,.664,.002,.002)]
     ks=np.array(key);f=lambda t:[np.interp(t,ks[:,0],ks[:,i]) for i in range(1,5)]
-    def smooth(t):q=[f(min(1,max(0,t+e))) for e in(-.05,-.025,0,.025,.05)];return np.mean(q,0) if .05<t<.95 else np.array(f(t))
+    def smooth(t):k=min(1,t/.05,(1-t)/.05);return np.mean([f(t+e*k) for e in(-.05,-.025,0,.025,.05)],0)
     def skin(t,a):z,y,w,h=smooth(t);return A(sin(a)*w,y-cos(a)*h*.18,z+cos(a)*h)     # a: 0 in front, pi behind
     G=[];K=[]
     for t in np.linspace(0,1,56):
@@ -175,7 +177,8 @@ with d.at(X,by+.005,Z,.5):
     d.grid(np.array(G),np.array(K))
     # the eyes, each in a ring of blue skin
     for s in(-1,1):
-        n_=unit(A(s*.86,.18,.48));e=A(0,.575,.038)+n_*.098;a_=unit(np.cross(n_,UP));b_=np.cross(a_,n_)
+        t_,q_=.885,s*1.12;e=skin(t_,q_);n_=unit(np.cross(skin(t_,q_+.05)-skin(t_,q_-.05),skin(t_+.02,q_)-skin(t_-.02,q_)));n_=n_*np.sign(n_[0]*s);e=e-n_*.006     # on the skin of its head
+        a_=unit(np.cross(n_,UP));b_=np.cross(a_,n_)
         for R_,lift,c,z_ in((.036,.006,'#23a8e6',.35),(.022,.013,'#fff0b0',.4),(.0155,.017,'#0b0910',.7)):
             G=[[e+n_*(lift*0+lift*.7+R_*z_*cos(q)*.6)+(a_*cos(a)+b_*sin(a))*R_*sin(q)*(1+.05*sin(a*6)*(R_>.03)) for a in np.linspace(0,2*pi,21)] for q in np.linspace(0,pi/2,6)];d.grid(np.array(G),c)
         g_=e+n_*.0205+UP*.006+a_*(-.004);d.blob(*g_,.0036,'#ffffff',1,0)
