@@ -111,8 +111,8 @@ void main() {
   float rim = 1.0 - cosine;
   float bright = smoothstep(0.80, 0.86, rim) * (1.0 - smoothstep(0.88, 0.93, rim));
   float dark = smoothstep(0.92, 0.99, rim);
-  float roof = smoothstep(0.97, 0.999, n.y); // seen from above it is a pane like the sides, not the thickness of a bend
-  bright *= 1.0 - roof; dark *= 1.0 - roof;
+  float up = smoothstep(0.15, 0.6, n.y), roof = smoothstep(0.97, 0.999, n.y); // seen from above it is a pane like the sides, not the thickness of a bend
+  bright *= 1.0 - roof; dark *= 1.0 - up;
   float body = (1.0 - roof) * smoothstep(0.30, 0.80, rim) * (1.0 - smoothstep(0.93, 0.97, rim)), inner = smoothstep(0.52, 0.56, rim) * (1.0 - smoothstep(0.58, 0.64, rim));
 #ifndef OUTSIDE
   // The polished edge where the sides meet the back panel.
@@ -122,14 +122,14 @@ void main() {
 #endif
 #ifdef OUTSIDE
   bright = max(bright, roof * (1.0 - smoothstep(0.02, 0.04, vP.z + D)));
-  f = mix(f, min(0.12, one), roof);
+  f = mix(f, min(0.12, one), up);
   float a = f * fade;
 #else
   float a = f;
 #endif
   vec3 add = light * f, edge = mix(mix(TINT, vec3(1.0), 0.45), uDye * 1.1, uDyed);
 #ifdef OUTSIDE
-  add += uDye * 0.2 * uDyed * roof;
+  add += uDye * 0.2 * uDyed * max(roof, up * smoothstep(0.93, 0.97, rim));
 #else
   add += uDye * 0.2 * uDyed; // coloured glass, seen at a slant
 #endif
