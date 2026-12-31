@@ -124,10 +124,7 @@ export const TRIPS: Record<string, Trip> = {
     far: 'graveyard.jpg', floor: 'graves.jpg', wide: 1.7, ends: [2.6, 4.3], fine: true,
     height: (x, z) => bank(x, z, 0.05, 0.12) + 0.05 * noise(x * 1.6 + 3, z * 1.6) + 0.012 * noise(x * 9, z * 9) - 0.03,
     light: (x, z, c) => c.setRGB(0.72, 0.90, 1.25).multiplyScalar((0.75 + 0.5 * noise(x * 0.9 + 2, z * 0.9)) * shade(x, z, 0.5)),
-    paint: `float grey = dot(ground, vec3(0.33)); diffuseColor.rgb *= mix(vec3(grey), ground, 0.45) * (0.55 + 1.1 * grey);
-      // What the lanterns throw on the leaves.
-      float near = exp(-7.0 * distance(vAt.xz, vec2(1.25, -0.30))) + exp(-9.0 * distance(vAt.xz, vec2(-1.26, -0.20))) + 0.8 * exp(-4.5 * distance(vAt.xz, vec2(0.2, -2.55)));
-      shine = vec3(1.0, 0.42, 0.08) * near * (0.25 + 1.5 * grey) * (0.8 + 0.08 * sin(uTime * 9.0));`,
+    paint: `float grey = dot(ground, vec3(0.33)); diffuseColor.rgb *= mix(vec3(grey), ground, 0.45) * (0.55 + 1.1 * grey);`,
     drift: { many: 26, colours: ['#b8652a', '#7a3a1c'], size: [0.016, 0.014], pace: 0.07, fall: 1.5, petals: true, strength: 0.85 },
     more: graves,
   },

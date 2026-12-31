@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CapsuleGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, PlaneGeometry, ShaderMaterial, Shape, Vector2,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, ShaderMaterial, Vector2,
 } from 'three';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
@@ -68,28 +68,19 @@ function mist(clock: Clock): Object3D {
   return all;
 }
 
-/** Old stones with moss on them, crooked in the ground, and a lantern cut from a pumpkin. */
+/** Old stones, deep in dry leaves, and pumpkins with a candle in them. What the candles light is a picture of its own, that flickers. */
 export function graves(clock: Clock): Scenery {
-  const stone = new MeshLambertMaterial({ color: '#d3dcf0' }), all = new Group();
-  stone.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <opaque_fragment>', 'outgoingLight *= vec3(0.62) + vec3(0.45) * smoothstep(0.0, 0.3, vHigh);\n#include <opaque_fragment>');
-  };
-  yields(stone);
-  const slab = (kind: number) => {
-    const s = new Shape(), w = 0.5;
-    if (kind === 1) { // a cross
-      const a = 0.13; for (const [x, y] of [[-a, 0], [-a, 0.82], [-0.42, 0.82], [-0.42, 1.08], [-a, 1.08], [-a, 1.42], [a, 1.42], [a, 1.08], [0.42, 1.08], [0.42, 0.82], [a, 0.82], [a, 0]]) if (y === 0 && x < 0) s.moveTo(x, y); else s.lineTo(x, y);
-    } else { s.moveTo(-w, 0); s.lineTo(-w, 0.95); if (kind) { s.quadraticCurveTo(-w, 1.2, -0.2, 1.22); s.lineTo(0, 1.42); s.lineTo(0.2, 1.22); s.quadraticCurveTo(w, 1.2, w, 0.95); } else s.absarc(0, 0.95, w, Math.PI, 0, true); s.lineTo(w, 0); }
-    const g = new ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 16 });
-    g.translate(0, 0, -0.1);
-    return g;
-  };
-  for (const [kind, x, z, size, lean, turn] of [[0, -1.36, -0.95, 0.24, 0.12, 0.35], [2, 1.40, -1.35, 0.27, -0.09, -0.3], [1, -1.62, -1.95, 0.30, -0.08, 0.25], [0, 0.66, -2.75, 0.30, 0.1, -0.12], [2, -0.70, -2.85, 0.33, -0.06, 0.14], [1, -0.13, -3.6, 0.36, 0.05, 0.1], [0, 1.72, -2.35, 0.30, 0.14, -0.2]]) {
-    const m = new Mesh(slab(kind), stone); m.position.set(x, -0.03, z); m.rotation.set(-0.05, turn, lean); m.scale.setScalar(size); all.add(m);
-  }
-  all.add(lantern(clock, 1.27, -0.42, 0.085), lantern(clock, -1.26, -0.30, 0.062), lantern(clock, 0.24, -2.55, 0.15), lantern(clock, -0.36, -2.48, 0.10));
-  const loaded = picture('stone.jpg').then((t) => { stone.map = t; stone.needsUpdate = true; });
+  const { all, loaded } = stands([{ file: 'graves-back.webp', at: [-2.1, 2.1, -0.06, 0.95, -3.2] }, { file: 'graves-front.webp', at: [-1.9, 1.9, -0.06, 0.92, -2.36] }, { file: 'graves-candle.jpg', at: [-1.9, 1.9, -0.06, 0.43, -2.36] }], (m, i) => {
+    if (i < 2) return;
+    m.blending = AdditiveBlending;
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uTime = clock;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+        // Each candle by itself.
+        .replace('#include <opaque_fragment>', 'float k = floor(vMapUv.x * 4.0) * 2.1, t = uTime * 7.0 + k; outgoingLight *= 0.93 + 0.05 * sin(t) + 0.04 * sin(t * 2.7 + 1.0);\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => 'candles';
+  });
   return { things: [all, mist(clock), bats(clock)], loaded };
 }
 
@@ -112,34 +103,12 @@ export function pumpkin(round = 72, high = 40): BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-const PUMPKIN = pumpkin(44, 22);
-/** One in the distance: its face is only painted, and glows. */
-function lantern(clock: Clock, x: number, z: number, size: number): Object3D {
-  const all = new Group(), m = new MeshLambertMaterial({ color: '#b5480c' });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = clock;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO; uniform float uTime; ${FACE}`).replace('#include <opaque_fragment>', `
-      float hole = smoothstep(0.0, 0.025, cut(vec2(atan(vO.x, vO.z), vO.y))) * step(0.0, vO.z), lit = 0.86 + 0.14 * sin(uTime * 9.0 + ${(x * 9).toFixed(1)}) * sin(uTime * 5.3);
-      outgoingLight = mix(outgoingLight * (0.55 + 0.45 * smoothstep(-0.8, 0.5, vO.y)), mix(vec3(1.0, 0.42, 0.04), vec3(1.0, 0.83, 0.32), smoothstep(0.7, -0.4, vO.y)) * lit, hole);\n#include <opaque_fragment>`);
-  };
-  const glow = new Mesh(new PlaneGeometry(7, 7), new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: 2, uniforms: { uTime: clock }, vertexShader: 'varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vQ; uniform float uTime; void main() { float k = max(0.0, 1.0 - length(vQ)); gl_FragColor = vec4(vec3(1.0, 0.45, 0.08) * k * k * (0.42 + 0.05 * sin(uTime * 9.0)), 1.0); }',
-  }));
-  glow.position.set(0, 0, 0.9); glow.renderOrder = -3;
-  const stem = new Mesh(new CapsuleGeometry(0.1, 0.22, 4, 8), yields(new MeshLambertMaterial({ color: '#4c5a2a' }))); stem.position.y = 0.76; stem.rotation.z = 0.25;
-  all.add(new Mesh(PUMPKIN, yields(m)), stem, glow);
-  all.position.set(x, size * 0.72, z); all.rotation.y = -x * 0.25; all.scale.setScalar(size);
-  return all;
-}
-
 /** Upright pictures of what stands on the ground, made in Blender from where the camera is (tools/vista.py), the furthest first. They are clear where the ground is, but for the shadows. */
-function stands(rows: { file: string; at: [x0: number, x1: number, y0: number, y1: number, z: number] }[], change?: (m: MeshBasicMaterial) => void): { all: Group; loaded: Promise<unknown> } {
+function stands(rows: { file: string; at: [x0: number, x1: number, y0: number, y1: number, z: number] }[], change?: (m: MeshBasicMaterial, i: number) => void): { all: Group; loaded: Promise<unknown> } {
   const all = new Group();
   const loaded = Promise.all(rows.map(async ({ file, at: [x0, x1, y0, y1, z] }, i) => {
     const m = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), mesh = new Mesh(new PlaneGeometry(x1 - x0, y1 - y0, 24, 4), m);
-    change?.(m); yields(m);
+    change?.(m, i); yields(m);
     mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); mesh.renderOrder = -4.9 + i * 0.1; mesh.visible = false; all.add(mesh);
     m.map = await picture(file); m.needsUpdate = true; mesh.visible = true;
   }));
