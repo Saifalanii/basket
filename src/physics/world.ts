@@ -113,6 +113,8 @@ export const CATCH = { pull: 6, slow: 1.5 };
 const UNDER = 13;
 /** A popped ball: seconds until its air is out, and until the next ball. */
 const POP = { air: 1.15, next: 2.1 };
+/** How fast the ball goes sideways after a basket, at least and at most. */
+const ASIDE = [0.35, 0.75];
 /** What the wind does to a ball anywhere in the case, what it adds right in front of the hole, and to the net (1/s2). */
 export const WIND = { all: 0.32, near: 1.0, net: 10 };
 /** The ball floats: how deep it lies in the water at rest, and how fast the water slows it (1/s). */
@@ -333,6 +335,30 @@ export class World {
     this.scoop = this.thrust = null;
   }
 
+  /**
+   * After a basket the ball comes off the floor a little to one side. Straight up again it would lie where it was shot
+   * from, and whoever holds the phone still and always flicks alike would never miss.
+   */
+  bounceAside(random: () => number = Math.random): void {
+    if (this.springy) return; // water takes the ball back to the middle whatever it does
+    if (random() < 0.6) this.way = -this.way; // rarely one way for long
+    this.aside = this.way * (ASIDE[0] + (ASIDE[1] - ASIDE[0]) * random());
+  }
+  private aside = 0;
+  private way = 1;
+
+  /** Lay the ball down in the middle of the court. */
+  home(): void {
+    this.aside = 0;
+    if (this.springy) return;
+    this.prevPos.copy(this.pos.set(0, ROOM.floor + BALL_R + 0.6, ROOM.homeZ));
+    this.vel.set(0, 0, 0);
+    this.spin.set(0, 0, 0);
+    this.scoop = this.thrust = null;
+  }
+  /** Before a round begins the ball stays in the middle, however the phone is held. */
+  hold(dt: number): void { if (!this.springy && !this.open) this.vel.x -= (this.pos.x * 60 + this.vel.x * 14) * dt; }
+
   /** Add momentum directly. */
   kick(dv: Vector3): void { this.vel.add(dv).clampLength(0, MAX_SPEED); }
 
@@ -518,6 +544,11 @@ export class World {
     if (this.open && (Math.abs(this.pos.x) > sideAt(this.pos.z) || this.pos.z > FRONT_Z || this.pos.z < -ROOM.depth)) return this.hitTable();
     if (pen <= 0) return false;
     this.resolve('shell', this.n.set(0, 1, 0), pen);
+    if (this.aside) {
+      this.vel.x += this.aside;
+      this.spin.z -= this.aside / BALL_R; // rolling that way, so the floor does not hold it back
+      this.aside = 0;
+    }
     this.grounded = true;
     return true;
   }

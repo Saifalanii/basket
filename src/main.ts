@@ -91,6 +91,7 @@ const tracker = new ShotTracker({
     }
     const award = session.basket(b);
     if (!award) return;
+    if (session.mode !== 'practice') world.bounceAside();
     stage.scored(b.kind === 'swish');
     const lit = award.heat >= FIRE && stage.fire.goal === 0;
     sound.basket(b.kind, award.streak, session.resting ? 'won' : session.over ? 'last' : lit ? 'fire' : 'usual');
@@ -222,6 +223,7 @@ world.onStep = (w, dt) => {
   if (smashedIce > 0) { w.breakLid(smashedIce); smashedIce = 0; }
   if (shocked) { shocked = false; w.freeze(SHOCK_SECONDS); sound.shock(); ui.shocked(); }
   if (w.popped !== null) return;
+  if (state === 'ready') w.hold(dt);
   tracker.step(w, dt);
   if (state === 'play' && session instanceof PowerSession) {
     const prize = session.prizes.touched(w.pos);
@@ -488,6 +490,7 @@ function startRound(mode: ModeId, challenge: Challenge | null): void {
   stage.fire.goal = 0;
   sizeHoop(USUAL_RIM_R);
   floorFor(mode);
+  world.home();
   if (mode === 'power') stage.preparePower();
   getReady();
   ui.resetHud(session);

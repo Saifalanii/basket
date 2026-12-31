@@ -392,3 +392,30 @@ test('however wildly the phone is shaken, the net stays in one piece on the ring
     assert.ok(Math.hypot(...hem(w)) < 0.02);
   }
 });
+
+test('after a basket the ball comes off the floor to one side, as often left as right, and is still on the court', () => {
+  let left = 0, seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const w = new World();
+  for (let i = 0; i < 60; i++) {
+    w.pos.set(0, RIM.y - 0.6, ROOM.homeZ);
+    w.vel.set(0, -5, 0); w.spin.set(0, 0, 0);
+    w.bounceAside(random);
+    run(w, 1.6);
+    assert.ok(Math.abs(w.pos.x) > 0.1 && Math.abs(w.pos.x) < 0.8, `lies at ${w.pos.x}`);
+    if (w.pos.x < 0) left++;
+  }
+  assert.ok(left > 20 && left < 40, `${left} of 60 to the left`);
+  w.pos.set(0, RIM.y - 0.6, ROOM.homeZ); w.vel.set(0, -5, 0); w.spin.set(0, 0, 0);
+  run(w, 1.6);
+  assert.ok(Math.abs(w.pos.x) < 0.02, 'only after a basket');
+});
+
+test('before a round the ball stays in the middle, however the phone is held', () => {
+  const w = new World();
+  w.pos.set(0.7, 0, -0.4);
+  w.home();
+  w.field.set(8, -17, 0);
+  for (let i = 0; i < 480; i++) { w.hold(1 / 240); w.step(); }
+  assert.ok(Math.abs(w.pos.x) < 0.3 && w.grounded, `${w.pos.x}`);
+});
