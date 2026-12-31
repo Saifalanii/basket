@@ -1,0 +1,224 @@
+import {
+  BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, Vector3,
+} from 'three';
+import { CASE, ROOM, sideAt } from '../physics/dimensions.ts';
+
+/** The swell, with the rings that something falling in sends out. */
+const SWELL = /* glsl */ `
+  uniform float uTime, uPower; uniform vec3 uHit;
+  float swell(vec2 p) {
+    float t = uTime, h = 0.017 * sin(p.x * 2.3 + p.y * 1.4 + t * 1.5) + 0.011 * sin(p.x * -3.7 + p.y * 2.9 + t * 2.1) + 0.006 * sin(p.x * 7.1 + p.y * 5.3 - t * 2.9);
+    float d = distance(p, uHit.xy), out_ = uHit.z * 1.25;
+    return h + 0.085 * uPower * sin((d - out_) * 13.0) * exp(-pow((d - out_) * 3.2, 2.0)) * exp(-uHit.z * 1.5);
+  }`;
+/**
+ * Light as water bends it: a net of bright lines that never stands still. Working it out for every
+ * pixel is a heavy load for a phone, so it is drawn once, and two copies drift through each other.
+ */
+const NET = /* glsl */ `
+  uniform sampler2D uNet;
+  float net(vec2 p, float t) {
+    p /= 6.2832;
+    float a = texture2D(uNet, p + t * vec2(0.055, 0.035)).r, b = texture2D(uNet, vec2(0.37, 0.61) + p.yx * vec2(1.0, -1.0) - t * vec2(0.04, 0.06)).r;
+    return min(1.0, 1.7 * sqrt(a * b) + 0.25 * a * b);
+  }`;
+function drawNet(): DataTexture {
+  const n = 256, data = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i / n) * 2 * Math.PI - 250, y = (j / n) * 2 * Math.PI - 250;
+    let u = x, v = y, c = 1;
+    for (let k = 1; k <= 5; k++) {
+      const s = 9 * (1 - 0.29 * k), a = x + Math.cos(s - u) + Math.sin(s + v), b = y + Math.sin(s - v) + Math.cos(s + u);
+      u = a; v = b;
+      c += 1 / Math.hypot(x / (Math.sin(u + s) * 200), y / (Math.cos(v + s) * 200));
+    }
+    data[j * n + i] = 255 * Math.min(1, Math.abs(1.17 - (c / 5) ** 1.4) ** 8);
+  }
+  const t = new DataTexture(data, n, n, RedFormat);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = t.needsUpdate = true;
+  return t;
+}
+const BLEND = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
+const DROPS = 44, BUBBLES = 26, DEEP = 3.4, CORNER = 0.27, FRONT = 0.985;
+
+/** How far the water reaches to the side at this depth, round the corners of the glass. */
+function reach(z: number): number {
+  if (z > -CORNER) return FRONT - CORNER * (1 - Math.sqrt(-z / CORNER)) ** 2;
+  return z > -1 ? FRONT + ((sideAt(-1) - FRONT) * (-z - CORNER)) / (1 - CORNER) : sideAt(z);
+}
+
+function mesh(at: number[], uv: number[], across: number, down: number): BufferGeometry {
+  const index: number[] = [];
+  for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
+    const a = j * (across + 1) + i, b = a + across + 1;
+    index.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(at, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
+}
+
+function sheet(): BufferGeometry {
+  const at: number[] = [], uv: number[] = [], across = 48, down = 48;
+  for (let j = 0; j <= down; j++) {
+    const z = -ROOM.depth * (j / down) ** 1.7, x = reach(z);
+    for (let i = 0; i <= across; i++) { const s = (2 * i) / across - 1; at.push(s * x, 0, z); uv.push(s, z); }
+  }
+  return mesh(at, uv, across, down);
+}
+
+/** What the glass shows of its depth: a strip along the front and round both corners, going straight down. */
+function face(): BufferGeometry {
+  const half: [number, number][] = [];
+  for (let i = 0; i <= 10; i++) { const z = -1 + (i / 10) * (1 - CORNER); half.push([-reach(z), z]); }
+  for (let i = 1; i <= 12; i++) { const z = -CORNER * (1 - i / 12) ** 2; half.push([-reach(z), z]); }
+  const flat = -reach(0), line = [...half];
+  for (let i = 1; i < 30; i++) line.push([flat * (1 - i / 15), 0]);
+  line.push(...half.map(([a, b]): [number, number] => [-a, b]).reverse());
+  const at: number[] = [], uv: number[] = [];
+  for (const y of [0, DEEP]) {
+    let run = 0;
+    line.forEach(([a, b], i) => {
+      if (i) run += Math.hypot(a - line[i - 1][0], b - line[i - 1][1]);
+      at.push(a, -y, b); uv.push(run, y);
+    });
+  }
+  return mesh(at, uv, line.length - 1, 1);
+}
+
+/** A clear blue sea in place of the court. */
+export class SeaView {
+  readonly group = new Group();
+  private readonly u = { uTime: { value: 0 }, uHit: { value: new Vector3(0, 0, 9) }, uPower: { value: 1 }, /** Where the case ends and its foot begins. */ uFoot: { value: -9 }, uNet: { value: drawNet() } };
+  private readonly drops: InstancedMesh<PlaneGeometry, ShaderMaterial>;
+
+  constructor() {
+    const top = new Mesh(sheet(), new ShaderMaterial({
+      ...BLEND, uniforms: this.u,
+      vertexShader: /* glsl */ `
+        ${SWELL} varying vec3 vW, vH; varying vec2 vP, vS;
+        void main() {
+          vP = position.xz; vS = uv;
+          float h = swell(vP); vec2 e = vec2(0.012, 0.0);
+          vH = vec3(h, (swell(vP + e.xy) - h) / e.x, (swell(vP + e.yx) - h) / e.x); // its height, and how steep it is
+          vec4 w = modelMatrix * vec4(position.x, h, position.z, 1.0);
+          vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uPower; uniform vec3 uHit; ${NET} varying vec3 vW, vH; varying vec2 vP, vS;
+        void main() {
+          float h = vH.x;
+          vec2 fine = 0.05 * vec2(cos(vP.x * 19.0 + uTime * 2.3 + vP.y * 8.0), cos(vP.y * 23.0 - uTime * 2.7 + vP.x * 6.0));
+          vec3 n = normalize(vec3(-vH.y - fine.x, 1.0, -vH.z - fine.y));
+          vec3 v = normalize(cameraPosition - vW), r = reflect(-v, n);
+          float f = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(n, v)), 4.0);
+          // Bright and shallow at the front, deeper to the back.
+          vec3 sea = mix(vec3(0.0, 0.60, 0.80), vec3(0.0, 0.40, 0.78), smoothstep(0.0, ${ROOM.depth.toFixed(2)}, -vP.y));
+          sea += vec3(0.10, 0.26, 0.22) * clamp(h * 22.0, -0.8, 1.0);
+          sea += vec3(0.55, 0.75, 0.62) * net(vP * 3.4 + 20.0 + n.xz, uTime * 0.55) * 0.55;
+          vec3 sky = mix(vec3(0.60, 0.88, 0.98), vec3(1.0), smoothstep(0.1, 0.9, r.y));
+          float sun = pow(max(0.0, dot(r, normalize(vec3(-0.35, 0.62, -0.70)))), 160.0);
+          float edge = min((1.0 - abs(vS.x)) * 1.1, min(-vP.y + 0.012, vP.y + ${ROOM.depth.toFixed(2)}));
+          float d = distance(vP, uHit.xy);
+          float froth = smoothstep(0.035, 0.005, edge + h * 0.35) * 0.65 + 0.9 * uPower * exp(-d * d * 22.0) * exp(-uHit.z * 1.9) + smoothstep(0.035, 0.07, h) * 0.5;
+          vec3 c = mix(mix(sea, sky, f * 0.7), vec3(1.0), clamp(froth, 0.0, 0.95)) + sun * 1.2;
+          float a = clamp(0.80 + froth * 0.2 + f * 0.15, 0.0, 1.0);
+          gl_FragColor = vec4(c * a, a);
+        }`,
+    }));
+    const front = new Mesh(face(), new ShaderMaterial({
+      ...BLEND, uniforms: this.u,
+      vertexShader: `${SWELL} varying vec2 vQ; varying float vY; void main() { vQ = uv; vec3 p = position; if (uv.y == 0.0) p.y += swell(p.xz); vY = (modelMatrix * vec4(p, 1.0)).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uFoot; varying vec2 vQ; varying float vY; ${NET}
+        void main() {
+          if (vY < uFoot) discard;
+          float deep = vQ.y;
+          vec3 c = mix(vec3(0.02, 0.66, 0.84), vec3(0.01, 0.44, 0.80), smoothstep(0.0, 0.42, deep));
+          c = mix(c, vec3(0.02, 0.24, 0.66), smoothstep(0.3, 1.1, deep));
+          // Shafts of light from above.
+          float x = vQ.x + deep * 0.45, shaft = 0.5 + 0.5 * sin(x * 5.0 + uTime * 0.35) * sin(x * 8.3 - uTime * 0.5);
+          c += vec3(0.20, 0.32, 0.26) * shaft * shaft * exp(-deep * 2.0);
+          c += vec3(0.4, 0.5, 0.42) * net(vQ * vec2(3.0, 4.5) + 9.0, uTime * 0.5) * 0.35 * exp(-deep * 3.0);
+          float line = 1.0 - smoothstep(0.010, 0.026, deep);
+          c = mix(c, vec3(0.93, 1.0, 1.0), line * 0.9);
+          float a = max(line, mix(0.62, 0.96, smoothstep(0.0, 0.7, deep)));
+          gl_FragColor = vec4(c * a, a);
+        }`,
+    }));
+
+    const rnd = (i: number) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+    // Bubbles just behind the glass.
+    const bubbles = new InstancedMesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+      ...BLEND, uniforms: this.u,
+      vertexShader: /* glsl */ `
+        attribute vec4 aGo; uniform float uTime; varying vec2 vQ; varying float vA, vY;
+        void main() {
+          float t = fract(uTime * aGo.z + aGo.y); vQ = position.xy * 2.0; vA = smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.94, t);
+          vec4 p = viewMatrix * modelMatrix * vec4(aGo.x + 0.02 * sin(uTime * 2.0 + aGo.y * 40.0), -0.9 * (1.0 - t), 0.0, 1.0);
+          p.xy += position.xy * aGo.w; vY = (modelMatrix * vec4(0.0, -0.9 * (1.0 - t), 0.0, 1.0)).y; gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `uniform float uFoot; varying vec2 vQ; varying float vA, vY; void main() { if (vY < uFoot) discard; float d = length(vQ), a = (smoothstep(1.0, 0.85, d) * (0.18 + 0.6 * smoothstep(0.45, 0.85, d)) + smoothstep(0.3, 0.1, distance(vQ, vec2(-0.35, 0.4)))) * vA * 0.8; if (d > 1.0) discard; a = min(a, 1.0); gl_FragColor = vec4(vec3(a), a); }`,
+    }), BUBBLES);
+    bubbles.geometry.setAttribute('aGo', new InstancedBufferAttribute(new Float32Array(Array.from({ length: BUBBLES }, (_, i) => [(rnd(i) - 0.5) * 1.55, rnd(i + 40), 0.14 + rnd(i + 80) * 0.16, 0.014 + rnd(i + 120) * 0.028]).flat()), 4));
+
+    // What the water throws on the panel behind.
+    const light = new Mesh(new PlaneGeometry(2 * sideAt(-ROOM.depth) - 0.08, 1.5).translate(0, 0.75, 0), new ShaderMaterial({
+      ...BLEND, uniforms: this.u,
+      vertexShader: 'varying vec2 vUv, vP; void main() { vUv = uv; vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; varying vec2 vUv, vP; ${NET} void main() { float a = pow(1.0 - vUv.y, 1.6), k = net(vP * 2.6 + 14.0, uTime * 0.45); gl_FragColor = vec4(vec3(0.62, 1.0, 0.98) * a * (0.06 + 0.5 * k), a * 0.05); }`,
+    }));
+    light.position.z = -ROOM.depth + 0.012;
+
+    // Thrown up where the ball goes in.
+    this.drops = new InstancedMesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+      ...BLEND, uniforms: this.u,
+      vertexShader: /* glsl */ `
+        attribute vec4 aGo; uniform vec3 uHit; uniform float uPower; varying vec2 vQ;
+        void main() {
+          float t = uHit.z; vQ = position.xy * 2.0;
+          vec3 at = vec3(uHit.x + aGo.x * t, 0.02 + aGo.y * uPower * t - 6.5 * t * t, uHit.y + aGo.z * t);
+          vec4 p = viewMatrix * modelMatrix * vec4(at, 1.0);
+          // Drawn out along the way it flies.
+          float fast = clamp((aGo.y * uPower - 13.0 * t) * 0.22, -0.9, 0.9);
+          p.xy += position.xy * vec2(1.0 - 0.25 * abs(fast), 1.0 + abs(fast)) * (at.y > 0.0 && t < 1.1 ? aGo.w * (0.35 + 0.65 * uPower) * (1.0 - 0.45 * t) : 0.0);
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vQ;
+        void main() {
+          float d = length(vQ); if (d > 1.0) discard;
+          float a = (1.0 - smoothstep(0.82, 1.0, d)) * 0.92, shine = smoothstep(0.34, 0.2, distance(vQ, vec2(-0.3, 0.36)));
+          vec3 c = mix(vec3(0.55, 0.95, 0.98), vec3(0.08, 0.68, 0.88), smoothstep(0.5, -0.7, vQ.y));
+          gl_FragColor = vec4(mix(c, vec3(1.0), shine) * a, a);
+        }`,
+    }), DROPS);
+    this.drops.geometry.setAttribute('aGo', new InstancedBufferAttribute(new Float32Array(Array.from({ length: DROPS }, (_, i) => {
+      const a = rnd(i + 300) * 6.283, out = 0.2 + rnd(i + 330) * 0.9;
+      return [Math.cos(a) * out, 1.8 + rnd(i + 360) * 3.2, Math.sin(a) * out, 0.022 + rnd(i + 390) ** 2 * 0.075];
+    }).flat()), 4));
+
+    light.renderOrder = 1; top.renderOrder = 2; front.renderOrder = 3; bubbles.renderOrder = 4; this.drops.renderOrder = 5;
+    for (const m of [top, front, bubbles, this.drops]) m.frustumCulled = false;
+    bubbles.position.z = 0.002;
+    this.group.add(light, top, front, bubbles, this.drops);
+    this.group.visible = false;
+  }
+
+  /** Something falls in, this hard (0 to 1). */
+  splash(x: number, z: number, power: number): void { this.u.uHit.value.set(x, z, 0); this.u.uPower.value = power; }
+
+  /** `level` is how high it stands over the court. */
+  update(dt: number, level: number): void {
+    if (!this.group.visible) return;
+    this.group.position.y = ROOM.floor + level;
+    this.u.uFoot.value = ROOM.floor - CASE.deep + 0.07;
+    this.u.uTime.value = (this.u.uTime.value + dt) % 600;
+    this.u.uHit.value.z = Math.min(9, this.u.uHit.value.z + dt);
+    this.drops.visible = this.u.uHit.value.z < 1.2;
+  }
+}
