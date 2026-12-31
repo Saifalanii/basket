@@ -180,6 +180,8 @@ export class Stage {
 
     this.ball = new BallView(this.renderer);
     this.hoop = new HoopView(world.net);
+    this.hoop.room = this.scene.environment;
+    this.hoop.reflect(this.scene.environmentIntensity);
     this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.ice.group, this.tank.group, this.prizes.group);
     this.hoop.hang(this.ice.lid);
     this.hoop.hang(this.ice.icicles);
@@ -315,6 +317,7 @@ export class Stage {
     const [colour, power, x, y, z] = l.lamp ?? ['#ffffff', 0, 0, 0, 0];
     this.bulb.color.set(colour); this.bulb.intensity = power; this.bulb.position.set(x, y, z);
     this.scene.environmentIntensity = l.shine;
+    this.hoop?.reflect(l.shine); // the first time there is none yet
   }
   private readonly sun: DirectionalLight;
   private readonly sky = new AmbientLight();

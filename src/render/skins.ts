@@ -190,14 +190,33 @@ export function hoopPicture(d: { id: string; art?: string; colour: string }): st
       return;
     }
     if (d.art === 'doughnut') { doughnutAbove(x); return; }
+    if (d.art === 'rope') { ropeAbove(x); return; }
+    if (d.art === 'ice') { iceAbove(x); return; }
     for (let i = 0; i < N; i++) {
       const wide = (2 * Math.PI * (R + 14)) / N + 1;
       x.save(); x.translate(87, 87); x.rotate((i / N) * 2 * Math.PI);
-      if (art) x.drawImage(art, (i / N) * art.width, 0, art.width / N, art.height, -wide / 2, -R - 13, wide, 27);
-      else { x.fillStyle = i % 4 < 2 ? d.colour : '#a87c46'; x.transform(1, 0, 0.7, 1, 0, 0); x.fillRect(-wide / 2 + R * 0.7, -R - 13, wide, 27); }
+      x.drawImage(art!, (i / N) * art!.width, 0, art!.width / N, art!.height, -wide / 2, -R - 13, wide, 27);
       x.restore();
     }
   });
+}
+/** The rope and the ice of rims.ts, seen from above. */
+function ropeAbove(x: Pen): void {
+  const n = 26;
+  x.lineCap = 'round'; x.strokeStyle = '#5a3816'; x.lineWidth = 26; x.beginPath(); x.arc(87, 87, 70, 0, 7); x.stroke();
+  for (const [w, c, off] of [[15, '#9c6f38', 0], [11, '#dcb478', -0.02], [2, '#f3d6a4', -0.05]] as [number, string, number][]) for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI + off, b = a + 0.2;
+    x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(87 + 62 * Math.cos(a), 87 + 62 * Math.sin(a)); x.lineTo(87 + 78 * Math.cos(b), 87 + 78 * Math.sin(b)); x.stroke();
+  }
+}
+function iceAbove(x: Pen): void {
+  const rnd = seeded(5), band = (r: number, w: number, c: string, wave: number, from = 0, to = 2 * Math.PI) => {
+    x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round'; x.beginPath();
+    for (let i = 0; i <= 90; i++) { const a = from + ((to - from) * i) / 90, k = r + wave * (Math.sin(a * 11) + 0.7 * Math.sin(a * 17 + 1)); x.lineTo(87 + k * Math.cos(a), 87 + k * Math.sin(a)); }
+    x.stroke();
+  };
+  band(69, 29, '#2f97e4', 1.6); band(69, 21, '#6fccff', 1.6); band(75, 4, '#c8f1ff', 1.2);
+  for (let i = 0; i < 9; i++) { const a = ((i + 0.6 * rnd()) / 9) * 2 * Math.PI; band(66 + 5 * rnd(), 11 + 4 * rnd(), '#ffffff', 1.4, a, a + 0.14 + 0.26 * rnd()); }
 }
 /** The doughnut (see doughnut.ts) as it lies on a plate. */
 function doughnutAbove(x: Pen): void {

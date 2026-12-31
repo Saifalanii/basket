@@ -1,5 +1,6 @@
 import { Backboard } from './backboard.ts';
-import { doughnut, gloss } from './doughnut.ts';
+import { gloss } from './doughnut.ts';
+import { fibres, RIMS } from './rims.ts';
 import { lit } from './bounce.ts';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
@@ -125,6 +126,7 @@ export class HoopView {
   }));
   private glowing = 0;
   private readonly tube = { value: 0 };
+  private readonly ice = { value: 0 };
   private readonly cords: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly knots: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly net: Net;
@@ -190,9 +192,16 @@ export class HoopView {
     this.fit();
     // A tube of gas is nearly white where one looks straight into it, and coloured towards its edges.
     this.ringPaint.onBeforeCompile = (shader) => {
-      shader.uniforms.uTube = this.tube;
-      shader.fragmentShader = `uniform float uTube;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
-        'if (uTube > 0.0) totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0), pow(clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0) * uTube);');
+      shader.uniforms.uTube = this.tube; shader.uniforms.uIce = this.ice;
+      shader.fragmentShader = `uniform float uTube, uIce;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
+        `if (uTube > 0.0) totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0), pow(clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0) * uTube);
+        // Ice: clear where one looks into it, white at its edges and where there is snow on it.
+        if (uIce > 0.0) {
+          float into = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), snow = smoothstep(0.55, 0.9, diffuseColor.r), edge = pow(1.0 - into, 2.2);
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.45 + 0.55 * edge), diffuseColor.rgb, snow);
+          totalEmissiveRadiance += vec3(0.55, 0.85, 1.0) * edge * 0.45 * (1.0 - snow);
+          diffuseColor.a = mix(0.80, 1.0, max(snow, smoothstep(0.0, 0.8, edge)));
+        }`);
     };
 
     const cotton = this.cotton = new MeshStandardMaterial({ ...rope(), bumpScale: 1.2, roughness: 1 });
@@ -228,7 +237,7 @@ export class HoopView {
   /** Draw the ring at its present size. */
   fit(): void {
     this.ring.geometry.dispose();
-    this.ring.geometry = this.hooped?.art === 'doughnut' ? doughnut(RIM_R) : new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
+    this.ring.geometry = RIMS[this.hooped?.art ?? '']?.make(RIM_R) ?? new TorusGeometry(RIM_R, RIM_TUBE, 22, 72);
     this.ring.position.set(0, RIM.y, RIM.z).sub(this.pivot.position);
     this.halo.geometry.dispose();
     this.halo.geometry = new TorusGeometry(RIM_R, RIM_TUBE * 2.5, 18, 72);
@@ -284,14 +293,22 @@ export class HoopView {
 
   private hooped: HoopDesign | null = null;
   private sweet: Texture | null = null;
+  /** What shows in a hoop that shines, and how bright that is in this place. */
+  room: Texture | null = null;
+  private bright = 0.22;
+  reflect(bright: number): void { this.bright = bright; this.ringPaint.envMapIntensity = bright * (RIMS[this.hooped?.art ?? '']?.shine ?? 1); }
   setDesign(d: HoopDesign): void {
     if (d === this.hooped) return;
-    const shaped = d.art === 'doughnut', was = this.hooped?.art === 'doughnut';
+    const own = RIMS[d.art ?? ''], shaped = !!own, was = this.hooped?.art ?? '';
     this.hooped = d;
-    if (shaped !== was) this.fit();
-    const ring = this.ringPaint, art = d.art ? hoopArt(d.art) : null;
+    if (own !== RIMS[was]) this.fit();
+    const ring = this.ringPaint, art = d.art && !own ? hoopArt(d.art) : null;
     ring.vertexColors = shaped;
-    ring.roughnessMap = shaped ? (this.sweet ??= gloss()) : null;
+    ring.transparent = !!own?.clear;
+    this.ice.value = own?.clear ? 1 : 0;
+    ring.envMap = own ? this.room : null; // else it is lit as everything else is
+    this.reflect(this.bright);
+    ring.roughnessMap = shaped && !own.dry ? (this.sweet ??= gloss()) : null;
     ring.map?.dispose(); ring.bumpMap?.dispose();
     ring.map = ring.bumpMap = null;
     if (art) {
@@ -299,9 +316,12 @@ export class HoopView {
       ring.map.wrapS = ring.map.wrapT = RepeatWrapping;
       ring.map.colorSpace = SRGBColorSpace;
       ring.map.anisotropy = 8;
-    } else if (d.art === 'rope') {
-      Object.assign(ring, rope());
-      for (const t of [ring.map!, ring.bumpMap!]) t.repeat.set(9, 1);
+    }
+    if (own?.dry) {
+      const picture = fibres();
+      ring.map = new CanvasTexture(picture); ring.bumpMap = new CanvasTexture(picture);
+      ring.map.colorSpace = SRGBColorSpace;
+      for (const t of [ring.map, ring.bumpMap]) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
     }
     ring.bumpScale = 3;
     this.ringBase.set(art || shaped ? '#ffffff' : d.colour);
