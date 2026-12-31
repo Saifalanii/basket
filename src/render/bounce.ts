@@ -4,8 +4,11 @@ import { BALL_R, ROOM } from '../physics/dimensions.ts';
 /** What a surface is, for the light that comes to it: the three that stand still have theirs worked out by tools/light.py. */
 export type Spot = 'wall' | 'floor' | 'board' | 'thing' | 'ball';
 
+/** Off until the light of every place is set for it. Then nothing of it is worked out, or loaded. */
+const ON = false;
+
 const picture = (name: string): { value: Texture | null } => {
-  if (typeof document === 'undefined') return { value: null };
+  if (!ON || typeof document === 'undefined') return { value: null };
   const t = new TextureLoader().load(`./light/${name}.png`);
   t.generateMipmaps = false; t.minFilter = LinearFilter;
   return { value: t };
@@ -15,8 +18,8 @@ export const BOUNCE = {
   uCourtLit: { value: new Color() }, uWallLit: { value: new Color() }, uBoardLit: { value: new Color() },
   /** Where the ball is, and its radius. */
   uBallAt: { value: new Vector4(0, -9, 0, BALL_R) }, uGroundAt: { value: ROOM.floor },
-  /** 0: as if there were nothing around. Off until the light of every place is set for it. */
-  uBounce: { value: 0 },
+  /** 0: as if there were nothing around. */
+  uBounce: { value: 1 },
 };
 const MAPS = { wall: picture('wall'), floor: picture('floor'), board: picture('board') };
 
@@ -42,6 +45,7 @@ const FREE = `float h = max(0.0, vSpot.y - uGroundAt), d = max(0.0, vSpot.z + 2.
 
 /** Light from all around becomes the light that really gets there. After the material's own changes to the shader. */
 export function lit<T extends Material>(m: T, spot: Spot): T {
+  if (!ON) return m;
   const own = m.onBeforeCompile, key = m.customProgramCacheKey(), map = spot === 'thing' || spot === 'ball' ? null : MAPS[spot];
   m.onBeforeCompile = (s, renderer) => {
     own.call(m, s, renderer);

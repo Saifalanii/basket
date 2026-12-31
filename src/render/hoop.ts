@@ -1,8 +1,8 @@
 import { Backboard } from './backboard.ts';
 import { lit } from './bounce.ts';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh,
-  MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, ShaderMaterial, Vector2, Vector3,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HoopDesign } from '../game/progress.ts';
@@ -110,10 +110,10 @@ export class HoopView {
   private readonly framePaint = new MeshStandardMaterial({ roughness: 0.95 });
   private readonly modelled = new Backboard(this.boardPaint, this.paint);
   private readonly blockPaint = new MeshStandardMaterial({ color: '#5a17c4', roughness: 1 });
-  private readonly board: Mesh;
+  private readonly board: Mesh<BufferGeometry, Material>;
   private readonly block: Mesh;
   /** The metal edge that holds a glass board. */
-  private readonly edge: Mesh;
+  private readonly edge: Mesh<BufferGeometry, Material>;
   private readonly grain = plywood();
   private readonly ring = new Mesh<TorusGeometry, MeshStandardMaterial>(undefined, this.ringPaint);
   /** The light a neon tube gives off. */
@@ -145,7 +145,7 @@ export class HoopView {
     const middle = 0.45;
     const inset = 1 - bevel / 0.6;
     const outline = new Shape(BOARD_OUTLINE.map(([x, y]) => new Vector2(x * inset, middle + (y - middle) * inset)));
-    const board = new Mesh(slab(outline, BOARD.halfDepth * 2, bevel), this.boardPaint);
+    const board = new Mesh<BufferGeometry, Material>(slab(outline, BOARD.halfDepth * 2, bevel), this.boardPaint);
     this.board = board;
     // Its edges show what is painted next to them.
     const at = board.geometry.attributes;
@@ -154,7 +154,7 @@ export class HoopView {
 
     const band = new Shape(outline.getPoints());
     band.holes.push(new Path(BOARD_OUTLINE.map(([x, y]) => new Vector2(x * 0.925, middle + (y - middle) * 0.925))));
-    this.edge = new Mesh(slab(band, BOARD.halfDepth * 2 + 0.012, 0.012), new MeshStandardMaterial({ color: '#f4f4f6', roughness: 0.5 }));
+    this.edge = new Mesh<BufferGeometry, Material>(slab(band, BOARD.halfDepth * 2 + 0.012, 0.012), new MeshStandardMaterial({ color: '#f4f4f6', roughness: 0.5 }));
     this.edge.position.copy(board.position);
 
     // A thin square-cornered frame, half the board's width, standing just behind the rim.
@@ -215,7 +215,7 @@ export class HoopView {
     if (typeof document !== 'undefined') void this.modelled.load().then((parts) => {
       this.group.remove(target, plate);
       // The plain one still throws the shadow, which would be ragged from anything finer.
-      board.material = this.edge.material = new MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+      board.material = this.edge.material = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
       this.group.add(...parts);
       if (this.worn) this.modelled.wear(this.worn);
     });

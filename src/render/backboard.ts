@@ -36,7 +36,6 @@ function shaded(m: MeshStandardMaterial, square: Color | null): void {
     s.vertexShader = `attribute float open; varying float vOpen; varying vec3 vFlat;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOpen = open; vFlat = position;');
     s.fragmentShader = `varying float vOpen; varying vec3 vFlat; uniform vec3 uSquare;
       float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-      float bumps(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
       ${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
       ${square ? `{ // The square, brushed on: half the board's width, just over the ring.
         vec2 q = abs(vFlat.xy - vec2(0.0, 0.42)) - vec2(0.352, 0.282) + 0.012;
@@ -49,7 +48,7 @@ function shaded(m: MeshStandardMaterial, square: Color | null): void {
         float dark = mix(smoothstep(-w, w, -k), 0.5, smoothstep(0.7, 1.4, w));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.40, 0.21) * mix(1.0, 0.42, dark), step(0.0004, -vFlat.z));
       #else
-        diffuseColor.rgb *= 0.975 + 0.05 * bumps(vFlat.xy * 150.0);
+        diffuseColor.rgb *= 0.98 + 0.04 * hash(floor(vFlat.xy * 220.0));
       #endif
       diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(0.1, 0.95, vOpen));`);
   };
