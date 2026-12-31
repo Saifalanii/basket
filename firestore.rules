@@ -1,0 +1,35 @@
+rules_version = '2';
+// What may be written to the leaderboard. Pasted into the Firebase console: Firestore, Rules.
+// Everyone may look. A player may only write their own row, and a score there never goes down.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function thisWeek() {
+      return 'w' + string(int((request.time.toMillis() - 345600000) / 604800000));
+    }
+    function number(value, most) {
+      return value is int && value >= 0 && value <= most;
+    }
+    function goodName(name) {
+      return name is string && name.size() < 24 && name.split(' ').size() == 2
+        && name.split(' ')[0] in ['Turbo', 'Lucky', 'Mighty', 'Neon', 'Swift', 'Cosmic', 'Jolly', 'Rapid', 'Golden', 'Silver', 'Sunny', 'Brave', 'Clever', 'Happy', 'Electric', 'Magic', 'Royal', 'Super', 'Hyper', 'Mega', 'Bouncy', 'Sparky', 'Rocky', 'Frosty', 'Stormy', 'Dizzy', 'Funky', 'Groovy', 'Jazzy', 'Snappy', 'Zippy', 'Speedy', 'Nimble', 'Bold', 'Bright', 'Calm', 'Cheery', 'Daring', 'Dandy', 'Epic', 'Fearless', 'Flying', 'Friendly', 'Galactic', 'Gentle', 'Giant', 'Glowing', 'Grand', 'Heroic', 'Icy', 'Jumbo', 'Keen', 'Lively', 'Loyal', 'Lunar', 'Merry', 'Noble', 'Polar', 'Proud', 'Quick', 'Quiet', 'Solar', 'Steady', 'Witty']
+        && name.split(' ')[1] in ['Falcon', 'Comet', 'Otter', 'Rocket', 'Panther', 'Yeti', 'Shark', 'Moose', 'Gecko', 'Tiger', 'Panda', 'Koala', 'Dolphin', 'Eagle', 'Wolf', 'Fox', 'Bear', 'Lion', 'Lynx', 'Puma', 'Badger', 'Bison', 'Camel', 'Cobra', 'Condor', 'Coyote', 'Dragon', 'Hawk', 'Heron', 'Hippo', 'Husky', 'Jaguar', 'Kiwi', 'Lemur', 'Llama', 'Lobster', 'Mammoth', 'Meteor', 'Narwhal', 'Ninja', 'Octopus', 'Orca', 'Ostrich', 'Owl', 'Parrot', 'Pelican', 'Penguin', 'Phoenix', 'Pilot', 'Pirate', 'Puffin', 'Raccoon', 'Raven', 'Rhino', 'Robot', 'Salmon', 'Sloth', 'Sparrow', 'Squid', 'Toucan', 'Turtle', 'Viking', 'Walrus', 'Wizard'];
+    }
+    function goodRow(row) {
+      return row.keys().hasOnly(['name', 'ball', 'score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision', 'at'])
+        && row.keys().hasAll(['name', 'ball', 'score', 'rank', 'accuracy', 'baskets', 'streak', 'power', 'tide', 'smash', 'moving', 'precision', 'at'])
+        && goodName(row.name)
+        && row.ball is string && row.ball.matches('[a-z]{1,16}')
+        && row.at == request.time
+        && row.score > 0 && number(row.score, 400)
+        && number(row.rank, 1000) && number(row.accuracy, 100) && number(row.baskets, 10000000) && number(row.streak, 10000)
+        && number(row.power, 200) && number(row.tide, 10000) && number(row.smash, 10000) && number(row.moving, 10000) && number(row.precision, 10000);
+    }
+    match /boards/{board}/rows/{player} {
+      allow read: if true;
+      allow create: if request.auth.uid == player && (board == 'all' || board == thisWeek()) && goodRow(request.resource.data);
+      allow update: if request.auth.uid == player && (board == 'all' || board == thisWeek()) && goodRow(request.resource.data)
+        && request.resource.data.score >= resource.data.score;
+      allow delete: if request.auth.uid == player;
+    }
+  }
+}

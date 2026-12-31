@@ -7,8 +7,10 @@ import {
   ACHIEVEMENTS, starsOf, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
   COINS_A_BASKET } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
-import { FLAMES, flameAt, flameOf, type Flame, type Standing } from '../game/ranks.ts';
+import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
+import { nth, placesOf, type Card, type Leaderboard, type Row, type Span } from '../online/board.ts';
+import { newName } from '../online/names.ts';
 import { wayTo, type Way } from '../game/ways.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, type NetDesign, PLACES, WALLS, type Wall, THEMES, type Board, type Floor, type Glass, type Place, type Theme } from '../render/themes.ts';
 import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
@@ -31,6 +33,8 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...
   for (const c of children) if (c) el.append(c);
   return el;
 }
+
+const fact = (label: string, value: string | number) => h('div', { cls: 'row' }, h('div', {}, label), h('div', { cls: 'num' }, String(value)));
 
 export type ScreenName = 'menu' | 'hud' | 'results' | 'toy-view' | 'none';
 
@@ -86,6 +90,9 @@ export interface Actions {
   toyTouch(what: 'down' | 'move' | 'up', x: number, y: number): void;
   toyDone(): void;
   resetProgress(): void;
+  online: Leaderboard;
+  /** What others see of this player. */
+  card(): Card;
 }
 
 type Ware = (Flame | BallDesign | HoopDesign | Theme | Floor | Glass | Board | Place | Wall | NetDesign) & { rank?: number; win?: string; price?: number };
@@ -934,18 +941,132 @@ export class UI {
     return '';
   }
 
-  private stats(): void {
+  /** The player's own numbers, and next to them everyone's scores. */
+  private stats(tab: 'mine' | 'board' = 'mine'): void {
+    const { act } = this, page = h('div'), tabs = h('div', { cls: 'pick wide' });
+    const draw = () => {
+      tabs.replaceChildren(...([['mine', 'My stats'], ['board', 'Leaderboard']] as const).map(([id, label]) =>
+        h('button', { 'data-tab': id, 'aria-pressed': id === tab, onclick: () => { act.tap(); if (tab !== id) { tab = id; draw(); } } }, label)));
+      page.replaceChildren(...(tab === 'mine' ? this.numbers() : [this.leaderboard()]));
+    };
+    draw();
+    this.sheet('Stats', [tabs, page]);
+  }
+
+  private numbers(): HTMLElement[] {
     const { totals: t, best } = this.progress.data;
-    const line = (label: string, value: string | number) => h('div', { cls: 'row' }, h('div', {}, label), h('div', { cls: 'num' }, String(value)));
     const mins = Math.floor(t.seconds / 60);
-    this.sheet('Stats', [
-      line('Shot accuracy', t.attempts ? pct(t.baskets / t.attempts) : '–'),
-      line('Baskets', `${t.baskets} of ${t.attempts}`),
-      line('Swishes', t.swish), line('Off the rim', t.rim), line('Off the backboard', t.bank), line('Lucky bounces', t.lucky),
-      line('Longest streak', t.bestStreak),
-      line('Classic best', best.classic), line('Power Play rounds won', best.power), line('High Tide best', best.glass), line('Shatter best', best.smash), line('Moving Target best', best.endless), line('Precision best', best.precision),
-      line('Rounds played', t.rounds), line('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
-    ]);
+    return [
+      fact('Shot accuracy', t.attempts ? pct(t.baskets / t.attempts) : '–'),
+      fact('Baskets', `${t.baskets} of ${t.attempts}`),
+      fact('Swishes', t.swish), fact('Off the rim', t.rim), fact('Off the backboard', t.bank), fact('Lucky bounces', t.lucky),
+      fact('Longest streak', t.bestStreak),
+      fact('Classic best', best.classic), fact('Power Play rounds won', best.power), fact('High Tide best', best.glass), fact('Shatter best', best.smash), fact('Moving Target best', best.endless), fact('Precision best', best.precision),
+      fact('Rounds played', t.rounds), fact('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
+    ];
+  }
+
+  // ---- the leaderboard -------------------------------------------------
+
+  private span: Span = 'week';
+  private ballPicture(id: string): string {
+    const known = BALLS.some((b) => b.id === id) ? id : 'classic';
+    return `background-image:url(${this.act.portraits([known])[known] ?? 'data:,'})`;
+  }
+
+  private leaderboard(): HTMLElement {
+    const { act, act: { online } } = this, page = h('div', { cls: 'board' }), spans = h('div', { cls: 'spans' }), list = h('div', { cls: 'places' });
+    page.append(spans, list, h('p', { cls: 'when' }, 'Best game of Classic. A new week starts on Monday.'));
+    const row = (r: Row, place: number) => {
+      const me = r.id === online.id;
+      return h('button', { cls: me ? 'me' : place <= 3 ? `medal${place}` : '', onclick: () => { act.tap(); this.player(r, me, load); } },
+        h('span', { cls: 'n' }, String(place)), h('i', { style: this.ballPicture(r.ball) }), h('b', {}, me ? `${r.name} (you)` : r.name), h('span', { cls: 'num' }, String(r.score)));
+    };
+    const load = () => {
+      const span = this.span;
+      spans.replaceChildren(...([['week', 'This week'], ['all', 'All time']] as const).map(([id, label]) =>
+        h('button', { 'data-span': id, 'aria-pressed': id === span, onclick: () => { act.tap(); if (this.span !== id) { this.span = id; load(); } } }, label)));
+      if (!list.childElementCount) list.append(h('p', { cls: 'hush', role: 'status' }, 'Fetching the scores…'));
+      online.table(span).then(({ rows, mine }) => {
+        if (!page.isConnected || span !== this.span) return;
+        const draw = () => {
+          const places = placesOf(rows), listed = rows.some((r) => r.id === online.id);
+          const own = { ...act.card(), id: online.id, name: online.name, score: mine.score };
+          list.replaceChildren(...rows.map((r, i) => row(r, places[i])));
+          if (!rows.length) list.append(h('p', { cls: 'hush' }, span === 'week' ? 'Nobody has played yet this week. Be the first.' : 'Nobody has played yet. Be the first.'));
+          if (!online.joined) list.append(h('button', { cls: 'primary', id: 'join', onclick: () => { act.tap(); this.join(load); } }, 'Join'));
+          else if (mine.place && !listed) list.append(h('p', { cls: 'gap', 'aria-hidden': 'true' }, '···'), row(own, mine.place));
+          else if (!listed) list.append(h('p', { cls: 'hush' }, 'Play a game of Classic to get on the list.'));
+        };
+        act.onPortrait(() => { if (page.isConnected) draw(); });
+        draw();
+      }, () => {
+        if (page.isConnected && span === this.span) list.replaceChildren(h('p', { cls: 'hush', role: 'status' }, 'The scores cannot be reached right now. Yours are kept, and sent later.'),
+          h('button', { cls: 'secondary', onclick: () => { act.tap(); list.replaceChildren(); load(); } }, 'Try again'));
+      });
+    };
+    load();
+    return page;
+  }
+
+  /** What others can see of one player. */
+  private player(r: Row, me: boolean, changed: () => void): void {
+    const { act, act: { online } } = this;
+    let sure = false;
+    const leave = h('button', { cls: 'secondary', id: 'leave', onclick: () => {
+      act.tap();
+      if (!sure) { sure = true; leave.textContent = 'Tap again to delete your scores there'; return; }
+      leave.disabled = true; leave.textContent = 'Deleting…';
+      online.leave().then(() => { d.close(); changed(); }, () => { leave.disabled = false; sure = false; leave.textContent = 'No connection. Try again later'; });
+    } }, 'Leave the leaderboard');
+    const d = this.sheet(r.name, [
+      h('div', { cls: 'who' }, h('i', { style: this.ballPicture(r.ball) }), h('div', {}, h('b', {}, `${titleAt(r.rank)}, rank ${r.rank}`), h('p', {}, `${r.score} in Classic`))),
+      fact('Shot accuracy', `${r.accuracy}%`), fact('Baskets', r.baskets), fact('Longest streak', r.streak),
+      fact('Power Play rounds won', r.power), fact('High Tide best', r.tide), fact('Shatter best', r.smash), fact('Moving Target best', r.moving), fact('Precision best', r.precision),
+      me && h('div', { cls: 'stack' }, h('button', { cls: 'secondary', id: 'rename', onclick: () => { act.tap(); d.close(); this.join(changed); } }, 'Change name'), leave),
+    ], { id: 'player' });
+  }
+
+  /** Choose one of the names on offer. Nothing is sent before Join is tapped. */
+  private join(then: () => void): void {
+    const { act, act: { online } } = this;
+    let name = online.name || newName();
+    const shown = h('h2', { cls: 'newname', 'aria-live': 'polite' }, name), problem = h('p', { cls: 'hush', role: 'status' });
+    const go = h('button', { cls: 'primary', id: 'join-now', onclick: () => {
+      act.tap();
+      go.disabled = true; go.textContent = 'One moment…'; problem.textContent = '';
+      online.join(name).then(() => { d.close(); then(); }, () => { go.disabled = false; go.textContent = 'Join'; problem.textContent = 'That did not work. Check the connection and try again.'; });
+    } }, online.joined ? 'Use this name' : 'Join');
+    const d = this.sheet('Your player name', [
+      h('i', { cls: 'newball', style: this.ballPicture(this.progress.data.ball) }), shown,
+      h('p', { cls: 'hush' }, 'Everyone can see this name, your ball, your rank, and your scores and shot stats.'),
+      h('button', { cls: 'secondary', id: 'another', onclick: () => { act.tap(); name = newName(name); shown.textContent = name; } }, 'Another name'),
+      go, problem,
+      h('button', { cls: 'quiet', id: 'not-now', onclick: () => { act.tap(); if (!online.joined) online.decline(); d.close(); then(); } }, online.joined ? 'Keep my name' : 'Not now'),
+    ], { close: null, id: 'naming' });
+  }
+
+  /** After a game of Classic: where it puts the player this week. */
+  private standingLine(s: Session): HTMLElement | null {
+    const { act, act: { online } } = this;
+    if (s.mode !== 'classic' || !s.score || (!online.joined && online.declined)) return null;
+    const line = h('button', { cls: 'standing', id: 'standing' });
+    const look = () => { act.tap(); this.stats('board'); };
+    const fill = () => {
+      if (this.progress.data.settings.aimHelp === 'high') { line.textContent = 'Aim help High does not count on the leaderboard'; line.onclick = look; return; }
+      if (!online.joined) {
+        if (online.declined) { line.remove(); return; }
+        line.textContent = 'Join the leaderboard'; line.onclick = () => { act.tap(); this.join(fill); };
+        return;
+      }
+      line.textContent = 'Finding your place…'; line.onclick = look;
+      online.send().then(() => online.place('week')).then(({ place, score, next }) => {
+        const gap = next - score + 1;
+        line.replaceChildren(h('strong', {}, nth(place)), place === 1 ? 'this week. Nobody is ahead of you' : `this week, ${gap} ${gap === 1 ? 'point' : 'points'} to pass the next`);
+      }).catch(() => { line.textContent = 'No connection. Your score is sent later'; });
+    };
+    fill();
+    return line;
   }
 
   /** The shelf that was open last. */
@@ -1543,6 +1664,7 @@ export class UI {
       total,
       h('div', { cls: 'foot panel' },
       versus,
+      this.standingLine(s),
       h('div', { cls: 'facts' },
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),

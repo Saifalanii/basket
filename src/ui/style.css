@@ -418,3 +418,20 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .earned { z-index: 1; translate: -50% 0; padding: 5px 15px 6px; border-radius: 18px; background: #fff; box-shadow: 0 2px 8px #0004; color: #3a0f8f; font: 800 30px/1 var(--big); animation: earned .35s cubic-bezier(.2,1.6,.4,1); }
 @keyframes earned { from { transform: scale(.3); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .earned { animation: none; } }
+
+/* The leaderboard. */
+.pick.wide { margin: 2px 0 10px; } .pick.wide button { flex: 1; min-height: 44px; font-size: 16.5px; }
+.spans { display: flex; justify-content: center; gap: 22px; margin-bottom: 4px; } .spans button { min-height: 44px; padding: 0 6px; font-weight: 700; font-size: 16.5px; color: var(--dim); }
+.spans button[aria-pressed=true] { color: var(--pop); box-shadow: inset 0 -3px 0 -0.5px var(--pop); }
+.places { display: grid; gap: 1px; min-height: 200px; align-content: start; }
+.places > button:not(.primary, .secondary) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 3px 12px; border-radius: 15px; text-align: left; }
+.places .n { flex: none; width: 34px; height: 30px; display: grid; place-items: center; font: 850 24px/1 var(--big); color: #ffffffa6; }
+.places [class^=medal] .n { width: 30px; margin: 0 2px; border-radius: 50%; font-size: 21px; color: #3a1c00; } .places .medal1 .n { background: #ffd23e; } .places .medal2 .n { background: #d5dbe6; } .places .medal3 .n { background: #e69a5c; }
+.places i, .who i { flex: none; width: 38px; height: 38px; border-radius: 50%; background: center / cover; } .places b { flex: 1; min-width: 0; font-size: 17.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .places .num { font-size: 28px; }
+.places > button.me:not(.primary) { background: var(--pop); color: #2a0f5c; } .places .me .n { color: #2a0f5c; }
+.places .gap { text-align: center; line-height: 16px; letter-spacing: 3px; font-weight: 800; } .places .primary { margin: 12px 0 6px; } .places .hush { padding: 26px 10px; }
+.hush, .board .when { text-align: center; text-wrap: balance; } .board .when { font-size: 14.5px; margin-top: 10px; }
+.who { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; } .who i { width: 72px; height: 72px; } .who b { font: 800 27px/1.1 var(--big); }
+.newball { display: block; width: 104px; height: 104px; margin: 6px auto 0; border-radius: 50%; background: center / cover; } .newname { margin: 12px 0 6px; text-align: center; font: 900 46px/1.02 var(--big); }
+#naming .secondary { width: 100%; margin: 16px 0 12px; } #naming .hush:empty { display: none; } #naming .primary + .hush { margin-top: 16px; } .quiet { display: block; width: 100%; min-height: 48px; margin-top: 12px; font-weight: 650; color: var(--dim); }
+.standing { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 46px; margin: 2px 0 10px; padding: 6px 12px; border-radius: 16px; background: #ffffff1c; font-weight: 700; font-size: 16px; } .standing strong { font: 850 27px/1 var(--big); color: var(--pop); }

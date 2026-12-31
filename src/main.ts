@@ -1,3 +1,4 @@
+import { Leaderboard, type Card } from './online/board.ts';
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
 import { flameAt, flameOf, FLAMES } from './game/ranks.ts';
@@ -616,6 +617,7 @@ function endRound(): void {
   stage.fire.goal = 0;
   releaseScreen();
   const outcome = progress.record(session);
+  if (session.mode === 'classic' && settings().aimHelp !== 'high') online.played(session.score);
   const promoted = outcome.after.rank > outcome.before.rank;
   if (promoted) { stage.setFlame(outcome.after.rank <= FLAMES.length ? flameAt(outcome.after.rank) : flameOf(progress.data.flame)); stage.fire.goal = 1; stage.confetti.burst(60); } // show off the new flame
   ui.results(session, outcome, () => sound.tick(false));
@@ -637,7 +639,20 @@ function pause(): void {
   ui.pauseSheet(session?.mode === 'endless', recorder.state === 'full');
 }
 
+/** What the leaderboard shows of this player. */
+const card = (): Card => {
+  const { ball, best, totals: t } = progress.data;
+  return { ball, rank: progress.standing.rank, accuracy: t.attempts ? Math.round((100 * t.baskets) / t.attempts) : 0, baskets: t.baskets, streak: t.bestStreak,
+    power: best.power, tide: best.glass, smash: best.smash, moving: best.endless, precision: best.precision };
+};
+const online = new Leaderboard(storage, card);
+const sendScores = (): void => { void online.send().catch(() => {}); };
+addEventListener('online', sendScores);
+setTimeout(sendScores, 6000);
+
 const ui = new UI(document.getElementById('ui')!, progress, {
+  online,
+  card,
   tap() { sound.unlock(); sound.tap(); },
   play: (mode, challenge) => requestPlay(mode, challenge ?? null),
   pause,
