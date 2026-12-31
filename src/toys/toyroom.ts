@@ -13,24 +13,30 @@ import { Balloon } from './balloon.ts';
 import { Cradle } from './cradle.ts';
 import { Lava } from './lava.ts';
 import { Toxic } from './toxic.ts';
+import { Fuji } from './fuji.ts';
+import { LondonEye } from './eye.ts';
+import { MagicLamp } from './lamp.ts';
+import { FrozenPenguin } from './penguin.ts';
 import type { Toy } from './parts.ts';
 
 import { flavourAt, type ToyId } from './list.ts';
 
 const FOV = 26;
 /** How each toy stands at first. */
-const HOME: Partial<Record<ToyId, Euler>> = { bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2), earth: new Euler(0.35, -0.25, 0), cradle: new Euler(0, 0.38, 0) };
+const HOME: Partial<Record<ToyId, Euler>> = { bottle: new Euler(0.1, 0.42, 0.05), juice: new Euler(0, 0, Math.PI / 2), earth: new Euler(0.35, -0.25, 0), cradle: new Euler(0, 0.38, 0), penguin: new Euler(0, -0.28, 0) };
 const UPRIGHT = new Euler();
 const MAKE: Record<ToyId, () => Toy> = {
   globe: () => new Globe(winter()), jungle: () => new Globe(jungle()), juice: () => new Juice(), bottle: () => new Bottle(),
   hourglass: () => new Hourglass(), eight: () => new EightBall(), marbles: () => new Marbles(), lava: () => new Lava(),
   earth: () => new Earth(), balloon: () => new Balloon(), cradle: () => new Cradle(), toxic: () => new Toxic(),
+  fuji: () => new Fuji(), eye: () => new LondonEye(), lamp: () => new MagicLamp(), penguin: () => new FrozenPenguin(),
 };
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
   globe: [1.14, 1.3, 0.13, -0.13], jungle: [1.14, 1.3, 0.13, -0.13], bottle: [1.3, 1.3, 0.24, 0], juice: [0.84, 1.74, 0.13, 0.03],
   hourglass: [0.7, 1.4, 0.12, -0.08], eight: [1.14, 1.3, 0.06, -0.08], marbles: [0.8, 1.55, 0.13, -0.05], lava: [0.78, 1.84, 0.08, 0.02],
   earth: [1.12, 1.3, 0, -0.04], balloon: [1.14, 1.3, 0, 0], cradle: [1.22, 1.3, 0.2, 0], toxic: [0.86, 1.62, 0.2, 0.02],
+  fuji: [1.14, 1.35, 0.27, -0.2], eye: [1.08, 1.4, 0.08, -0.02], lamp: [1.30, 1.35, 0.13, 0.12], penguin: [1.04, 1.36, 0.16, -0.12],
 };
 /**
  * The light in the room for each toy: how bright the wall is, the sun and all around, and the foot it stands on, if it
@@ -45,6 +51,10 @@ const MOOD: Record<ToyId, Mood> = {
   lava: { wall: 0.3, sun: 0.7, sky: 0.42, foot: [-1.36, 0.515] },
   earth: { wall: 0.07, sun: 2, sky: 0.85, stars: true },
   toxic: { wall: 0.2, sun: 1.0, sky: 0.45, foot: [-1.125, 0.62] },
+  fuji: { wall: 0.62, sun: 2.1, sky: 0.8, foot: [-0.99, 1.1] },
+  eye: { wall: 0.24, sun: 1.5, sky: 0.75, foot: [-1.2, 1.03] },
+  lamp: { wall: 0.5, sun: 2.0, sky: 0.75, foot: [-0.92, 0.42] },
+  penguin: { ...DAY, foot: [-1.17, 0.9] },
   balloon: DAY,
   cradle: { ...DAY, foot: [-0.86, 1.1, 0.6] },
 };

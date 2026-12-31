@@ -443,3 +443,29 @@ test('the practice goes from tilting to two baskets, and pays nothing', () => {
   assert.ok(s.over && s.step === 'done');
   assert.equal(new Progress(null).deposit(s), 0);
 });
+
+test('each journey is unlocked by baskets, and its toy by a feat in that place', () => {
+  const steps: [string, string, number][] = [['tokyo', 'fuji', 10000], ['london', 'eye', 12500], ['sahara', 'lamp', 15000], ['antarctica', 'penguin', 20000]];
+  for (const [id, toyId, baskets] of steps) {
+    const place = PLACES.find((x) => x.id === id)!, toy = TOYS.find((t) => t.id === toyId)!;
+    assert.equal(toy.place, id);
+    assert.equal(new Progress(memory(`{"totals":{"baskets":${baskets - 1}}}`)).unlocked(place), false, id);
+    const p = new Progress(memory(`{"totals":{"baskets":${baskets}}}`));
+    assert.ok(p.unlocked(place), id);
+    const feat = (points: number) => {
+      const s = new Session(id === 'london' ? 'endless' : id === 'antarctica' ? 'glass' : 'classic');
+      if (id === 'tokyo') for (let i = 0; i < points; i++) make(s, 'rim');
+      else if (id === 'sahara') s.tally.lucky = points;
+      else while (s.result < points) make(s, 'rim');
+      s.finish();
+      return p.record(s).unlocked.map((a) => a.id);
+    };
+    feat(60);
+    assert.equal(p.unlocked(toy), false, `${toyId} is not won anywhere else`);
+    p.data.place = id;
+    feat(5);
+    assert.equal(p.unlocked(toy), false, `${toyId} takes more than that`);
+    assert.ok(feat(60).includes(toy.needs), toyId);
+    assert.ok(p.unlocked(toy));
+  }
+});

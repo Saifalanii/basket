@@ -30,6 +30,7 @@ import { ForestView } from './forest.ts';
 import { MoonView } from './moon.ts';
 import { RoofView } from './roof.ts';
 import { RuinsView } from './ruins.ts';
+import { TravelView } from './travels.ts';
 import { CatView } from './cat.ts';
 import { createStudioEnvironment } from './studio.ts';
 
@@ -57,6 +58,14 @@ const LIGHTS: Record<string, Light> = {
   moon: { sun: ['#fffaf0', 3.1], sky: ['#8f9ecf', 0.3], lamp: ['#5f9dff', 2.2, 0.95, 1.3, -1.0], shine: 0.16 },
   // A low sun through dust and smoke: orange from behind, brown from all around.
   ruins: { sun: ['#ffd9ae', 1.7], sky: ['#dcb79a', 0.98], lamp: ['#ff8a3a', 1.1, 0.9, 0.5, -1.3], shine: 0.16 },
+  // Neon from both sides of the street: blue all around, pink close by.
+  tokyo: { sun: ['#fff0f6', 1.25], sky: ['#b9b4ff', 1.05], lamp: ['#ff4fa0', 2.2, -0.9, 0.7, -1.2], shine: 0.24 },
+  // The last of the day, and the lamps along the river.
+  london: { sun: ['#e9edff', 1.3], sky: ['#aebdf0', 1.12], lamp: ['#ffc070', 1.7, 0.9, 0.4, -1.2], shine: 0.2 },
+  // The sun goes down behind the dunes, and the sand glows.
+  sahara: { sun: ['#ffe0b0', 2.1], sky: ['#ffcfae', 1.12], lamp: ['#ff9a4a', 1.2, 0.6, -0.9, -1.0], shine: 0.2 },
+  // Moonlight on snow, and green from the sky.
+  antarctica: { sun: ['#e6f2ff', 1.7], sky: ['#a9cdf2', 1.0], lamp: ['#3dffa0', 1.5, -0.7, 1.3, -1.2], shine: 0.24 },
 };
 
 /**
@@ -80,7 +89,7 @@ export class Stage {
   private cracks_: CracksView | null = null;
   private water_: SeaView | null = null;
   /** Only built for who wants them. */
-  private readonly places: Record<string, BeachView | ForestView | RoofView | MoonView | RuinsView> = {};
+  private readonly places: Record<string, BeachView | ForestView | RoofView | MoonView | RuinsView | TravelView> = {};
   private readonly tank = new TankView();
   /** How far the view has stepped back to show the case, 0 to 1. */
   private outside = 0;
@@ -247,7 +256,7 @@ export class Stage {
     if (this.arrived.has(id)) { this.showPlace(id); return; }
     let view = this.places[id];
     if (!view) {
-      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : new BeachView());
+      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : id === 'beach' ? new BeachView() : new TravelView(id));
       view.group.visible = false;
     }
     this.arriving = view.loaded.then(() => this.prepare(view.group, ...(id === 'ruins' ? [this.room.group] : []))).then(() => {

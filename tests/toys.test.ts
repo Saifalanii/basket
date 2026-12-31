@@ -199,3 +199,56 @@ test('the snow hangs in the water for a while, and then lies down', async () => 
   run(30, 0);
   assert.ok(g.flying < 0.05, `after 36 s ${g.flying}`);
 });
+
+test('Mount Fuji wakes when it is shaken, throws out rock and lava, and goes back to sleep', async () => {
+  const { Fuji } = await import('../src/toys/fuji.ts');
+  const f = new Fuji(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { let n = 0; for (let i = 0; i < seconds * 60; i++) { f.update(1 / 60, down, still, shake); if (f.boom()) n++; } return n; };
+  assert.equal(run(5, 0), 0);
+  assert.ok(f.heat < 0.01);
+  assert.equal(run(3, 0.9), 1, 'it blows once');
+  assert.ok(f.heat > 0.7 && f.flow > 0.3, `${f.heat} ${f.flow}`);
+  run(30, 0);
+  assert.ok(f.heat < 0.03 && f.flow === 0, `asleep again ${f.heat} ${f.flow}`);
+});
+
+test('the London Eye turns by itself, with a finger and with a tilt, and a shake sets off fireworks', async () => {
+  const { LondonEye } = await import('../src/toys/eye.ts');
+  const e = new LondonEye(), still = new Vector3();
+  const run = (seconds: number, x: number, shake: number) => { let n = 0; for (let i = 0; i < seconds * 60; i++) { e.update(1 / 60, new Vector3(x, -1, 0), still, shake); n += e.bangs(); } return n; };
+  assert.equal(run(4, 0, 0), 0);
+  assert.ok(e.angle > 0.4 && e.angle < 1);
+  run(3, 0.4, 0);
+  assert.ok(e.speed < -0.5, 'it follows the tilt');
+  for (let i = 0; i < 20; i++) { const a = i * 0.08; e.take(i ? 'move' : 'down', Math.cos(a) * 0.9, 0.16 + Math.sin(a) * 0.9); e.update(1 / 60, new Vector3(0, -1, 0), still, 0); }
+  e.take('up', 0, 0);
+  assert.ok(e.speed > 3, `it follows the finger ${e.speed}`);
+  assert.ok(run(3, 0, 0.9) > 3, 'fireworks');
+  run(12, 0, 0);
+  assert.ok(e.speed > 0.1 && e.speed < 0.3 && run(3, 0, 0) === 0, 'and all is calm again');
+});
+
+test('the magic lamp smokes when it is rubbed, not when the finger is beside it', async () => {
+  const { MagicLamp } = await import('../src/toys/lamp.ts');
+  const l = new MagicLamp(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const rub = (seconds: number, y: number) => { let n = 0; l.take('down', 0, y); for (let i = 0; i < seconds * 60; i++) { l.take('move', 0.45 * Math.sin(i / 7), y); l.update(1 / 60, down, still, 0); if (l.genie()) n++; } l.take('up', 0, y); return n; };
+  assert.equal(rub(4, 1.2), 0);
+  assert.ok(l.energy < 0.05);
+  assert.equal(rub(5, -0.2), 1, 'the smoke bursts out once');
+  assert.ok(l.energy > 0.55 && l.rubbing > 0.3);
+  for (let i = 0; i < 1500; i++) l.update(1 / 60, down, still, 0);
+  assert.ok(l.energy < 0.05 && l.rubbing < 0.01);
+});
+
+test('the penguin gets out when the ice is shaken to pieces, and it freezes over again', async () => {
+  const { FrozenPenguin } = await import('../src/toys/penguin.ts');
+  const p = new FrozenPenguin(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { const all: string[] = []; for (let i = 0; i < seconds * 60; i++) { p.update(1 / 60, down, still, shake); for (let c = p.heard(); c; c = p.heard()) all.push(c); } return all; };
+  assert.deepEqual(run(10, 0.05), []);
+  const said = run(2, 0.9);
+  assert.equal(said.filter((c) => c === 'crack').length, 4);
+  assert.ok(said.includes('burst') && p.free > 5);
+  const after = run(14, 0);
+  assert.ok(after.includes('freeze') && after.includes('squawk'));
+  assert.ok(p.free === 0 && p.ice === 1 && p.cracked === 0);
+});

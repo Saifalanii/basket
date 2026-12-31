@@ -110,6 +110,10 @@ export const PLACES: Place[] = [
   { id: 'roof', name: 'City Roof', needs: 'rooftop', view: ['#1d1b3a', '#2a2450', '#4a2f86', '#7a4a6a', '#5a3b34', '#4a3a34'] },
   { id: 'moon', name: 'Moon', needs: 'liftoff', view: ['#0b0b16', '#14122a', '#1c1838', '#2a2a34', '#8a8883', '#6f6c68'] },
   { id: 'ruins', name: 'Apocalypse', needs: 'laststand', view: ['#1a1212', '#3a2118', '#8a4a20', '#b86c30', '#4a3626', '#3a3028'] },
+  { id: 'tokyo', name: 'Tokyo', needs: 'redeye', view: ['#1b1028', '#2a1d44', '#4a3a70', '#6a5570', '#2b2836', '#23222c'] },
+  { id: 'london', name: 'London', needs: 'teatime', view: ['#2a3a66', '#4a5f92', '#8d8fae', '#b9977a', '#5b5f6b', '#494c57'] },
+  { id: 'sahara', name: 'Sahara', needs: 'caravan', view: ['#4a78c8', '#8d9fd0', '#e0b3b0', '#ffc27a', '#cf6f34', '#a8501f'] },
+  { id: 'antarctica', name: 'Antarctica', needs: 'frostbite', view: ['#070f24', '#0c2338', '#14503f', '#1a4a5c', '#7fb4d0', '#6a9cbc'] },
 ];
 
 /** The wall behind the hoop, where there is something to see through it. */
