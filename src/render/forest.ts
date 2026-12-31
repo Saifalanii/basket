@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, ShaderMaterial, type Texture,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
-import { beside, noise } from './beach.ts';
+import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
 
@@ -39,7 +39,7 @@ export class ForestView {
     vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
-    const g = new PlaneGeometry(5.6, 6.4, 130, 160).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const g = onwards(new PlaneGeometry(5.6, 6.4, 130, 160).rotateX(-Math.PI / 2).translate(0, 0, -2));
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3), green = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = earth(x, z), side = beside(x, z), drop = side < 0 ? y : 0, atSide = Math.abs(x) > 1 && z > -ROOM.depth - 0.02;

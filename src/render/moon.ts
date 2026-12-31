@@ -2,7 +2,7 @@ import {
   BufferAttribute, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
-import { beside, noise } from './beach.ts';
+import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields, yieldsToo } from './press.ts';
 
@@ -39,7 +39,7 @@ export class MoonView {
     vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
-    const g = new PlaneGeometry(5.6, 5.6, 150, 150).rotateX(-Math.PI / 2).translate(0, 0, -1.6);
+    const g = onwards(new PlaneGeometry(5.6, 5.6, 150, 150).rotateX(-Math.PI / 2).translate(0, 0, -1.6));
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3), n = new Vector3(), c = new Color();
     const high = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) p.setY(i, high[i] = dust(p.getX(i), p.getZ(i)));

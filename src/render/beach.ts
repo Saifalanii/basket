@@ -24,6 +24,12 @@ export function beside(x: number, z: number): number {
   const r = z < -ROOM.depth / 2 ? 0.01 : 0.27, hw = 0.075 + sideAt(Math.max(-ROOM.depth, z)), hd = ROOM.depth / 2 + 0.075, qx = Math.abs(x) - hw + r, qz = Math.abs(z + ROOM.depth / 2) - hd + r;
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
 }
+/** The nearest row of a ground goes on far to the front: the view moves up when the case has broken. */
+export function onwards(g: PlaneGeometry): PlaneGeometry {
+  const p = g.attributes.position;
+  for (let i = p.count - g.parameters.widthSegments - 1; i < p.count; i++) p.setZ(i, 4.5);
+  return g;
+}
 /** What the wind leaves: soft hollows between long, narrow crests. */
 function dunes(x: number, z: number): number {
   const wx = x + 0.5 * noise(x * 0.9 + 3, z * 0.9), wz = z + 0.55 * noise(x * 0.8, z * 0.8 + 9);
@@ -86,7 +92,7 @@ export class BeachView {
     vista.renderOrder = -10; this.sea.depthWrite = false;
     this.group.add(vista);
 
-    const nx = 130, nz = 160, g = new PlaneGeometry(5.6, 6.4, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const nx = 130, nz = 160, g = onwards(new PlaneGeometry(5.6, 6.4, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, -2));
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = sand(x, z), drop = beside(x, z) < 0 ? y : 0, atSide = Math.abs(x) > 1 && z > -ROOM.depth - 0.02;

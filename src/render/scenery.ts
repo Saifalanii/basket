@@ -1,7 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Mesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Shape, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, CapsuleGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, PlaneGeometry, ShaderMaterial, Shape, Vector2,
 } from 'three';
-import { noise } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
 
@@ -135,61 +134,43 @@ function lantern(clock: Clock, x: number, z: number, size: number): Object3D {
   return all;
 }
 
-/** Corals that grow beside the case, with the light of the waves running over them. */
-export function corals(clock: Clock): Scenery {
+/** Upright pictures of what stands on the ground, made in Blender from where the camera is (tools/vista.py), the furthest first. They are clear where the ground is, but for the shadows. */
+function stands(rows: { file: string; at: [x0: number, x1: number, y0: number, y1: number, z: number] }[], change?: (m: MeshBasicMaterial) => void): { all: Group; loaded: Promise<unknown> } {
   const all = new Group();
-  const skin = (colour: string, deep: string, paint: string) => {
-    const m = new MeshLambertMaterial({ color: colour }), d = new Color(deep).convertLinearToSRGB();
+  const loaded = Promise.all(rows.map(async ({ file, at: [x0, x1, y0, y1, z] }, i) => {
+    const m = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), mesh = new Mesh(new PlaneGeometry(x1 - x0, y1 - y0, 24, 4), m);
+    change?.(m); yields(m);
+    mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); mesh.renderOrder = -4.9 + i * 0.1; mesh.visible = false; all.add(mesh);
+    m.map = await picture(file); m.needsUpdate = true; mesh.visible = true;
+  }));
+  return { all, loaded };
+}
+
+/** Slabs of old sea ice, pushed up over each other and half snowed in. */
+export function slabs(): Scenery {
+  const { all, loaded } = stands([{ file: 'ice-middle.webp', at: [-2, 2, -0.06, 0.8, -2.95] }, { file: 'ice-front.webp', at: [-1.9, 1.9, -0.06, 0.66, -2.36] }]);
+  return { things: [all], loaded };
+}
+
+/** A reef behind the case, with the light of the waves running over it. */
+export function corals(clock: Clock): Scenery {
+  const { all, loaded } = stands([
+    { file: 'reef-back.webp', at: [-2.2, 2.2, -0.05, 0.95, -3.55] }, { file: 'reef-middle.webp', at: [-2, 2, -0.06, 0.8, -2.95] }, { file: 'reef-front.webp', at: [-1.9, 1.9, -0.06, 0.66, -2.36] },
+  ], (m) => {
     m.onBeforeCompile = (s) => {
       s.uniforms.uTime = clock;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO, vW;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvO = position; vec4 at = vec4(position, 1.0);
-        #ifdef USE_INSTANCING
-          at = instanceMatrix * at;
-        #endif
-        vW = (modelMatrix * at).xyz;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO, vW; uniform float uTime; ${WAVES}
-        float h(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.7))) * 43758.55); }
-        float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
-        .replace('#include <map_fragment>', `float k = 1.0; ${paint} diffuseColor.rgb = mix(vec3(${d.r.toFixed(3)}, ${d.g.toFixed(3)}, ${d.b.toFixed(3)}) * 0.5, diffuseColor.rgb, k);`)
-        .replace('#include <opaque_fragment>', 'outgoingLight *= vec3(0.72, 0.95, 1.05) * (0.78 + 0.75 * waves(vW.xz + vW.y * 0.4, uTime));\n#include <opaque_fragment>');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime; ${WAVES}`).replace('#include <opaque_fragment>', 'outgoingLight *= 1.12 + 0.75 * waves(vec2(vW.x, vW.z - vW.y * 1.6), uTime);\n#include <opaque_fragment>');
     };
-    const key = colour + deep; yields(m); m.customProgramCacheKey = () => key + paint;
-    return m;
-  };
-  // Brain coral: winding ridges.
-  const dome = new IcosahedronGeometry(1, 5), p = dome.attributes.position as BufferAttribute, v = new Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.16 * (noise(v.x * 1.7 + 4, v.z * 1.7 + v.y) - 0.5); p.setXYZ(i, v.x * k, v.y * k * 0.78, v.z * k); }
-  dome.computeVertexNormals();
-  const ridges = 'vec3 q = vO * 5.0; q += 1.6 * vec3(n(q * 0.7), n(q * 0.7 + 5.0), n(q * 0.7 + 9.0)); k = smoothstep(0.02, 0.26, abs(sin(q.x * 3.2 + 2.0 * n(q)) * cos(q.z * 1.4 + q.y))); k = k * (0.75 + 0.25 * n(vO * 30.0));';
-  for (const [x, z, s, c, d] of [[-1.36, -1.0, 0.17, '#c9a23a', '#5a4a18'], [1.42, -1.75, 0.27, '#a8c25a', '#3b5522'], [-0.42, -2.95, 0.24, '#c9a050', '#4a3a18'], [1.23, 0.0, 0.055, '#d9b04a', '#5a4a18']] as const) {
-    const m = new Mesh(dome, skin(c, d, ridges)); m.position.set(x, s * 0.3, z); m.rotation.y = x * 5; m.scale.setScalar(s); all.add(m);
-  }
-  // Fingers in a bunch, thicker at the tip and pale there, where they grow.
-  const finger = new CapsuleGeometry(0.075, 0.9, 3, 8, 7), f = finger.attributes.position as BufferAttribute;
-  for (let i = 0; i < f.count; i++) { v.fromBufferAttribute(f, i); const k = 0.85 + 0.2 * (v.y + 0.5) + 0.45 * (noise(v.x * 16 + 8, v.y * 9 + v.z * 13) - 0.5); f.setXYZ(i, v.x * k, v.y + 0.5, v.z * k); }
-  finger.computeVertexNormals();
-  const knobs = 'k = (0.35 + 0.65 * smoothstep(0.0, 0.7, vO.y)) * (0.72 + 0.4 * n(vO * 34.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.80), 0.42 * smoothstep(0.80, 1.05, vO.y));';
-  for (const [x, z, s, many, c, d] of [[1.33, -0.82, 0.19, 60, '#ff6f7d', '#8c1f45'], [-1.50, -1.75, 0.29, 70, '#a56bff', '#3f1f86'], [0.62, -2.8, 0.27, 74, '#e8683a', '#6e2a18'], [-1.24, -0.12, 0.08, 40, '#ff8fb0', '#8c1f45'], [0.0, -3.1, 0.2, 56, '#d58fc4', '#5c2f6a']] as const) {
-    const bunch = new InstancedMesh(finger, skin(c, d, knobs), many), o = new Object3D();
-    for (let i = 0; i < many; i++) { const a = i * 2.4, r = Math.sqrt(i / many); o.position.set(0.55 * r * Math.cos(a), -0.12, 0.55 * r * Math.sin(a)); o.rotation.set(0.95 * r * Math.sin(a), 0, -0.95 * r * Math.cos(a)); const k = 1.02 - 0.45 * r + 0.42 * noise(i * 1.7, 3); o.scale.set(k, k, k); o.updateMatrix(); bunch.setMatrixAt(i, o.matrix); }
-    bunch.position.set(x, 0, z); bunch.scale.setScalar(s); bunch.frustumCulled = false; all.add(bunch);
-  }
-  // Tube sponges.
-  const tube = new LatheGeometry([[0.02, 0.62], [0.11, 0.7], [0.15, 1.0], [0.19, 1.03], [0.215, 0.98], [0.20, 0.7], [0.16, 0.3], [0.13, 0]].map(([x, y]) => new Vector2(x, y)), 26), hollow = 'k = 0.35 + 0.65 * smoothstep(0.0, 0.8, vO.y); k *= 0.75 + 0.4 * n(vO * vec3(26.0, 9.0, 26.0)); k *= mix(0.12, 1.0, smoothstep(0.10, 0.19, length(vO.xz) + step(vO.y, 0.6)));', sponge = skin('#ffd23e', '#7a4a10', hollow), violet = skin('#8f7be0', '#2b2768', hollow);
-  for (const [x, z, s, lean] of [[1.60, -1.15, 0.30, -0.14], [1.70, -1.02, 0.22, -0.3], [1.52, -1.02, 0.18, 0.12]]) { const m = new Mesh(tube, sponge); m.position.set(x, -0.02, z); m.rotation.z = lean; m.scale.setScalar(s); all.add(m); }
-  for (const [x, z, s, lean] of [[-1.05, -2.75, 0.42, 0.1], [-1.22, -2.68, 0.3, 0.26], [-0.95, -2.62, 0.24, -0.16]]) { const m = new Mesh(tube, violet); m.position.set(x, -0.02, z); m.rotation.z = lean; m.scale.setScalar(s); all.add(m); }
-  // A starfish.
-  const star = new ConeGeometry(1, 0.35, 60, 4), q = star.attributes.position as BufferAttribute;
-  for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), k = 0.42 + 0.58 * Math.abs(Math.cos(a * 2.5)) ** 2.4; q.setXYZ(i, q.getX(i) * k, q.getY(i), q.getZ(i) * k); }
-  star.computeVertexNormals();
-  const red = new Mesh(star, skin('#ff5a2a', '#8a1f10', 'k = 0.7 + 0.5 * n(vO * 24.0);')); red.position.set(-1.29, 0.035, -0.44); red.rotation.set(0.12, 0.4, 0.12); red.scale.setScalar(0.062); all.add(red);
-  return { things: [all, fishes(clock)] };
+    m.customProgramCacheKey = () => 'reef';
+  });
+  return { things: [all, fishes(clock)], loaded };
 }
 
 /** The net of light that the waves above throw on what lies below. */
 export const WAVES = /* glsl */ `
 float waves(vec2 p, float t) {
-  p *= 4.2; vec2 q = p; float c = 1.0;
-  for (int i = 0; i < 3; i++) { float s = t * 0.55 * (1.0 - 0.28 * float(i)); q = p + vec2(cos(s - q.x) + sin(s + q.y), sin(s - q.y) + cos(s + q.x)); c += 1.0 / length(vec2(p.x / (sin(q.x + s) / 0.022), p.y / (cos(q.y + s) / 0.022)) + 0.0001); }
+  p = p * 4.2 - 250.0; vec2 q = p; float c = 1.0;
+  for (int i = 0; i < 3; i++) { float s = t * 0.55 * (1.0 - 0.28 * float(i)); q = p + vec2(cos(s - q.x) + sin(s + q.y), sin(s - q.y) + cos(s + q.x)); c += 1.0 / length(vec2(p.x / (sin(q.x + s) / 0.005), p.y / (cos(q.y + s) / 0.005)) + 0.0001); }
   c = 1.17 - pow(c / 3.0, 1.4); return clamp(pow(abs(c), 8.0), 0.0, 1.0);
 }`;

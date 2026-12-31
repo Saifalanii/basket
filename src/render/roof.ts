@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, Color, CustomBlending, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
-import { beside, noise } from './beach.ts';
+import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
 
@@ -50,7 +50,7 @@ export class RoofView {
     wall.renderOrder = -7;
     this.ground.add(wall);
 
-    const g = new PlaneGeometry(5.6, 6.4, 100, 120).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const g = onwards(new PlaneGeometry(5.6, 6.4, 100, 120).rotateX(-Math.PI / 2).translate(0, 0, -2));
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3);
     const warm = new Color('#ffdcb4'), city = new Color('#9a96ff'), c = new Color();
     /** Warm under the bulbs, violet where only the city reaches. */

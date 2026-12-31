@@ -7,10 +7,10 @@ export const FILES: Record<string, string[]> = {
   tokyo: ['tar.jpg', 'tokyo.jpg'],
   london: ['setts.jpg', 'london.jpg'],
   sahara: ['sand.jpg', 'sahara.jpg'],
-  antarctica: ['snow.jpg', 'antarctica.jpg'],
+  antarctica: ['snow.jpg', 'antarctica.jpg', 'ice-front.webp', 'ice-middle.webp'],
   paris: ['pave.jpg', 'paris.jpg'],
   graveyard: ['graves.jpg', 'graveyard.jpg', 'stone.jpg'],
-  reef: ['sand.jpg', 'reef.jpg'],
+  reef: ['sand.jpg', 'reef.jpg', 'reef-front.webp', 'reef-middle.webp', 'reef-back.webp'],
   window: ['window.jpg'],
   ruins: ['tar.jpg', 'ruins.jpg', 'grime.jpg'],
 };

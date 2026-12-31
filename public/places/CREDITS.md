@@ -28,3 +28,5 @@
 | `graves` | https://polyhaven.com/a/forest_leaves_02. CC0. |
 | `stone` | https://polyhaven.com/a/mossy_rock. CC0. |
 | `window` | Made in Blender for this game: the window, the sill and every drop. The garden behind the glass is out of focus: https://polyhaven.com/a/tiergarten. CC0. |
+| `reef-front`, `reef-middle`, `reef-back` | Rendered in Blender (`tools/reef.py`) from scans of real corals by the Smithsonian's National Museum of Natural History, Smithsonian Open Access, CC0: *Pocillopora damicornis* (USNM 81450, 44359), *P. meandrina* (89696), *P. molokensis* (20996), *Acropora palmata* (3968), *A. cervicornis* (1171477), *A. secale* (268), *Diploria labyrinthiformis* (74947), *Montipora danae* (307), *Goniastrea favulus* (91201), *Porites monticulosa* (664), *Heliopora coerulea* (45123), *Astraea curta* (14), *A. favistella* (73), *A. pulchra* (74). The rocks are https://polyhaven.com/a/rock_07 and https://polyhaven.com/a/boulder_01. CC0. The colours are ours. |
+| `ice-front`, `ice-middle` | Made in Blender for this game (`tools/ice.py`). |

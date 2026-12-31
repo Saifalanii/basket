@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
-import { beside, noise } from './beach.ts';
+import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
 
@@ -30,7 +30,7 @@ export class RuinsView {
     vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
-    const g = new PlaneGeometry(5.6, 6.4, 100, 120).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const g = onwards(new PlaneGeometry(5.6, 6.4, 100, 120).rotateX(-Math.PI / 2).translate(0, 0, -2));
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3), wear = new Float32Array(p.count * 2), c = new Color();
     /** The low sun behind, and the shade of the case. */
     const light = (x: number, z: number) => {

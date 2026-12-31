@@ -1,11 +1,11 @@
 import {
-  BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3, type Texture,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3, type Texture,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
-import { beside, noise } from './beach.ts';
+import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
-import { corals, graves, WAVES, type Scenery } from './scenery.ts';
+import { corals, graves, slabs, WAVES, type Scenery } from './scenery.ts';
 
 /** What sets one place apart from the next. */
 interface Trip {
@@ -19,7 +19,6 @@ interface Trip {
   /** Where the ground gives way to the picture behind it. */
   ends: [from: number, to: number];
   drift: Drift;
-  stones?: { many: number; kinds: string[]; size: [least: number, more: number]; chosen: [x: number, z: number, size: number][]; flat: number };
   aurora?: boolean;
   /** The ground needs a fine mesh, for its ripples. */
   fine?: boolean;
@@ -56,7 +55,7 @@ const facing = (height: Trip['height'], x: number, z: number, sun: Vector3) => {
 };
 const N = new Vector3(), WEST = new Vector3(0.72, 0.42, -0.55).normalize(), MOON = new Vector3(-0.7, 0.5, -0.5).normalize();
 
-const TRIPS: Record<string, Trip> = {
+export const TRIPS: Record<string, Trip> = {
   // A crossing in Shinjuku after the rain. The signs shine in the wet road.
   tokyo: {
     far: 'tokyo.jpg', floor: 'tar.jpg', wide: 2.1, ends: [2.5, 4.4],
@@ -107,7 +106,7 @@ const TRIPS: Record<string, Trip> = {
       float glint = step(0.9965, fract(sin(dot(floor(vAt.xz * 260.0), vec2(12.99, 78.23))) * 43758.5)) * (1.0 - min(1.0, soft * 6.0));
       shine = vec3(0.5, 0.9, 1.0) * glint * 0.55 + vec3(0.01, 0.10, 0.07) * (0.75 + 0.25 * sin(uTime * 0.35 + vAt.x));`,
     drift: { many: 90, colours: ['#ffffff', '#cfe9ff'], size: [0.006, 0.010], pace: 0.05, fall: 1.6, strength: 0.85 },
-    stones: { many: 70, kinds: ['#8fd4ee', '#b7e8f6', '#6cb9de', '#d9f4fb'], size: [0.014, 0.05], flat: 0.8, chosen: [[-1.32, -0.7, 0.11], [1.3, -1.35, 0.15], [-0.72, -2.55, 0.16], [0.85, -2.6, 0.2], [0.45, -2.75, 0.1], [1.24, 0.06, 0.06], [-1.24, 0.1, 0.05]] },
+    fine: true, more: slabs,
     aurora: true,
   },
   // A lane in the last sun, with the tower at its end.
@@ -138,7 +137,7 @@ const TRIPS: Record<string, Trip> = {
     height: (x, z) => bank(x, z, 0.055, 0.14) + 1.5 * ripples(x, z) + 0.05 * noise(x * 0.9 + 1, z * 0.9),
     light: (x, z, c) => c.setRGB(0.62, 0.95, 1.02).multiplyScalar((0.80 + 0.3 * noise(x * 1.1 + 4, z * 1.1)) * shade(x, z, 0.45)),
     tools: WAVES,
-    paint: `diffuseColor.rgb *= pow(ground, vec3(0.8)) * (0.80 + 1.15 * waves(vAt.xz, uTime)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.45, 0.62), 0.55 * smoothstep(0.8, 3.2, away));`,
+    paint: `diffuseColor.rgb *= pow(ground, vec3(0.8)) * (1.75 + 1.7 * waves(vAt.xz, uTime)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.45, 0.62), 0.55 * smoothstep(0.8, 3.2, away));`,
     drift: { many: 44, colours: ['#ffffff', '#c9f4ff'], size: [0.012, 0.022], pace: 0.055, fall: 0, bubbles: true, strength: 0.75 },
     more: corals,
   },
@@ -149,7 +148,7 @@ export class TravelView {
   readonly group = new Group();
   readonly loaded: Promise<void>;
   private readonly ground = new Group();
-  private readonly floor = new MeshLambertMaterial({ vertexColors: true, transparent: true });
+  private readonly floor = new MeshLambertMaterial({ vertexColors: true, transparent: true, side: DoubleSide });
   private readonly far = new MeshBasicMaterial({ toneMapped: false });
   private readonly sheet: Mesh;
   private readonly clock = { value: 0 };
@@ -165,7 +164,7 @@ export class TravelView {
     vista.renderOrder = -10; this.far.depthWrite = false;
     this.ground.add(vista);
 
-    const flat = !trip.stones && !trip.fine, g = new PlaneGeometry(5.6, 6.4, ...(flat ? [80, 100] : [190, 230]) as [number, number]).rotateX(-Math.PI / 2).translate(0, 0, -2);
+    const flat = !trip.fine, g = onwards(new PlaneGeometry(5.6, 6.4, ...(flat ? [80, 100] : [190, 230]) as [number, number]).rotateX(-Math.PI / 2).translate(0, 0, -2));
     const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, tint = new Float32Array(p.count * 3), wear = new Float32Array(p.count * 2), c = new Color();
     const surface = (x: number, z: number) => (beside(x, z) < -0.06 ? -0.25 : height(x, z));
     for (let i = 0; i < p.count; i++) {
@@ -198,43 +197,12 @@ export class TravelView {
     this.sheet.renderOrder = -5;
     this.sheet.visible = false;
     this.ground.add(this.sheet);
-    if (trip.stones) this.ground.add(this.blocks(trip.stones, height));
     if (trip.aurora) this.ground.add(this.aurora());
     this.ground.add(this.drifting(trip.drift));
     const more = trip.more?.(this.clock);
     if (more) this.ground.add(...more.things);
     this.group.add(this.ground);
     this.loaded = Promise.all([this.load(), more?.loaded]).then(() => {});
-  }
-
-  /** Blocks of old, blue ice. */
-  private blocks({ many, kinds, size, chosen, flat }: NonNullable<Trip['stones']>, height: Trip['height']): Object3D {
-    const shape = new IcosahedronGeometry(1, 2).toNonIndexed(), at = shape.attributes.position as BufferAttribute, v = new Vector3();
-    for (let i = 0; i < at.count; i++) {
-      v.fromBufferAttribute(at, i);
-      let k = 1.05;
-      for (const [x, y, z, cut] of [[0.62, 0.7, 0.35, 0.6], [-0.75, 0.5, 0.43, 0.66], [0.1, 0.85, -0.52, 0.55], [0.9, -0.2, -0.4, 0.7], [-0.5, 0.1, -0.86, 0.62], [0.2, 0.2, 0.96, 0.68], [-0.3, 0.95, 0.1, 0.62]]) k = Math.min(k, cut / Math.max(0.05, v.x * x + v.y * y + v.z * z));
-      v.multiplyScalar(k); at.setXYZ(i, v.x, v.y, v.z);
-    }
-    shape.computeVertexNormals();
-    const m = new MeshLambertMaterial();
-    m.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y;');
-      // Light goes in at the top and comes out blue further down.
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * vec3(0.55, 0.78, 0.95) + mix(vec3(0.00, 0.10, 0.20), vec3(0.10, 0.22, 0.24), smoothstep(-0.5, 0.7, vUp));\n#include <opaque_fragment>');
-    };
-    const ice = new InstancedMesh(shape, yields(m), many), o = new Object3D(), own = new Color();
-    let seed = 41;
-    const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < many; i++) {
-      let [x, z, k] = chosen[i] ?? [0, 0, 0];
-      if (!k) { k = size[0] + size[1] * r() ** 3; do { x = -2 + 4 * r(); z = 0.4 - 3.5 * r(); } while (beside(x, z) < k * 1.2 + 0.01 || r() > 0.15 + 0.7 * Math.exp(-beside(x, z) / 0.15)); }
-      o.position.set(x, height(x, z) + k * 0.3, z); o.rotation.set((r() - 0.5) * 0.8, r() * 6, (r() - 0.5) * 0.8); o.scale.set(k * (1 + 0.5 * r()), k * flat * (0.8 + 0.5 * r()), k * (0.8 + 0.4 * r()));
-      o.updateMatrix(); ice.setMatrixAt(i, o.matrix);
-      ice.setColorAt(i, own.set(kinds[Math.floor(r() * kinds.length)]));
-    }
-    ice.frustumCulled = false;
-    return ice;
   }
 
   /** Curtains of light over the mountains, always moving. */
