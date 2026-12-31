@@ -23,6 +23,16 @@ vec3 lampColour(int i) {
 }
 `;
 
+/** How much of a point is within the glass of the case: 1 inside, fading to 0 right at the glass, corners included. */
+const WITHIN = /* glsl */ `
+float within(vec3 p) {
+  float side = 1.0 - ${ROOM.flare.toFixed(3)} * min(0.0, p.z) - 0.012;
+  // Seen from the front the case is rounded at the top, and seen from above at the two front corners.
+  vec2 e = max(vec2(abs(p.x) - side, p.y - 2.10) + 0.27, 0.0), g = max(vec2(abs(p.x) - side, p.z + 0.02) + 0.27, 0.0);
+  return (1.0 - smoothstep(-0.02, 0.0, max(length(e), length(g)) - 0.27)) * step(-${ROOM.depth.toFixed(3)}, p.z);
+}
+`;
+
 /** One flat mirror for each piece, a little askew as they are glued by hand. */
 function mirrors(): { glass: BufferGeometry; middles: BufferGeometry } {
   const pos: number[] = [], nor: number[] = [], own: number[] = [], mid: number[] = [], midNor: number[] = [];
@@ -78,7 +88,7 @@ export class MirrorBall {
     core.castShadow = true;
     const glints = new Points(middles, new ShaderMaterial({
       uniforms: this.shared, transparent: true, depthWrite: false, blending: AdditiveBlending,
-      vertexShader: /* glsl */ `uniform float uHigh; varying float vK; varying vec3 vC; ${PARTY}
+      vertexShader: /* glsl */ `uniform float uHigh; varying float vK, vSize; varying vec3 vC, vP; ${PARTY}
         void main() {
           vec4 p = modelMatrix * vec4(position, 1.0);
           vec3 n = normalize(mat3(modelMatrix) * normal), eye = normalize(cameraPosition - p.xyz), r = reflect(-eye, n);
@@ -88,13 +98,14 @@ export class MirrorBall {
           // Drawn just before the ball, so that it does not cut them off.
           vec4 view = viewMatrix * vec4(p.xyz + eye * ${BALL_R.toFixed(3)}, 1.0);
           gl_Position = vK > 0.02 ? projectionMatrix * view : vec4(0.0, 0.0, 9.0, 1.0);
-          gl_PointSize = 0.40 * (0.45 + 0.55 * vK) * projectionMatrix[1][1] * uHigh * 0.5 / gl_Position.w;
+          vP = p.xyz; vSize = 0.40 * (0.45 + 0.55 * vK);
+          gl_PointSize = vSize * projectionMatrix[1][1] * uHigh * 0.5 / gl_Position.w;
         }`,
-      fragmentShader: /* glsl */ `varying float vK; varying vec3 vC;
+      fragmentShader: /* glsl */ `varying float vK, vSize; varying vec3 vC, vP; ${WITHIN}
         void main() {
           vec2 q = abs(gl_PointCoord - 0.5) * 2.0;
           float r = length(q), arms = max(0.0, 1.0 - q.x) * exp(-q.y * 34.0) + max(0.0, 1.0 - q.y) * exp(-q.x * 34.0);
-          float a = (arms * arms * 0.9 + exp(-r * 15.0)) * smoothstep(1.0, 0.55, r) * vK;
+          float a = (arms * arms * 0.9 + exp(-r * 15.0)) * smoothstep(1.0, 0.55, r) * vK * within(vec3(vP.xy + (gl_PointCoord - 0.5) * vec2(vSize, -vSize), min(vP.z, -0.3)));
           gl_FragColor = vec4(vC * a, a);
           #include <colorspace_fragment>
         }`,
@@ -120,7 +131,7 @@ export class MirrorBall {
 const SPOTS = 54;
 const COLOURS = ['#ffffff', '#ff7fc0', '#ffffff', '#8fd4ff', '#ffe08a'];
 
-/** The spots of light a mirror ball throws on the walls and the court. They go round slowly, however fast the ball spins. */
+/** The spots of light a mirror ball throws on the back wall and the court. They go round slowly, however fast the ball spins. */
 export class PartyLights {
   readonly mesh: InstancedMesh<CircleGeometry, ShaderMaterial>;
   private readonly rays: Vector3[] = [];
@@ -130,10 +141,10 @@ export class PartyLights {
 
   constructor() {
     this.mesh = new InstancedMesh(new CircleGeometry(1, 20), new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uK: { value: 0 } },
-      vertexShader: 'varying vec2 vQ; varying vec3 vC; void main() { vQ = position.xy; vC = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vQ; varying vec3 vC; uniform float uK;
-        void main() { float a = smoothstep(1.0, 0.62, length(vQ)) * uK; gl_FragColor = vec4(vC * a, a); }`,
+      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uK: { value: 0 }, uFloor: { value: ROOM.floor } },
+      vertexShader: 'varying vec2 vQ; varying vec3 vC, vP; void main() { vQ = position.xy; vC = instanceColor; vec4 p = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: `varying vec2 vQ; varying vec3 vC, vP; uniform float uK, uFloor; ${WITHIN}
+        void main() { float a = smoothstep(1.0, 0.62, length(vQ)) * uK * within(vP) * step(uFloor, vP.y); gl_FragColor = vec4(vC * a, a); }`,
     }), SPOTS);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
@@ -154,18 +165,20 @@ export class PartyLights {
     this.turn += dt * 0.28;
     this.from.lerp(ball, 1 - Math.exp(-dt * 2.2));
     this.mesh.material.uniforms.uK.value = 0.7 * this.k;
+    this.mesh.material.uniforms.uFloor.value = ROOM.floor;
     const cos = Math.cos(this.turn), sin = Math.sin(this.turn), { from } = this;
     this.rays.forEach((r, i) => {
       D.set(r.x * cos + r.z * sin, r.y, r.z * cos - r.x * sin);
-      // The nearest of the back wall, the court and the two sides, which open out towards the back.
+      // The nearest of the back wall, the court and the two sides, which open out towards the back. Clear glass lets the light through,
+      // so on the sides there is no spot; one there looks as if it hung in the air beside the case.
       const back = D.z < 0 ? (-ROOM.depth + 0.012 - from.z) / D.z : Infinity;
       const down = D.y < 0 ? (ROOM.floor + 0.012 - from.y) / D.y : Infinity;
       const s = Math.sign(D.x) || 1, slope = D.x * s + ROOM.flare * D.z;
       const side = slope > 0 ? (sideAt(from.z) - 0.02 - from.x * s) / slope : Infinity;
       const t = Math.min(back, down, side);
       P.copy(from).addScaledVector(D, t);
-      const lost = !(t > 0.05) || P.z > -0.05 || P.y > ROOM.top || (t === back && !wall) || (t === down && !floor);
-      if (t === back) N.set(0, 0, 1); else if (t === down) N.set(0, 1, 0); else N.set(-s, 0, 0);
+      const lost = !(t > 0.05) || P.z > -0.05 || P.y > ROOM.top || t === side || (t === back && !wall) || (t === down && !floor);
+      if (t === back) N.set(0, 0, 1); else N.set(0, 1, 0);
       // The further it falls, the larger; where it falls at a slant, it is drawn out.
       const size = lost ? 0 : 0.024 + 0.017 * t, slant = Math.min(2.2, 1 / Math.max(0.3, -D.dot(N)));
       Q.setFromUnitVectors(Z, N);
