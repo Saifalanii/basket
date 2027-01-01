@@ -16,12 +16,18 @@ def fuse(parts,name,cell,soft,faces):
     m=o.modifiers.new('r','REMESH');m.mode='VOXEL';m.voxel_size=cell;m=o.modifiers.new('s','SMOOTH');m.factor=.5;m.iterations=soft
     m=o.modifiers.new('d','DECIMATE');bpy.context.view_layer.update();n=len(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons);m.ratio=min(1,faces/(2*n))
     bpy.ops.object.convert(target='MESH');bpy.ops.object.shade_smooth();return o
-TOES=[(.255,-.243,.118),(.375,-.086,.128),(.375,.086,.128),(.255,.243,.118)]
-parts=[ball((.09,0,.0),(.285,.285,.185)),cone(-.15,.158,-1.72,.205),ball((-.12,0,0),(.2,.165,.165)),ball((-1.72,0,0),(.05,.205,.205))]
-for x,y,r in TOES:parts+=[ball((x,y,-.012),(r*1.22,r*.93,r*1.08),y*.75,.16),ball((x-.13,y*.86,.03),(r*1.25,r*.86,r*.95),y*.6,.1)]
+# where each toe is, how big, and which way it points
+TOES=[(.262,-.268,.112,-.72),(.392,-.098,.122,-.2),(.398,.098,.122,.2),(.275,.268,.112,.72)]
+R=lambda x,y,z,a,f,o=0:(x+math.cos(a)*f-math.sin(a)*o,y+math.sin(a)*f+math.cos(a)*o,z)
+parts=[ball((.07,0,.0),(.27,.265,.18)),cone(-.15,.16,-1.72,.205),ball((-.12,0,0),(.2,.168,.165)),ball((-1.72,0,0),(.05,.205,.205)),ball((-.13,-.135,-.055),(.095,.07,.085),-.35)]
+for x,y,r,a in TOES:parts+=[ball((x,y,-.012),(r*1.24,r*.95,r*1.08),a,.16),ball(R(x,y,.03,a,-.13),(r*1.25,r*.86,r*.95),a,.1)]
 skin=fuse(parts,'skin',.011,9,9000)
-pads=[ball((.135,0,-.168),(.088,.1,.05)),ball((.05,-.092,-.15),(.085,.076,.05),.5),ball((.05,.092,-.15),(.085,.076,.05),-.5),ball((.07,0,-.158),(.08,.09,.05))]
-palm=fuse(pads,'palm',.008,7,1500);beans=[fuse([ball((x+.055,y*1.04,-.012-r*.93),(.064,.05,.036),y*.75,.42)],'bean',.008,3,500)for x,y,r in TOES]
+# the big pad: a dome towards the toes, and a broad foot with a shallow notch on each side of its middle
+pads=[ball((.125,0,-.148),(.1,.1,.064)),ball((.075,0,-.15),(.1,.135,.064)),ball((.035,-.088,-.14),(.08,.078,.06),.4),ball((.035,.088,-.14),(.08,.078,.06),-.4),ball((.022,0,-.146),(.068,.085,.06))]
+palm=fuse(pads,'palm',.008,26,2200)
+# the toes' pads: plump eggs, a little narrower in front, where the claws come out
+def drop(x,y,z,a,k,tip):return fuse([ball(R(x,y,z,a,-.01*k),(.07*k,.064*k,.05*k),a,tip),ball(R(x,y,z+.01*k,a,.038*k),(.052*k,.047*k,.042*k),a,tip+.2)],'bean',.0065,9,620)
+beans=[drop(*R(x,y,-.012-r*.90,a,.05),a,1.2,.3)for x,y,r,a in TOES]+[drop(-.115,-.158,-.125,-.5,.8,.35)]
 # how much sky it sees, worked out by light itself
 w=bpy.data.worlds.new('w');s.world=w;s.render.engine='CYCLES';s.cycles.samples=128;w.light_settings.distance=.34
 m=bpy.data.materials.new('m')

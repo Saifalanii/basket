@@ -121,7 +121,7 @@ export class CatView {
     const busy = smooth(CUT, CUT + 0.2, t) * (1 - smooth(CUT + ROUND - 0.1, CUT + ROUND, t)), hi = Math.sin((t - WAVE) * 13) * wave;
     E.set(-2.35 + 0.05 * Math.sin(t * 21) * busy - 0.5 * wave, (0.1 - 0.1 * Math.cos(a) * busy) * (1 - wave), -0.2 + 0.16 * Math.sin(a) * busy - 0.3 * out + (0.3 + 0.22 * hi) * wave, 'YZX');
     paw.group.quaternion.setFromEuler(E);
-    paw.unsheathe(smooth(REACH + 0.25, CUT, t) * (1 - smooth(LET + 0.05, WAVE, t)));
+    paw.unsheathe(smooth(REACH + 0.25, CUT, t) * (1 - 0.2 * smooth(LET + 0.05, WAVE, t)));
     paw.bend(0.1 + 0.2 * out + 0.06 * Math.sin(a) * busy);
     paw.group.position.copy(tip).sub(B.copy(paw.point).multiplyScalar(SIZE).applyQuaternion(paw.group.quaternion));
 

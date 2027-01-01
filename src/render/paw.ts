@@ -6,10 +6,10 @@ import {
  * A cartoon cat's front paw with short, soft fur, modelled in Blender (tools/paw.py). In its own
  * space it points along +x, its toes lie side by side along y, and the pads look to -z.
  */
-/** The toe that has the claw out: where its middle is, and how far that is from its tip. */
-const TOE = [0.375, 0.086, 0.13] as const;
+/** The claws: where each comes out of its toe, which way it points, and its size. The first is the one that scratches. */
+const CLAWS = [[0.512, 0.122, -0.062, 0.2, 1], [0.506, -0.122, -0.062, -0.2, 0.9], [0.358, 0.342, -0.062, 0.72, 0.86], [0.345, -0.342, -0.062, -0.72, 0.86], [-0.045, -0.196, -0.125, -0.5, 0.6]] as const;
 /** The fur: this many layers over the skin, and how long it is. */
-const LAYERS = 10, FUR = 0.034;
+const LAYERS = 11, FUR = 0.042;
 
 const VERTEX = /* glsl */ `
 uniform float uBend, uLong; varying vec3 vP, vN, vW, vO; varying float vSky, vUp;
@@ -26,7 +26,7 @@ void main() {
 #ifdef FURRY
   // Every layer is a little further out, and combed towards the toes. Between them and round the pads it is short.
   vUp = layer;
-  float long_ = ${FUR} * (0.35 + 0.65 * smoothstep(0.25, 0.8, sky)) * (1.0 + 0.5 * smoothstep(-0.1, -0.5, at.x));
+  float long_ = ${FUR} * (0.45 + 0.55 * smoothstep(0.15, 0.7, sky)) * (1.0 + 0.5 * smoothstep(-0.1, -0.5, at.x));
   vec3 comb = vec3(1.0, 0.0, -0.25); comb -= n * dot(comb, n);
   at += (n * layer + comb * layer * layer * 0.75) * long_;
 #endif
@@ -40,6 +40,11 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const PAINT = /* glsl */ `
+#ifdef HORN
+#define SHINE 0.6
+#else
+#define SHINE 0.07
+#endif
 uniform vec3 uTone; varying vec3 vP, vN, vW, vO; varying float vSky, vUp;
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -68,10 +73,17 @@ void main() {
   vec3 light = mix(vec3(0.44, 0.35, 0.58), vec3(1.14, 1.08, 1.0), smoothstep(-0.65, 0.85, lit)) * mix(vec3(0.30, 0.16, 0.24), vec3(1.0), sky);
   c = c * light + c * vec3(1.0, 0.86, 0.95) * rim * 0.55 * sky; // light caught in the tips of the fur
 #else
-  // Soft and a little shiny. Some light goes through it.
-  c *= mix(vec3(0.62, 0.36, 0.46), vec3(1.08, 1.04, 1.02), smoothstep(-0.75, 0.75, lit)) * mix(vec3(0.62, 0.30, 0.36), vec3(1.0), sky);
+#ifdef HORN
+  c = mix(vec3(0.80, 0.38, 0.34), c, smoothstep(0.25, 0.75, vSky)); // pink where it is alive inside
+  float sky_ = 1.0;
+#else
+  // Soft skin with a fine grain, and light goes through it.
+  float grain = soft(vP * 210.0) * 0.6 + soft(vP * 95.0) * 0.4, sky_ = sky;
+  c *= 0.90 + 0.20 * grain; n = normalize(n + 0.16 * (grain - 0.5));
+#endif
+  c *= mix(vec3(0.62, 0.36, 0.46), vec3(1.08, 1.04, 1.02), smoothstep(-0.75, 0.75, lit)) * mix(vec3(0.62, 0.30, 0.36), vec3(1.0), sky_);
   vec3 h = normalize(sun + eye);
-  c += vec3(1.0, 0.92, 0.94) * (0.10 * pow(max(0.0, dot(n, h)), 14.0) + 0.30 * smoothstep(0.965, 0.985, dot(n, h))) + vec3(0.9, 0.35, 0.45) * rim * 0.25;
+  c += vec3(1.0, 0.92, 0.94) * (0.13 * pow(max(0.0, dot(n, h)), 9.0) + SHINE * pow(max(0.0, dot(n, h)), 60.0)) + vec3(0.9, 0.35, 0.45) * rim * 0.25;
 #endif
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
@@ -101,7 +113,7 @@ async function model(): Promise<BufferGeometry[]> {
 /** A hooked claw: from the toe it runs forward and down to a point. */
 function claw(long: number): TubeGeometry {
   const way = new CatmullRomCurve3([new Vector3(-0.05, 0, 0.02), new Vector3(0.05 * long, 0, 0.015), new Vector3(0.12 * long, 0, -0.03), new Vector3(0.15 * long, 0, -0.1 * long)]);
-  const g = new TubeGeometry(way, 16, 0.036, 12), p = g.attributes.position as BufferAttribute, o = new Vector3(), sky = new Float32Array(p.count);
+  const g = new TubeGeometry(way, 16, 0.04, 12), p = g.attributes.position as BufferAttribute, o = new Vector3(), sky = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const u = Math.floor(i / 13) / 16, k = (1 - u) ** 0.7;
     way.getPointAt(u, o);
@@ -117,15 +129,14 @@ export class Paw {
   readonly group = new Group();
   /** Where the claw ends, in the paw's own space. */
   readonly point = new Vector3();
-  private readonly claw: Mesh;
+  private readonly claws: Mesh[];
 
   constructor() {
-    const [x, y, r] = TOE, long = 1.35;
-    this.claw = new Mesh(claw(long), paint(new Vector3(0.93, 0.86, 0.76)));
-    this.claw.position.set(x + r, y, 0);
-    this.claw.frustumCulled = false;
-    this.group.add(this.claw);
-    this.point.set(x + r + 0.15 * long, y, -0.1 * long);
+    const long = 1.35, hook = claw(long), horn = paint(new Vector3(0.90, 0.80, 0.68), 'HORN');
+    this.claws = CLAWS.map(([, , , turn]) => { const c = new Mesh(hook, horn); c.rotation.z = turn; c.frustumCulled = false; this.group.add(c); return c; });
+    this.unsheathe(1);
+    const [x, y, z, turn] = CLAWS[0];
+    this.point.set(x + 0.15 * long * Math.cos(turn), y + 0.15 * long * Math.sin(turn), z - 0.1 * long);
     void model().then(([skin, pads]) => {
       const fur = new InstancedBufferGeometry();
       fur.setIndex(skin.index);
@@ -134,12 +145,18 @@ export class Paw {
       fur.instanceCount = LAYERS;
       const none = new Vector3(), shade = new Mesh(skin, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
       shade.castShadow = true;
-      for (const m of [new Mesh(skin, paint(none, 'COAT')), new Mesh(fur, paint(none, 'COAT', 'FURRY')), new Mesh(pads, paint(new Vector3(1, 0.36, 0.42))), shade]) { m.frustumCulled = false; this.group.add(m); }
+      for (const m of [new Mesh(skin, paint(none, 'COAT')), new Mesh(fur, paint(none, 'COAT', 'FURRY')), new Mesh(pads, paint(new Vector3(0.74, 0.30, 0.285))), shade]) { m.frustumCulled = false; this.group.add(m); }
     }).catch(() => { /* It is only a decoration: the claw is there without it. */ });
   }
 
-  /** How far the claw is out, 0 to 1. It slides out of the toe. */
-  unsheathe(k: number): void { const [x, , r] = TOE; this.claw.position.x = x + r - (1 - k) * 0.24; this.claw.visible = k > 0.02; this.claw.scale.setScalar(0.4 + 0.6 * k); }
+  /** How far the claws are out, 0 to 1. They slide out of the toes. */
+  unsheathe(k: number): void {
+    CLAWS.forEach(([x, y, z, turn, size], i) => {
+      const c = this.claws[i], back = (1 - k) * 0.16 * size;
+      c.position.set(x - back * Math.cos(turn), y - back * Math.sin(turn), z + back * 0.25);
+      c.visible = k > 0.02; c.scale.setScalar(size * (0.5 + 0.5 * k));
+    });
+  }
   bend(k: number): void { bend.value = k; }
   /** How much longer the leg is than usual. */
   reach(k: number): void { long.value = k; }
