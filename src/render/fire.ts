@@ -1,4 +1,4 @@
-import { Color, CustomBlending, InstancedMesh, LinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, ShaderMaterial, TextureLoader, Vector2, Vector3, type Camera } from 'three';
+import { Color, CustomBlending, InstancedMesh, LinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, ShaderMaterial, TextureLoader, Vector2, Vector3, type Camera, type Texture } from 'three';
 import type { Flame } from '../game/ranks.ts';
 import { BALL_R } from '../physics/dimensions.ts';
 
@@ -34,9 +34,13 @@ export class FireView {
   private next = 0;
   /** 0 is out, 1 is the biggest flame. */
   goal = 0;
+  /** The flame's moving picture, once it is here. It is large, so the phone is given it before the first flame. */
+  readonly film: Promise<Texture>;
 
   constructor() {
-    const film = new TextureLoader().load('./fire/fire.webp');
+    let come: (t: Texture) => void;
+    this.film = new Promise((r) => (come = r));
+    const film = new TextureLoader().load('./fire/fire.webp', (t) => come(t));
     film.generateMipmaps = false; film.minFilter = LinearFilter;
     const colours = { uEdge: { value: new Color() }, uBody: { value: new Color() }, uHeart: { value: new Color() }, uDark: { value: 0 } };
     const material = new ShaderMaterial({

@@ -237,6 +237,7 @@ export class Stage {
   async ready(): Promise<void> {
     // These are first seen in the middle of a shot, which must not stop for them.
     const sudden = [this.fire.mesh, this.fire.embers, this.confetti.mesh];
+    void this.fire.film.then((t) => this.renderer.initTexture(t));
     const all = [this.arriving, this.prepare(...this.scene.children.filter((c) => c.visible), ...sudden)];
     await Promise.race([Promise.all(all), new Promise((r) => setTimeout(r, 1800))]).catch(() => {});
     for (const part of sudden) { this.touch = { part, done: () => {} }; this.drawTouched(); }
