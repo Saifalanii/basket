@@ -1,6 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, ShaderMaterial, type Material,
-  PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, ShaderMaterial, type Material, Texture,
+  PlaneGeometry, Quaternion, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
 import { balloon, Burst, HUES, Thread, TIE } from './balloon.ts';
 import { FATE_SECONDS, type Fate, type Rescue } from '../game/power.ts';
@@ -84,102 +84,86 @@ function coin(): Group {
 
 // ---- the cookie ----
 
-const REACH = 2.25;
-/** The crust, in linear light: where it bulges, and where it browned. */
-const GOLDEN = [0.86, 0.45, 0.1], BROWN = [0.36, 0.115, 0.018];
-const noise = (a: number, b: number) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 7.3 - b * 2.9 + 1) * 0.3 + Math.sin(a * 13.7 + b * 5.1 + 2) * 0.2;
-/** The line down the middle of the two legs, from tip to tip over the fold; `k` runs from -1 to 1. */
-function spine(k: number, out: Vector3): Vector3 {
-  return out.set(0.49 * Math.sin(k * 2.3), 0.54 - 1.24 * Math.abs(k) ** 1.6, 0);
-}
-const P1 = new Vector3(), P2 = new Vector3();
-/**
- * A round wafer, folded in two and then bent over the edge of a cup: two plump legs that meet in a narrow ridge, each
- * ending in a point, and the open rim of the wafer round the outside. `a` goes from tip to tip and `f` round the hollow.
- */
-function wafer(a: number, f: number, out: Vector3): Vector3 {
-  const k = a / REACH, along = Math.abs(k), tip = Math.max(0, 1 - along ** 2.3) ** 0.8;
-  const leg = Math.min(1, along / 0.5), plump = leg * leg * (3 - 2 * leg);
-  const wide = (0.13 + 0.31 * plump) * tip + 0.004, fat = (0.17 + 0.17 * plump) * tip + 0.004;
-  const c = Math.cos(f), s = Math.sin(f), off = Math.atan2(s, c), up = Math.sign(s);
-  // The rim (f = 0) stays open: two edges, the one at the back a little longer, and the dark hollow between them.
-  const slit = Math.exp(-((off / 0.17) ** 2)), edge = Math.exp(-(((Math.abs(off) - 0.33) / 0.16) ** 2));
-  const r = wide * c - slit * 0.24 * tip + (off < 0 ? 0.07 : 0) * edge * tip + 0.004 * noise(a * 1.4, f);
-  const z = fat * up * Math.abs(s) ** 0.85 * (1 - 0.35 * Math.max(0, c) ** 2) + up * 0.045 * edge * tip + 0.004 * noise(a * 2 + 5, c * 2);
-  spine(k + 0.002, P1).sub(spine(k - 0.002, P2)).normalize();
-  spine(k, P2);
-  return out.set(P2.x - P1.y * r, P2.y + P1.x * r, z);
-}
-
 /** The cookie's middle: in its own space, and as seen. */
-const MIDDLE = -0.02, SEEN = 0;
+const MIDDLE = 0, SEEN = 0;
 /** Where the cut goes, in the cookie's own space, and whether there is one yet. */
 interface Cut { across: { value: Vector3 }; along: { value: Vector3 }; on: { value: number } }
 
 /** Leaves away whatever lies on the other side of the cut, along a ragged line as baked things break. */
-function cutting(m: Material, cut: Cut, side: number): Material {
+function cutting<T extends Material>(m: T, cut: Cut, side: number, crust = false): T {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uAcross: cut.across, uAlong: cut.along, uCut: cut.on, uSide: { value: side } });
-    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCookie;\nvoid main() {\n  vCookie = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vCookie; uniform vec3 uAcross, uAlong; uniform float uCut, uSide;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', `varying vec3 vCookie;${crust ? ' attribute vec3 bake; varying vec3 vBake;' : ''}\nvoid main() {\n  vCookie = position;${crust ? ' vBake = bake;' : ''}`);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vCookie; uniform vec3 uAcross, uAlong; uniform float uCut, uSide;${crust ? ' varying vec3 vBake;' : ''}
 void main() {
+  float broken = 1.0;
   if (uCut > 0.5) {
     float s = dot(vCookie, uAlong), z = vCookie.z;
-    float ragged = 0.022 * sin(s * 17.0 + z * 9.0 + 1.0) + 0.016 * sin(s * 41.0 - z * 23.0) + 0.012 * sin(s * 83.0 + z * 47.0 + 2.0);
-    vec3 p = vCookie - vec3(0.0, ${MIDDLE.toFixed(2)}, 0.0);
-    if ((dot(p, uAcross) + ragged) * uSide < 0.0) discard;
-  } else if (uSide < 0.0) discard;`)
+    // It snaps in straight pieces with corners between them, and crumbles a little along the way.
+    float a = s * 5.2 + z * 2.3, b = s * 8.3 - z * 6.0 + 0.4;
+    float ragged = 0.075 * (abs(fract(a) - 0.5) + abs(fract(a * 0.53 + 0.3) - 0.5) - 0.5) + 0.018 * (abs(fract(b) - 0.5) - 0.25) + 0.0022 * sin(s * 71.0 + z * 43.0) + 0.0018 * sin(s * 137.0 - z * 90.0);
+    broken = (dot(vCookie - vec3(0.0, ${MIDDLE.toFixed(2)}, 0.0), uAcross) + ragged) * uSide;
+    if (broken < 0.0) discard;
+  } else if (uSide < 0.0) discard;`);
+    if (crust) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  // Browner where it bulges out. The dark of the folds is warm, and there is more light inside once it is open.
+  float open = mix(vBake.x, max(vBake.x, 0.62), uCut * vBake.z);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.60, 0.42), smoothstep(0.15, 1.0, vBake.y) * 0.75) * mix(vec3(0.20, 0.085, 0.035), vec3(1.0), smoothstep(0.0, 0.85, open));
+  // What the crust hides is pale: the crumb, seen where it broke.
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.70, 0.38), 0.75 * uCut * smoothstep(0.016, 0.004, broken));`)
       // The court's light is even. This gives the crust its shape: pale towards the light, and deep brown away from it.
       .replace('#include <opaque_fragment>', `float lit = dot(normal, normalize(vec3(-0.45, 0.5, 0.75)));
-  outgoingLight *= mix(vec3(0.42, 0.22, 0.09), vec3(1.12, 1.08, 1.0), smoothstep(-0.25, 0.92, lit));
+  outgoingLight *= mix(vec3(0.50, 0.30, 0.16), vec3(1.16, 1.10, 1.0), smoothstep(-0.35, 0.95, lit));
+  if (!gl_FrontFacing) outgoingLight = vec3(0.86, 0.50, 0.19) * (0.65 + 0.35 * smoothstep(0.03, 0.0, broken));
   #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'cut';
+  m.customProgramCacheKey = () => (crust ? 'crust' : 'cut');
   return m;
 }
 
-function wholeCookie(): BufferGeometry[] {
-  const N = 144, M = 72, pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], at: number[] = [];
-  const p = new Vector3(), u = new Vector3(), v = new Vector3(), n = new Vector3();
-  for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
-    const f = (j / M) * 2 * Math.PI, k = (i / N) * 2 - 1, a = REACH * 0.999 * Math.sign(k) * Math.abs(k) ** 1.1;
-    wafer(a, f, p);
-    wafer(a + 0.004, f, u).sub(wafer(a - 0.004, f, v));
-    const ua = u.clone();
-    wafer(a, f + 0.01, u).sub(wafer(a, f - 0.01, v));
-    n.crossVectors(ua, u).normalize();
-    if (n.lengthSq() < 0.5) n.set(Math.sign(a), 0, 0);
-    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(a * 1.3, f * 0.45);
-    // Baked an even gold, a little browner at the rim and the tips, and dark in the hollow.
-    const off = Math.abs(Math.atan2(Math.sin(f), Math.cos(f))), dark = Math.exp(-((off / 0.15) ** 2));
-    const brown = Math.min(1, Math.max(0, 0.45 * Math.exp(-(((off - 0.3) / 0.16) ** 2)) + 0.6 * (Math.abs(a) / REACH) ** 7 + 0.08 * noise(a * 2.2, f * 2) + 0.75 * (1 - Math.abs(n.z)) ** 1.4));
-    // No light gets into the hollow, nor far into the fold between the legs.
-    const burnt = (1 - 0.8 * dark) * (1 - 0.6 * Math.max(0, -Math.cos(f)) ** 1.5 * Math.exp(-((a / 0.75) ** 2)));
-    col.push((GOLDEN[0] + (BROWN[0] - GOLDEN[0]) * brown) * burnt, (GOLDEN[1] + (BROWN[1] - GOLDEN[1]) * brown) * burnt, (GOLDEN[2] + (BROWN[2] - GOLDEN[2]) * brown) * burnt);
-    if (i < N && j < M) { const q = i * (M + 1) + j; at.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); }
+/** How thick the wafer is. */
+const DOUGH = 0.026;
+/** The wafer that was folded by tools/cookie-fold.py: its outside, its inside, and the edge between them. */
+async function folded(): Promise<BufferGeometry> {
+  const data = await (await fetch('./power/cookie.bin')).arrayBuffer(), [n, corners] = new Uint32Array(data, 0, 2);
+  const at = new Int16Array(data, 8, n * 3), uvs = new Uint16Array(data, 8 + n * 6, n * 2), way = new Int8Array(data, 8 + n * 10, n * 4), sky = new Uint8Array(data, 8 + n * 14, n * 2), tri = new Uint16Array(data, 8 + n * 16, corners);
+  const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), uv = new Float32Array(n * 4), bake = new Float32Array(n * 6), index: number[] = [];
+  for (let i = 0; i < n; i++) for (const inside of [0, 1]) {
+    const o = i + inside * n, turn = inside ? -1 : 1;
+    for (let k = 0; k < 3; k++) { nor[o * 3 + k] = turn * way[i * 4 + k] / 127; pos[o * 3 + k] = at[i * 3 + k] / 16000 - inside * DOUGH * way[i * 4 + k] / 127; }
+    uv[o * 2] = uvs[i * 2] / 65535; uv[o * 2 + 1] = uvs[i * 2 + 1] / 65535;
+    bake.set([sky[i * 2 + inside] / 255, turn * way[i * 4 + 3] / 127, inside], o * 3);
   }
-  const make = (depth: number) => {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pos.map((x, i) => x - nor[i] * depth)), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(depth ? nor.map((x) => -x) : nor), 3));
-    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-    g.setAttribute('color', new BufferAttribute(new Float32Array(depth ? col.map((x) => Math.min(1, x * 0.92 + 0.03)) : col), 3));
-    g.setIndex(at);
-    return g;
-  };
-  return [make(0), make(0.022)];
+  const once = new Set<number>();
+  for (let i = 0; i < corners; i += 3) {
+    const [a, b, c] = [tri[i], tri[i + 1], tri[i + 2]];
+    index.push(a, b, c, a + n, c + n, b + n);
+    // A side that only one triangle has lies on the edge.
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) if (!once.delete(q * n + p)) once.add(p * n + q);
+  }
+  for (const side of once) { const p = Math.floor(side / n), q = side % n; index.push(p, p + n, q, q, p + n, q + n); }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); g.setAttribute('bake', new BufferAttribute(bake, 3));
+  g.setIndex(index);
+  return g;
+}
+/** A picture that is there from the start, and filled once it has come. */
+function baked(file: string, colour: boolean): Texture {
+  const t = new Texture(), image = new Image();
+  if (colour) t.colorSpace = SRGBColorSpace;
+  t.flipY = false; t.anisotropy = 4;
+  image.onload = () => { t.image = image; t.needsUpdate = true; };
+  image.src = `./power/${file}`;
+  return t;
 }
 
 /** One side of the cookie. Before it is cut, one of the two is all of it. */
-function half(side: 1 | -1, [outside, inside]: BufferGeometry[], crumb: CanvasTexture, cut: Cut): Group {
-  const look = { vertexColors: true, bumpMap: crumb, bumpScale: 0.7, side: DoubleSide, envMapIntensity: 1 };
-  const g = new Group();
-  for (const [shell, roughness] of [[outside, 0.42], [inside, 0.9]] as const) {
-    const m = new Mesh(shell, cutting(new MeshStandardMaterial({ ...look, roughness }), cut, side));
-    m.customDepthMaterial = cutting(new MeshDepthMaterial(), cut, side);
-    g.add(m);
-  }
-  return g;
+function half(side: 1 | -1, map: Texture, normalMap: Texture, cut: Cut): Group {
+  const m = new Mesh(new BufferGeometry(), cutting(new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(0.9, 0.9), roughness: 0.48, side: DoubleSide, envMapIntensity: 1 }), cut, side, true));
+  m.material.forceSinglePass = true;
+  m.customDepthMaterial = cutting(new MeshDepthMaterial(), cut, side);
+  return new Group().add(m);
 }
 
 /** The streak that a finger leaves on the glass: a blade of light that is gone at once. */
@@ -280,19 +264,14 @@ export class RescueView {
     this.shade = new Mesh(new PlaneGeometry(12, 12), new MeshBasicMaterial({ color: '#12052e', transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }));
     this.shade.position.z = -1;
     this.shade.renderOrder = 20;
-    const crumb = canvasOf(256, 256, (c) => {
-      c.fillStyle = '#808080'; c.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${0.05 + Math.random() * 0.2})`; c.beginPath(); c.arc(Math.random() * 256, Math.random() * 256, 0.6 + Math.random() ** 3 * 5, 0, 7); c.fill(); }
-    });
-    crumb.wrapS = crumb.wrapT = RepeatWrapping;
-    const shells = wholeCookie();
-    this.halves = [half(-1, shells, crumb, this.cut), half(1, shells, crumb, this.cut)];
+    const crust = baked('cookie.webp', true), blisters = baked('cookie-n.webp', false);
+    this.halves = [half(-1, crust, blisters, this.cut), half(1, crust, blisters, this.cut)];
+    void folded().then((g) => { for (const h of this.halves) (h.children[0] as Mesh).geometry = g; });
     // The paper peeps out of the rim, rolled up.
     this.roll = new Mesh(new LatheGeometry([[0.02, -0.16], [0.02, 0.16], [0.03, 0.16], [0.03, 0.15], [0.042, 0.15], [0.042, 0.16], [0.052, 0.16], [0.052, -0.16]].map(([x, y]) => new Vector2(x, y)), 28), new MeshStandardMaterial({ color: '#f3e6c8', roughness: 0.9, side: DoubleSide }));
-    wafer(REACH * 0.64, 0, this.roll.position);
-    this.roll.position.add(A.set(0.15, -0.05, 0));
+    this.roll.position.set(0.71, -0.14, -0.11);
     this.roll.rotation.z = -1.95;
-    this.roll.scale.setScalar(1.25);
+    this.roll.scale.setScalar(1.1);
     this.halves[1].add(this.roll);
     this.cookie.add(...this.halves);
     this.crumbs = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ color: '#e0a24c', roughness: 0.85, flatShading: true }), CRUMBS);
@@ -517,7 +496,7 @@ export class RescueView {
       const beat = this.idle % 1.7, itch = Math.max(0, 1 - Math.abs(beat - 1.25) / 0.22), shake = itch * 0.4;
       cookie.position.set(Math.sin(this.idle * 61) * 0.028 * shake, REST.y - 0.05 + 2.6 * (1 - fall * fall) - land + Math.sin(this.idle * 2) * 0.02, REST.z);
       cookie.scale.setScalar(1.08);
-      for (const h of this.halves) { h.position.set(0, 0, 0); h.rotation.set(0.34, -0.55 + Math.sin(this.idle * 0.8) * 0.22, -0.12 + Math.sin(this.idle * 47) * 0.09 * shake); }
+      for (const h of this.halves) { h.position.set(0, 0, 0); h.rotation.set(-0.06, -0.46 + Math.sin(this.idle * 0.8) * 0.22, -0.16 + Math.sin(this.idle * 47) * 0.09 * shake); }
       if (itch > 0.5 && this.heard < 1) { this.heard = 1; this.onCue('rattle', 0.6); }
       if (itch === 0) this.heard = 0;
       return;
