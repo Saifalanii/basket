@@ -1,8 +1,8 @@
 /**
  * The game's name fills the wait while the game loads, large and on two lines, its ball bouncing in place. Once all
- * is ready the ball jumps, drops through the hoop and comes back, and the name glides to its place on the menu, where
- * it has one line. The movements are
- * in style.css, and only move and scale things, so that they stay smooth while the game sets itself up.
+ * is ready it asks for a tap, as phones allow no sound before one. Then the music starts, the ball jumps, drops through
+ * the hoop and comes back, and the name glides to its place on the menu, where it has one line. The movements are in
+ * style.css, and only move and scale things, so that they stay smooth while the game sets itself up.
  */
 const JUMP = 1000, GLIDE = 460;
 const BIG = 1.95; // how much larger the name is than on the menu, as in style.css
@@ -12,8 +12,9 @@ const logo = screen?.querySelector<HTMLElement>('.logo') ?? null;
 const pattern = logo?.cloneNode(true) as HTMLElement | undefined;
 if (screen) { root.classList.add('opening'); screen.classList.add('near'); }
 
-let leave: (() => void) | null = null;
-screen?.addEventListener('pointerdown', () => leave?.());
+let next: (() => void) | null = null;
+screen?.addEventListener('pointerup', () => next?.());
+screen?.addEventListener('click', (e) => { if (!e.detail) next?.(); }); // from a keyboard or a screen reader
 
 /** The name for the menu, the same as the one that fills the wait. */
 export const nameSign = (): Node => pattern?.cloneNode(true) ?? document.createTextNode('Pocket Hoops');
@@ -42,13 +43,14 @@ function burst(): void {
   }
 }
 
-/** The game is ready: play the jump, unless a tap skips it, and show the menu. */
+/** The game is ready: a tap plays the jump and shows the menu, and another one skips the jump. */
 export function openGame(atOnce = false): void {
   if (!screen || !logo || !root.classList.contains('opening')) return;
   const done = () => { screen.remove(); root.classList.remove('opening'); };
   if (atOnce) { done(); return; }
+  if (next) return;
   let gone = false, jumped = false;
-  leave = () => {
+  const leave = () => {
     if (gone) return;
     gone = true;
     const target = document.querySelector<HTMLElement>('#menu .logo');
@@ -62,11 +64,16 @@ export function openGame(atOnce = false): void {
     jumped = true;
     screen.classList.add('jump');
     burst();
-    setTimeout(() => leave?.(), JUMP);
+    setTimeout(leave, JUMP);
   };
   screen.classList.add('full');
-  const drawn = [...logo.querySelectorAll('img')].every((i) => i.complete && i.naturalWidth > 0);
-  if (screen.dataset.skip || !drawn || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { leave(); return; }
-  logo.querySelector('.y')?.addEventListener('animationiteration', jump, { once: true });
-  setTimeout(jump, 700);
+  screen.querySelector('button')?.focus({ preventScroll: true }); // and not the menu behind it
+  next = () => {
+    next = leave;
+    screen.classList.add('going');
+    const drawn = [...logo.querySelectorAll('img')].every((i) => i.complete && i.naturalWidth > 0);
+    if (!drawn || matchMedia('(prefers-reduced-motion: reduce)').matches) { leave(); return; }
+    logo.querySelector('.y')?.addEventListener('animationiteration', jump, { once: true });
+    setTimeout(jump, 700);
+  };
 }

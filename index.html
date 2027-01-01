@@ -19,7 +19,7 @@
 <div id="app">
 <canvas id="toy" aria-label="A purple room with a basketball and a hoop"></canvas>
 <div id="ui"></div>
-<div id="opening" onpointerdown="this.dataset.skip=1">
+<div id="opening">
 <div class="wall"><img src="./logo/leather.webp" alt="" fetchpriority="high"></div>
 <div class="logo" role="img" aria-label="Pocket Hoops">
 <div class="word"><b><img src="./logo/letters.webp" alt="" fetchpriority="high"></b></div>
@@ -31,7 +31,7 @@
 <i class="hoop"><img src="./logo/front.webp" alt=""></i>
 </div>
 </div>
-<div class="wait"><p></p><div class="track"><i class="done"></i><i class="end"><i class="turn"><img src="./logo/ball.webp" alt=""></i></i></div></div>
+<div class="wait"><p></p><button>Tap to start</button><div class="track"><i class="done"></i><i class="end"><i class="turn"><img src="./logo/ball.webp" alt=""></i></i></div></div>
 </div>
 <script>(function(o){var t=['Tilt to roll, flick up to shoot','Nothing but net? That\u2019s a swish','Score again and again for a combo'];o.querySelector('p').textContent=t[Math.floor(Math.random()*t.length)];try{var w=localStorage.getItem('pocket-hoops:wall')||'';o.classList.toggle('bright',w[0]==='!');o.querySelector('.wall').style.background=w.replace('!','')}catch(e){}})(document.getElementById('opening'))</script>
 </div>
