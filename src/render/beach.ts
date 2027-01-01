@@ -4,6 +4,7 @@ import {
 import { ROOM, sideAt } from '../physics/dimensions.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
+import { stands } from './scenery.ts';
 
 /** A random number for each corner of a grid. Every one is asked for many times, so they are kept. */
 const SPAN = 512, kept = new Float64Array(SPAN * SPAN);
@@ -36,12 +37,22 @@ function dunes(x: number, z: number): number {
   const crest = (n: number) => Math.max(0, 1 - Math.sqrt((2 * n - 1) ** 2 + 0.003));
   return 0.155 * crest(noise(wx * 1.15 + 11.3, wz * 1.9 + 2.1)) ** 1.7 + 0.04 * crest(noise(wx * 2.6 + 5, wz * 4.3)) ** 1.6 + 0.05 * noise(x * 1.1, z * 1.1);
 }
+/** Sand that the wind has piled up against what lies there (tools/beach.py): a line from x, z to x, z, how far it reaches and how high. */
+const DRIFTS = [[-1.25, -2.84, -0.25, -2.84, 0.11, 0.070], [0.66, -2.60, 0.92, -2.66, 0.13, 0.045], [-0.42, -2.55, -0.30, -2.55, 0.08, 0.035], [0.98, -3.00, 1.18, -3.02, 0.10, 0.020]];
+function drifts(x: number, z: number): number {
+  let y = 0;
+  for (const [a, b, c, d, reach, high] of DRIFTS) {
+    const u = c - a, v = d - b, k = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v)));
+    y += high * Math.exp(-((Math.hypot(x - a - u * k, z - b - v * k) / reach) ** 2));
+  }
+  return y;
+}
 /** The height of the sand, with a little bank where the case has sunk in. */
-function sand(x: number, z: number): number {
+export function sand(x: number, z: number): number {
   const d = beside(x, z);
   if (d < -0.07) return -0.25;
   const near = Math.max(0, d), bank = 0.06 + 0.09 * noise(x * 2.1 + 7, z * 2.1) + 0.012 * noise(x * 11, z * 11), far = 1 - Math.exp(-near / 0.2);
-  return bank * (1 - far) + dunes(x, z) * far;
+  return bank * (1 - far) + (dunes(x, z) + drifts(x, z)) * far;
 }
 
 /** The case stands a little sunk in fine sand, seen from close by: the grains beside it are sharp, the surf behind is only light and colour. */
@@ -118,7 +129,7 @@ export class BeachView {
     this.floor.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nfloat grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
-        .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, 6.0 * smoothstep(2.3, 3.8, -vAt.z));\ndiffuseColor.a = 1.0 - smoothstep(3.7, 5.1, -vAt.z);')
+        .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, 6.0 * smoothstep(2.6, 3.9, -vAt.z));\ndiffuseColor.a = 1.0 - smoothstep(3.7, 5.1, -vAt.z);')
         .replace('#include <opaque_fragment>', `vec2 cell = floor(vMapUv * 190.0), in1 = fract(vMapUv * 190.0) - 0.5;
           float glint = step(0.982, grain(cell)) * smoothstep(0.42, 0.1, length(in1)) * (0.5 + 0.5 * sin(grain(cell + 3.0) * 40.0 + cameraPosition.x * 9.0));
           outgoingLight += vec3(1.0, 0.93, 0.8) * glint * 0.75 * vColor.rgb * (1.0 - smoothstep(2.2, 3.4, -vAt.z));
@@ -147,8 +158,11 @@ export class BeachView {
       o.updateMatrix(); grains.setMatrixAt(i, o.matrix); grains.setColorAt(i, c.set(colours[Math.floor(r() * colours.length)]));
     }
     this.ground.add(grains);
+    // What the sea has left, made in Blender (tools/beach.py).
+    const left = stands([{ file: 'beach-front.webp', at: [-1.9, 1.9, -0.06, 0.92, -2.36] }]);
+    this.ground.add(left.all);
     this.group.add(this.ground);
-    this.loaded = this.load();
+    this.loaded = Promise.all([this.load(), left.loaded]).then(() => {});
   }
 
   /** The grains are a photograph of real sand. */

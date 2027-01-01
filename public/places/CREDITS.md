@@ -7,6 +7,7 @@
 | `leaves`, `leaves-n` | A piece of https://polyhaven.com/a/leaves_forest_ground. CC0. |
 | `moss` | A recoloured piece of https://polyhaven.com/a/moss_wood. CC0. |
 | `forest-front`, `forest-fern`, `forest-back` | Made in Blender for this game (`tools/forest.py`): the toadstools and the leaves are ours, the ferns are https://polyhaven.com/a/fern_02, the trunk https://polyhaven.com/a/dead_tree_trunk_02, the moss https://polyhaven.com/a/moss_01, the rocks https://polyhaven.com/a/rock_moss_set_02, the grass https://polyhaven.com/a/grass_medium_02 and the clover https://polyhaven.com/a/shrub_sorrel_01. CC0. |
+| `beach-front` | Made in Blender for this game (`tools/beach.py`): the starfish and the scallop are ours, the conch is https://polyhaven.com/a/lambis_shell, the driftwood https://polyhaven.com/a/dry_branches_medium_01. CC0. |
 | `city` | Out of focus, from https://polyhaven.com/a/shanghai_bund. CC0. |
 | `pebbles`, `pebbles-n` | A piece of https://polyhaven.com/a/clean_pebbles. CC0. |
 | `bulb` | A picture made of https://polyhaven.com/a/lightbulb_01, lit and hung in a socket. CC0. |
