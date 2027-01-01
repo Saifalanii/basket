@@ -124,7 +124,7 @@ export class SeaView {
           vec3 v = normalize(cameraPosition - vW), r = reflect(-v, n);
           float f = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(n, v)), 4.0);
           // Bright and shallow at the front, deeper to the back.
-          vec3 sea = mix(vec3(0.0, 0.60, 0.80), vec3(0.0, 0.40, 0.78), smoothstep(0.0, ${ROOM.depth.toFixed(2)}, -vP.y));
+          vec3 sea = mix(vec3(0.22, 0.80, 0.86), vec3(0.12, 0.64, 0.78), smoothstep(0.0, ${ROOM.depth.toFixed(2)}, -vP.y));
           sea += vec3(0.10, 0.26, 0.22) * clamp(h * 22.0 + (sm.x - sm.y) * 0.75, -0.9, 1.1);
           sea += vec3(0.55, 0.75, 0.62) * net(vP * 3.4 + 20.0 + n.xz, uTime * 0.55) * 0.55;
           vec3 sky = mix(vec3(0.60, 0.88, 0.98), vec3(1.0), smoothstep(0.1, 0.9, r.y));
@@ -133,7 +133,7 @@ export class SeaView {
           float d = distance(vP, uHit.xy);
           float froth = smoothstep(0.035, 0.005, edge + h * 0.35) * 0.65 + 0.9 * uPower * exp(-d * d * 22.0) * exp(-uHit.z * 1.9) + smoothstep(0.035, 0.07, h) * 0.5 + smoothstep(0.45, 1.0, sm.z) * 0.35;
           vec3 c = mix(mix(sea, sky, f * 0.7), vec3(1.0), clamp(froth, 0.0, 0.95)) + sun * 1.2;
-          float a = clamp(0.80 + froth * 0.2 + f * 0.15, 0.0, 1.0);
+          float a = clamp(0.64 + 0.30 * smoothstep(0.25, 0.60, -vP.y / ${ROOM.depth.toFixed(2)}) + froth * 0.35 + f * 0.25, 0.0, 1.0);
           gl_FragColor = vec4(c * a, a);
         }`,
     }));
@@ -145,15 +145,15 @@ export class SeaView {
         void main() {
           if (vY < uFoot) discard;
           float deep = vQ.y;
-          vec3 c = mix(vec3(0.02, 0.66, 0.84), vec3(0.01, 0.44, 0.80), smoothstep(0.0, 0.42, deep));
-          c = mix(c, vec3(0.02, 0.24, 0.66), smoothstep(0.3, 1.1, deep));
+          vec3 c = mix(vec3(0.26, 0.82, 0.88), vec3(0.14, 0.66, 0.80), smoothstep(0.0, 0.42, deep));
+          c = mix(c, vec3(0.06, 0.46, 0.70), smoothstep(0.3, 1.1, deep));
           // Shafts of light from above.
           float x = vQ.x + deep * 0.45, shaft = 0.5 + 0.5 * sin(x * 5.0 + uTime * 0.35) * sin(x * 8.3 - uTime * 0.5);
           c += vec3(0.20, 0.32, 0.26) * shaft * shaft * exp(-deep * 2.0);
           c += vec3(0.4, 0.5, 0.42) * net(vQ * vec2(3.0, 4.5) + 9.0, uTime * 0.5) * 0.35 * exp(-deep * 3.0);
           float line = 1.0 - smoothstep(0.010, 0.026, deep);
           c = mix(c, vec3(0.93, 1.0, 1.0), line * 0.9);
-          float a = max(line, mix(0.62, 0.96, smoothstep(0.0, 0.7, deep)));
+          float a = max(line, mix(0.52, 0.80, smoothstep(0.0, 0.9, deep)));
           gl_FragColor = vec4(c * a, a);
         }`,
     }));

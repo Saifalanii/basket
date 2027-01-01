@@ -70,7 +70,7 @@ const ASIDE = { cat: 1.3, wind: 0.4 };
 /** Colour and strength of what falls on the toy: from above, from all around, and from a lamp or a bright thing close by. */
 interface Light { sun: [string, number]; sky: [string, number]; lamp?: [colour: string, power: number, x: number, y: number, z: number]; shine: number }
 const LIGHTS: Record<string, Light> = {
-  none: { sun: ['#ffffff', 1.9], sky: ['#f4eaff', 1.45], shine: 0.22 },
+  none: { sun: ['#ffffff', 3.0], sky: ['#f4eaff', 0.85], shine: 0.12 },
   // Sun, blue sky in the shade, and what the sand throws back from below.
   beach: { sun: ['#fff0cf', 2.3], sky: ['#cbe4ff', 1.2], lamp: ['#ffc878', 0.7, 0, -1.2, -0.8], shine: 0.22 },
   // Sun through leaves, and green from all around.
@@ -328,6 +328,7 @@ export class Stage {
   /** The light of the place falls on the toy as well. */
   private shine(id: string): void {
     const l = LIGHTS[id] ?? LIGHTS.none;
+    BOUNCE.uBounce.value = l === LIGHTS.none ? 1 : 0;
     this.sun.color.set(l.sun[0]); this.sun.intensity = l.sun[1];
     this.sky.color.set(l.sky[0]); this.sky.intensity = l.sky[1];
     const [colour, power, x, y, z] = l.lamp ?? ['#ffffff', 0, 0, 0, 0];
