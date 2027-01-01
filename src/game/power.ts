@@ -6,17 +6,17 @@ export type PowerId = 'time' | 'hot' | 'double' | 'chance' | 'rim' | 'magnet' | 
 export interface Power { id: PowerId; name: string; line: string; price: number }
 export const POWERS: Power[] = [
   { id: 'time', name: '+10 seconds', line: 'More time next round', price: 250 },
-  { id: 'hot', name: 'Hot start', line: '+2 points a basket until you miss', price: 200 },
-  { id: 'double', name: 'Double coins', line: 'Every basket pays twice', price: 200 },
-  { id: 'chance', name: 'Free miss', line: 'Your first miss costs nothing', price: 150 },
-  { id: 'rim', name: 'Bigger rim', line: 'A wider hoop next round', price: 500 },
-  { id: 'magnet', name: 'Magnet ball', line: 'Shots bend to the hoop', price: 600 },
-  { id: 'gold', name: 'Golden ball', line: '3 baskets count double', price: 400 },
-  { id: 'swish', name: 'Swish clock', line: 'Every swish adds 2 seconds', price: 300 },
-  { id: 'late', name: 'Overtime', line: '5 more seconds when time runs out', price: 350 },
-  { id: 'freeze', name: 'Steady hoop', line: 'The hoop stands still', price: 350 },
-  { id: 'rain', name: 'Prize rain', line: 'Twice as many prizes in the air', price: 250 },
-  { id: 'board', name: 'Board bonus', line: '+3 for a shot off the board', price: 150 },
+  { id: 'hot', name: 'Hot start', line: 'Every basket: +2 points, until a miss', price: 200 },
+  { id: 'double', name: 'Double coins', line: 'Every basket: coins \u00d7 2', price: 200 },
+  { id: 'chance', name: 'Free miss', line: 'First miss: no time lost', price: 150 },
+  { id: 'rim', name: 'Bigger rim', line: 'The hoop is bigger', price: 500 },
+  { id: 'magnet', name: 'Magnet ball', line: 'The hoop pulls the ball in', price: 600 },
+  { id: 'gold', name: 'Golden ball', line: '3 baskets: points \u00d7 2', price: 400 },
+  { id: 'swish', name: 'Swish clock', line: 'Every swish: +2 seconds', price: 300 },
+  { id: 'late', name: 'Overtime', line: '+5 seconds when time runs out', price: 350 },
+  { id: 'freeze', name: 'Steady hoop', line: 'The hoop does not move', price: 350 },
+  { id: 'rain', name: 'Prize rain', line: 'More prizes in the air', price: 250 },
+  { id: 'board', name: 'Board bonus', line: 'Off the board: +3 points', price: 150 },
 ];
 const OFFERS = 4;
 /** Power-ups that can be used in one round. */

@@ -529,7 +529,7 @@ function getReady(): void {
   timeScale = 1;
   ui.ready(session?.challenge ? session.challenge.goal
     : session instanceof PowerSession ? `${twistLine(session)}${session.target} points in ${session.timeLeft} seconds`
-      : session?.mode === 'glass' ? 'Score to push the water down. A miss makes it leap'
+      : session?.mode === 'glass' ? 'Score: the water goes down. Miss: it goes up'
         : session?.mode === 'smash' ? 'The glass gets thinner with every shot' : '');
 }
 

@@ -1,4 +1,5 @@
 import { PowerSession } from '../src/game/power.ts';
+import { picturesOf, timesOf } from '../src/ui/shots.ts';
 import { pouring } from '../src/toys/juice.ts';
 import assert from 'node:assert/strict';
 import { FLAVOURS, flavourAt, TOYS } from '../src/toys/list.ts';
@@ -535,4 +536,17 @@ test('every locked thing leads to where it is won', () => {
     const mode = words.find(([w]) => w.test(how))?.[1];
     if (mode) assert.deepEqual(way, { mode }, how); else assert.ok('mode' in way, how);
   }
+});
+
+test('every goal has its pictures, and the number that stands in its words', () => {
+  const goals = [...CHALLENGES.map((c) => [c.goal, c.target] as const), ...ACHIEVEMENTS.map((a) => [a.how, a.goal] as const), ...JOURNEY.flatMap((s) => s.goals.map((g) => [g.how, g.goal] as const))];
+  for (const [words, n] of goals) {
+    const all = picturesOf(words);
+    assert.ok(all.length, words);
+    if (/\d/.test(words) && all.length === 1) assert.ok(words.replace(/,/g, '').includes(String(n)) || n === 1, words);
+  }
+  assert.deepEqual(picturesOf('3 swishes in a row'), ['swish']);
+  assert.deepEqual(picturesOf('100 points in 2 minutes'), ['points']);
+  assert.deepEqual(picturesOf('5 baskets in a row'), ['row']);
+  assert.ok(!timesOf('30 points in 45 seconds') && timesOf('3 swishes in a row'));
 });

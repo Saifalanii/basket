@@ -8,6 +8,7 @@ import {
   ACHIEVEMENTS, starsOf, ballNow, BALLS, HOOPS, type BallDesign, type Achievement, type HoopDesign, type Kind, type Outcome, type Progress,
   COINS_A_BASKET } from '../game/progress.ts';
 import { FORTUNES, PRIZES } from '../render/rescue.ts';
+import { picturesOf, SHOTS, timesOf, type Picture } from './shots.ts';
 import { FLAMES, flameAt, flameOf, titleAt, type Flame, type Standing } from '../game/ranks.ts';
 import { boardPicture, floorPicture, hoopPicture, netPicture } from '../render/skins.ts';
 import { placePicture, type Rim, rimmed, rimPicture, RIMS, unrim } from '../game/emblems.ts';
@@ -126,12 +127,12 @@ const DEBUTS: Record<Debut, [title: string, line: string]> = {
   place: ['Your first new place', 'Play here to win its stars. Two of them open the next place.'],
   toy: ['Your first toy', 'Pick it up, spin it and shake it.'],
   theme: ['Your first new theme', 'It changes the colours of the whole game.'],
-  flame: ['Your first new fire', 'The ball burns like this when you are on a run.'],
+  flame: ['Your first new fire', 'The ball burns like this when you score again and again.'],
   ball: ['Your first new ball', 'Play with it in every mode.'],
   board: ['Your first new backboard', 'Put it up behind the hoop.'],
-  hoop: ['Your first new hoop', 'Put it up on the board.'],
-  net: ['Your first new net', 'Hang it under the rim.'],
-  floor: ['Your first new floor', 'Lay it under the ball.'],
+  hoop: ['Your first new hoop', 'Put it on your board.'],
+  net: ['Your first new net', 'Put it on your hoop.'],
+  floor: ['Your first new floor', 'Play on it.'],
   glass: ['Your first new glass', 'It changes the colour of the case.'],
   wall: ['Your first back wall', 'Choose what is behind the board.'],
 };
@@ -275,6 +276,18 @@ const TWIST_SHORT: Record<Twist, string> = { slide: 'Moving', storm: 'Storm', fo
 const TWIST_TEXT: Record<Twist, string> = { slide: 'The hoop moves', storm: 'Storm', fog: 'Fog', ice: 'Ice', wind: 'Sneaky cat', small: 'Smaller rim', short: 'Short clock' };
 const svg = (inner: string) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const BALL = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#ff7a1c"/><path d="M4 24h40M24 4v40M10 10c8 8 8 20 0 28M38 10c-8 8-8 20 0 28" fill="none" stroke="#4a1a3a" stroke-width="2.6"/></svg>';
+
+const PICTURES: Record<Picture, string> = { ...SHOTS, water: WATER, glass: CRACKED, slide: SLIDE, storm: TWIST_ICONS.storm, paw: TWIST_ICONS.wind, balloon: BALLOON, cookie: COOKIE, prize: PRIZE_ICON, clock: CLOCK, star: starIcon(true), phone: PHONE };
+function picture(id: Picture): HTMLElement {
+  const i = h('i', { 'aria-hidden': 'true' });
+  i.innerHTML = PICTURES[id].startsWith('<svg') ? PICTURES[id] : svg(PICTURES[id]);
+  return i;
+}
+/** A goal as pictures and a number. The words next to it say the same. */
+function aim(goal: string, n: number): HTMLElement {
+  const all = picturesOf(goal), each = all.length > 1 && !goal.includes('of each') ? n / all.length : n, count = each.toLocaleString('en');
+  return h('span', { cls: `target${all.length > 1 ? ' many' : ''}${count.length > 3 ? ' long' : ''}`, 'aria-hidden': 'true' }, h('span', {}, ...all.map(picture)), h('b', {}, timesOf(goal) ? `\u00d7${count}` : count));
+}
 
 export class UI {
   private readonly screens: Record<string, HTMLElement> = {};
@@ -425,7 +438,7 @@ export class UI {
       b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
       return b;
     };
-    this.titleEl.replaceChildren(h('h2', {}, mode.name), h('p', {}, mode.line));
+    this.titleEl.replaceChildren(h('h2', {}, mode.name), mode.id === 'precision' ? h('p', { cls: 'pays', 'aria-label': mode.line }, '10 shots', ...([['swish', 3], ['board', 2], ['rim', 1]] as const).map(([id, n]) => h('span', {}, picture(id), `+${n}`))) : h('p', {}, mode.line));
     this.screens.menu.replaceChildren(
       h('h1', {}, nameSign()),
       this.versionEl,
@@ -708,7 +721,7 @@ export class UI {
     const done = this.progress.data.challenges;
     const d = this.sheet('Challenges', CHALLENGES.map((c) => {
       const b = h('button', { cls: 'ware goal', 'data-challenge': c.id, onclick: () => { this.act.tap(); this.challenge(c, () => d.close()); } },
-        h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), done.includes(c.id) ? h('span', { cls: 'done' }, 'Won') : null);
+        aim(c.goal, c.target), h('div', {}, h('b', {}, c.name), h('p', {}, c.goal)), done.includes(c.id) ? h('span', { cls: 'done' }, 'Won') : null);
       b.insertAdjacentHTML('beforeend', '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg>');
       return b;
     }), { close: 'Back' });
@@ -718,7 +731,7 @@ export class UI {
   private challenge(c: Challenge, leave: () => void): void {
     const done = this.progress.data.challenges.includes(c.id), won = wonBy(c);
     const d = this.sheet(c.name, [
-      h('p', { cls: 'aim' }, c.goal),
+      h('div', { cls: 'aim' }, aim(c.goal, c.target), h('p', {}, c.goal)),
       chips(!!c.seconds && `${c.seconds} seconds`, !!c.shots && `${c.shots} shots`, done && 'Already won'),
       won && h('div', { cls: 'ware' }, prizeOf(c, done), h('div', {}, h('b', {}, `${won[1].name} ${won[0]}`), h('p', {}, done ? 'Yours. It is in the Locker' : 'Yours when you win'))),
       h('div', { cls: 'stack' }, h('button', { cls: 'primary', id: 'start-challenge', onclick: () => { this.act.tap(); d.close(); leave(); this.act.play('challenge', c); } }, done ? 'Play again' : 'Start')),
@@ -784,7 +797,7 @@ export class UI {
       const now = Math.min(a.goal, a.progress(data));
       const got = a.id in data.achievements;
       const prize = this.prize(a);
-      return h('div', { cls: `row${got ? '' : ' dim'}` },
+      return h('div', { cls: `row award${got ? '' : ' dim'}` }, aim(a.how, a.goal),
         h('div', {}, h('b', {}, a.name), h('p', {}, a.how), prize && h('p', { cls: 'gift' }, `Unlocks ${prize}`),
           !got && a.goal > 1 && meter(now, a.goal)),
         got && h('span', { cls: 'done' }, 'Earned'));
@@ -868,7 +881,7 @@ export class UI {
       goals.replaceChildren(...stars.map((s, i) => {
         const gift = s.won ? 'Done' : i === 2 ? `Wins a toy: ${toy.name}` : beyond && !progress.unlocked(beyond) && n === STARS_TO_GO_ON - 1 ? `Opens ${beyond.name}` : '';
         const b = h('button', { 'aria-pressed': i === chosen, 'data-goal': i, cls: s.won ? 'done' : '', onclick: () => { act.tap(); chosen = i; draw(); } },
-          h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), gift ? h('small', {}, gift) : null, s.won ? null : meter(s.now, s.goal)));
+          h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), gift ? h('small', {}, gift) : null, s.won ? null : h('div', { cls: 'way' }, ...picturesOf(s.how).map(picture), meter(s.now, s.goal))));
         b.insertAdjacentHTML('afterbegin', starIcon(s.won));
         return b;
       }));
@@ -1448,32 +1461,32 @@ export class UI {
     this.guide('power', [
       [BALL, 'Bring the number to zero', 'It shows the points you still need.', chips('30 seconds', `Miss: \u2212${MISS_SECONDS} seconds`)],
       [svg(TWIST_ICONS.storm), `From round ${FIRST_TWIST} it gets harder`, '', dangers],
-      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Score too: double prize', 'Miss: costs nothing')],
+      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Hit it and score: prize \u00d7 2', 'Miss: no time lost')],
       [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'Three rescues')],
     ]);
   }
 
   private howEndless(): void {
     this.guide('endless', [
-      [svg(HEART), `You have ${LIVES} lives`, 'A miss costs one.', chips('No clock, take your time')],
-      [svg(SLIDE), 'The hoop starts to slide', 'Shoot at where it is going.', chips(`After ${FIRST_STEP} baskets`, 'Faster and faster')],
-      [BALL, 'A swish wins a life back', 'Nothing but net.'],
+      [svg(HEART), `You have ${LIVES} lives`, 'Miss: \u22121 life', chips('No clock, take your time')],
+      [svg(SLIDE), 'The hoop starts to slide', 'Shoot where it will be.', chips(`After ${FIRST_STEP} baskets`, 'Faster and faster')],
+      [svg(SHOTS.swish), 'Swish: +1 life', 'The ball touches only the net.'],
     ]);
   }
 
   private howTide(): void {
     this.guide('glass', [
       [svg(WATER), 'The water is rising', 'If it reaches the hoop, you lose.', chips('Faster and faster')],
-      [BALL, 'Score to push it down', 'The ball floats. Flick it out of the water.', chips('A swish pushes most')],
-      [svg(LEAPS), 'Don\u2019t miss', 'Every miss makes the water leap up.'],
+      [svg(SHOTS.basket), 'Score: the water goes down', 'The ball floats. Flick it out of the water.', chips('Most with a swish')],
+      [svg(LEAPS), 'Don\u2019t miss', 'Miss: the water goes up.'],
     ]);
   }
 
   private howShatter(): void {
     this.guide('smash', [
-      [svg(WHOLE), 'Don\u2019t hit the glass', 'Hard shots crack it. Tilting and rolling never do.', chips('No clock, take your time')],
+      [svg(WHOLE), 'Don\u2019t hit the glass', 'Hard shots crack it. Rolling does not.', chips('No clock, take your time')],
       [svg(CRACKED), `${PANES} cracks and it breaks`, 'Then the game is over.'],
-      [BALL, 'Score before that', 'The glass gets thinner, the hoop smaller.', chips(`From shot ${PAPER} every miss cracks it`, `From shot ${WORN} it cracks by itself`)],
+      [svg(SHOTS.basket), 'Score as much as you can', 'The glass gets thinner, the hoop smaller.', chips(`From shot ${PAPER} every miss cracks it`, `From shot ${WORN} it cracks by itself`)],
     ]);
   }
 
@@ -1482,9 +1495,9 @@ export class UI {
     const body = h('div');
     const say = ([title, line]: string[]) => h('div', {}, h('b', {}, title), h('p', {}, line));
     const draw = () => body.replaceChildren(
-      h('div', { cls: 'purse' }, coins(run.coins), say(run.bought.length === SLOTS ? ['You are ready', 'You carry two.']
-        : run.bought.length ? ['Pick one more', `For round ${run.round + 1}`]
-        : run.offers.some((p) => p.price <= run.coins) ? ['Pick up to two', `For round ${run.round + 1}`]
+      h('div', { cls: 'purse' }, coins(run.coins), say(run.bought.length === SLOTS ? ['You are ready', 'You have 2 power-ups.']
+        : run.bought.length ? ['Choose 1 more', `For round ${run.round + 1}`]
+        : run.offers.some((p) => p.price <= run.coins) ? ['Choose 1 or 2', `For round ${run.round + 1}`]
           : ['Not enough yet', 'You keep your coins.'])),
       ...run.offers.map((p) => {
         const mine = run.bought.includes(p.id);
@@ -1576,12 +1589,12 @@ export class UI {
     this.coached = now;
     const [title, line] = {
       tilt: ['Tilt to roll the ball', ''],
-      flick: ['Now flick at the hoop', 'A short, quick flick away from you, with the ball in the middle'],
-      again: ['Once more', 'A swish goes in without touching anything. It is worth the most'],
+      flick: ['Now flick at the hoop', 'Ball in the middle. Then a short, quick flick away from you'],
+      again: ['Once more', 'Touch only the net: a swish! It gives the most points'],
       done: ['That\u2019s it', ''],
     }[s.step];
-    const phone = h('i', { cls: `phone ${s.step === 'tilt' ? 'tilting' : s.step === 'done' ? '' : 'flicking'}` });
-    phone.innerHTML = PHONE;
+    const phone = h('i', { cls: `phone ${s.step === 'tilt' ? 'tilting' : s.step === 'done' || s.step === 'again' ? '' : 'flicking'}` });
+    phone.innerHTML = s.step === 'again' ? svg(SHOTS.swish) : PHONE;
     this.coachEl.replaceChildren(phone, h('div', {}, h('b', {}, title), line && h('p', {}, line),
       s.step === 'tilt' && h('div', { cls: 'sides' }, h('span', { cls: s.left ? 'on' : '' }, 'Left'), h('span', { cls: s.right ? 'on' : '' }, 'Right'))),
       h('button', { id: 'skip', onclick: () => { this.act.tap(); this.act.skip(); } }, 'Skip'));
@@ -1590,8 +1603,8 @@ export class UI {
   /** The end of the practice: the rest that is good to know, and on to the game. */
   practised(go: () => void): void {
     const d = this.sheet('You\u2019ve got it', [
-      ...([[BALL, 'Swishes pay best', 'More points, and in Classic an extra second.'],
-        [COIN, 'Baskets earn coins', 'Spend them on new looks in the Locker.'],
+      h('div', { cls: 'ways' }, ...([['swish', 'Swish', 3], ['rim', 'Rim', 2], ['board', 'Board', 2]] as const).map(([id, name, points]) => h('div', {}, picture(id), h('b', {}, name), h('span', {}, `+${points}`)))),
+      ...([[COIN, 'Baskets earn coins', 'Spend them on new looks in the Locker.'],
         [PHONE, 'Ball rolls to one side?', 'Tap Reset tilt while you play.']] as const).map(([picture, title, line]) => {
         const i = h('i');
         i.innerHTML = picture;
@@ -1725,18 +1738,18 @@ export class UI {
   }
 
   award(a: Award, lit: boolean): void {
-    const name = a.saved ? 'Just in time' : a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'In off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
+    const name = a.saved ? 'Just in time' : a.buzzer ? 'Buzzer beater' : { swish: 'Swish', rim: 'Off the rim', bank: 'Off the board', lucky: 'Lucky bounce' }[a.kind];
     const extra: string[] = [];
     if (a.bonusSeconds) this.addTime(a.bonusSeconds);
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
     if (a.narrower) extra.push('The ring gets smaller');
     if (a.life) extra.push('One life back');
     if (a.again) {
-      if (!a.again.star) extra.push(a.again.seconds ? 'Time doubled' : 'Prize doubled');
+      if (!a.again.star) extra.push(a.again.seconds ? 'Time \u00d7 2' : 'Prize \u00d7 2');
       if (a.again.seconds) this.addTime(a.again.seconds);
     }
-    if (a.tripled) extra.push(a.doubled ? 'Six times the points' : 'Triple points'); else if (a.doubled) extra.push('Double points');
-    if (a.again?.star) extra.push('Next one too');
+    if (a.tripled) extra.push(a.doubled ? 'Points \u00d7 6' : 'Points \u00d7 3'); else if (a.doubled) extra.push('Points \u00d7 2');
+    if (a.again?.star) extra.push('Next one \u00d7 2');
     if (a.coins) extra.push(`${a.coins} coins`);
     if (lit) { this.say('On fire', [`${name} +${a.points}`, ...extra.slice(0, a.coins || a.faster || a.narrower || a.life ? 1 : 0)].join(', '), 2200, true); return; }
     this.say(`${name} +${a.points}`, extra.join(', '), 2000, a.kind === 'swish' || a.kind === 'lucky' || a.buzzer || !!a.saved);
@@ -1759,7 +1772,7 @@ export class UI {
   paperThin(): void { this.say('Thin glass', 'Now every miss cracks it', 2200, true); }
   wornOut(): void { this.say('Worn out', 'Now the glass cracks by itself', 2200, true); }
   cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} more and it breaks`, 1800, true); }
-  charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
+  charged(): void { this.say('Lightning', 'Swish: points \u00d7 2. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
   iceCracked(left: number): void { this.say('Cracked', left === 1 ? 'One more hit' : `${left} more hits`, 1300, true); }
   iceBroken(): void { this.say('Ice broken', 'Score before it freezes over', 1700, true); }
@@ -1770,13 +1783,13 @@ export class UI {
   frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
   smashed(): void { this.say('Shattered', '', 1800, true); }
 
-  spared(): void { this.say('Free miss', 'That one cost you nothing', 2600, true); }
+  spared(): void { this.say('Free miss', 'No time lost', 2600, true); }
 
   /** A prize was hit. */
   grabbed(g: Grabbed): void {
     if (g.seconds) this.addTime(g.seconds);
     if (g.power) { this.say(g.power.name, `Yours for this round. ${g.power.line}`, 2800, true); return; }
-    this.say(g.coins ? `${g.coins} coins` : g.seconds ? `${g.seconds} more seconds` : 'Star', g.coins || g.seconds ? '' : 'Your next basket counts double', 1900, true);
+    this.say(g.coins ? `${g.coins} coins` : g.seconds ? `${g.seconds} more seconds` : 'Star', g.coins || g.seconds ? '' : 'Next basket: points \u00d7 2', 1900, true);
   }
 
   /** The power-up that comes to the rescue when the clock runs out. */

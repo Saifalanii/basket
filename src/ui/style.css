@@ -270,7 +270,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
 .purse { display: flex; align-items: center; gap: 14px; min-height: 52px; margin-bottom: 8px; } .purse .coins { font-size: 54px; } .purse p { font-size: 15.5px; line-height: 1.25; }
 .ware { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; margin-bottom: 8px; padding: 10px 16px 10px 12px; border-radius: 20px; background: #ffffff17; text-align: left; }
 #shop .ware { min-height: 70px; }
-.short #shop .ware { min-height: 60px; margin-bottom: 6px; padding-top: 5px; padding-bottom: 5px; } .short #shop .ware b { font-size: 24px; } .short #shop .ware i { width: 42px; } .short #shop .purse { min-height: 44px; margin-bottom: 4px; } .short #shop .purse .coins { font-size: 44px; } .short #shop .upnext { margin-top: 6px; }
+.short #shop .ware { min-height: 54px; margin-bottom: 5px; padding-top: 5px; padding-bottom: 5px; } .short #shop .ware b { font-size: 24px; } .short #shop .ware i { width: 42px; } .short #shop .purse { min-height: 44px; margin-bottom: 4px; } .short #shop .purse .coins { font-size: 44px; } .short #shop .upnext { margin-top: 6px; }
 .ware:active { background: #ffffff2b; }
 .ware i { flex: none; width: 48px; } .ware svg { display: block; } .ware i .coin { width: 42px; height: 42px; margin: 0 3px; } .ware > div { flex: 1; min-width: 0; }
 .ware b { font: 800 27px/1 var(--big); } .ware p { font-size: 14.5px; line-height: 1.25; margin-top: 2px; }
@@ -422,6 +422,15 @@ dialog header button { min-height: 44px; padding: 0 18px; border-radius: 15px; b
 .coach button { align-self: center; padding: 0 14px; border-radius: 14px; background: #ffffff24; color: var(--paper); }
 .goal { padding: 12px 14px 12px 16px; } .goal .done { font: 800 22px/1 var(--big); } .go { flex: none; width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 3.500; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 .ware .prize p { font-size: 13px; } .ware .prize svg { display: block; } .ware .prize i { width: 44px; } .ware > .prize { flex: none; }
+/* A goal as a picture and a number. */
+.way { display: flex; align-items: center; gap: 10px; } .way i { flex: none; width: 25px; height: 25px; margin: -2px 0; } .way svg { display: block; } .way .meter, .way > :last-child { flex: 1; min-width: 0; }
+.target { flex: none; display: flex; align-items: center; gap: 4px; width: 92px; } .target > span { display: flex; flex: none; } .target i { width: 46px; height: 46px; } .target svg { display: block; width: 100%; height: 100%; }
+.target b, .row.dim .target b { font: 900 25px/1 var(--big); color: var(--pop); white-space: nowrap; } .target.long b, .row.dim .target.long b { font-size: 19px; letter-spacing: -.3px; }
+.target.many { flex-direction: column; gap: 1px; } .target.many > span { flex-wrap: wrap; justify-content: center; } .target.many > span { gap: 2px 4px; } .target.many > span:has(i:nth-child(4)) { width: 60px; } .target.many i { width: 27px; height: 27px; }
+.goal .target { margin-left: -6px; } .row.award { justify-content: flex-start; gap: 10px; } .row.award > div:last-child:not(:first-child), .row.award > div { flex: 1 1 0; min-width: 0; } .row.award > .done { flex: none; }
+.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; } .ways > div { display: grid; justify-items: center; gap: 4px; padding: 12px 4px; border-radius: 20px; background: #ffffff17; } .ways i { width: 64px; } .ways b { font: 800 24px/1 var(--big); } .ways span { font: 900 24px/1 var(--big); color: var(--pop); }
+.chooser .pays { display: flex; align-items: center; justify-content: center; gap: 14px; } .pays span { display: flex; align-items: center; gap: 3px; font-weight: 800; } .pays i { width: 28px; height: 28px; }
+#challenge .aim { display: flex; align-items: center; gap: 12px; } #challenge .aim .target { width: auto; } #challenge .aim .target i { width: 62px; height: 62px; } #challenge .aim .target.many i { width: 40px; height: 40px; } #challenge .aim .target b { font-size: 36px; }
 #challenge .aim { font-size: 20px; line-height: 1.3; font-weight: 650; color: var(--paper); } #challenge .chips { margin: 12px 0 16px; } #challenge .chips span { font-size: 17px; padding: 6px 14px; }
 .dangers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 2px; margin-top: 8px; } .dangers span { display: grid; justify-items: center; gap: 3px; font-size: 13px; line-height: 1.1; font-weight: 700; white-space: nowrap; } .dangers svg { width: 32px; height: 32px; }
 .purse b { font: 800 29px/1 var(--big); } .purse p { margin-top: 3px; }
@@ -547,3 +556,5 @@ i.coin.newball { width: min(124px, 15vh); height: min(124px, 15vh); margin: 6px 
 .rims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin: 12px -8px 14px; text-align: center; } .rims > div { display: grid; justify-items: center; gap: 1px; } .rims i.coin { width: 56px; height: 56px; margin-bottom: 3px; } .rims b { font-size: 13px; } .rims span { font-size: 17px; color: var(--pop); } .rims .shut b, .rims .shut span { color: var(--dim); }
 #mastery .hush { margin-bottom: 10px; text-align: center; } #mastery .primary, #mastery .secondary { width: 100%; margin-top: 8px; }
 .won .up i.coin { width: 46px; height: 46px; }
+/* On a small phone the button stays in sight. */
+.short #shop .saving { margin-top: 8px; } .short #shop .saving span { margin: 4px 0 3px; } .short #shop .upnext { margin-top: 4px; } .short #shop .stack { margin-top: 8px; } .short #shop .saving { font-size: 0; } .short #shop .saving b { font-size: 16px; } .short #shop .primary { min-height: 52px; height: 52px; } .short #shop .purse { margin-top: -6px; }
