@@ -104,7 +104,7 @@ export function pumpkin(round = 72, high = 40): BufferGeometry {
   return g;
 }
 /** Upright pictures of what stands on the ground, made in Blender from where the camera is (tools/vista.py), the furthest first. They are clear where the ground is, but for the shadows. */
-function stands(rows: { file: string; at: [x0: number, x1: number, y0: number, y1: number, z: number] }[], change?: (m: MeshBasicMaterial, i: number) => void): { all: Group; loaded: Promise<unknown> } {
+export function stands(rows: { file: string; at: [x0: number, x1: number, y0: number, y1: number, z: number] }[], change?: (m: MeshBasicMaterial, i: number) => void): { all: Group; loaded: Promise<unknown> } {
   const all = new Group();
   const loaded = Promise.all(rows.map(async ({ file, at: [x0, x1, y0, y1, z] }, i) => {
     const m = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), mesh = new Mesh(new PlaneGeometry(x1 - x0, y1 - y0, 24, 4), m);

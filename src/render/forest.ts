@@ -5,21 +5,20 @@ import { ROOM } from '../physics/dimensions.ts';
 import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
+import { stands } from './scenery.ts';
 
 /** Soft cushions of moss with leaves gathered between them. */
 const cushions = (x: number, z: number): number => {
   const n = noise(x * 1.5 + 4.2, z * 1.7 + 1.5), k = Math.min(1, Math.max(0, (n - 0.4) / 0.42));
-  return k * k * (3 - 2 * k) * (0.75 + 0.25 * noise(x * 4 + 9, z * 4));
+  // Behind the case there is more moss in the pictures of what grows there.
+  return k * k * (3 - 2 * k) * (0.75 + 0.25 * noise(x * 4 + 9, z * 4)) * (1 - 0.8 * Math.min(1, Math.max(0, (-1.95 - z) / 0.2)));
 };
-function earth(x: number, z: number): number {
+export function earth(x: number, z: number): number {
   const d = beside(x, z);
   if (d < -0.03) return -0.25;
   const near = Math.max(0, d), far = 1 - Math.exp(-near / 0.22);
   return (0.05 + 0.08 * noise(x * 2.4 + 3, z * 2.4)) * (1 - far) + (cushions(x, z) * Math.min(1, Math.max(0.35, (4.4 + z) / 1.6)) * (0.17 + 0.07 * noise(x * 5, z * 5) + 0.025 * noise(x * 14, z * 14)) + 0.05 * noise(x * 3, z * 3)) * far;
 }
-/** Where a fern grows: place, size and how it is turned. */
-const FERNS = [[-1.42, -2.95, 1.05, 0.3], [1.5, -2.85, 1.15, 2.1], [-0.95, -3.7, 0.8, 4], [1.1, -3.75, 0.85, 5.2], [-1.95, -1.9, 1, 1.4], [2.0, -1.7, 1, 3.3]];
-
 /** The case stands on the forest floor: moss, fallen leaves and ferns from close by, and the sun between trees far behind. */
 export class ForestView {
   readonly group = new Group();
@@ -28,7 +27,7 @@ export class ForestView {
   private readonly floor = new MeshLambertMaterial({ vertexColors: true, transparent: true });
   private readonly far = new MeshBasicMaterial({ toneMapped: false });
   private readonly sheet: Mesh;
-  private readonly ferns: Mesh[] = [];
+  private readonly clock = { value: 0 };
   private readonly motes: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly moss = { value: null as Texture | null };
 
@@ -104,7 +103,7 @@ export class ForestView {
     const mg = new BufferGeometry();
     mg.setIndex(idx); mg.setAttribute('position', new BufferAttribute(many, 3)); mg.setAttribute('aWho', new BufferAttribute(who, 4));
     this.motes = new Mesh(mg, new ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 } },
+      transparent: true, depthWrite: false, uniforms: { uTime: this.clock },
       vertexShader: `attribute vec4 aWho; uniform float uTime; varying vec2 vQ; varying float vA;
         void main() { float t = uTime * (0.012 + 0.02 * aWho.w) + aWho.y, up = fract(t);
           vec3 c = vec3((aWho.x - 0.5) * 4.6 + 0.25 * sin(uTime * 0.3 + aWho.z * 20.0), 0.3 + 4.6 * up, -2.6 - 2.2 * aWho.z);
@@ -115,32 +114,32 @@ export class ForestView {
     this.motes.frustumCulled = false;
     this.motes.renderOrder = -4;
     this.ground.add(this.motes);
+    // What grows further back, made in Blender (tools/forest.py). The ferns move a little in the wind, each in its own time.
+    const grown = stands([
+      { file: 'forest-back.webp', at: [-2.1, 2.1, -0.06, 0.735, -3.2] }, { file: 'forest-fern.webp', at: [-1.9, 1.9, -0.04, 0.821, -2.37] }, { file: 'forest-front.webp', at: [-1.9, 1.9, 0.062, 0.705, -2.36] },
+    ], (m, i) => {
+      if (i === 2) return;
+      m.onBeforeCompile = (s) => {
+        s.uniforms.uTime = this.clock;
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat sway = uv.y * uv.y, t = uTime * 0.8 + position.x * 1.7${i ? '' : ' + 2.0'}; transformed.x += sway * (0.045 * sin(t) + 0.018 * sin(t * 2.3 + 1.0)); transformed.y += sway * 0.015 * sin(t * 1.3 + 2.0);`);
+      };
+      m.customProgramCacheKey = () => `ferns ${i}`;
+    });
+    this.ground.add(grown.all);
     this.group.add(this.ground);
-    this.loaded = this.load();
+    this.loaded = Promise.all([this.load(), grown.loaded]).then(() => {});
   }
 
   private async load(): Promise<void> {
-    const [leaves, normal, moss, wood, fern, bytes] = await Promise.all([picture('leaves.jpg'), picture('leaves-n.jpg', false), picture('moss.jpg'), picture('forest.jpg'), picture('fern.webp'), fetch('./places/fern.bin').then((r) => r.arrayBuffer())]);
+    const [leaves, normal, moss, wood] = await Promise.all([picture('leaves.jpg'), picture('leaves-n.jpg', false), picture('moss.jpg'), picture('forest.jpg')]);
     this.floor.map = leaves; this.floor.normalMap = normal; this.moss.value = moss; this.floor.needsUpdate = true; this.sheet.visible = true;
     this.far.map = wood; this.far.needsUpdate = true;
-    const [n, m] = new Uint32Array(bytes, 0, 2), g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Int16Array(bytes, 8, n * 3), 3, true));
-    g.setAttribute('uv', new BufferAttribute(new Uint16Array(bytes, 8 + n * 6, n * 2), 2, true));
-    g.setIndex(new BufferAttribute(new Uint16Array(bytes, 8 + n * 10, m), 1));
-    g.setAttribute('normal', new BufferAttribute(new Int8Array(bytes, 8 + n * 10 + m * 2, n * 3), 3, true));
-    fern.flipY = false;
-    const near = yields(new MeshLambertMaterial({ map: fern, alphaTest: 0.4, side: DoubleSide, color: '#f6ffd0', emissive: '#1c3a08' }));
-    for (const [x, z, size, turn] of FERNS) {
-      const f = new Mesh(g, near);
-      f.position.set(x, earth(x, z) - 0.02, z); f.rotation.y = turn; f.scale.setScalar(size);
-      this.ferns.push(f); this.ground.add(f);
-    }
   }
 
   /** `foot` is how much lower the ground lies than the court. */
   update(dt: number, foot: number): void {
     this.ground.position.y = ROOM.floor - foot;
-    const t = (this.motes.material.uniforms.uTime.value += dt);
-    this.ferns.forEach((f, i) => { f.rotation.z = 0.025 * Math.sin(t * 0.8 + i * 1.9); f.rotation.x = 0.02 * Math.sin(t * 0.63 + i); });
+    this.clock.value += dt;
   }
 }
