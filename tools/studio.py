@@ -1,15 +1,12 @@
-"""What gold mirrors: a dark studio with tall lamps to the left and right of the eye, drawn here. Eight times darker than it is, so that the lamps fit in. python tools/studio.py <out.jpg>"""
-import sys,numpy as np
-from PIL import Image
-W,H=512,256;u,v=np.meshgrid((np.arange(W)+.5)/W,(np.arange(H)+.5)/H);up=90-180*v
-edge=lambda x,w,s:1/(1+np.exp((abs(x)-w)/s))
-def lamp(at,wide,lo,hi,power,colour,soft=.004):
-    d=(u-at+.5)%1-.5;return (edge(d,wide,soft)*edge(up-(lo+hi)/2,(hi-lo)/2,2.0)*power)[...,None]*np.array(colour)
-# The eye is at .75.
-a=np.array([.022,.014,.022])*(1+.9*np.clip(up/90,0,1))[...,None]                                     # a dark room
-a=a+(np.clip(-up-12,0,78)/78)[...,None]**.8*np.array([.13,.07,.13])                                    # the purple floor
-a+=lamp(.635,.030,-32,62,7.5,(1,.97,.90))+lamp(.588,.006,-30,60,3.5,(1,.95,.88))                       # a tall window on the left
-a+=lamp(.870,.014,-28,55,5.5,(1,.95,.86))+lamp(.935,.036,-20,45,1.5,(1,.90,.78),.010)                  # a narrow one on the right
-a+=lamp(.30,.030,-35,60,4.5,(1,.96,.92))+lamp(.12,.020,-35,60,4.0,(.94,.90,1))+lamp(.45,.012,-20,50,3,(1,.94,.85)) # behind it, for its edges
-a+=lamp(.75,.17,66,84,5,(1,.97,.92),.02)+lamp(.72,.05,14,22,.7,(1,.95,.9),.01)                          # above
-k=np.clip(a/8,0,1);s=np.where(k<.0031,12.92*k,1.055*k**(1/2.4)-.055);Image.fromarray((s*255).round().astype('u1')).save(sys.argv[1],quality=94,subsampling=0)
+"""What gold mirrors: a photograph of a studio, turned the way the cup stands in Blender, with the lamp of that picture. Sixteen times darker than it is, so that the lamps fit in. python tools/studio.py <studio_small_09.hdr> <out.jpg>"""
+import sys,cv2,numpy as np
+a=cv2.imread(sys.argv[1],-1)[...,::-1].astype('f4');H0,W0=a.shape[:2];W,H=1024,512
+u,v=np.meshgrid((np.arange(W*2)+.5)/W/2,(np.arange(H*2)+.5)/H/2);el=(.5-v)*np.pi;az=(u-.5)*2*np.pi
+x,y,z=np.cos(el)*np.cos(az),np.sin(el),np.cos(el)*np.sin(az)                                     # the game: y up, z to the viewer
+L=.28;y,z=y*np.cos(L)+z*np.sin(L),z*np.cos(L)-y*np.sin(L)                                       # in the game the cup leans towards the eye, in Blender the eye looks down on it
+X,Y,Z=x,-z,y;T=1.2;P,Q=X*np.cos(T)-Y*np.sin(T),X*np.sin(T)+Y*np.cos(T)                              # Blender, and how the photograph was turned there
+U=(.5-np.arctan2(Q,P)/2/np.pi)%1;V=.5-np.arctan2(Z,np.hypot(P,Q))/np.pi
+o=cv2.remap(a,(U*W0-.5).astype('f4'),(V*H0-.5).astype('f4'),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP)
+n=np.array([-1.6,-1.8,2.0]);f=np.linalg.norm(n);n/=f;s=np.cross([0,0,1],n);s/=np.linalg.norm(s);t=np.cross(n,s);d=np.stack([X,Y,Z],-1);k=d@n;on=(k>0)&(abs(d@s)*f<.6*k)&(abs(d@t)*f<.6*k)
+o[on]+=38/np.pi/1.44*np.array([1,.93,.82]);o=cv2.resize(np.minimum(o,40),(W,H),interpolation=cv2.INTER_AREA)
+k=np.clip(o/16,0,1);s=np.where(k<.0031,12.92*k,1.055*k**(1/2.4)-.055);cv2.imwrite(sys.argv[2],(s*255).round().astype('u1')[...,::-1],[cv2.IMWRITE_JPEG_QUALITY,93,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])

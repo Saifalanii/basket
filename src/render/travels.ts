@@ -59,7 +59,8 @@ export const TRIPS: Record<string, Trip> = {
       vec2 at = vec2(vWorld.x + d.x * t, vWorld.y - uLow - d.y * t);
       vec3 wall = textureLod(uFar, vec2(at.x / 9.0 + 0.5, (at.y - 1.72) / 14.0 + 0.5), 4.0).rgb;
       float polish = 0.10 + 0.55 * pow(1.0 - abs(d.y), 3.0);
-      ground = textureLod(map, vMapUv, 3.2 * smoothstep(2.6, 5.0, away)).rgb; if (away < 2.6) ground = texture2D(map, vMapUv).rgb;
+      ground = mix(texture2D(map, vMapUv).rgb, textureLod(map, vMapUv, 3.2 * smoothstep(2.6, 5.0, away)).rgb, smoothstep(2.2, 3.6, away)); // never one or the other: on a phone that leaves a line
+     
       diffuseColor.rgb *= ground; shine = wall * polish * 0.55; diffuseColor.rgb *= 1.0 - 0.5 * polish;`,
     drift: { many: 16, colours: ['#fff3c8', '#ffffff'], size: [0.004, 0.006], pace: 0.02, fall: 0.2, strength: 0.5 },
   },

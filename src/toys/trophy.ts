@@ -1,4 +1,5 @@
-import { Color, DoubleSide, DynamicDrawUsage, EquirectangularReflectionMapping, Euler, Group, InstancedMesh, type Material, Matrix4, MeshPhongMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, BufferAttribute } from 'three';
+import { Color, DoubleSide, DynamicDrawUsage, EquirectangularReflectionMapping, Euler, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, Vector2, MeshPhongMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, BufferAttribute } from 'three';
+import { mirroring } from './mirror.ts';
 import { dice, part, photo, shapes, type Toy } from './parts.ts';
 
 /** What the file holds, in this order (tools/trophy.py). */
@@ -30,6 +31,7 @@ export class Trophy implements Toy {
       this.paper.setColorAt(i, new Color(COLOURS[i % COLOURS.length]));
       this.bits.push({ p: new Vector3(), v: new Vector3(), q: new Quaternion(), spin: new Vector3(), state: 'in', age: 0, size: [new Vector3(0.020, 0.085, 0.085), new Vector3(0.028, 0.055, 0.055), new Vector3(0.036, 0.038, 0.038)][i % 3] });
     }
+    this.group.add(...heap(this.random));
     this.reset();
     this.loaded = typeof document === 'undefined' ? Promise.resolve() : this.load().catch(() => { /* not there without a connection */ });
   }
@@ -37,18 +39,18 @@ export class Trophy implements Toy {
   private async load(): Promise<void> {
     const [around, all] = await Promise.all([photo('studio'), shapes('trophy', PARTS.length)]);
     around.mapping = EquirectangularReflectionMapping;
-    // The picture of the studio is eight times darker than the studio, so that its lamps fit in.
-    const gold = (color: string, roughness: number, k = 1) => bright(new MeshStandardMaterial({ color, metalness: 1, roughness, envMap: around, envMapIntensity: 8 * k, side: DoubleSide }));
-    const look: Record<(typeof PARTS)[number], Material> = {
-      gold: gold('#ffb638', 0.11, 0.92), satin: gold("#ffae35", 0.34, 0.55), ball: leather(gold("#ff8a22", 0.34, 0.85)),
-      black: new MeshPhysicalMaterial({ color: '#0d0d11', roughness: 0.09, envMap: around, envMapIntensity: 7 }), groove: gold('#4a2408', 0.5),
+    // The picture of the studio is sixteen times darker than the studio, so that its lamps fit in.
+    const gold = (r: number, g: number, b: number, roughness: number) => new MeshStandardMaterial({ color: new Color(r, g, b), metalness: 1, roughness, envMap: around, envMapIntensity: 21, side: DoubleSide });
+    const look: Record<(typeof PARTS)[number], MeshStandardMaterial> = {
+      gold: mirroring(gold(1, 0.60, 0.16, 0.13)), satin: mirroring(gold(1, 0.56, 0.15, 0.36), 2), ball: mirroring(leather(gold(1, 0.40, 0.07, 0.34)), 1.95),
+      black: mirroring(new MeshPhysicalMaterial({ color: new Color(0.006, 0.006, 0.008), roughness: 0.09, envMap: around, envMapIntensity: 16 })), groove: mirroring(gold(0.10, 0.035, 0.006, 0.5), 3),
     };
     PARTS.forEach((p, i) => {
       const g = all[i].geometry, uv = g.attributes.uv as BufferAttribute, shade = new Float32Array(uv.count * 3);
       // Where little light gets to, gold mirrors gold: it is darker, and redder.
-      for (let k = 0; k < uv.count; k++) { const d = 0.10 + 0.90 * uv.getX(k); shade.set([d ** 0.75, d, d ** 1.35], k * 3); }
+      for (let k = 0; k < uv.count; k++) { const d = 0.45 + 0.55 * uv.getX(k); shade.set([d ** 0.75, d, d ** 1.35], k * 3); }
       g.setAttribute('color', new BufferAttribute(shade, 3));
-      (look[p] as MeshStandardMaterial).vertexColors = true;
+      look[p].vertexColors = true;
       this.group.add(part(g, look[p]));
     });
   }
@@ -62,9 +64,9 @@ export class Trophy implements Toy {
   private fill(b: Bit): void {
     const r = this.random, a = r() * 2 * Math.PI, o = WIDE * 0.86 * Math.sqrt(r());
     b.state = 'in'; b.age = 0;
-    // Heaped up in the middle.
-    b.p.set(o * Math.cos(a), MOUTH - 0.10 + 0.10 * (1 - (o / WIDE) ** 2) + 0.035 * r(), o * Math.sin(a));
-    b.q.setFromEuler(E.set(-Math.PI / 2 + (r() - 0.5) * 1.1, (r() - 0.5) * 1.1, r() * 6.3));
+    // On top of the heap.
+    b.p.set(o * Math.cos(a), crown(o) + 0.010 + 0.016 * r(), o * Math.sin(a));
+    b.q.setFromEuler(E.set(-Math.PI / 2 + (r() - 0.5) * 0.8, (r() - 0.5) * 0.8, r() * 6.3));
   }
 
   update(dt: number, down: Vector3, _spin: Vector3, shake: number): void {
@@ -118,19 +120,27 @@ export class Trophy implements Toy {
   cheer(): boolean { if (!this.cheers) return false; this.cheers--; return true; }
 }
 
-/** Brighter than the screen can be: it goes over into white, as in a photograph, and is not cut off at yellow. */
-const BRIGHT = `float top = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
-  if (top > 0.75) outgoingLight = mix(outgoingLight * (0.75 + 0.25 * (1.0 - exp(-(top - 0.75) * 1.6))) / top, vec3(1.0, 0.985, 0.93), 0.9 * smoothstep(1.0, 4.5, top));
-  #include <opaque_fragment>`;
-function bright(m: MeshStandardMaterial): MeshStandardMaterial {
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', BRIGHT); };
-  return m;
+/** How high the heap in the cup is, so far from its middle. At the side it meets the gold. */
+const crown = (o: number) => MOUTH - 0.125 + 0.115 * (1 - (o / 0.332) ** 2);
+/** The cup is full: a heap of paper up to its sides, which stays when the loose pieces on top of it fly out. */
+function heap(r: () => number): [Mesh, InstancedMesh] {
+  const many = 620, below = new Mesh(new LatheGeometry(Array.from({ length: 12 }, (_, i) => new Vector2(0.001 + 0.331 * i / 11, crown(0.332 * i / 11))), 40), new MeshPhongMaterial({ color: '#5a2358', side: DoubleSide, shininess: 5 }));
+  const all = new InstancedMesh(curl(), new MeshPhongMaterial({ side: DoubleSide, specular: '#ffffff', shininess: 30 }), many), c = new Color();
+  for (let i = 0; i < many; i++) {
+    const o = 0.318 * Math.sqrt((i + 0.5) / many), a = i * 2.39996 + r() * 0.5, k = 0.9 + 0.5 * r(), lean = 0.55 * (1 - 0.6 * (o / 0.318) ** 4);
+    M.compose(P.set(o * Math.cos(a), crown(o) + 0.004 + 0.010 * r(), o * Math.sin(a)), Q.setFromEuler(E.set(-Math.PI / 2 + (r() - 0.5) * lean, (r() - 0.5) * lean, r() * 6.3)), S.set(i % 3 ? 0.034 * k : 0.022 * k, i % 3 ? 0.046 * k : 0.075 * k, 0.05));
+    all.setMatrixAt(i, M);
+    // What lies deeper is darker.
+    all.setColorAt(i, c.set(COLOURS[Math.floor(r() * COLOURS.length)]).multiplyScalar(0.62 + 0.38 * r()));
+  }
+  all.receiveShadow = true;
+  return [below, all];
 }
 /** The seams of a basketball and its pebbled skin, in gold. */
 function leather(m: MeshStandardMaterial): MeshStandardMaterial {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', BRIGHT).replace('#include <common>', `#include <common>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vBall;
 const mat3 LIES = mat3(0.7645, -0.5458, 0.3429, -0.0179, 0.5138, 0.8577, -0.6443, -0.6619, 0.3830);
 float seamed(vec3 q) { return min(min(abs(q.x), abs(q.y)), abs(abs(q.x) - sqrt(0.30 + 0.22 * q.y * q.y))); }

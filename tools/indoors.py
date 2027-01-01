@@ -70,7 +70,8 @@ def sun(way,power,colour,soft):
 def world(c,power):
     w=bpy.data.worlds.new('w');bpy.context.scene.world=w;w.use_nodes=True;b=w.node_tree.nodes['Background'];b.inputs[0].default_value=lin(c);b.inputs[1].default_value=power
 def ghost(k=.16):
-    "the case throws its shadow without being seen"
+    "the case throws its shadow without being seen. Not any more: seen through the glass it was a black slab; soft.py lays a soft shadow there instead"
+    return
     for(n,q,b)in(('case',k,(-1.04,1.04,FL+.05,2.17,.02,-2.16)),('base',.85,(-1.02,1.02,FL+.02,FL+.12,0,-2.14))):
         m=bpy.data.materials.new(n);m.use_nodes=True;N,L=m.node_tree.nodes,m.node_tree.links;N.clear();O=N.new('ShaderNodeOutputMaterial');a=N.new('ShaderNodeBsdfTransparent');d=N.new('ShaderNodeBsdfDiffuse');x=N.new('ShaderNodeMixShader');x.inputs[0].default_value=q;L.new(a.outputs[0],x.inputs[1]);L.new(d.outputs[0],x.inputs[2]);L.new(x.outputs[0],O.inputs[0]);o=box(*b,m,0);o.visible_camera=False
 def shoot(out,scale,spp,focus=3.1,stop=1.2,bounces=7,look='AgX',exposure=0,contrast='AgX - Medium High Contrast',lift=0):
@@ -78,4 +79,6 @@ def shoot(out,scale,spp,focus=3.1,stop=1.2,bounces=7,look='AgX',exposure=0,contr
     s=bpy.context.scene;c=bpy.data.cameras.new('c');o=bpy.data.objects.new('c',c);s.collection.objects.link(o);s.camera=o;o.location=P(0,1.8,6.785);o.rotation_euler=(math.pi/2,0,0)
     D=12.785;x0,x1,y0,y1=-2.6,2.6,-7.5+lift,4.8+lift;W,H=x1-x0,y1-y0;c.sensor_fit='VERTICAL';c.sensor_height=36;c.lens=36*D/H;c.shift_y=((y0+y1)/2-1.8)/H;c.dof.use_dof=True;c.dof.focus_distance=6.785+focus;c.dof.aperture_fstop=stop;c.clip_end=2000
     s.render.engine='CYCLES';y=s.cycles;y.samples=spp;y.use_denoising=True;y.max_bounces=bounces;y.transparent_max_bounces=12;y.caustics_refractive=y.caustics_reflective=False
-    s.view_settings.view_transform=look;s.view_settings.look=contrast;s.view_settings.exposure=exposure;s.render.resolution_x=int(1040*scale);s.render.resolution_y=int(1040*scale*H/W);s.render.filepath=out;s.render.image_settings.file_format='PNG';t=time.time();bpy.ops.render.render(write_still=True);print('SEC',round(time.time()-t))
+    s.view_settings.view_transform=look;s.view_settings.look=contrast;s.view_settings.exposure=exposure;s.render.resolution_x=int(1040*scale);s.render.resolution_y=int(1040*scale*H/W);s.render.filepath=out;s.render.image_settings.file_format='PNG';t=time.time()
+    if 'FLOOR' in os.environ:a,b=map(float,os.environ['FLOOR'].split());s.render.use_border=True;s.render.use_crop_to_border=False;s.render.border_min_x,s.render.border_max_x,s.render.border_min_y,s.render.border_max_y=0,1,1-b/2460,1-a/2460
+    bpy.ops.render.render(write_still=True);print('SEC',round(time.time()-t))
