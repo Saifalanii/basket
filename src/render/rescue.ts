@@ -267,11 +267,21 @@ export class RescueView {
     const crust = baked('cookie.webp', true), blisters = baked('cookie-n.webp', false);
     this.halves = [half(-1, crust, blisters, this.cut), half(1, crust, blisters, this.cut)];
     void folded().then((g) => { for (const h of this.halves) (h.children[0] as Mesh).geometry = g; });
-    // The paper peeps out of the rim, rolled up.
-    this.roll = new Mesh(new LatheGeometry([[0.02, -0.16], [0.02, 0.16], [0.03, 0.16], [0.03, 0.15], [0.042, 0.15], [0.042, 0.16], [0.052, 0.16], [0.052, -0.16]].map(([x, y]) => new Vector2(x, y)), 28), new MeshStandardMaterial({ color: '#f3e6c8', roughness: 0.9, side: DoubleSide }));
-    this.roll.position.set(0.71, -0.14, -0.11);
-    this.roll.rotation.z = -1.95;
-    this.roll.scale.setScalar(1.1);
+    // The paper peeps out of the slit between the two lips: a flat slip, for the slit is narrow. Where that is, was measured on the cookie.
+    const print = canvasOf(512, 190, (c) => {
+      c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 512, 190);
+      c.fillStyle = '#d4213d'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 74px ${FONT}`; c.fillText('7 · 23 · 45', 352, 98, 280);
+    });
+    print.colorSpace = SRGBColorSpace;
+    const peep = new PlaneGeometry(0.50, 0.186, 24, 1), at = peep.attributes.position as BufferAttribute;
+    // Straight in the slit, and bent a little where it is free.
+    for (let i = 0; i < at.count; i++) at.setZ(i, 0.55 * Math.max(0, at.getX(i) + 0.06) ** 2);
+    peep.computeVertexNormals();
+    this.roll = new Mesh(peep, new MeshStandardMaterial({ map: print, roughness: 0.9, side: DoubleSide }));
+    const out = new Vector3(0.93, -0.30, 0.20).normalize(), face = new Vector3(-0.30, -0.36, 0.88);
+    face.addScaledVector(out, -face.dot(out)).normalize();
+    this.roll.quaternion.setFromRotationMatrix(M.makeBasis(out, B.crossVectors(face, out), face));
+    this.roll.position.set(0.637, -0.125, -0.10).addScaledVector(out, 0.09);
     this.halves[1].add(this.roll);
     this.cookie.add(...this.halves);
     this.crumbs = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ color: '#e0a24c', roughness: 0.85, flatShading: true }), CRUMBS);
@@ -591,4 +601,4 @@ export class RescueView {
     this.crumbs.instanceMatrix.needsUpdate = true;
   }
 }
-const Q = new Quaternion(), A = new Vector3(), M = new Matrix4();
+const Q = new Quaternion(), A = new Vector3(), B = new Vector3(), M = new Matrix4();
