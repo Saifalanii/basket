@@ -55,8 +55,8 @@ def post(x,z,k=1):
     a,b=4.52*k,5.30*k;q=[(s*.17*k,a,t*.17*k) for s,t in((-1,-1),(1,-1),(1,1),(-1,1))]+[(s*.30*k,b,t*.30*k) for s,t in((-1,-1),(1,-1),(1,1),(-1,1))];q=[(x+p[0],y+p[1],z+p[2]) for p in q]
     for i in range(4):rod(q[i],q[4+i],.018*k,iron,8);rod(q[i],q[(i+1)%4],.018*k,iron,8);rod(q[4+i],q[4+(i+1)%4],.026*k,iron,8);heap([q[i],q[(i+1)%4],q[4+(i+1)%4],q[4+i]],[(0,1,2,3)],opal)
     heap(q[4:]+[(x,y+5.72*k,z)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],iron);rod((x,y+5.66*k,z),(x,y+5.9*k,z),.05*k,iron,12,r2=.01);ball(x,y+5.92*k,z,.045*k,iron,n=12)
-    ball(x,y+4.9*k,z,.12*k,glow('flame','#ffc26a',60));lamp((x,y+4.9*k,z),1100*k,'#ffab4d',.12)
-opal=pane('opal2','#ffe6b8',.25)
+    ball(x,y+4.86*k,z,.060*k,glow('flame','#ffc26a',40),sy=1.7);lamp((x,y+4.9*k,z),1100*k,'#ffab4d',.12)
+opal=warm('opal2',1.5,.42)
 post(-2.15,-7.9,.90);lamp((-2.9,FL+4.6,-2.6),800,'#ffab4d',.15)
 # --- the wall of the embankment, and the river behind it
 ZB=-10.8;wall=photo('wall',A+'stone_tiles_02/',2.4,'xz',(.72,.74,.84),(.4,.9),1,gamma=.9)
@@ -71,7 +71,7 @@ for x0 in(-1.25,):
     for x in(x0-.95,x0+.95):rod((x,FL,Z+.05),(x,FL+.86,Z),.04,iron);rod((x,FL,Z-.75),(x,FL+1.85,Z-.9),.04,iron);rod((x,FL+.9,Z+.05),(x,FL+.9,Z-.8),.03,iron);tube([(x,FL+.9,Z+.05),(x,FL+1.28,Z+.08),(x,FL+1.32,Z-.2),(x,FL+1.3,Z-.78)],.03,iron)
 shrink(.80,-4.0)
 water=paint('water','#10202c',.06,0,0);N,L=water.node_tree.nodes,water.node_tree.links;t=N.new('ShaderNodeNewGeometry');mp=N.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(.35,1.0,1);L.new(t.outputs['Position'],mp.inputs[0]);n=N.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=1.1;n.inputs['Detail'].default_value=5;L.new(mp.outputs[0],n.inputs['Vector']);u=N.new('ShaderNodeBump');u.inputs['Strength'].default_value=.5;u.inputs['Distance'].default_value=.25;L.new(n.outputs[0],u.inputs['Height']);L.new(u.outputs[0],water.node_tree.nodes['Principled BSDF'].inputs['Normal'])
-YW=-6.2;quad((-200,YW,-13),(200,YW,-13),(200,YW,-120),(-200,YW,-120),water)
+YW=-6.2;quad((-200,YW,-13),(200,YW,-13),(200,YW,-52),(-200,YW,-52),water)
 # --- the clock tower, and the long house beside it
 lime=paint('lime','#c9a66b',.8,0,0,.16);dusk=paint('dusk','#8a744f',.85,0,0,.15);roof=paint('lead','#46525c',.45,.3,0,.2);lit=glow('lit','#ffb04a',3.2);face=glow('face','#fff2cf',3.2);ink=paint('ink','#15181c',.5)
 def gothic(x0,x1,y0,y1,z,nx,ny,sd=None,f=None,win=.35,seed=1):
@@ -87,41 +87,91 @@ def gothic(x0,x1,y0,y1,z,nx,ny,sd=None,f=None,win=.35,seed=1):
             bx(a+w*.48,a+w*.52,b+h*.1,b+h*.9,0,w*.12,lime);V=[f(a+w*(.5+q*.4),b+h*(.80+.13*(1-abs(q))),w*.06) for q in(-1,0,1)]+[f(a+w*(.5+q*.4),b+h*.98,w*.06) for q in(-1,0,1)];heap(V,[(0,1,4,3),(1,2,5,4)],lime)
 def spire(x,y,z,r,h,m):heap([(x+r*a,y,z+r*b) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]+[(x,y+h,z)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],m)
 def ben(X,Z,Y,k):
-    W=1.0*k;H=9.2*k;box(X-W,X+W,Y,Y+H,Z-W,Z+W,lime,0)
-    sides=[lambda u,y,d:(X+u,y,Z+W+d),lambda u,y,d:(X-W-d,y,Z+u),lambda u,y,d:(X+W+d,y,Z-u)]
-    for i,f in enumerate(sides):gothic(-W,W,Y,Y+H,0,5,7,f=f,win=.10,seed=i)
+    "the clock tower: a ribbed shaft, the clock between gilded corners, the belfry, and two iron roofs with a lantern between them"
+    W=1.0*k;H=9.2*k;box(X-W,X+W,Y,Y+H,Z-W,Z+W,dusk,0);B=lambda q,y0,y1,m,b=.0:box(X-q,X+q,y0,y1,Z-q,Z+q,m,b)
+    def side(q):return [lambda u,y,d:(X+u,y,Z+q+d),lambda u,y,d:(X-q-d,y,Z+u),lambda u,y,d:(X+q+d,y,Z-u)]
+    def bx(f,u0,u1,a,b,d,m,d0=0):p,q=f(u0,a,d0),f(u1,b,d);box(min(p[0],q[0]),max(p[0],q[0]),a,b,min(p[2],q[2]),max(p[2],q[2]),m,0)
+    def arch(f,u,y,w,h,d,m):heap([f(u+w*a,y+h*b,d) for a,b in((-1,0),(1,0),(1,.68),(.62,.88),(0,1),(-.62,.88),(-1,.68))],[tuple(range(7))],m)
+    for i,f in enumerate(side(W)):
+        r=random.Random(i+4)
+        for n in range(8):u=-W*.80+n*W*1.6/7;bx(f,u-.045*k,u+.045*k,Y,Y+H,.11*k,lime)
+        for n in range(7):
+            u=-W*.80+(n+.5)*W*1.6/7
+            for h in range(7):
+                y=Y+H-(h+1)*1.3*k;arch(f,u,y+.16*k,.055*k,.98*k,.02*k,lit if r.random()<.10 else ink)
+        for h in range(8):y=Y+H-h*1.3*k;bx(f,-W,W,y-.07*k,y+.07*k,.13*k,lime)
     for a in(-1,1):
-        for b in(-1,1):box(X+a*W-.13*k,X+a*W+.13*k,Y,Y+H+2.9*k,Z+b*W-.13*k,Z+b*W+.13*k,lime,.02);spire(X+a*W*1.06,Y+H+2.9*k,Z+b*W*1.06,.12*k,.8*k,lime)
-    Q=W*1.12;y=Y+H;box(X-Q,X+Q,y,y+2.55*k,Z-Q,Z+Q,lime,.03)
-    for q,o in((.0,.16),(2.45,.2),(-.25,.05)):box(X-Q-o*k,X+Q+o*k,y+q*k,y+(q+.17)*k,Z-Q-o*k,Z+Q+o*k,lime,.03)
-    for i,f in enumerate([lambda u,h,d:(X+u,h,Z+Q+d),lambda u,h,d:(X-Q-d,h,Z+u),lambda u,h,d:(X+Q+d,h,Z-u)]):
-        c=y+1.28*k;R0=.90*k
+        for b in(-1,1):box(X+a*W-.17*k,X+a*W+.17*k,Y,Y+H,Z+b*W-.17*k,Z+b*W+.17*k,lime,.02)
+    # the clock: it stands out over the shaft
+    Q=W*1.16;y=Y+H
+    for q,o in((-.42,.0),(-.28,.07),(-.14,.14)):B(Q+(o-.10)*k,y+q*k,y+(q+.15)*k,lime)
+    B(Q,y,y+2.6*k,lime,.02);B(Q+.10*k,y,y+.10*k,gold);B(Q+.18*k,y+2.50*k,y+2.64*k,lime);B(Q+.12*k,y+2.42*k,y+2.50*k,gold)
+    for f in side(Q):
+        c=y+1.26*k;R0=.95*k
+        for n in range(11):u=-Q*.9+n*Q*1.8/10;bx(f,u-.05*k,u+.05*k,y+.12*k,y+.24*k,.05*k,gold)
         def disc(r,d,m,n=64):heap([f(r*math.cos(2*math.pi*j/n),c+r*math.sin(2*math.pi*j/n),d) for j in range(n)],[tuple(range(n))],m)
-        V=[f(s*1.08*k,c+t*1.08*k,.03*k) for s,t in((-1,-1),(1,-1),(1,1),(-1,1))];heap(V,[(0,1,2,3)],gold);disc(R0*1.07,.045*k,ink);disc(R0,.055*k,face)
-        def hand(a,l,w,d,m):
-            e=np.array([math.sin(a),math.cos(a)]);g=np.array([e[1],-e[0]]);V=[f(*(lambda p:(p[0],c+p[1]))(e*l*t+g*w*s),d) for t,s in((-.2,-1),(-.2,1),(1,.35),(1,-.35))];heap(V,[(0,1,2,3)],m)
+        def band(r0,r1,d,m,n=64):heap([f(r*math.cos(2*math.pi*j/n),c+r*math.sin(2*math.pi*j/n),d) for j in range(n) for r in(r0,r1)],[(2*j,2*j+1,(2*j+3)%(2*n),(2*j+2)%(2*n)) for j in range(n)],m)
+        heap([f(s*1.04*k,c+t*1.02*k,.02*k) for s,t in((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],blue)
+        for s in(-1,1):
+            bx(f,s*1.07*k-.04*k,s*1.07*k+.04*k,c-1.06*k,c+1.06*k,.09*k,gold)
+            for t in(-1,1):
+                for a,b,q in((.90,.88,.10),(.90,.66,.055),(.68,.88,.055),(.96,.50,.035),(.52,.96,.035)):p=f(s*a*k,c+t*b*k,.03*k);ball(*p,q*k,gold,n=10)
+        band(R0,R0*1.09,.07*k,gold);disc(R0,.055*k,face);band(R0*.955,R0,.062*k,ink);band(R0*.70,R0*.722,.062*k,ink);band(R0*.30,R0*.315,.062*k,pale)
         for h in range(60):
-            a=h*math.pi/30;e=np.array([math.sin(a),math.cos(a)]);g=np.array([e[1],-e[0]]);l0=.74 if h%5==0 else .88;w=(.030 if h%5==0 else .010)*k
-            heap([f(*(lambda p:(p[0],c+p[1]))(e*R0*t+g*w*s),.06*k) for t,s in((l0,-1),(l0,1),(.96,1),(.96,-1))],[(0,1,2,3)],ink)
-        for r in(.66,.70):pass
-        hand(-.72*1.0,.52*k,.05*k,.07*k,ink);hand(.9,.80*k,.032*k,.075*k,ink)
-    y+=2.62*k
-    gothic(-W,W,y,y+.75*k,0,7,1,f=sides[0],win=1,seed=5);gothic(-W,W,y,y+.75*k,0,7,1,f=sides[1],win=1,seed=6);box(X-W*.98,X+W*.98,y,y+.75*k,Z-W*.98,Z+W*.98,lime,0)
+            a=h*math.pi/30;e=np.array([math.sin(a),math.cos(a)]);g=np.array([e[1],-e[0]]);l0,l1,w=(.73,.95,.042*k) if h%5==0 else (.88,.95,.008*k)
+            heap([f(*(lambda p:(p[0],c+p[1]))(e*R0*t+g*w*v),.066*k) for t,v in((l0,-1),(l0,1),(l1,1),(l1,-1))],[(0,1,2,3)],ink)
+            if h%5==0:heap([f(*(lambda p:(p[0],c+p[1]))(e*R0*t+g*.006*k*v),.060*k) for t,v in((.1,-1),(.1,1),(.7,1),(.7,-1))],[(0,1,2,3)],pale)
+        def hand(a,l,w,d,m):
+            e=np.array([math.sin(a),math.cos(a)]);g=np.array([e[1],-e[0]]);heap([f(*(lambda p:(p[0],c+p[1]))(e*l*t+g*w*v),d) for t,v in((-.22,-1),(-.22,1),(.7,.9),(1,0),(.7,-.9))],[(0,1,2,3,4)],m)
+        hand(-.72,.58*k,.065*k,.07*k,ink);hand(.9,.84*k,.042*k,.075*k,ink);disc(.07*k,.08*k,ink,16)
+    for a in(-1,1):
+        for b in(-1,1):x,z=X+a*Q,Z+b*Q;box(x-.10*k,x+.10*k,y-.3*k,y+3.15*k,z-.10*k,z+.10*k,lime,.01);spire(x,y+3.15*k,z,.13*k,.75*k,lime);ball(x,y+3.92*k,z,.05*k,gold,n=8)
+    # the belfry, lit from inside
+    y+=2.64*k;B(W*.96,y,y+.95*k,dusk)
+    for f in side(W*.96):
+        for n in range(7):u=-W*.78+n*W*1.56/6;arch(f,u,y+.06*k,.095*k,.74*k,.02*k,lit)
+        for n in range(8):u=-W*.91+n*W*1.82/7;bx(f,u-.035*k,u+.035*k,y,y+.95*k,.08*k,lime)
+    B(W*1.10,y+.90*k,y+1.0*k,lime);B(W*1.13,y+1.0*k,y+1.05*k,gold)
+    # the roofs: iron plates in rows, gilded ridges, small gilded windows
     def hip(y0,y1,r0,r1,m):heap([(X+r0*a,y0,Z+r0*b) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]+[(X+r1*a,y1,Z+r1*b) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],m)
-    y+=.75*k;hip(y,y+1.35*k,W*1.10,W*.62,roof);y+=1.35*k;box(X-W*.64,X+W*.64,y,y+.10*k,Z-W*.64,Z+W*.64,gold,.01)
-    for a in np.linspace(-.55,.55,6):
-        for p in((X+a*W,Z+W*.58),(X-W*.58,Z+a*W),(X+W*.58,Z+a*W)):box(p[0]-.03*k,p[0]+.03*k,y,y+.62*k,p[1]-.03*k,p[1]+.03*k,gold,0)
-    box(X-W*.48,X+W*.48,y,y+.62*k,Z-W*.48,Z+W*.48,lit,0);y+=.62*k;box(X-W*.66,X+W*.66,y,y+.10*k,Z-W*.66,Z+W*.66,gold,.01);hip(y+.1*k,y+2.5*k,W*.62,.02*k,roof);rod((X,y+2.4*k,Z),(X,y+3.2*k,Z),.03*k,gold,8);ball(X,y+2.75*k,Z,.09*k,gold,n=12)
-TXB,TZB=-4.15,-56
-ben(TXB,TZB,-10.5,.875)
-x0,x1=-40,50;zh=-52;yh=YW+2.7;box(x0,x1,YW-.1,yh,zh-6,zh,lime,0);gothic(x0,x1,YW+.25,yh,zh,104,3,win=.36,seed=3);heap([(x0,yh,zh),(x1,yh,zh),(x1,yh+1.15,zh-2.4),(x0,yh+1.15,zh-2.4)],[(0,1,2,3)],roof)
-for i in range(105):x=x0+(x1-x0)*i/104;spire(x,yh,zh+.1,.09,.75,lime)
-for x in(-9.5,2.6,12):
+    def iron(y0,y1,r0,r1,rows,win,bend=0):
+        rr=lambda t:r0+(r1-r0)*t-bend*math.sin(math.pi*t)
+        for j in range(rows):
+            a,b=j/rows,(j+1)/rows;hip(y0+(y1-y0)*a,y0+(y1-y0)*b,rr(a)+.018*k,rr(b)-.006*k,roof if j%2 else roof2)
+        for a in(-1,1):
+            for b in(-1,1):
+                for j in range(8):t,u=j/8,(j+1)/8;rod((X+a*rr(t),y0+(y1-y0)*t,Z+b*rr(t)),(X+a*rr(u),y0+(y1-y0)*u,Z+b*rr(u)),.030*k,gold,6)
+        for t,n,w in win:
+            q=rr(t);yy=y0+(y1-y0)*t
+            for f in side(q):
+                for m in range(n):
+                    u=(m-(n-1)/2)*2*q/(n+.35);bx(f,u-w*1.35,u+w*1.35,yy,yy+w*3.3,.05*k,gold,-.3*k);arch(f,u,yy+w*.4,w*.8,w*2.7,.056*k,lit);p=f(u,yy,0);V=[f(u-w*1.7,yy+w*3.2,.06*k),f(u+w*1.7,yy+w*3.2,.06*k),f(u,yy+w*6.0,.02*k),f(u,yy+w*4.2,-.35*k)];heap(V,[(0,1,2),(0,2,3),(1,3,2)],gold)
+    y+=1.05*k;iron(y,y+1.45*k,W*1.06,W*.60,9,((.06,5,.060*k),(.48,4,.050*k)),.05*k);y+=1.45*k
+    B(W*.68,y,y+.09*k,gold);B(W*.44,y,y+.72*k,lit)
+    for f in side(W*.56):
+        for n in range(7):u=-W*.54+n*W*1.08/6;bx(f,u-.028*k,u+.028*k,y,y+.70*k,.04*k,gold,-.05*k)
+        bx(f,-W*.56,W*.56,y+.52*k,y+.72*k,.03*k,gold,-.05*k)
+        for n in range(6):u=-W*.45+n*W*.90/5;arch(f,u,y+.40*k,.055*k,.22*k,.035*k,lit)
+    for a in(-1,1):
+        for b in(-1,1):spire(X+a*W*.62,y+.72*k,Z+b*W*.62,.06*k,.45*k,gold)
+    y+=.72*k;B(W*.70,y,y+.09*k,gold);iron(y+.09*k,y+2.75*k,W*.60,.03*k,13,((.05,3,.050*k),(.34,2,.040*k)),.06*k)
+    y+=2.7*k;rod((X,y,Z),(X,y+.95*k,Z),.028*k,gold,8);ball(X,y+.12*k,Z,.11*k,gold,n=12);ball(X,y+.42*k,Z,.06*k,gold,n=12);box(X-.17*k,X+.17*k,y+.64*k,y+.69*k,Z-.02*k,Z+.02*k,gold,0)
+gold=paint('gilt','#e0a43a',.34,.75,0,.1);blue=paint('enamel','#2c3f74',.5);pale=paint('opal','#b79f78',.6);roof=paint('lead','#3d4a52',.62,.0,0,.15);roof2=paint('lead2','#55646c',.62,0,0,.15)
+TXB,TZB=-3.72,-50.3
+ben(TXB,TZB,-9.35,.79)
+x0,x1=-40,50;zh=-52;yh=YW+2.7;box(x0,x1,YW-.1,yh,zh-6,zh,lime,0);gothic(x0,x1,YW+.25,yh,zh,104,3,win=.36,seed=3)
+for j in range(8):
+    a,b=j/8,(j+1)/8;heap([(x0,yh+1.15*a,zh-2.4*a+.05),(x1,yh+1.15*a,zh-2.4*a+.05),(x1,yh+1.15*b,zh-2.4*b),(x0,yh+1.15*b,zh-2.4*b)],[(0,1,2,3)],roof2 if j%2 else roof)
+box(x0,x1,yh-.03,yh+.16,zh-.05,zh+.16,lime,0);box(x0,x1,yh+1.13,yh+1.2,zh-2.5,zh-2.35,gold,0)
+for i in range(105):x=x0+(x1-x0)*i/104;spire(x,yh,zh+.1,.09,.75,lime);spire(x+.43,yh+1.18,zh-2.4,.03,.20,gold)
+for i in range(52):x=x0+1.3+(x1-x0)*i/52;box(x-.16,x+.16,yh+.15,yh+.55,zh-1.1,zh-.25,lime,0);box(x-.10,x+.10,yh+.20,yh+.50,zh-.26,zh-.23,lit,0);heap([(x-.22,yh+.55,zh-.2),(x+.22,yh+.55,zh-.2),(x,yh+.92,zh-.2),(x,yh+.92,zh-1.9)],[(0,1,2),(0,2,3),(1,3,2)],roof2)
+for x in(2.6,12):
     box(x-1.0,x+1.0,YW,yh+1.7,zh-.5,zh+.9,lime,0);gothic(x-1.0,x+1.0,YW+.3,yh+1.7,zh+.9,3,4,win=.5,seed=int(x+20));[spire(x+a*1.0,yh+1.7,zh+b,.17,1.4,lime) for a in(-1,1) for b in(-.4,.9)];spire(x,yh+1.7,zh+.2,.7,2.1,roof)
 # lamps along the far bank, and their light on the stone
-for x in np.arange(-38,48,2.3):ball(x,YW+.7,-50,.10,lit,n=10)
-for x in np.arange(-36,44,6):area((x,YW+.3,-48.5),(x,YW+4,-52),5,.4,300,'#ffa64a')
-area((TXB-.6,yh+1.0,-51),(TXB,yh+7,-55),2,1,1100,'#ffab52');area((TXB-6,yh+1,-52),(TXB,yh+9,-55),1.5,1,500,'#ff9a48')
+box(-60,60,YW-.2,YW+.42,-53,-48.9,dusk,.02);box(-60,60,YW+.36,YW+.48,-49.1,-48.8,dusk,.02)
+for x in np.arange(-38,48,2.3):rod((x,YW+.4,-49),(x,YW+.95,-49),.028,ink,6);ball(x,YW+1.02,-49,.085,lit,n=10)
+for x in np.arange(-36,44,6):area((x,YW+.7,-49.8),(x,YW+4,-52),5,.4,170,'#ffa64a')
+area((TXB-2.6,YW+3.4,-44),(TXB,1.6,-50),2,1,700,'#ffb45e');area((TXB+1.5,YW+2.2,-45),(TXB,-2,-50),2,1,130,'#ff9a48')
 # --- light
 card(S+'sc-london.png',-195,-48,48,-38,54,float(os.environ.get('CARD','1.1')));sky('qwantani_dusk_2_puresky.hdr',float(os.environ.get('TURN','0')),float(os.environ.get('SKY','.5')),1.0,tint=(.8,.85,1.2))
 ghost(.08);shoot(sys.argv[3],float(sys.argv[1]),int(sys.argv[2]),focus=9.5,stop=float(os.environ.get('STOP','3')),exposure=float(os.environ.get('EXP','0')))

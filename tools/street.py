@@ -16,6 +16,9 @@ def glow(name,c,power):
 def pane(name='pane',tint='#cfe0dc',rough=.02):
     "window glass: mirrors, and lets the light through"
     m=bpy.data.materials.new(name);m.use_nodes=True;N,L=m.node_tree.nodes,m.node_tree.links;N.clear();O=N.new('ShaderNodeOutputMaterial');g=N.new('ShaderNodeBsdfGlossy');g.inputs['Roughness'].default_value=rough;t=N.new('ShaderNodeBsdfTransparent');t.inputs[0].default_value=lin(tint);f=N.new('ShaderNodeFresnel');f.inputs[0].default_value=1.6;x=N.new('ShaderNodeMixShader');L.new(f.outputs[0],x.inputs[0]);L.new(t.outputs[0],x.inputs[1]);L.new(g.outputs[0],x.inputs[2]);L.new(x.outputs[0],O.inputs[0]);return m
+def warm(name,power,k):
+    "the glass of a lamp that is on: it glows, more so low down and in the middle, and lets the sky through"
+    m=bpy.data.materials.new(name);m.use_nodes=True;N,L=m.node_tree.nodes,m.node_tree.links;N.clear();O=N.new('ShaderNodeOutputMaterial');e=N.new('ShaderNodeEmission');e.inputs[0].default_value=lin('#ff9a35');e.inputs[1].default_value=power;t=N.new('ShaderNodeBsdfTransparent');x=N.new('ShaderNodeMixShader');x.inputs[0].default_value=k;L.new(t.outputs[0],x.inputs[1]);L.new(e.outputs[0],x.inputs[2]);L.new(x.outputs[0],O.inputs[0]);return m
 def cloth(name,c,sheen=.4,through=.35):
     m=paint(name,c,.85);b=m.node_tree.nodes['Principled BSDF'];N,L=m.node_tree.nodes,m.node_tree.links;t=N.new('ShaderNodeBsdfTranslucent');t.inputs[0].default_value=lin(c);x=N.new('ShaderNodeMixShader');x.inputs[0].default_value=through;O=N['Material Output'];L.new(b.outputs[0],x.inputs[1]);L.new(t.outputs[0],x.inputs[2]);L.new(x.outputs[0],O.inputs[0]);return m
 def sky(file,turn,power,seen=1,gamma=1,tint=(1,1,1),tip=0):

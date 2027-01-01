@@ -72,7 +72,12 @@ for i in range(1,n):
 for x,z,t in((1.95,-4.9,0),(2.25,-8.6,0)):
     box(x-.55,x+.55,FL,FL+.62,z+.26,z-.26,green,.04);box(x-.58,x+.58,FL+.58,FL+.68,z+.29,z-.29,green,.03);[box(x+s*.36-.14,x+s*.36+.14,FL+.14,FL+.48,z+.25,z+.285,green,.02) for s in(-1,0,1)];flowers(x-.5,x+.5,FL+.66,z+.2,z-.2,int(900+x*100),n=1500)
 # --- the lamp post on the right, lit
-iron=scan(A,'street_lamp_01',(-.62,0,-11.2),0,1.42)
+iron=scan(A,'street_lamp_01',(-.24,0,-11.2),0,1.42)
+g=warm('glassy',1.5,.42)
+for o in iron.children_recursive:
+    for q in o.material_slots if o.type=='MESH' else ():
+        if q.material.name.endswith(('_bulb','_glass')):q.material=g
+ball(-.24,FL+4.66,-11.2,.055,glow('flame','#ffc26a',40),sy=1.7,n=16);lamp((-.24,FL+4.3,-10.85),38,'#ffae55',.12)
 # --- the balustrade at the edge of the terrace
 ZB=-11.9;box(-3,14,FL,FL+.22,ZB+.25,ZB-.25,lime,.03);box(-3,14,FL+1.42,FL+1.62,ZB+.27,ZB-.27,lime,.05)
 pr=[(.10,.22),(.13,.24),(.13,.30),(.07,.34),(.085,.42),(.145,.60),(.14,.70),(.07,.95),(.055,1.10),(.085,1.20),(.06,1.24),(.13,1.30),(.13,1.44)];bl=lathe(pr,lime,0,FL,0,20)
