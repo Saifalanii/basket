@@ -259,6 +259,8 @@ export class ToyRoom {
       const tip = toy.up ? UP.copy(toy.up).applyQuaternion(toy.group.quaternion).y : 1, k = toy.group.scale.y;
       this.shadow.position.y = k * Math.min(foot[0], foot[0] * tip - foot[1] * Math.sqrt(Math.max(0, 1 - tip * tip)));
     }
+    // What ice bends may be less sharp.
+    this.renderer.transmissionResolutionScale = 0.8;
     this.renderer.render(this.scene, this.camera);
   }
 }
