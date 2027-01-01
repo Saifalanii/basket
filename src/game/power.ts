@@ -88,13 +88,12 @@ export function slideOf(round: number): [reach: number, seconds: number] | null 
 export const secondsOf = (round: number): number => ({ short: SHORT_SECONDS, storm: STORM_SECONDS } as Partial<Record<Twist | 'none', number>>)[twistOf(round) ?? 'none'] ?? ROUND_SECONDS;
 
 /** Points needed in the first rounds, up to the end of the second time through the twists. */
-const TARGETS = [8, 18, 50, 32, 34, 34, 36, 20, 27, 89, 35, 37, 36, 38, 21, 29];
+const TARGETS = [8, 18, 45, 24, 22, 23, 26, 16, 20, 60, 25, 25, 24, 28, 17, 21];
 /** After those, how much more each further time through asks for. */
 const STEEPER = 1.25;
 /**
  * Points needed in a round, set by what simulated players scored in it, one by one: from round 10 the hoop slides all
- * the time, so they score less there. A good player beats each of them more often than not up to round 13, a very good
- * one can go on, and in the end nobody can.
+ * the time, so they score less there. A very good player gets about ten rounds far, and in the end nobody can go on.
  */
 export const targetOf = (round: number): number => {
   const lap = Math.max(0, Math.ceil((round - TARGETS.length) / TWISTS.length));
