@@ -1551,7 +1551,7 @@ export class UI {
 
   /** What came of it, until the next tap. */
   fate(fate: Fate, run: PowerSession, kind: Rescue): void {
-    const good = saves(fate), needs = fate === 'back' ? `Back to round ${backTo(run.round)}` : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`;
+    const good = saves(fate), needs = fate === 'back' ? `Back to round ${backTo(run.round)}` : fate === 'swish' ? 'It wins the round' : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`;
     const said = fate === 'heads' ? 'Heads! 10 more seconds' : fate === 'tails' ? 'Tails. No more seconds' : '';
     this.ready([said, good && needs].filter(Boolean).join('\n'), good ? 'Tap to play on' : 'Tap to go on');
     if (!said) this.beginEl.append(h('span', { cls: 'unseen' }, (kind === 'balloon' ? PRIZES : FORTUNES)[fate]!.filter(Boolean).join('. ')));
@@ -1619,10 +1619,10 @@ export class UI {
     this.scoreEl.style.opacity = hidden ? '0' : '1';
     const c = s.challenge;
     const run = s instanceof PowerSession ? s : null;
-    const headline = c ? c.measure(s) : run ? run.toGo : s.score;
+    const headline = c ? c.measure(s) : run ? run.dare ? 1 : run.toGo : s.score;
     if (this.shown.score < 0) {
       this.scoreEl.parentElement!.classList.toggle('run', !!run);
-      this.scoreText.textContent = run ? 'points to go' : '';
+      this.scoreText.textContent = run ? run.dare ? 'swish to go' : 'points to go' : '';
       this.helping = '-'; // so that what the last game left is cleared
     }
     const helping = run ? [...run.active].filter((id) => (id !== 'chance' || run.spareMiss) && (id !== 'gold' || run.golden || run.resting)).join() + (run.star ? ' star' : '') : '';
@@ -1745,6 +1745,7 @@ export class UI {
     if (a.faster) extra.push(a.faster === 1 ? 'The hoop is moving' : 'The hoop speeds up');
     if (a.narrower) extra.push('The ring gets smaller');
     if (a.life) extra.push('One life back');
+    if (a.dared) extra.push('Round won');
     if (a.again) {
       if (!a.again.star) extra.push(a.again.seconds ? 'Time \u00d7 2' : 'Prize \u00d7 2');
       if (a.again.seconds) this.addTime(a.again.seconds);

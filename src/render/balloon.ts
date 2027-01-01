@@ -1,55 +1,58 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
-import { LAMPS } from '../toys/parts.ts';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { shapes, type Shape } from '../toys/parts.ts';
 
 /** Colours of rubber balloons. */
 export const HUES = ['#f0203c', '#ffb400', '#12a8f0', '#22b455', '#ff4fa0', '#ff6a13'];
 /** How far below its middle a balloon of radius 1 is tied. */
-export const TIE = 1.33;
+export const TIE = 1.32;
 
-let shape: LatheGeometry | null = null;
-/** A blown up balloon of radius 1, round above and drawn out to its knot. */
-function skin(): LatheGeometry {
-  if (shape) return shape;
-  const line: Vector2[] = [];
-  for (let i = 0; i <= 56; i++) {
-    const a = Math.PI * (1 - i / 56), low = Math.max(0, -Math.cos(a));
-    line.push(new Vector2(Math.sin(a) * (1 - 0.2 * low * low), Math.cos(a) * (1 + 0.22 * low * low)));
-  }
-  line[0].set(0.055, -1.25);
-  line[1].set(0.10, -1.205);
-  // The neck, the knot in it, and the lip that hangs below.
-  const tail = [[0, -1.47], [0.115, -1.47], [0.135, -1.44], [0.08, -1.39], [0.05, TIE * -1], [0.085, -1.3], [0.075, -1.27]].map(([x, y]) => new Vector2(x, y));
-  line[line.length - 1].x = 0;
-  shape = new LatheGeometry([...tail, ...line], 56);
-  return shape;
-}
+/** The balloon that was modelled in Blender, with the thread round its neck (tools/balloon.py). In their corners: how much light gets there, and how far the rubber is stretched. */
+let made: Promise<Shape[]> | null = null;
+/** Something round, until that has arrived. */
+let plain: BufferGeometry | null = null;
 
-/** Thin rubber: light comes through it, it is deeper in colour where one looks along it, and a window is mirrored in it. */
+/** Thin rubber: light comes through it, it is deeper in colour where one looks along it or where it is not stretched, and the lamps of a studio are mirrored in it. */
 export function rubber(colour: string): ShaderMaterial {
   return new ShaderMaterial({
     transparent: true, uniforms: { uC: { value: new Color(colour) } },
-    vertexShader: 'varying vec3 vN, vP; varying float vY; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vY = position.y; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'varying vec3 vN, vP; varying vec2 vL; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vL = uv; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `
-varying vec3 vN, vP; varying float vY; uniform vec3 uC; ${LAMPS}
+varying vec3 vN, vP; varying vec2 vL; uniform vec3 uC;
+float lamp(vec2 p, vec2 c, vec2 h, float turn, float f) { p -= c; p = vec2(p.x * cos(turn) - p.y * sin(turn), p.x * sin(turn) + p.y * cos(turn)); vec2 d = abs(p) - h; return smoothstep(f, -f, length(max(d + 0.03, 0.0)) - 0.03 + min(0.0, max(d.x, d.y))); }
 void main() {
-  vec3 v = normalize(cameraPosition - vP), n = normalize(vN), sun = normalize(vec3(-0.45, 0.75, 0.55));
-  if (dot(n, v) < 0.0) n = -n;
-  float c = max(0.0, dot(n, v)), lit = 0.5 + 0.5 * dot(n, sun), through = pow(max(0.0, dot(n, -sun)), 1.6);
-  vec3 deep = uC * uC * 0.55 + uC * 0.12;
-  vec3 col = mix(deep, uC, smoothstep(0.05, 0.85, lit)) + uC * through * 0.45 + (uC * 0.5 + 0.12) * pow(max(0.0, lit - 0.55) * 2.2, 3.0) * 0.55;
-  col = mix(col, deep, 0.55 * pow(1.0 - c, 2.2));
-  col = mix(col, deep, smoothstep(-1.10, -1.28, vY) * 0.45); // little stretched at the knot
-  vec3 r = reflect(-v, n);
-  col += vec3(1.0, 0.98, 0.95) * lamps(r) * 0.8 + 0.07 * pow(1.0 - c, 4.0);
-  gl_FragColor = vec4(col, 0.93 + 0.07 * pow(1.0 - c, 1.5));
+  vec3 v = normalize(cameraPosition - vP), n = normalize(vN);
+  float c = max(0.0, dot(n, v)), edge = 1.0 - c, light = vL.x, thin = vL.y;
+  // What passes through the rubber more than once takes on more and more of its colour.
+  vec3 pure = mix(uC, uC / max(uC.r, max(uC.g, uC.b)), 0.35), deep = pow(pure, vec3(1.7)) * 0.34, full = pow(pure, vec3(1.08)) * 0.88;
+  vec3 col = mix(deep, full, smoothstep(0.18, 0.80, light)) + (pure * 0.60 + 0.05) * smoothstep(0.66, 1.0, light) * 0.40;
+  col *= mix(0.72, 1.0, thin);
+  col = mix(col, deep * (0.7 + 0.9 * light), 0.60 * smoothstep(0.35, 1.0, edge) * mix(0.5, 1.0, thin));
+  // The studio: a big lamp and a small one in front, a long one at the side, and light from behind that runs along the edge.
+  vec3 r = reflect(-v, n); vec2 a = vec2(atan(r.x, r.z), r.y);
+  float big = lamp(a, vec2(-0.86, 0.50), vec2(0.27, 0.19), 0.12, 0.016) * (0.72 + 0.28 * smoothstep(0.35, 0.65, a.y)), small_ = lamp(a, vec2(-1.36, 0.40), vec2(0.11, 0.15), 0.1, 0.05) * 0.30;
+  float side = lamp(a, vec2(1.62, 0.06), vec2(0.10, 0.44), -0.10, 0.03) * 0.72, floor_ = smoothstep(-0.45, -1.0, r.y) * 0.008;
+  float shine = (big + small_ + side) * mix(0.55, 1.0, thin) + floor_;
+  float back = smoothstep(0.80, 0.98, edge) * smoothstep(0.15, 0.85, n.y) * 0.55 * thin;
+  // The same lamp again, small and upside down, on the far side of the balloon, seen through the near one.
+  float inside = smoothstep(0.20, 0.0, length((n - dot(n, v) * v).xy - vec2(0.44, -0.46)) ) * 0.16 * thin;
+  col += pure * inside + vec3(1.0, 0.985, 0.96) * (shine * (0.80 + 0.20 * edge) + back) + vec3(0.80, 0.84, 1.0) * 0.16 * pow(edge, 3.5);
+  gl_FragColor = vec4(min(col, 1.0), mix(1.0, 0.94 + 0.06 * edge, thin));
   #include <colorspace_fragment>
 }`,
   });
 }
 
-export function balloon(colour: string): Mesh<LatheGeometry, ShaderMaterial> {
-  const m = new Mesh(skin(), rubber(colour));
+export const ready = (): Promise<Shape[]> => (made ??= shapes('balloon', 2));
+
+export function balloon(colour: string): Mesh<BufferGeometry, ShaderMaterial> {
+  const m = new Mesh<BufferGeometry, ShaderMaterial>(plain ??= new SphereGeometry(1, 32, 20), rubber(colour));
   m.castShadow = true;
+  ready().then(([skin, knot]) => {
+    m.geometry = skin.geometry;
+    const thread = new Mesh(knot.geometry, new MeshStandardMaterial({ color: '#fff4e2', roughness: 0.9, transparent: true }));
+    thread.renderOrder = m.renderOrder;
+    m.add(thread);
+  }).catch(() => { made = null; });
   return m;
 }
 

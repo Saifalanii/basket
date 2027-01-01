@@ -46,14 +46,14 @@ const dearer = (price: number, round: number, by = DEARER): number => Math.round
 
 /** When the clock has run out: three ways back into the game, each of them once a run, paid with what this run has earned. */
 export type Rescue = 'coin' | 'cookie' | 'balloon';
-export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund' | 'empty' | 'back';
+export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund' | 'empty' | 'back' | 'swish';
 /** Prices, and how much of them is added each round. */
 const RESCUES: Record<Rescue, number> = { coin: 200, balloon: 250, cookie: 300 };
 const RESCUE_DEARER = 0.25;
 /** Once one has failed, the others cost this many times as much for the rest of the run. */
 const AFTER_A_LOSS = 1.5;
 /** Seconds that each fate puts on the clock. The rest end the run. */
-export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5 };
+export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5, swish: 10 };
 /** Whether the run goes on. */
 export const saves = (fate: Fate): boolean => fate === 'back' || !!FATE_SECONDS[fate];
 /** From this round on a cookie can take the run back to half the way it has come. Before that it would be no use. */
@@ -62,8 +62,8 @@ export const backTo = (round: number): number => Math.floor(round / 2);
 /** What is in the cookies, out of a hundred. */
 const COOKIES: [Fate, number][] = [['more', 28], ['big', 16], ['triple', 22], ['back', 17], ['luck', 11], ['refund', 6]];
 
-/** What is in the balloons. Which is which is not known. */
-export const BALLOONS: Fate[] = ['more', 'more', 'big', 'triple', 'empty', 'empty'];
+/** What is in the balloons. Which is which is not known. `swish`: one swish wins the round, and misses cost no time. */
+export const BALLOONS: Fate[] = ['more', 'swish', 'big', 'triple', 'empty', 'empty'];
 
 /** What makes a round different from the one before. */
 export type Twist = 'storm' | 'fog' | 'slide' | 'ice' | 'wind' | 'small' | 'short';
@@ -164,6 +164,7 @@ export class PowerSession extends Session {
     if (this.charge > 0) won *= 2;
     const coins = won * COINS_A_POINT * (this.active.has('double') ? 2 : 1);
     this.roundScore += won;
+    if (this.dared) this.roundScore = Math.max(this.roundScore, this.target);
     this.coins += coins;
     return { points: won, coins };
   }
@@ -179,7 +180,11 @@ export class PowerSession extends Session {
     const again = this.inHand;
     this.inHand = null;
     const doubled = this.golden > 0 || this.star || this.charge > 0, tripled = this.triple;
+    this.dared = this.dare && b.kind === 'swish';
     const award = super.basket(b);
+    if (award && this.dared) award.dared = true;
+    this.dared = false;
+    this.daredInVain();
     if (!award) return null;
     if (this.charge > 0) this.charged++;
     award.doubled = doubled;
@@ -206,6 +211,7 @@ export class PowerSession extends Session {
     else this.prizes.clear();
     if (this.twist === 'ice') { this.thaw = Math.max(0, this.thaw - dt); this.bounced = Math.max(0, this.bounced - dt); }
     if (this.twist === 'storm' && !this.overtime && !this.over) this.brew(dt);
+    this.daredInVain();
   }
 
   /** Hits left in the ice on the hoop; 0 when it is open, and then `thaw` seconds until it can freeze over. */
@@ -292,6 +298,12 @@ export class PowerSession extends Session {
     if (id === 'hot') { this.hot = true; this.heat = Math.max(this.heat, FIRE); }
   }
 
+  /** A single swish wins the round now. */
+  dare = false;
+  private dared = false;
+  /** It did not come in time: that rescue has failed after all. */
+  private daredInVain(): void { if (this.dare && this.over) { this.dare = false; this.failed = true; } }
+
   /** The next basket counts triple. */
   triple = false;
   /** What has been tried in this run. */
@@ -352,6 +364,7 @@ export class PowerSession extends Session {
     this.calm = STORM.first;
     if (fate === 'big') this.active.add('rim');
     if (fate === 'triple') this.triple = true;
+    if (fate === 'swish') { this.dare = true; this.ice = 0; this.thaw = ICE.open; } // through ice there is no swish
     return true;
   }
 
@@ -371,7 +384,8 @@ export class PowerSession extends Session {
     this.hot = false;
     const counts = this.inFlight;
     super.miss(m);
-    if (!counts || this.over || this.resting || this.grabbed) return;
+    this.daredInVain();
+    if (!counts || this.over || this.resting || this.grabbed || this.dare) return;
     if (this.timeLeft! <= MISS_SECONDS) this.lastChance(MISS_SECONDS);
     this.timeLeft = Math.max(0, this.timeLeft! - MISS_SECONDS);
     if (this.timeLeft === 0) this.over = true;
@@ -380,6 +394,7 @@ export class PowerSession extends Session {
   protected override settle(): void {
     if (this.roundScore < this.target) { super.settle(); return; }
     this.resting = true;
+    this.dare = false;
     this.ice = 0;
     this.coins += Math.floor(this.timeLeft ?? 0) * COINS_A_SECOND;
     this.bought = [];
@@ -417,7 +432,7 @@ export class PowerSession extends Session {
     this.thaw = 0;
     this.chipped = false;
     this.hot = this.spareMiss = this.saved = false;
-    this.triple = false;
+    this.triple = this.dare = false;
     this.golden = this.charge = 0;
     this.calm = STORM.first;
     this.struck = false;

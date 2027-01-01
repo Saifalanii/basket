@@ -81,6 +81,8 @@ export interface Award {
   /** Endless: this basket won a life back, or made the hoop slide faster. */
   life?: boolean;
   faster?: number;
+  /** Power Play: the one swish that wins the round. */
+  dared?: boolean;
   /** Shatter: this basket made the ring narrower. */
   narrower?: boolean;
 }

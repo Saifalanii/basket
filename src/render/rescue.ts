@@ -19,6 +19,7 @@ export const FORTUNES: Partial<Record<Fate, [string, string]>> = {
 /** What comes out of a balloon, in letters of its own. */
 export const PRIZES: Partial<Record<Fate, [string, string]>> = {
   more: ['+10 seconds', ''],
+  swish: ['Get a swish', 'in 10 seconds'],
   big: ['+15 seconds', 'and a bigger rim'],
   triple: ['+5 seconds', 'Next basket counts triple'],
   empty: ['Empty!', 'No more seconds'],

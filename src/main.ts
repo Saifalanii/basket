@@ -828,7 +828,7 @@ function wantsSlowMotion(): boolean {
   return session.overtime
     || (session instanceof TideSession && session.water >= 1)
     || (session.streak > 0 && (session.streak + 1) % 10 === 0)
-    || (session instanceof PowerSession && session.toGo <= 2)
+    || (session instanceof PowerSession && (session.toGo <= 2 || session.dare))
     || (c !== null && c.measure(session) === c.target - 1);
 }
 

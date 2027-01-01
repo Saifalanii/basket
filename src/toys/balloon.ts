@@ -1,5 +1,5 @@
-import { Group, Quaternion, Vector3, type Mesh, type LatheGeometry, type ShaderMaterial } from 'three';
-import { balloon, Burst, HUES, Thread, TIE } from '../render/balloon.ts';
+import { Group, Quaternion, Vector3, type Mesh, type BufferGeometry, type ShaderMaterial } from 'three';
+import { balloon, Burst, HUES, ready, Thread, TIE } from '../render/balloon.ts';
 import type { Toy } from './parts.ts';
 
 const R = 0.62;
@@ -21,6 +21,7 @@ export type BalloonCue = 'pop' | 'inflate';
 export class Balloon implements Toy {
   readonly group = new Group();
   readonly beside = new Group();
+  readonly loaded: Promise<void>;
   readonly pos = new Vector3(0, END.y + (N - 1) * GAP + R * TIE, 0);
   readonly thread = Array.from({ length: N }, () => new Vector3());
   /** Seconds since it burst, or null while there is one. */
@@ -31,7 +32,7 @@ export class Balloon implements Toy {
   private readonly old = this.thread.map((p) => p.clone());
   private readonly axis = new Vector3(0, 1, 0);
   private readonly swing = new Vector3();
-  private readonly ball: Mesh<LatheGeometry, ShaderMaterial>;
+  private readonly ball: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly string = new Thread(N, 0.0085);
   private readonly burst = new Burst();
   private hue = 0;
@@ -47,6 +48,7 @@ export class Balloon implements Toy {
 
   constructor() {
     this.ball = balloon(HUES[0]);
+    this.loaded = ready().then(() => {}, () => {});
     this.group.add(this.ball);
     this.beside.add(this.string.mesh, this.burst.mesh);
     this.thread.forEach((p, i) => p.set(0, this.pos.y - R * TIE - i * GAP, 0));

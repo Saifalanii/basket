@@ -532,3 +532,44 @@ test('what is unlocked is new until it has been looked at, but nothing is new at
   p.see(fresh());
   assert.equal(fresh().length, 0);
 });
+
+test('the swish balloon: one swish in ten seconds wins the round, and misses cost no time', () => {
+  const run = (round = 6) => {
+    const s = new PowerSession(() => 0.2);
+    s.round = round;
+    s.over = true;
+    assert.equal(s.rescue('balloon'), 'swish');
+    assert.equal(s.failed, false);
+    assert.ok(s.revive('swish'));
+    assert.deepEqual([s.dare, s.timeLeft, s.over, s.ice], [true, 10, false, 0]);
+    return s;
+  };
+  const won = run();
+  won.attempt();
+  won.miss({ near: true, hint: null } as never);
+  assert.equal(won.timeLeft, 10, 'a miss costs nothing');
+  won.attempt();
+  won.basket(shot('rim'));
+  assert.ok(!won.resting && won.dare, 'only a swish will do');
+  won.attempt();
+  assert.ok(won.basket(shot('swish'))!.dared);
+  assert.ok(won.resting && !won.dare && !won.over);
+  won.next();
+  assert.deepEqual([won.round, won.dare, won.roundScore], [7, false, 0]);
+
+  const late = run();
+  late.attempt();
+  late.tick(11);
+  assert.ok(late.overtime && late.dare, 'the last ball may still do it');
+  assert.ok(late.basket(shot('swish'))!.buzzer);
+  assert.ok(late.resting && !late.over && !late.failed);
+
+  for (const shotAtTheEnd of ['none', 'miss', 'rim'] as const) {
+    const lost = run(10);
+    if (shotAtTheEnd !== 'none') lost.attempt();
+    lost.tick(11);
+    if (shotAtTheEnd === 'miss') lost.miss({ near: false, hint: null } as never);
+    if (shotAtTheEnd === 'rim') lost.basket(shot('rim'));
+    assert.deepEqual([lost.over, lost.dare, lost.failed, lost.rescues], [true, false, true, ['coin', 'cookie']], shotAtTheEnd);
+  }
+});
