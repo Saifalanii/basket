@@ -1,133 +1,114 @@
 import {
-  BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, Group, Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, TubeGeometry, Vector3,
+  BufferAttribute, BufferGeometry, CatmullRomCurve3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial, ShaderMaterial, TubeGeometry, Vector3,
 } from 'three';
 
 /**
- * A cartoon cat's front paw: round and simple, in flat colours with an ink line round it. In its own
+ * A cartoon cat's front paw with short, soft fur, modelled in Blender (tools/paw.py). In its own
  * space it points along +x, its toes lie side by side along y, and the pads look to -z.
  */
-const TOES: [x: number, y: number, r: number][] = [[0.29, -0.205, 0.125], [0.39, 0, 0.135], [0.29, 0.205, 0.125]];
-/** Which toe has the claw out. */
-const SCRATCHER = 1;
-const INK = '#3a1436';
-
-const blend = (a: number, b: number, k: number) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
-/** Distance to the skin. */
-function skin(x: number, y: number, z: number): number {
-  const k = Math.min(1, Math.max(0, -x / 1.7)), r = 0.15 + 0.05 * k;
-  const leg = x > 0 ? Math.hypot(x, y, z) - 0.15 : Math.hypot(Math.max(0, -1.7 - x), y, z) - r;
-  let s = blend(leg, (Math.hypot((x - 0.1) / 0.27, y / 0.29, z / 0.2) - 1) * 0.2, 0.13);
-  for (const [tx, ty, tr] of TOES) s = blend(s, Math.hypot((x - tx) * 0.92, y - ty, (z + 0.005) * 1.02) - tr, 0.035);
-  return s;
-}
-
-/** The skin as a mesh, by surface nets. */
-function mesh(cell: number): { at: number[]; pos: number[]; nor: number[] } {
-  const lo = [-1.78, -0.42, -0.36], n = [Math.ceil(2.36 / cell), Math.ceil(0.84 / cell), Math.ceil(0.72 / cell)];
-  const [nx, ny, nz] = n, id = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  const v = new Float32Array(nx * ny * nz), vert = new Int32Array(nx * ny * nz).fill(-1);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[id(i, j, k)] = skin(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
-  const pos: number[] = [], nor: number[] = [], at: number[] = [];
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let sx = 0, sy = 0, sz = 0, c = 0;
-    const edge = (a: number[], b: number[]) => {
-      const p = v[id(i + a[0], j + a[1], k + a[2])], q = v[id(i + b[0], j + b[1], k + b[2])];
-      if (p < 0 === q < 0) return;
-      const t = p / (p - q);
-      sx += a[0] + (b[0] - a[0]) * t; sy += a[1] + (b[1] - a[1]) * t; sz += a[2] + (b[2] - a[2]) * t; c++;
-    };
-    for (const p of [0, 1]) for (const q of [0, 1]) { edge([0, p, q], [1, p, q]); edge([p, 0, q], [p, 1, q]); edge([p, q, 0], [p, q, 1]); }
-    if (!c) continue;
-    const x = lo[0] + (i + sx / c) * cell, y = lo[1] + (j + sy / c) * cell, z = lo[2] + (k + sz / c) * cell, e = 0.004;
-    const g = new Vector3(skin(x + e, y, z) - skin(x - e, y, z), skin(x, y + e, z) - skin(x, y - e, z), skin(x, y, z + e) - skin(x, y, z - e)).normalize();
-    vert[id(i, j, k)] = pos.length / 3;
-    pos.push(x, y, z); nor.push(g.x, g.y, g.z);
-  }
-  const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (Math.min(a, b, c, d) < 0) return; if (flip) at.push(a, c, b, a, d, c); else at.push(a, b, c, a, c, d); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const s = v[id(i, j, k)] < 0, w = (a: number, b: number, c: number) => vert[id(i - a, j - b, k - c)];
-    if (s !== v[id(i + 1, j, k)] < 0) quad(w(0, 0, 0), w(0, 1, 0), w(0, 1, 1), w(0, 0, 1), !s);
-    if (s !== v[id(i, j + 1, k)] < 0) quad(w(0, 0, 0), w(0, 0, 1), w(1, 0, 1), w(1, 0, 0), !s);
-    if (s !== v[id(i, j, k + 1)] < 0) quad(w(0, 0, 0), w(1, 0, 0), w(1, 1, 0), w(0, 1, 0), !s);
-  }
-  return { at, pos, nor };
-}
-
-/** The pads: a wide one with three lobes, and a bean under each toe. */
-const PADS: [x: number, y: number, z: number, a: number, b: number, c: number][] = [
-  [0.1, 0, -0.175, 0.1, 0.115, 0.045], [0.045, -0.085, -0.163, 0.075, 0.075, 0.045], [0.045, 0.085, -0.163, 0.075, 0.075, 0.045],
-  ...TOES.map(([x, y, r]): [number, number, number, number, number, number] => [x + 0.02, y * 1.02, -r * 0.93, 0.066, 0.056, 0.032]),
-];
+/** The toe that has the claw out: where its middle is, and how far that is from its tip. */
+const TOE = [0.375, 0.086, 0.13] as const;
+/** The fur: this many layers over the skin, and how long it is. */
+const LAYERS = 10, FUR = 0.034;
 
 const VERTEX = /* glsl */ `
-uniform float uBend, uInk, uLong; varying vec3 vP, vN, vW; varying float vOpen;
-#ifdef COAT
-attribute float open;
+uniform float uBend, uLong; varying vec3 vP, vN, vW, vO; varying float vSky, vUp;
+attribute float sky;
+#ifdef FURRY
+attribute float layer;
 #endif
 void main() {
-  vec3 at = position;
+  vec3 at = position, n = normal; vUp = 0.0; vSky = sky; vO = normal;
 #ifdef COAT
   at.x -= uLong * max(0.0, -0.6 - at.x) / 1.1; // the leg, as long as it has to be
 #endif
-  vP = at; vOpen = 1.0;
-#ifdef COAT
-  vOpen = open;
+  vP = at;
+#ifdef FURRY
+  // Every layer is a little further out, and combed towards the toes. Between them and round the pads it is short.
+  vUp = layer;
+  float long_ = ${FUR} * (0.35 + 0.65 * smoothstep(0.25, 0.8, sky)) * (1.0 + 0.5 * smoothstep(-0.1, -0.5, at.x));
+  vec3 comb = vec3(1.0, 0.0, -0.25); comb -= n * dot(comb, n);
+  at += (n * layer + comb * layer * layer * 0.75) * long_;
 #endif
-  vec4 w = modelMatrix * vec4(at, 1.0); vec3 n = normalize(mat3(modelMatrix) * (normal / vec3(dot(modelMatrix[0].xyz, modelMatrix[0].xyz), dot(modelMatrix[1].xyz, modelMatrix[1].xyz), dot(modelMatrix[2].xyz, modelMatrix[2].xyz))));
+  vec4 w = modelMatrix * vec4(at, 1.0);
+  float big = length(modelMatrix[0].xyz);
 #ifdef COAT
   float arm = max(0.0, -0.1 - position.x);
   w.xyz += mat3(modelMatrix) * vec3(0.0, 0.0, uBend * arm * arm / (0.25 + arm)); // the wrist
 #endif
-  w.xyz += n * uInk; vN = n; vW = w.xyz;
+  vN = mat3(modelMatrix) * n / big; vW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-/** Light falls in two flat tones with a clean edge, as in a drawing. */
 const PAINT = /* glsl */ `
-uniform vec3 uTone; varying vec3 vP, vN, vW; varying float vOpen;
-float edge(float at, float v) { float w = fwidth(v) + 1e-4; return smoothstep(at - w, at + w, v); }
+uniform vec3 uTone; varying vec3 vP, vN, vW, vO; varying float vSky, vUp;
+float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h1(i), h1(i + vec3(1, 0, 0)), f.x), mix(h1(i + vec3(0, 1, 0)), h1(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h1(i + vec3(0, 0, 1)), h1(i + vec3(1, 0, 1)), f.x), mix(h1(i + vec3(0, 1, 1)), h1(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 void main() {
-  vec3 c = uTone;
+  vec3 n = normalize(vN), eye = normalize(cameraPosition - vW), sun = normalize(vec3(-0.30, 0.80, 0.55)), c = uTone;
+  float lit = dot(n, sun), rim = pow(1.0 - max(0.0, dot(n, eye)), 3.0), sky = pow(vSky, 1.25);
 #ifdef COAT
-  // Three dark bands round an orange leg, pointed at their ends, and a white sock with a wavy top.
-  float a = atan(vP.y, vP.z), band = abs(fract((vP.x + 0.02 * cos(a * 2.0)) / 0.3) - 0.5);
-  c = mix(vec3(1.0, 0.52, 0.11), vec3(0.80, 0.25, 0.04), 1.0 - edge(0.17, band));
-  c = mix(c, vec3(1.0, 0.96, 0.90), edge(-0.16, vP.x + 0.03 * sin(a * 6.0)));
+  float tuft = soft(vP * vec3(26.0, 48.0, 48.0)), hair = 0.0;
+#ifdef FURRY
+  // Hairs: each sits in its own little square, on the side that it is on, and thins out towards its tip.
+  vec3 o = abs(vO); vec2 q = o.x > max(o.y, o.z) ? vP.yz : o.y > o.z ? vP.xz : vP.xy;
+  q = q * 135.0 + 1.3 * vec2(soft(vP * 30.0), soft(vP * 30.0 + 9.0));
+  vec3 id = vec3(floor(q), o.x > max(o.y, o.z) ? 1.0 : o.y > o.z ? 2.0 : 3.0);
+  float own = h1(id + 7.0);
+  hair = own;
+  if (length(fract(q) - 0.5 - 0.3 * (vec2(h1(id), h1(id + 3.1)) - 0.5)) > (0.62 + 0.2 * own) * (1.0 - vUp * (0.72 + 0.45 * tuft))) discard;
 #endif
-  vec3 n = normalize(vN), sun = normalize(vec3(-0.25, 0.8, 0.55));
-  c *= mix(vec3(0.76, 0.66, 0.84), vec3(1.0), edge(-0.05, dot(n, sun)));
-#ifdef COAT
-  c = mix(vec3(0.042, 0.007, 0.037), c, edge(0.42, vOpen)); // ink in the folds between the toes
+  // Dark bands round an orange leg, frayed where they end, and a white sock.
+  float a = atan(vP.y, vP.z), fray = (tuft - 0.5) * 0.035 + (hair - 0.5) * 0.035, band = abs(fract((vP.x + 0.03 * cos(a * 2.0) + fray) / 0.3) - 0.5);
+  c = mix(vec3(1.0, 0.44, 0.07), vec3(0.66, 0.15, 0.02), smoothstep(0.22, 0.14, band));
+  c = mix(c, vec3(1.0, 0.72, 0.42), 0.55 * smoothstep(-0.2, -0.9, n.y)); // paler below
+  c = mix(c, vec3(1.0, 0.96, 0.91) * 1.12, smoothstep(-0.20, -0.15, vP.x + fray + 0.03 * sin(a * 5.0)));
+  c *= 0.93 + 0.14 * tuft;
+  c *= mix(0.62, 1.12, vUp) * (0.92 + 0.16 * hair); // darker down between the hairs
+  vec3 light = mix(vec3(0.44, 0.35, 0.58), vec3(1.14, 1.08, 1.0), smoothstep(-0.65, 0.85, lit)) * mix(vec3(0.30, 0.16, 0.24), vec3(1.0), sky);
+  c = c * light + c * vec3(1.0, 0.86, 0.95) * rim * 0.55 * sky; // light caught in the tips of the fur
+#else
+  // Soft and a little shiny. Some light goes through it.
+  c *= mix(vec3(0.62, 0.36, 0.46), vec3(1.08, 1.04, 1.02), smoothstep(-0.75, 0.75, lit)) * mix(vec3(0.62, 0.30, 0.36), vec3(1.0), sky);
+  vec3 h = normalize(sun + eye);
+  c += vec3(1.0, 0.92, 0.94) * (0.10 * pow(max(0.0, dot(n, h)), 14.0) + 0.30 * smoothstep(0.965, 0.985, dot(n, h))) + vec3(0.9, 0.35, 0.45) * rim * 0.25;
 #endif
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
 const bend = { value: 0 }, long = { value: 0 };
-const flat = (tone: Vector3, coat = false) => new ShaderMaterial({ uniforms: { uBend: bend, uLong: long, uInk: { value: 0 }, uTone: { value: tone } }, defines: coat ? { COAT: 1 } : {}, vertexShader: VERTEX, fragmentShader: PAINT });
-const line = (wide: number, coat = false) => new ShaderMaterial({ side: BackSide, uniforms: { uBend: bend, uLong: long, uInk: { value: wide } }, defines: coat ? { COAT: 1 } : {}, vertexShader: VERTEX,
-  fragmentShader: 'void main() { gl_FragColor = vec4(0.227, 0.078, 0.212, 1.0); }' });
+const paint = (tone: Vector3, ...defines: string[]) => new ShaderMaterial({ uniforms: { uBend: bend, uLong: long, uTone: { value: tone } }, defines: Object.fromEntries(defines.map((d) => [d, 1])), vertexShader: VERTEX, fragmentShader: PAINT });
 
-function body(): BufferGeometry {
-  const { at, pos, nor } = mesh(0.024), g = new BufferGeometry();
-  g.setIndex(at);
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-  // How open it is there: the folds between the toes are not.
-  g.setAttribute('open', new BufferAttribute(new Float32Array(pos.length / 3).map((_, i) => {
-    const [x, y, z] = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], d = 0.05;
-    return x < 0.18 ? 1 : Math.min(1, Math.max(0, skin(x + nor[3 * i] * d, y + nor[3 * i + 1] * d, z + nor[3 * i + 2] * d) / d));
-  }), 1));
-  return g;
+/** The skin and the pads, as Blender wrote them. */
+async function model(): Promise<BufferGeometry[]> {
+  const data = await (await fetch('./power/paw.bin')).arrayBuffer(), parts: BufferGeometry[] = [];
+  let from = 0;
+  while (from + 8 <= data.byteLength && parts.length < 2) {
+    const [n, corners] = new Uint32Array(data, from, 2), g = new BufferGeometry();
+    from += 8;
+    g.setAttribute('position', new BufferAttribute(Float32Array.from(new Int16Array(data, from, n * 3), (v) => v / 16000), 3)); from += n * 6;
+    const way = new Int8Array(data.slice(from, from + n * 4)); from += n * 4;
+    const normal = new Float32Array(n * 3), sky = new Float32Array(n);
+    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) normal[i * 3 + k] = way[i * 4 + k] / 127; sky[i] = way[i * 4 + 3] / 127; }
+    g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('sky', new BufferAttribute(sky, 1));
+    g.setIndex(new BufferAttribute(new Uint16Array(data.slice(from, from + corners * 2)), 1)); from += corners * 2;
+    from += (4 - (from % 4)) % 4;
+    parts.push(g);
+  }
+  return parts;
 }
 
 /** A hooked claw: from the toe it runs forward and down to a point. */
 function claw(long: number): TubeGeometry {
   const way = new CatmullRomCurve3([new Vector3(-0.05, 0, 0.02), new Vector3(0.05 * long, 0, 0.015), new Vector3(0.12 * long, 0, -0.03), new Vector3(0.15 * long, 0, -0.1 * long)]);
-  const g = new TubeGeometry(way, 16, 0.042, 12), p = g.attributes.position as BufferAttribute, o = new Vector3();
+  const g = new TubeGeometry(way, 16, 0.036, 12), p = g.attributes.position as BufferAttribute, o = new Vector3(), sky = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const u = Math.floor(i / 13) / 16, k = (1 - u) ** 0.7;
     way.getPointAt(u, o);
     p.setXYZ(i, o.x + (p.getX(i) - o.x) * k, o.y + (p.getY(i) - o.y) * k, o.z + (p.getZ(i) - o.z) * k);
+    sky[i] = Math.min(1, 0.25 + u * 1.6);
   }
+  g.setAttribute('sky', new BufferAttribute(sky, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -136,33 +117,29 @@ export class Paw {
   readonly group = new Group();
   /** Where the claw ends, in the paw's own space. */
   readonly point = new Vector3();
-  private readonly claw: Group;
+  private readonly claw: Mesh;
 
   constructor() {
-    const coat = body(), outline = line(0.017, true), thin = line(0.011);
-    const inked = (g: BufferGeometry, paint: ShaderMaterial, ink: ShaderMaterial) => { const both = new Group(); both.add(new Mesh(g, paint), new Mesh(g, ink)); return both; };
-    const leg = inked(coat, flat(new Vector3(), true), outline);
-    this.group.add(leg);
-    const shade = new Mesh(coat, new MeshBasicMaterial({ color: INK, colorWrite: false, depthWrite: false }));
-    shade.castShadow = true;
-    this.group.add(shade);
-    const pink = flat(new Vector3(1, 0.3, 0.42)), ball = new SphereGeometry(1, 28, 20), white = flat(new Vector3(1, 0.98, 0.9));
-    for (const [x, y, z, a, b, c] of PADS) {
-      const pad = new Mesh(ball, pink);
-      pad.position.set(x, y, z);
-      pad.scale.set(a, b, c);
-      this.group.add(pad);
-    }
-    const [x, y, r] = TOES[SCRATCHER], long = 1.35;
-    this.claw = inked(claw(long), white, thin);
+    const [x, y, r] = TOE, long = 1.35;
+    this.claw = new Mesh(claw(long), paint(new Vector3(0.93, 0.86, 0.76)));
     this.claw.position.set(x + r, y, 0);
+    this.claw.frustumCulled = false;
     this.group.add(this.claw);
     this.point.set(x + r + 0.15 * long, y, -0.1 * long);
-    this.group.traverse((o) => { o.frustumCulled = false; });
+    void model().then(([skin, pads]) => {
+      const fur = new InstancedBufferGeometry();
+      fur.setIndex(skin.index);
+      for (const k of ['position', 'normal', 'sky']) fur.setAttribute(k, skin.getAttribute(k));
+      fur.setAttribute('layer', new InstancedBufferAttribute(Float32Array.from({ length: LAYERS }, (_, i) => (i + 1) / LAYERS), 1));
+      fur.instanceCount = LAYERS;
+      const none = new Vector3(), shade = new Mesh(skin, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      shade.castShadow = true;
+      for (const m of [new Mesh(skin, paint(none, 'COAT')), new Mesh(fur, paint(none, 'COAT', 'FURRY')), new Mesh(pads, paint(new Vector3(1, 0.36, 0.42))), shade]) { m.frustumCulled = false; this.group.add(m); }
+    }).catch(() => { /* It is only a decoration: the claw is there without it. */ });
   }
 
   /** How far the claw is out, 0 to 1. It slides out of the toe. */
-  unsheathe(k: number): void { const [x, , r] = TOES[SCRATCHER]; this.claw.position.x = x + r - (1 - k) * 0.24; this.claw.visible = k > 0.02; this.claw.scale.setScalar(0.4 + 0.6 * k); }
+  unsheathe(k: number): void { const [x, , r] = TOE; this.claw.position.x = x + r - (1 - k) * 0.24; this.claw.visible = k > 0.02; this.claw.scale.setScalar(0.4 + 0.6 * k); }
   bend(k: number): void { bend.value = k; }
   /** How much longer the leg is than usual. */
   reach(k: number): void { long.value = k; }
