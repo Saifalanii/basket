@@ -63,7 +63,9 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 #opening .logo { position: absolute; top: 36%; left: 50%; width: calc(1.95 * min(100% - 32px, 400px)); margin: 0 0 0 calc(-.975 * min(100% - 32px, 400px)); transform: rotate(-4deg); transform-origin: 50% 0; transition: transform .46s cubic-bezier(.4, 0, .2, 1); }
 #opening .word { transform: translate(26.0%, -43%); transition: transform .46s cubic-bezier(.4, 0, .2, 1); } #opening .word + .word { transform: translate(-24.7%, 43%); }
 #opening.leave .word, #opening.leave .word + .word { transform: none; }
-#opening b { filter: drop-shadow(0 12px 9px #0000006b); }
+/* The shadow is a layer of its own, and has faded before the name lands: on the menu it has none. */
+.logo .shade { display: none; }
+#opening .shade { display: block; transform: translateY(12px); filter: brightness(0) blur(9px); opacity: .42; transition: opacity .3s; } #opening.leave .shade { opacity: 0; }
 #opening.leave .wall, #opening.leave .wait { opacity: 0; }
 /* What it waits for: a tip, and a ball that rolls along a line. Then, in the place of the line, for a tap. */
 #opening .wait { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom) + 34px); width: min(100% - 96px, 320px); margin: auto; text-align: center; color: var(--say); transition: opacity .25s; }
