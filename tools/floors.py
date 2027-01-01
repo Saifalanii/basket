@@ -1,4 +1,4 @@
-"""The floors that stand out of the plane: python3 floors.py logs <mulch.jpg> <out folder> | python3 floors.py steel <out folder>
+"""The floors that stand out of the plane: python3 floors.py logs <mulch.jpg> <out folder> | python3 floors.py steel <out folder> | python3 floors.py marble <out folder>
 Each is a height, a colour, and from the height the light in the hollows and a relief for the game."""
 import sys,math,numpy as np
 from PIL import Image
@@ -27,7 +27,23 @@ def finish(name,h,c,deep,cast,quality,size,bump,dark=1.5):
     im=Image.fromarray((c.clip(0,1)*255).round().astype('u1'));im.resize((size,size),3).save(f'{out}/{name}.jpg',quality=quality)
     b=B(h,.8)*bump;gy,gx=(np.roll(b,-1,0)-np.roll(b,1,0))/2,(np.roll(b,-1,1)-np.roll(b,1,1))/2;n=np.dstack([-gx,gy,np.ones_like(b)]);n/=np.linalg.norm(n,axis=2,keepdims=True)
     Image.fromarray(((n*.5+.5)*255).round().astype('u1')).resize((1024,1024),3).save(f'{out}/{name}-n.webp',quality=82,method=6)
-if what=='logs':
+def marble(n,rng):
+    "white stone with black smoke in it: wisps that were drawn out one way as it set, and a few thin veins along them"
+    w1,w2=noise(n,2,rng,6)-.5,noise(n,2,rng,6)-.5;y,x=np.mgrid[0:n,0:n].astype('f')
+    # drawn out along the slant: two steps across for one down still meets itself at the edges
+    def at(a,u,v,k):return map_coordinates(np.pad(a,1,mode='wrap'),[(u+w1*n*k)%n+1,(v+w2*n*k)%n+1],order=1)
+    a=at(noise(n,3,rng,4),x+y,y,.26);b=at(noise(n,5,rng,4),x+y,y,.30);fine=at(noise(n,9,rng,6),x+y,y,.3);body=noise(n,4,rng,3)
+    rid=lambda f,w,m=.5:np.exp(-(np.abs(f-np.quantile(f,m))/w)**1.25)
+    thick=step(.50,.80,body);here=step(.40,.62,body)
+    smoke=rid(a,.020+.034*thick)*(.30+.75*thick)*(.35+1.0*fine);wisp=rid(b,.034,.6)*.34*(.3+fine);vein=rid(a,.006)*(.45+.5*thick)
+    haze=rid(a,.10)*.10*(.4+fine);d=np.clip((smoke*.85+haze)*(.12+.88*here)+wisp*.5*here+.38*vein*(.25+.75*here),0,.92)
+    base=lin('#faf9f7')-(.045*(noise(n,4,rng,5)-.5))[...,None];ink=lin('#121215')
+    return base*(1-d[...,None])+ink*d[...,None]
+if what=='marble':
+    # one single block, without a joint
+    out_=np.roll(marble(2048,np.random.default_rng(14)),(0,-880),(0,1))   # so that a wisp of it passes behind the case
+    Image.fromarray((out_.clip(0,1)*255).round().astype('u1')).save(f'{out}/marble.jpg',quality=84)
+elif what=='logs':
     N=1536;r=np.random.default_rng(11);y,x=np.mgrid[0:N,0:N].astype('f')
     m=Image.open(sys.argv[2]).convert('RGB').resize((768,768),3);m=np.tile(np.asarray(m)/255,(2,2,1));g=m.mean(2);m=g[...,None]*.55+m*.45
     h=7+4*(g-.3)*2+2*noise(N,24,r);m=m*.5+m.mean()*.5;col=m*lin('#cf9a5f')*2.35

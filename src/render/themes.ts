@@ -13,6 +13,8 @@ export interface Theme {
   line: string;
   /** Panels, the shade under big letters, and the main button with its edge. */
   panel: string; shade: string; button: string; edge: string;
+  /** Its wall is white: letters that stand on it are dark. */
+  bright?: boolean;
 }
 
 export const THEMES: Theme[] = [
@@ -40,6 +42,8 @@ export const THEMES: Theme[] = [
     ground: '#d9a464', zone: '#c4242f', wood: true, line: '#0a1433', panel: '#0f1d45', shade: '#0c1838', button: '#ff3b4e', edge: '#a3142a' },
   { id: 'coral', name: 'Coral', needs: null, price: 3000, out: ['#ff9d92', '#ffbcb0', '#ffdcd2'], wall: ['#ff6b5e', '#ff877a', '#ffaa9c'],
     ground: '#1f4a5c', zone: '#ffd9a0', line: '#a3322a', panel: '#7d2430', shade: '#a33a34', button: '#0fa3a3', edge: '#066464' },
+  { id: 'palace', name: 'Palace', needs: null, price: 5000, out: ['#cfccc6', '#e2dfd9', '#f1eee8'], wall: ['#e6e9dd', '#f1f4e8', '#fcfef4'],
+    ground: '#1b1a1e', zone: '#f2b90f', line: '#1b1a1e', panel: '#1d1c20', shade: '#1b1a1e', button: '#e8a800', edge: '#8a6000', bright: true },
 ];
 
 /** Floors and glass go with any theme. `rank` is the rank that brings it, instead of an award. */
@@ -103,7 +107,9 @@ export const GLASSES: Glass[] = [
 /** Where the case stands. Without a place it is in a plain room, and its back wall is solid. */
 export interface Place { id: string; name: string; needs: string | null; rank?: number;
   /** Its colours, from the top down. */
-  view: string[] }
+  view: string[];
+  /** What is behind the hoop is white: letters on it are dark. */
+  bright?: boolean }
 export const PLACES: Place[] = [
   { id: 'none', name: 'None', needs: null, view: [] },
   { id: 'beach', name: 'Beach', needs: 'seaside', view: ['#6fb1ea', '#a9dcf0', '#c9ecf4', '#17a3a6', '#d9efe9', '#dcab66', '#dcab66'] },
@@ -118,6 +124,8 @@ export const PLACES: Place[] = [
   { id: 'paris', name: 'Paris', needs: 'bonjour', view: ['#5a78c0', '#a9a4cc', '#f0bfa0', '#ffcf80', '#8a7466', '#6d5f58'] },
   { id: 'graveyard', name: 'Graveyard', needs: 'midnight', view: ['#0d1226', '#1b2744', '#2f4260', '#22303a', '#33302a', '#231f1a'] },
   { id: 'reef', name: 'Coral Reef', needs: 'divein', view: ['#8fe6f4', '#2fb4dc', '#0f7fc0', '#0a5c96', '#5fa8a8', '#7fb0a0'] },
+  // Joins once it has its step in the Journey, its sound and its toy:
+  // { id: 'palace', name: 'Palace', needs: 'cosy', view: ['#f4f2ee', '#e9e6e1', '#dedad4', '#f6f4f1', '#8d8b8b', '#efedea'], bright: true },
   { id: 'window', name: 'Rainy Window', needs: 'cosy', view: ['#a4afb8', '#8f9088', '#a07a4a', '#6f7a3a', '#c9c1b2', '#b5ab9b'] },
 ];
 

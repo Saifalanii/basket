@@ -99,6 +99,14 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .begin p { font-size: 20px; line-height: 1.5; font-weight: 750; max-width: 15em; margin: 12px auto 0; text-wrap: balance; }
 @keyframes pulse { 50% { transform: scale(1.06); } }
 
+/* On a white wall the letters that have no box of their own are dark, with an edge in the colour of the buttons. */
+.bright #menu h1, .bright .score, .bright #results .total { color: var(--shade); text-shadow: 0 5px 0 var(--button); }
+.bright .begin b { color: var(--shade); text-shadow: 0 3px 0 var(--button); }
+.bright .begin p, .bright #menu .version, .bright #results > h2, .bright #results > .versus { color: var(--shade); text-shadow: none; }
+.bright #hud .pause { filter: drop-shadow(0 3px 0 var(--button)); }
+.bright #hud .pause i { border-color: var(--shade); }
+.bright .rec { color: var(--shade); text-shadow: none; }
+
 /* Results */
 #results .foot { margin-top: auto; }
 #results h2 { font-size: 34px; text-align: center; margin-top: 6px; }

@@ -90,6 +90,8 @@ const LIGHTS: Record<string, Light> = {
   graveyard: { sun: ['#dfe8ff', 1.45], sky: ['#8fa4e6', 1.0], lamp: ['#ff8a2a', 1.1, 0.5, -0.35, -1.7], shine: 0.18 },
   // Light that has come through water: blue from all around, and thrown back from the sand.
   reef: { sun: ['#eafcff', 2.0], sky: ['#8fdcf2', 1.2], lamp: ['#50e0ff', 1.0, -0.5, 1.4, -1.0], shine: 0.24 },
+  // Daylight from tall windows, thrown about by white stone.
+  palace: { sun: ['#fff6e6', 1.95], sky: ['#f3f1ee', 1.3], lamp: ['#ffd98a', 0.5, -0.9, 0.9, -1.2], shine: 0.22 },
   // Grey daylight through the wet glass, and a lamp in the room.
   window: { sun: ['#fff4e6', 1.7], sky: ['#dfe6ee', 1.3], lamp: ['#ffd2a0', 0.6, 0.9, 0.6, -1.4], shine: 0.2 },
   // Moonlight on snow, and green from the sky.
@@ -307,6 +309,8 @@ export class Stage {
     this.tank.table.visible = !clear;
     this.shine(id);
     this.room.setPlace(clear ? colours : null, this.solid);
+    const behind = clear && !this.solid ? PLACES.find((p) => p.id === id) : THEMES.find((t) => t.id === this.theme.split(' ')[0]);
+    document.documentElement.classList.toggle('bright', !!behind?.bright);
     void this.room.setDirty(id === 'ruins');
   }
   /** The light of the place falls on the toy as well. */

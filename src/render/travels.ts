@@ -56,6 +56,19 @@ const facing = (height: Trip['height'], x: number, z: number, sun: Vector3) => {
 const N = new Vector3(), WEST = new Vector3(0.72, 0.42, -0.55).normalize(), MOON = new Vector3(-0.7, 0.5, -0.5).normalize();
 
 export const TRIPS: Record<string, Trip> = {
+  // A white hall: polished marble with black smoke in it, and daylight on a plain wall.
+  palace: {
+    far: 'palace.jpg', floor: 'marble.jpg', wide: 5.6, ends: [4.86, 5.0],
+    height: () => 0,
+    light: (x, z, c) => c.setRGB(0.94, 0.975, 1.02).multiplyScalar(0.76 * shade(x, z, 0.42, 0.09)),
+    paint: `vec3 d = normalize(vWorld - cameraPosition); float t = (-6.0 - vWorld.z) / d.z;
+      vec2 at = vec2(vWorld.x + d.x * t, vWorld.y - uLow - d.y * t);
+      vec3 wall = textureLod(uFar, vec2(at.x / 9.0 + 0.5, (at.y - 1.72) / 14.0 + 0.5), 4.0).rgb;
+      float polish = 0.10 + 0.55 * pow(1.0 - abs(d.y), 3.0);
+      ground = textureLod(map, vMapUv, 3.2 * smoothstep(2.6, 5.0, away)).rgb; if (away < 2.6) ground = texture2D(map, vMapUv).rgb;
+      diffuseColor.rgb *= ground; shine = wall * polish * 0.55; diffuseColor.rgb *= 1.0 - 0.5 * polish;`,
+    drift: { many: 16, colours: ['#fff3c8', '#ffffff'], size: [0.004, 0.006], pace: 0.02, fall: 0.2, strength: 0.5 },
+  },
   // A crossing in Shinjuku after the rain. The signs shine in the wet road.
   tokyo: {
     far: 'tokyo.jpg', floor: 'tar.jpg', wide: 2.1, ends: [2.5, 4.4],

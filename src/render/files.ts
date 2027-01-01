@@ -12,5 +12,6 @@ export const FILES: Record<string, string[]> = {
   graveyard: ['graves.jpg', 'graveyard.jpg', 'graves-back.webp', 'graves-front.webp', 'graves-candle.jpg'],
   reef: ['sand.jpg', 'reef.jpg', 'reef-front.webp', 'reef-middle.webp', 'reef-back.webp'],
   window: ['window.jpg'],
+  palace: ['marble.jpg', 'palace.jpg'],
   ruins: ['tar.jpg', 'ruins.jpg', 'grime.jpg'],
 };
