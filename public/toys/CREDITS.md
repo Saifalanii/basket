@@ -39,4 +39,4 @@ The pictures of the Earth are smaller copies of the pictures that come with http
 
 # The champion cup
 
-The marble in `trophy.jpg` was made with Blender for this game, with `tools/slab.py`.
+`trophy.bin` was modelled in Blender for this game, with `tools/trophy.py`. What its gold mirrors, `studio.jpg`, is drawn by `tools/studio.py`.

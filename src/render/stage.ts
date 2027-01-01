@@ -754,7 +754,9 @@ export class Stage {
     this.view.low = foot; this.view.high = 2 * half;
     const wide = (half * this.width) / this.height;
     const dist = half / TAN;
-    const eyeX = this.tilt.x * 1.1 + this.shake.x + ASIDE.cat * look + ASIDE.wind * wind * (1 - look);
+    // Behind an open sheet the case is small, and the room around it would slide too far.
+    const calm = 1 - 0.6 * Math.min(1, this.slide * 2);
+    const eyeX = this.tilt.x * 1.1 * calm + this.shake.x + ASIDE.cat * look + ASIDE.wind * wind * (1 - look);
     const eyeY = 1.8 + this.tilt.y * 0.8 + this.shake.y;
     const near = 0.5;
     const k = near / dist;

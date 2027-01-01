@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector4, type Texture } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
 import { dice } from '../toys/parts.ts';
-import { picture } from './pictures.ts';
+import { mirrored, picture, wider } from './pictures.ts';
 
 /** The picture is 1040 by 2460 points, and hangs far behind the case as wide and as high as this, from this height above the sill. */
 const WIDE = 5.2, HIGH = 12.3, MIDDLE = 0.828, DEEP = -6;
@@ -21,7 +21,7 @@ export class WindowView {
   private readonly chance = dice(77);
 
   constructor() {
-    const far = new MeshBasicMaterial({ toneMapped: false, depthWrite: false }), vista = new Mesh(new PlaneGeometry(WIDE, HIGH), far);
+    const far = new MeshBasicMaterial({ toneMapped: false, depthWrite: false }), vista = new Mesh(wider(WIDE, HIGH), far);
     vista.position.set(0, MIDDLE, DEEP); vista.renderOrder = -10;
     this.inside.add(vista); this.group.add(this.inside);
     const view: { value: Texture | null } = { value: null }, drop = new PlaneGeometry(1, 1);
@@ -63,7 +63,7 @@ void main() {
       this.runners.push(r); this.begin(r);
       r.at = r.from + (r.to - r.from) * this.chance() * 0.8;
     }
-    this.loaded = picture('window.jpg').then((t) => { far.map = view.value = t; far.needsUpdate = true; for (const r of this.runners) r.mesh.visible = true; });
+    this.loaded = picture('window.jpg').then((t) => { far.map = view.value = mirrored(t); far.needsUpdate = true; for (const r of this.runners) r.mesh.visible = true; });
   }
 
   private begin(r: Runner): void {

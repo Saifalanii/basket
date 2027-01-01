@@ -7,7 +7,7 @@ import { lit } from './bounce.ts';
 import { lay } from './patterns.ts';
 import { picture } from './pictures.ts';
 import { photoOf, type Board, type Floor, type Glass, type Theme } from './themes.ts';
-import { BALL_R, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
+import { BALL_R, PANE, HOLE, RIM, ROOM, sideAt } from '../physics/dimensions.ts';
 
 function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): CanvasTexture {
   const c = document.createElement('canvas');
@@ -416,6 +416,11 @@ export class RoomView {
     this.floor.add(this.court());
     this.ring = new Mesh(new RingGeometry(BALL_R * 0.98, BALL_R * 1.2, 48), new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
     this.spot = new Mesh(new CircleGeometry(BALL_R * 0.98, 40), new MeshBasicMaterial({ color: '#0c0d14', transparent: true, depthWrite: false }));
+    // It lies inside the case and does not run through its glass.
+    for (const m of [this.ring.material, this.spot.material]) m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = (modelMatrix * vec4(position, 1.0)).xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <map_fragment>', `if (vFloor.y > -0.02 || abs(vFloor.x) > ${(1 - PANE).toFixed(3)} - ${ROOM.flare.toFixed(3)} * vFloor.y) discard;\n#include <map_fragment>`);
+    };
     this.marker.rotation.x = -Math.PI / 2;
     this.marker.add(this.ring, this.spot);
     this.floor.add(this.marker);

@@ -1,4 +1,4 @@
-import { RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { MirroredRepeatWrapping, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { FILES } from './files.ts';
 
 /** On their way or here already: the page itself starts with those of the chosen place. */
@@ -22,3 +22,12 @@ export async function picture(name: string, colour = true): Promise<Texture> {
   t.needsUpdate = true;
   return t;
 }
+
+/** A sheet for the picture of a room, twice as wide as the picture. Past its edges it is mirrored: that is only seen from far back, or aslant. */
+export function wider(wide: number, high: number): PlaneGeometry {
+  const g = new PlaneGeometry(wide * 2, high), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2 - 0.5);
+  return g;
+}
+/** As `wider` needs it. */
+export function mirrored(t: Texture): Texture { t.wrapS = MirroredRepeatWrapping; return t; }

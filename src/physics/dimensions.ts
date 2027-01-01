@@ -25,6 +25,8 @@ export function setAspect(heightOverWidth: number): void {
   ROOM.floor = ROOM.top - 2 * Math.max(1.55, Math.min(2.3, heightOverWidth));
 }
 
+/** How thick the glass of the side walls is, from the outside in. */
+export const PANE = 0.045;
 export const BALL_R = 0.22;
 /** How far in front of the glass plane nothing may go. */
 export const FRONT_Z = 0;

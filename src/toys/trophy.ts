@@ -1,14 +1,12 @@
-import { CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, Group, InstancedMesh, LatheGeometry, Matrix4, MeshPhongMaterial, MeshPhysicalMaterial, MeshStandardMaterial, MirroredRepeatWrapping, PlaneGeometry, Quaternion, SphereGeometry, SplineCurve, TubeGeometry, Vector2, Vector3, type Texture } from 'three';
-import { seams } from './crown.ts';
-import { dice, part, photo, room, type Toy } from './parts.ts';
+import { Color, DoubleSide, DynamicDrawUsage, EquirectangularReflectionMapping, Euler, Group, InstancedMesh, type Material, Matrix4, MeshPhongMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, BufferAttribute } from 'three';
+import { dice, part, photo, shapes, type Toy } from './parts.ts';
 
-/** Pieces of confetti, the colours they come in, and how many lie in the cup to begin with. */
+/** What the file holds, in this order (tools/trophy.py). */
+const PARTS = ['gold', 'satin', 'ball', 'black', 'groove'] as const;
+/** Pieces of confetti, and the colours they come in. */
 const MANY = 190, COLOURS = ['#ffc21f', '#ff2f86', '#fff6e8', '#16c7b5', '#8b46ff', '#ff6a1c'];
-/** How big the cup is, where its foot and its mouth are, and the top of the stone it stands on. */
-const BIG = 1.12, FOOT = -0.50, MOUTH = FOOT + 0.99 * BIG, WIDE = 0.335 * BIG, FLOOR = -0.845, STONE = 0.66;
-/** The cup from the side: outside from the foot up to the lip, and down again inside. The same as at the top of the steps (tools/summit.py). */
-const OUTSIDE = [[0.27, 0], [0.28, 0.03], [0.25, 0.075], [0.13, 0.11], [0.065, 0.17], [0.05, 0.24], [0.085, 0.285], [0.05, 0.325], [0.07, 0.37], [0.17, 0.42], [0.265, 0.52], [0.315, 0.68], [0.335, 0.88], [0.352, 0.99]];
-const INSIDE = [[0.352, 0.99], [0.342, 1.005], [0.326, 0.985], [0.30, 0.75], [0.235, 0.54], [0.10, 0.455], [0.002, 0.45]];
+/** Where its mouth is and how wide. Below it are the two steps of the base, each with its top and how far it reaches, and the table. */
+const MOUTH = 0.592, WIDE = 0.34, STEPS = [[-0.548, 0.41], [-0.785, 0.47]] as const, FLOOR = -0.845;
 
 interface Bit { p: Vector3; v: Vector3; q: Quaternion; spin: Vector3; state: 'in' | 'air' | 'down'; age: number; size: Vector3 }
 
@@ -37,36 +35,22 @@ export class Trophy implements Toy {
   }
 
   private async load(): Promise<void> {
-    const [around, stone] = await Promise.all([room(), photo('trophy')]), turned = (l: number[][], n: number) => new LatheGeometry(new SplineCurve(l.map(([r, y]) => new Vector2(r * BIG, FOOT + y * BIG))).getPoints(n), 96);
-    const gold = (c: string, rough: number) => studio(new MeshStandardMaterial({ color: c, metalness: 1, roughness: rough, envMap: around, envMapIntensity: 3.4, side: DoubleSide }));
-    const shine = gold('#ffbd38', 0.15);
-    this.group.add(part(turned(OUTSIDE, 120), shine), part(turned(INSIDE, 60), gold('#e0962a', 0.34)));
-    for (const s of [-1, 1]) {
-      const arm = new CatmullRomCurve3([[0.318, 0.90], [0.43, 0.955], [0.545, 0.90], [0.56, 0.76], [0.47, 0.62], [0.345, 0.545], [0.235, 0.50]].map(([x, y]) => new Vector3(s * x * BIG, FOOT + y * BIG, 0)));
-      this.group.add(part(new TubeGeometry(arm, 72, 0.027 * BIG, 14), shine));
-    }
-    this.badge(around);
-    this.stand(stone, around);
-  }
-
-  /** On the front of the cup: a golden basketball in a ring. */
-  private badge(around: Texture): void {
-    const gold = new MeshStandardMaterial({ color: '#ffb52e', metalness: 1, roughness: 0.2, envMap: around, envMapIntensity: 4 });
-    seams(gold);
-    const ball = part(new SphereGeometry(0.15, 48, 32), gold), flat = new Group();
-    ball.rotation.set(0.35, 0.5, 0.15);
-    flat.add(ball); flat.position.set(0, FOOT + 0.735 * BIG, 0.318 * BIG); flat.scale.z = 0.42; flat.rotation.x = 0.08;
-    this.group.add(flat);
-  }
-
-  /** What it stands on: two steps of the white marble of the summit, with a plate of gold. */
-  private stand(stone: Texture, around: Texture): void {
-    stone.wrapS = stone.wrapT = MirroredRepeatWrapping;
-    const marble = new MeshPhysicalMaterial({ map: stone, color: new Color(1.45, 1.42, 1.34), roughness: 0.32, envMap: around, envMapIntensity: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.15 });
-    const step = (r: number, y: number, h: number) => { const b = 0.018, l = [[0.0001, y], [r - b, y], [r, y - b], [r, y - h + b], [r - b, y - h], [0.0001, y - h]].reverse().map(([a, c]) => new Vector2(a, c)); const g = new LatheGeometry(l, 96).toNonIndexed(); g.computeVertexNormals(); round(g); return part(g, marble); };
-    this.group.add(step(0.44, FOOT, 0.17), step(STONE, FOOT - 0.17, 0.175));
-    const plate = new CylinderGeometry(0.445, 0.445, 0.085, 48, 1, true, -0.42, 0.84);
-    this.group.add(part(plate, studio(new MeshStandardMaterial({ color: '#ffc24a', metalness: 1, roughness: 0.25, envMap: around, envMapIntensity: 3.6 })), 0, FOOT - 0.085));
+    const [around, all] = await Promise.all([photo('studio'), shapes('trophy', PARTS.length)]);
+    around.mapping = EquirectangularReflectionMapping;
+    // The picture of the studio is eight times darker than the studio, so that its lamps fit in.
+    const gold = (color: string, roughness: number, k = 1) => bright(new MeshStandardMaterial({ color, metalness: 1, roughness, envMap: around, envMapIntensity: 8 * k, side: DoubleSide }));
+    const look: Record<(typeof PARTS)[number], Material> = {
+      gold: gold('#ffb638', 0.11, 0.92), satin: gold("#ffae35", 0.34, 0.55), ball: leather(gold("#ff8a22", 0.34, 0.85)),
+      black: new MeshPhysicalMaterial({ color: '#0d0d11', roughness: 0.09, envMap: around, envMapIntensity: 7 }), groove: gold('#4a2408', 0.5),
+    };
+    PARTS.forEach((p, i) => {
+      const g = all[i].geometry, uv = g.attributes.uv as BufferAttribute, shade = new Float32Array(uv.count * 3);
+      // Where little light gets to, gold mirrors gold: it is darker, and redder.
+      for (let k = 0; k < uv.count; k++) { const d = 0.10 + 0.90 * uv.getX(k); shade.set([d ** 0.75, d, d ** 1.35], k * 3); }
+      g.setAttribute('color', new BufferAttribute(shade, 3));
+      (look[p] as MeshStandardMaterial).vertexColors = true;
+      this.group.add(part(g, look[p]));
+    });
   }
 
   /** All the confetti back into the cup. */
@@ -109,7 +93,7 @@ export class Trophy implements Toy {
       b.v.addScaledVector(down, 3.6 * dt).multiplyScalar(Math.exp(-dt * 1.7));
       b.p.addScaledVector(b.v, dt); b.p.x += Math.sin(b.age * 5 + b.spin.x) * 0.22 * dt; b.p.z += Math.cos(b.age * 4 + b.spin.y) * 0.16 * dt;
       b.q.multiply(Q.setFromEuler(E.set(b.spin.x * dt, b.spin.y * dt, b.spin.z * dt)));
-      const o = Math.hypot(b.p.x, b.p.z), on = group.position.y + (o < 0.43 ? FOOT : o < STONE ? FOOT - 0.17 : FLOOR), inside = o < WIDE * 0.9;
+      const o = Math.hypot(b.p.x, b.p.z), on = group.position.y + (STEPS.find(([, reach]) => o < reach)?.[0] ?? FLOOR), inside = o < WIDE * 0.9;
       if (b.v.y < 0 && inside && b.p.y < group.position.y + MOUTH - 0.03 && b.p.y > group.position.y + MOUTH - 0.25) { this.fill(b); continue; }
       if (b.v.y < 0 && b.p.y < on + 0.008 && b.p.y > on - 0.15) { b.state = 'down'; b.age = -2 * r(); b.p.y = on + 0.006 + 0.006 * r(); b.q.setFromEuler(E.set(-Math.PI / 2 + (r() - 0.5) * 0.3, (r() - 0.5) * 0.3, r() * 6.3)); }
       else if (b.age > 7 || b.p.y < -4) this.fill(b);
@@ -134,14 +118,31 @@ export class Trophy implements Toy {
   cheer(): boolean { if (!this.cheers) return false; this.cheers--; return true; }
 }
 
-/** Two tall lamps, left and right of the eye, mirrored in the gold: without them an upright side shows nothing but the dark of the room. */
-function studio(m: MeshStandardMaterial): MeshStandardMaterial {
+/** Brighter than the screen can be: it goes over into white, as in a photograph, and is not cut off at yellow. */
+const BRIGHT = `float top = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+  if (top > 0.75) outgoingLight = mix(outgoingLight * (0.75 + 0.25 * (1.0 - exp(-(top - 0.75) * 1.6))) / top, vec3(1.0, 0.985, 0.93), 0.9 * smoothstep(1.0, 4.5, top));
+  #include <opaque_fragment>`;
+function bright(m: MeshStandardMaterial): MeshStandardMaterial {
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', BRIGHT); };
+  return m;
+}
+/** The seams of a basketball and its pebbled skin, in gold. */
+function leather(m: MeshStandardMaterial): MeshStandardMaterial {
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
-      vec3 mirrored = reflect(-normalize(vViewPosition), normal); float round = atan(mirrored.x, mirrored.z), tall = smoothstep(-0.75, -0.1, mirrored.y) * smoothstep(1.0, 0.75, mirrored.y);
-      float lamps = smoothstep(0.34, 0.20, abs(round + 1.05)) * 1.25 + smoothstep(0.55, 0.15, abs(round - 0.95)) * 0.55 + smoothstep(1.3, 0.2, abs(round + 0.2)) * 0.42;
-      outgoingLight += diffuseColor.rgb * lamps * tall * 0.95;
-      #include <opaque_fragment>`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', BRIGHT).replace('#include <common>', `#include <common>
+varying vec3 vBall;
+const mat3 LIES = mat3(0.7645, -0.5458, 0.3429, -0.0179, 0.5138, 0.8577, -0.6443, -0.6619, 0.3830);
+float seamed(vec3 q) { return min(min(abs(q.x), abs(q.y)), abs(abs(q.x) - sqrt(0.30 + 0.22 * q.y * q.y))); }
+float skin(vec3 p) {
+  float seam = seamed(normalize(p)); vec3 a = abs(p); p *= 24.0; vec2 q = a.x > a.y && a.x > a.z ? p.yz : a.y > a.z ? p.xz : p.xy; q.x += 0.5 * mod(floor(q.y), 2.0);
+  return 0.0005 * smoothstep(0.50, 0.08, length(fract(q) - 0.5)) * smoothstep(0.05, 0.07, seam) - 0.005 * smoothstep(0.055, 0.020, seam);
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      vec3 q = LIES * normalize(vBall); float line = smoothstep(0.046, 0.030, seamed(q)), h = skin(q), hx = skin(q + dFdx(q)) - h, hy = skin(q + dFdy(q)) - h;
+      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+      normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
+      diffuseColor.rgb *= 1.0 - 0.93 * line;`);
   };
   return m;
 }
@@ -151,10 +152,5 @@ function curl(): PlaneGeometry {
   for (let i = 0; i < p.count; i++) { const a = p.getY(i) * bend; p.setY(i, Math.sin(a) / bend); p.setZ(i, (1 - Math.cos(a)) / bend); }
   g.computeVertexNormals();
   return g;
-}
-/** The veins of the marble run on over its edges: it is painted from above, and from the side. */
-function round(g: LatheGeometry | ReturnType<LatheGeometry['toNonIndexed']>): void {
-  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) if (Math.abs(n.getY(i)) > 0.6) uv.setXY(i, p.getX(i) * 0.62 + 0.5, p.getZ(i) * 0.62 + 0.5); else uv.setXY(i, uv.getX(i) * 3, p.getY(i) * 0.62);
 }
 const P = new Vector3(), S = new Vector3(), Q = new Quaternion(), E = new Euler(), M = new Matrix4();

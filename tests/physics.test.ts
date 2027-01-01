@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, HOLE, NET_COLS, NET_LENGTH, NET_ROWS } from '../src/physics/dimensions.ts';
+import { BALL_R, PANE, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, HOLE, NET_COLS, NET_LENGTH, NET_ROWS } from '../src/physics/dimensions.ts';
 import { ROLL_PULL, World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -61,7 +61,7 @@ test('a tilted toy makes the ball roll, without slipping, to the low side', () =
   slip.addScaledVector(n, -slip.dot(n));
   assert.ok(slip.length() < 0.05, `slip ${slip.length()}`);
   run(w, 6);
-  assert.ok(Math.abs(Math.atan2(w.pos.x, -w.pos.y) - 0.4) < 0.02);
+  assert.ok(Math.abs(w.pos.x - (sideAt(w.pos.z) - PANE - BALL_R)) < 0.02, `against the inside of the glass, not in it: ${w.pos.x}`);
   const at = w.pos.clone();
   run(w, 1);
   assert.ok(w.pos.distanceTo(at) < 0.002, 'and stays there');

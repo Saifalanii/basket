@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, HOLE, LID, lidCurve, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, waterAt,
+  BALL_R, PANE, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, HOLE, LID, lidCurve, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, waterAt,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -557,7 +557,7 @@ export class World {
     }
     const c = ROOM.corner;
     const { x, y, z } = this.pos;
-    const side = sideAt(z) - c;
+    const side = sideAt(z) - PANE - c;
     const qx = Math.max(-side, Math.min(side, x));
     const qy = Math.min(ROOM.top - c, y);
     const qz = Math.max(-ROOM.depth + c, z);

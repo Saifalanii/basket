@@ -130,7 +130,7 @@ void main() {
 }
 
 /** Cuts the seams of a basketball into the gold of a ball. */
-export function seams(gold: MeshStandardMaterial): void {
+function seams(gold: MeshStandardMaterial): void {
   gold.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <color_fragment>', `#include <color_fragment>
