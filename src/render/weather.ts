@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, type Camera, type Texture, type Vector3, type WebGLRenderer,
+  BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, FramebufferTexture, LinearFilter, Mesh, NearestFilter, OneFactor, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, TextureLoader, Vector2, Vector4, type Camera, type Texture, type Vector3, type WebGLRenderer,
 } from 'three';
 import { Fog } from './fog.ts';
 import { Bolt, LEAD, Ring } from './bolt.ts';
@@ -60,7 +60,7 @@ class Sparks {
 
 const RAIN = /* glsl */ `
 varying vec2 vUv;
-uniform sampler2D uSeen, uFog, uFrost; uniform vec2 uSize; uniform vec4 uBolt; uniform float uTime, uStorm, uFlash, uRain, uFoggy, uCold;
+uniform sampler2D uSeen, uFog, uFrost, uDrops, uWhen, uRuns; uniform vec2 uSize; uniform vec4 uBolt; uniform float uTime, uStorm, uFlash, uRain, uFoggy, uCold;
 float h1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float soft(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h3(i).x, h3(i + vec2(1, 0)).x, f.x), mix(h3(i + vec2(0, 1)).x, h3(i + vec2(1, 1)).x, f.x), f.y); }
@@ -69,46 +69,58 @@ void drop(vec2 d, float r, inout vec3 best) {
   float l = length(d) / max(r, 1e-4), a = smoothstep(1.0, 0.86, l);
   if (a > best.z) best = vec3(d / max(r, 1e-4), a);
 }
-/** Drops that hit the glass, stay for a while and dry up. */
-void still(vec2 p, float size, float seed, float share, inout vec3 best) {
-  vec2 q = p / size, c = floor(q);
-  vec3 h = h3(c + seed);
-  float room = smoothstep(0.0, 0.07, share - h.z); // the more it rains, the more of them there are
-  if (room <= 0.0) return;
-  float t = fract(uTime * (0.05 + 0.07 * h.x) + h.y), turn = floor(uTime * (0.05 + 0.07 * h.x) + h.y);
-  vec3 k = h3(c + seed + turn * 7.3);
-  vec2 d = q - c - 0.5 - (k.xy - 0.5) * 0.5;
-  d.y *= 0.9 - 0.12 * k.z; d.x += 0.05 * sin(d.y * 14.0 + k.x * 6.0);
-  drop(d, room * (0.09 + 0.17 * k.z * k.z) * smoothstep(0.0, 0.015, t) * (1.0 - smoothstep(0.6, 1.0, t)), best);
+/** Water as Blender has modelled it: where its surface faces, and how much of it covers this point. less: how much of it is gone: it draws in from its edge. */
+void water(vec3 s, float less, inout vec3 best) {
+  float a = smoothstep(less, less + 0.42, s.z);
+  if (a > best.z) best = vec3((s.xy - 0.5) * 2.0 * (1.0 + 0.5 * less), a);
 }
-/** Drops that run down in fits and starts, and leave beads behind. */
-void running(vec2 p, float wide, float seed, float share, inout vec3 best) {
+/** Drops that hit the glass, stay for a while and dry up. dry: where one that runs has taken them along. */
+void still(vec2 p, float size, float share, float dry, inout vec3 best) {
+  vec2 q = p / size; float own = texture2D(uWhen, q).r, rate = 0.05 + 0.07 * h1(own + 2.0), t = uTime * rate + own * 37.0, turn = floor(t); t -= turn;
+  float here = smoothstep(0.0, 0.07, share - h1(own * 7.0 + turn)) * (1.0 - dry); // the more it rains, the more of them there are
+  if (here <= 0.0) return;
+  water(texture2D(uDrops, q).rgb, 0.98 - 0.96 * here * smoothstep(0.0, 0.012, t) * (1.0 - smoothstep(0.6, 1.0, t)), best);
+}
+/** Drops that run down in fits and starts. They take along what lies in their way, and leave a wet trail that breaks up into beads. */
+void running(vec2 p, float wide, float seed, float share, inout vec3 best, inout float dry, inout vec3 wet) {
   float col = floor(p.x / wide), a = h1(col + seed), b = h1(col * 1.7 + seed + 4.0);
   float t = uTime * (0.10 + 0.09 * b) + a * 9.0, turn = floor(t), f = fract(t);
   float gone = f + 0.055 * sin(f * 6.283 * 3.0) * smoothstep(0.0, 0.2, f) * smoothstep(1.0, 0.8, f);
-  float c = h1(col + turn * 3.1 + seed), y = 1.12 - 1.3 * gone;
-  float room = smoothstep(0.0, 0.1, share - c);
-  if (room <= 0.0) return;
-  float bend = 0.08 * sin(p.y * 17.0 + c * 40.0) + 0.04 * sin(p.y * 41.0 + c * 11.0);
+  float c = h1(col + turn * 3.1 + seed), y = 1.15 - 1.4 * gone;
+  float here = smoothstep(0.0, 0.1, share - c);
+  if (here <= 0.0) return;
+  float bend = 0.10 * sin(p.y * 13.0 + c * 40.0) + 0.045 * sin(p.y * 37.0 + c * 11.0), r = (0.13 + 0.07 * b) * here;
   vec2 d = vec2(p.x / wide - col - 0.5 - (c - 0.36) * 0.34 - bend, (p.y - y) / wide);
-  float up = d.y;
-  drop(vec2(d.x, d.y * (d.y > 0.0 ? 0.62 : 0.95)), room * (0.18 + 0.06 * b), best);
-  if (up > 0.2) {
-    float step_ = 0.42, n = floor((p.y / wide) / step_);
-    vec3 k = h3(vec2(col + seed, n));
-    float left = 1.0 - smoothstep(0.0, 5.5, up);
-    drop(vec2(d.x - (k.x - 0.5) * 0.12, p.y / wide - (n + 0.5 + (k.y - 0.5) * 0.4) * step_), (0.05 + 0.09 * k.z) * left * room, best);
+  vec2 at = vec2(d.x / r, d.y / r);
+  if (abs(at.x) < 1.45 && at.y > -2.3 && at.y < 5.4) water(texture2D(uRuns, vec2((floor(c * 31.0 - 6.0 * floor(c * 31.0 / 6.0)) + 0.5 + at.x / 3.0) / 6.0, (at.y + 2.4) / 8.0)).rgb, 0.0, best);
+  if (d.y > 0.0) {
+    float old = smoothstep(0.0, 9.0, d.y), rough = soft(vec2(col * 9.0 + seed, p.y / wide * 3.1)), w = r * (0.80 - 0.50 * old) * (0.50 + 0.65 * rough);
+    dry = max(dry, here * smoothstep(r * 1.15, r * 0.8, abs(d.x)) * (1.0 - smoothstep(6.0, 11.0, d.y)));
+    // The film of water first, and then what has drawn together of it.
+    float film = smoothstep(1.0, 0.72, abs(d.x) / max(w, 1e-4)) * (1.0 - smoothstep(0.15, 0.75, old + 0.5 * (rough - 0.5)));
+    wet += vec3(-0.011 * (d.x / max(w, 1e-4)) * film, 0.004 * (rough - 0.5) * film, film * smoothstep(0.45, 0.95, abs(d.x) / max(w, 1e-4)) * sign(-d.x));
+    float step_ = 0.30, n = floor((p.y / wide) / step_); vec3 k = h3(vec2(col + seed, n));
+    vec2 e = vec2(d.x - (k.x - 0.5) * 0.10, p.y / wide - (n + 0.5 + (k.y - 0.5) * 0.5) * step_); e.y *= 0.55 + 0.4 * k.x; e.x *= 1.0 + 0.8 * e.y / step_ * (k.z - 0.3);
+    drop(e, (0.02 + 0.055 * k.z * k.z) * (1.0 - smoothstep(0.5, 1.0, old)) * smoothstep(0.03, 0.25, old) * here, best);
   }
+}
+/** Rain that falls behind the glass: thin streaks, the further away the finer. */
+float falling(vec2 p, float wide, float fast, float seed) {
+  p.x += p.y * 0.07; float col = floor(p.x / wide), a = h1(col + seed), long_ = 0.10 + 0.10 * a, y = p.y / (long_ * 5.0) + uTime * fast * (0.85 + 0.3 * a) + a * 17.0, n = floor(y); y -= n;
+  float x = fract(p.x / wide) - 0.2 - 0.6 * h1(n + col * 3.7 + seed);
+  return step(0.45, h1(n * 1.3 + col + seed)) * smoothstep(0.11, 0.0, abs(x)) * smoothstep(0.0, 0.14, y) * smoothstep(0.20, 0.15, y);
 }
 void main() {
   vec2 p = vec2(vUv.x * uSize.x / uSize.y, vUv.y);
-  vec3 b = vec3(0.0);
+  vec3 b = vec3(0.0), wet = vec3(0.0); // wet: how a film of water bends what is behind it, and the light along its side
   if (uRain > 0.0) {
     float mid = smoothstep(0.1, 0.9, uRain), big = smoothstep(0.4, 1.0, uRain);
-    still(p, 0.030, 3.0, 0.52 * smoothstep(0.0, 0.6, uRain), b); still(p + 0.013, 0.052, 17.0, 0.49 * mid, b); still(p + 0.031, 0.095, 41.0, 0.41 * big, b);
-    running(p, 0.062, 5.0, 0.8 * big, b); running(p + 0.023, 0.088, 29.0, 0.8 * big, b);
+    float dry = 0.0;
+    running(p, 0.070, 5.0, 0.62 * big, b, dry, wet); running(p + 0.023, 0.105, 29.0, 0.55 * big, b, dry, wet);
+    still(p, 0.52, 0.30 * smoothstep(0.0, 0.6, uRain) + 0.34 * big, dry, b); still(p + vec2(0.13, 0.31), 0.33, 0.42 * mid, dry, b);
   }
-  vec3 seen = texture2D(uSeen, vUv).rgb;
+  vec3 seen = texture2D(uSeen, vUv + wet.xy).rgb * (1.0 + 0.22 * wet.z) + 0.018 * max(0.0, wet.z);
+  if (uRain > 0.3) seen += (falling(p, 0.016, 2.6, 3.0) * 0.5 + falling(p, 0.027, 3.3, 8.0)) * smoothstep(0.3, 1.0, uRain) * (0.085 + 0.12 * seen + 0.25 * uFlash) * vec3(0.85, 0.93, 1.0);
   // The night, deepest at the edges. Lightning turns it into day.
   vec2 e = vUv - vec2(0.5, 0.55);
   vec3 night = mix(vec3(1.0), vec3(0.40, 0.46, 0.66) * (1.0 - 0.75 * dot(e, e)), uStorm);
@@ -171,6 +183,15 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/** Gives the phone the pictures before the first storm, so that it does not falter when that begins. */
+let early: WebGLRenderer | null = null;
+/** Drops made by tools/rain.py. */
+function water(name: string, filter: typeof LinearFilter | typeof NearestFilter): Texture {
+  const t = new TextureLoader().load(`./rain/${name}.webp`, (done) => { early?.initTexture(done); });
+  t.wrapS = t.wrapT = RepeatWrapping; t.generateMipmaps = false; t.minFilter = t.magFilter = filter;
+  return t;
+}
+
 /** What the weather does to the glass and the light: rain, a dark sky, lightning that charges the hoop, and fog. */
 export class WeatherView {
   /** 0 to 1: how much it should rain, and how dark it should be. Both follow slowly. */
@@ -190,7 +211,7 @@ export class WeatherView {
   private readonly gentle = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   private seen: FramebufferTexture | null = null;
   private readonly size = new Vector2();
-  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture }, uCold: { value: 0 }, uFrost: { value: null as Texture | null }, uBolt: { value: new Vector4(0.5, 0.6, 0.5, 1.2) } };
+  private readonly u = { uSeen: { value: null as FramebufferTexture | null }, uSize: { value: this.size }, uTime: { value: 0 }, uStorm: { value: 0 }, uFlash: { value: 0 }, uRain: { value: 0 }, uFoggy: { value: 0 }, uFog: { value: this.fog.texture }, uCold: { value: 0 }, uFrost: { value: null as Texture | null }, uDrops: { value: water('drops', LinearFilter) }, uWhen: { value: water('when', NearestFilter) }, uRuns: { value: water('runs', LinearFilter) }, uBolt: { value: new Vector4(0.5, 0.6, 0.5, 1.2) } };
   set frostPhoto(t: Texture) { this.u.uFrost.value = t; }
   private readonly pane = new Scene();
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -211,6 +232,8 @@ export class WeatherView {
   /** Have the shaders ready before they are needed. */
   prepare(renderer: WebGLRenderer, camera: Camera): void {
     this.bolt.ready(); this.ring.ready();
+    early = renderer;
+    for (const { value } of [this.u.uDrops, this.u.uWhen, this.u.uRuns]) if (value.image) renderer.initTexture(value);
     renderer.compile(this.pane, this.flat);
     renderer.compile(this.air, camera);
   }
