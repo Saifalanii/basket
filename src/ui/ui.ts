@@ -861,30 +861,28 @@ export class UI {
     const guide = { power: () => this.howPower(), glass: () => this.howTide(), smash: () => this.howShatter(), endless: () => this.howEndless() }[mode as string];
     return guide && !this.progress.data[SEEN[mode as keyof typeof SEEN]] ? guide : null;
   }
-  /** The stars that are still to be won in the place where the game was played. Tap one to play for it. */
-  private toWin(): HTMLElement | null {
-    const { act, progress } = this, { data } = progress, at = JOURNEY.findIndex((s) => s.place === data.place), stop = JOURNEY[at];
-    if (!stop) return null;
-    const stars = starsOf(data, stop.place), n = stars.filter((s) => s.won).length, after = JOURNEY[at + 1];
-    if (n === stars.length) return null;
-    const beyond = after && at + 1 < JOURNEY.length - 1 ? PLACES.find((p) => p.id === after.place)! : null, lacks = STARS_TO_GO_ON - n;
-    const marks = h('span', { cls: 'trio', 'aria-label': `${n} of 3 stars` }); marks.innerHTML = stars.map((_, k) => starIcon(k < n)).join('');
-    return h('div', { cls: 'towin' },
-      h('header', {}, h('b', {}, PLACES.find((p) => p.id === stop.place)!.name), marks,
-        beyond && lacks > 0 && !progress.unlocked(beyond) && h('span', {}, `${lacks} more ${lacks === 1 ? 'opens' : 'open'} ${beyond.name}`)),
+  /** The stars of the place where the game was played, over the result. Tap one that is still to be won to play for it. */
+  private challengesHere(place: string): void {
+    const { act, progress } = this, { data } = progress, at = JOURNEY.findIndex((s) => s.place === place), stop = JOURNEY[at], after = JOURNEY[at + 1];
+    const stars = starsOf(data, place), lacks = STARS_TO_GO_ON - stars.filter((s) => s.won).length;
+    const beyond = after && at + 1 < JOURNEY.length - 1 ? PLACES.find((p) => p.id === after.place)! : null;
+    const d = this.sheet('Challenges', [
+      h('p', { cls: 'towin' }, h('b', {}, PLACES.find((p) => p.id === place)!.name),
+        beyond && lacks > 0 && !progress.unlocked(beyond) && h('span', {}, `${lacks} more ${lacks === 1 ? 'star opens' : 'stars open'} ${beyond.name}`)),
       h('div', { cls: 'goals', role: 'group', 'aria-label': 'Goals' }, ...stars.map((s, i) => {
-        if (s.won) return null;
         const toy = i === 2 && TOYS.find((t) => t.needs === stop.last);
-        const b = h('button', { 'data-goal': i, onclick: () => {
+        const b = h('button', { 'data-goal': i, cls: s.won ? 'done' : '', onclick: () => {
           act.tap();
           const guide = this.guideTo(s.mode);
           this.mode = data.mode = s.mode;
+          d.close();
           if (guide) { act.menu(); guide(); } else act.play(s.mode);
-        } }, h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), toy ? h('small', {}, `Wins a toy: ${toy.name}`) : null, meter(s.now, s.goal)));
-        b.insertAdjacentHTML('afterbegin', starIcon(false));
-        b.insertAdjacentHTML('beforeend', '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+        } }, h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), s.won ? h('small', {}, 'Done') : toy ? h('small', {}, `Wins a toy: ${toy.name}`) : null, s.won ? null : meter(s.now, s.goal)));
+        b.disabled = s.won;
+        b.insertAdjacentHTML('afterbegin', starIcon(s.won));
+        if (!s.won) b.insertAdjacentHTML('beforeend', '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
         return b;
-      })));
+      }))], { id: 'here' });
   }
 
   /** One place up close, with the case standing in it above. Coming here takes the player to it. */
@@ -1851,8 +1849,10 @@ export class UI {
     const next = c && s.won ? CHALLENGES[CHALLENGES.indexOf(c) + 1] : null;
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
-    /** Out on the Journey it is about the place. */
-    const goals = c ? null : this.toWin();
+    /** Out on the Journey: the place where this was, with the way back to the map and its challenges. */
+    const here = c ? undefined : JOURNEY.find((x) => x.place === this.progress.data.place)?.place;
+    const back = !!here && h('button', { cls: 'secondary back', id: 'to-places', 'aria-label': 'Back to the places', onclick: () => { act.tap(); act.menu(); this.journey(here); } });
+    if (back) back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
     const promoted = r.after.rank > r.before.rank;
     const won = r.firstWin && c ? wonBy(c) : null, prize = won ? `${won[1].name} ${won[0]}` : '';
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
@@ -1873,12 +1873,11 @@ export class UI {
       h('div', { cls: 'foot panel' },
       versus,
       this.standingLine(s),
-      goals,
-      !goals && h('div', { cls: 'facts' },
+      h('div', { cls: 'facts' },
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best streak')),
-      !goals && this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      goals ? h('p', { cls: 'paid' }, h('span', { cls: 'xp' }, `+${r.xp} XP`), r.banked > 0 && coins(r.banked)) : r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
+      this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
+      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
       (promoted || prize || !!r.rim || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
         !!r.rim && ringed(),
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
@@ -1887,12 +1886,13 @@ export class UI {
         ...r.unlocked.map((a, i) => h('div', { style: `animation-delay:${0.9 + i * 0.16}s` },
         this.reveal(WARES.flatMap(([kind, items]) => items.filter((it) => it.needs === a.id).map((it): [Kind, Ware] => [kind, it])), TOYS.find((t) => t.needs === a.id)?.id),
         h('b', {}, a.name), h('span', {}, this.prize(a) ? `Unlocked ${this.prize(a)}` : a.how)))),
-      h('div', { cls: 'pair' },
-        h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),
+      h('div', { cls: here ? 'pair three' : 'pair' },
+        back || h('button', { cls: 'secondary', id: 'to-menu', onclick: () => { act.tap(); act.menu(); } }, 'Menu'),
         h('button', { cls: 'primary', id: 'again', onclick: () => {
           act.tap();
           if (next) act.play('challenge', next); else act.restart();
-        } }, next ? `Next: ${next.name}` : c && !s.won ? 'Try again' : 'Play again'))));
+        } }, next ? `Next: ${next.name}` : c && !s.won ? 'Try again' : 'Play again'),
+        !!here && h('button', { cls: 'secondary', id: 'to-win', onclick: () => { act.tap(); this.challengesHere(here); } }, 'Challenges'))));
 
     const verdict = () => {
       if (c) versus.textContent = c.goal;

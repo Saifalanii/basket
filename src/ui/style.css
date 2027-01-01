@@ -561,10 +561,10 @@ i.coin.newball { width: min(124px, 15vh); height: min(124px, 15vh); margin: 6px 
 /* On a small phone the button stays in sight. */
 .short #shop .saving { margin-top: 8px; } .short #shop .saving span { margin: 4px 0 3px; } .short #shop .upnext { margin-top: 4px; } .short #shop .stack { margin-top: 8px; } .short #shop .saving { font-size: 0; } .short #shop .saving b { font-size: 16px; } .short #shop .primary { min-height: 52px; height: 52px; } .short #shop .purse { margin-top: -6px; }
 
-/* After a game out on the Journey: what is still to be won there. */
-.towin { margin: 4px 0 12px; pointer-events: auto; }
-.towin header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .towin header > b { font: 800 23px/1 var(--big); } .towin header > span:last-child:not(.trio) { margin-left: auto; font-size: 14.5px; font-weight: 600; color: #ffd75e; }
-.towin .trio { display: flex; gap: 2px; } .towin .trio .star { width: 20px; height: 20px; }
-.paid .xp { color: #ffd75e; font-weight: 700; margin-right: 10px; }
-.towin .trio, .towin header > b { margin: 0; align-self: center; }
-.towin .trio .star.won { margin: 0; }
+/* After a game out on the Journey: back to the map, again, and what is to be won there. */
+.pair.three { align-items: center; }
+.pair.three .back { flex: none; display: grid; place-items: center; width: 62px; height: 62px; min-height: 0; padding: 0; border-radius: 50%; }
+.pair.three .back svg { width: 28px; height: 28px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.pair.three #to-win { flex: none; align-self: stretch; padding: 0 12px; font-size: 16px; } .pair.three #again { padding-inline: 8px; }
+.towin { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 10px; } .towin b { font: 800 25px/1 var(--big); } .towin span { font-size: 15px; font-weight: 600; color: #ffd75e; }
+#here .goals { padding-bottom: 14px; }
