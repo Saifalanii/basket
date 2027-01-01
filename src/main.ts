@@ -1017,7 +1017,7 @@ for (const type of ['pointerup', 'pointercancel'] as const) document.addEventLis
 
 // Browsers allow sound only from a first tap, wherever that is.
 sound.music(MUSIC);
-for (const type of ['pointerup', 'click'] as const) document.addEventListener(type, () => { if (state === 'menu') sound.unlock(); });
+for (const type of ['touchend', 'pointerup', 'click'] as const) document.addEventListener(type, () => { if (state === 'menu') sound.unlock(); });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lock = null; pause(); sound.suspend(); } else { previous = performance.now(); sound.resume(); }

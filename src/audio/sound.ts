@@ -138,7 +138,7 @@ export class Sound {
   setVolumes(effects: number, music: number): void {
     this.effects = effects;
     this.loud = music;
-    if (!this.ctx) return;
+    if (!this.ctx) { void this.tune(); return; }
     this.song?.gain.gain.setTargetAtTime(MENU.level * music, this.ctx.currentTime, 0.05);
     void this.tune();
     this.fx.gain.setTargetAtTime(effects, this.ctx.currentTime, 0.05);
@@ -172,10 +172,14 @@ export class Sound {
     this.wanted = on;
     void this.tune();
   }
+  /** The tune is unpacked before the first tap. Unpacked after it, along with all the other sounds, it would come seconds late. */
+  private prepare(): Promise<AudioBuffer> {
+    return this.score ??= fetch(`./sounds/${MENU.file}.mp3`).then((r) => r.arrayBuffer()).then((b) => new OfflineAudioContext(2, 1, 44100).decodeAudioData(b));
+  }
   private async tune(): Promise<void> {
     const { ctx, limiter, song } = this;
-    if (!ctx || !limiter) return;
     const wanted = () => this.wanted && this.loud > 0;
+    if (!ctx || !limiter) { if (wanted()) this.prepare().catch(() => { this.score = null; }); return; }
     if (song) {
       const on = wanted();
       if (on === song.on) return;
@@ -192,8 +196,7 @@ export class Sound {
     }
     if (!wanted()) return;
     try {
-      this.score ??= fetch(`./sounds/${MENU.file}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
-      const buffer = await this.score;
+      const buffer = await this.prepare();
       if (!wanted() || this.song) return; // a game has started meanwhile
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = buffer;
