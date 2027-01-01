@@ -7,6 +7,14 @@
 
 The pictures of the Earth are smaller copies of the pictures that come with https://github.com/vasturiano/three-globe (MIT).
 
+# The royal crown
+
+`crown.bin` was made in Blender for this game, with `tools/crown.py`.
+
+# The frozen penguin
+
+`penguin.bin` and `penguin` (the bird and its feathers) were made in Blender with `tools/penguin.py`, `icecube.bin` and `ice` (the ice and its pieces) with `tools/icecube.py`.
+
 # The tin frog
 
 `frog.bin` (its shape), `frog` (its paint) and `frog-tin` (where it is worn) were made in Blender for this game, with `tools/frog.py`.
