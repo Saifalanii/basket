@@ -216,10 +216,12 @@ test('ice takes hard hits, costs no miss, and comes back when it may', () => {
   for (let r = 1; r < 6; r++) { win(s); assert.equal(s.ice, 0); s.next(); }
   assert.deepEqual([s.twist, s.ice, s.rain, s.fog], ['ice', ICE.hits[0], 0, 0]);
   const clock = s.timeLeft;
+  const shots = s.tally.attempts;
   s.attempt();
   assert.equal(s.chip(ICE.hard / 2), null, 'too soft');
   s.miss({ near: true, hint: null });
   assert.equal(s.timeLeft, clock, 'but still no miss');
+  assert.equal(s.tally.attempts, shots, 'nor a mark against the accuracy');
   s.attempt();
   s.miss({ near: true, hint: null });
   assert.equal(s.timeLeft, clock! - MISS_SECONDS, 'a shot that never touched it is one');
