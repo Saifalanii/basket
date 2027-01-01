@@ -467,10 +467,17 @@ test('a rescue is paid with what the run has earned, never from the bank', () =>
   assert.equal(run.payRescue('coin'), false, 'once a run');
   assert.ok(run.payRescue('cookie'), 'but the others are left');
   run.coins = 40;
-  // What is left goes to the bank, once.
-  assert.equal(p.deposit(run), 40);
+  // What is left is lost. The bank gets something for each round beaten, and more for the later ones, once.
+  assert.equal(new Progress(null).deposit(run), 0, 'nothing for saving and quitting');
+  run.round = 4;
+  assert.equal(p.deposit(run), 10 + 20 + 30);
   assert.equal(p.record(run).banked, 0);
-  assert.equal(p.data.bank, 9040);
+  assert.equal(p.data.bank, 9060);
+  const far = new PowerSession();
+  far.round = 7;
+  assert.equal(far.reward, 210);
+  far.resting = true;
+  assert.equal(far.reward, 280, 'the round just beaten counts');
   // Deeper in, a rescue costs more.
   assert.deepEqual([1, 2, 5].map((r) => run.rescuePrice('coin', r)), [200, 250, 400]);
 });
@@ -510,7 +517,9 @@ test('a cookie can take the run back to half the way, and the best round still c
   run.tick(31);
   assert.ok(run.over);
   assert.equal(run.rescue('cookie'), 'back');
+  const earned = run.reward;
   assert.ok(run.revive('back'));
+  assert.equal(run.reward, earned, 'rounds beaten again count once');
   assert.deepEqual([run.round, run.roundScore, run.timeLeft, run.coins, run.over, run.active.size], [4, 0, secondsOf(4), 70, false, 0]);
   assert.equal(run.result, 8);
   for (let r = 4; r < 9; r++) { while (!run.resting) score(run); run.next(); }

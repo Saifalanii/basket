@@ -51,7 +51,7 @@ export interface Save extends Outfit {
   best: Record<'classic' | 'power' | 'glass' | 'smash' | 'endless' | 'precision', number>;
   /** Null in a save from before there were ranks. */
   xp: number | null;
-  /** Coins to spend on looks in the Locker: some for each basket, and what a run of Power Play leaves over. */
+  /** Coins to spend on looks in the Locker: some for each basket, and for each round beaten in Power Play. */
   bank: number;
   /** Looks that were bought, by id. No two that are for sale share one. */
   bought: string[];
@@ -508,11 +508,11 @@ export class Progress {
     return earned;
   }
 
-  /** Put what a game leaves over into the bank, once. Also when the player walks out. */
+  /** Put what a game has earned into the bank, once. Also when the player walks out. */
   deposit(s: Session): number {
     if (s.mode === 'practice' || this.paidIn.has(s)) return 0;
     this.paidIn.add(s);
-    const coins = s instanceof PowerSession ? s.coins : s.tally.baskets * COINS_A_BASKET;
+    const coins = s instanceof PowerSession ? s.reward : s.tally.baskets * COINS_A_BASKET;
     this.data.bank += coins;
     this.save();
     return coins;

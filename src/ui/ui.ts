@@ -1492,7 +1492,7 @@ export class UI {
       [BALL, 'Bring the number to zero', 'It shows the points you still need.', chips('30 seconds', `Miss: \u2212${MISS_SECONDS} seconds`)],
       [svg(TWIST_ICONS.storm), `From round ${FIRST_TWIST} it gets harder`, '', dangers],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Hit it and score: prize \u00d7 2', 'Miss: no time lost')],
-      [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'Three rescues')],
+      [COIN, 'Spend your coins in this run', 'Each round you beat pays the Locker.', chips('Power-ups', 'Three rescues')],
     ]);
   }
 
@@ -1528,7 +1528,7 @@ export class UI {
       h('div', { cls: 'purse' }, coins(run.coins), say(run.bought.length === SLOTS ? ['You are ready', 'You have 2 power-ups.']
         : run.bought.length ? ['Choose 1 more', `For round ${run.round + 1}`]
         : run.offers.some((p) => p.price <= run.coins) ? ['Choose 1 or 2', `For round ${run.round + 1}`]
-          : ['Not enough yet', 'You keep your coins.'])),
+          : ['Not enough yet', 'Save them for the next round.'])),
       ...run.offers.map((p) => {
         const mine = run.bought.includes(p.id);
         return h('button', {
@@ -1879,7 +1879,7 @@ export class UI {
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best streak')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
+      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), run ? `for the Locker: ${s.result} round${s.result === 1 ? '' : 's'} beaten` : 'more to spend in the Locker'),
       (promoted || prize || !!r.rim || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
         !!r.rim && ringed(),
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),

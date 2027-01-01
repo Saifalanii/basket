@@ -35,6 +35,8 @@ export const MORE_SECONDS = 10;
 const HOT_POINTS = 2;
 const COINS_A_POINT = 15;
 const COINS_A_SECOND = 5;
+/** What the Locker gets for the first round that is beaten. The second brings twice as much, the third three times. */
+const COINS_A_ROUND = 10;
 
 /** What a miss takes off the clock. */
 export const MISS_SECONDS = 2;
@@ -107,7 +109,7 @@ export const targetOf = (round: number): number => {
 /**
  * Power Play: beat the target before the clock runs out, shop, and face a harder round. The shop
  * and a rescue take only coins of this run, so it is spend now or save for a second try. What is
- * left goes to the bank.
+ * left is lost: the Locker is paid for the rounds that were beaten, so that it never pays to save and quit.
  */
 export class PowerSession extends Session {
   round = 1;
@@ -153,6 +155,8 @@ export class PowerSession extends Session {
   get slide(): [reach: number, seconds: number] | null { return this.active.has('freeze') ? null : slideOf(this.round); }
   /** Rounds survived. */
   override get result(): number { return Math.max(this.furthest, this.round - (this.resting ? 0 : 1)); }
+  /** Coins for the Locker. Rounds that are beaten again after a run was taken back count once. */
+  get reward(): number { return COINS_A_ROUND * this.result * (this.result + 1) / 2; }
   /** Rounds survived before the run was taken back. */
   private furthest = 0;
 
