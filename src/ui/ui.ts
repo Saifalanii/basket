@@ -1852,6 +1852,8 @@ export class UI {
     /** Out on the Journey: the place where this was, with the way back to the map and its challenges. */
     const here = c ? undefined : JOURNEY.find((x) => x.place === this.progress.data.place)?.place;
     const back = !!here && h('button', { cls: 'secondary back', id: 'to-places', 'aria-label': 'Back to the places', onclick: () => { act.tap(); act.menu(); this.journey(here); } });
+    const win = !!here && h('button', { cls: 'secondary', id: 'to-win', onclick: () => { act.tap(); this.challengesHere(here); } }, 'Challenges');
+    if (win) win.insertAdjacentHTML('afterbegin', starIcon(true));
     if (back) back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
     const promoted = r.after.rank > r.before.rank;
     const won = r.firstWin && c ? wonBy(c) : null, prize = won ? `${won[1].name} ${won[0]}` : '';
@@ -1892,7 +1894,7 @@ export class UI {
           act.tap();
           if (next) act.play('challenge', next); else act.restart();
         } }, next ? `Next: ${next.name}` : c && !s.won ? 'Try again' : 'Play again'),
-        !!here && h('button', { cls: 'secondary', id: 'to-win', onclick: () => { act.tap(); this.challengesHere(here); } }, 'Challenges'))));
+        win)));
 
     const verdict = () => {
       if (c) versus.textContent = c.goal;
