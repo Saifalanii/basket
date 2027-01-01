@@ -1,3 +1,4 @@
+import type { Weave } from './weaves.ts';
 import type { Pattern } from './patterns.ts';
 
 /** Colours for the case, the court and the screens around them. */
@@ -178,7 +179,7 @@ export const BOARDS: Board[] = [
 ];
 
 /** `colours` run from the ring down. */
-export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean; /** Of the straw that the rope hoop is made of. */ hemp?: boolean }
+export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean; weave?: Weave; /** Of the straw that the rope hoop is made of. */ hemp?: boolean }
 export const NETS: NetDesign[] = [
   { id: 'cotton', name: 'White', needs: null, colours: ['#ffffff'] },
   { id: 'tricolour', name: 'Red, white and blue', needs: null, colours: ['#f0283c', '#ffffff', '#2a5cff'] },
@@ -195,6 +196,15 @@ export const NETS: NetDesign[] = [
   { id: 'lava', name: 'Lava', needs: null, price: 3500, colours: ['#ffd23e', '#ff7a1c', '#e8202c', '#5a0f1c'] },
   { id: 'bumblebee', name: 'Bumblebee', needs: null, win: 'marathon', colours: ['#ffcb1f', '#22222a', '#ffcb1f', '#22222a', '#ffcb1f', '#22222a'] },
   { id: 'icicle', name: 'Icicle', needs: null, win: 'three-each', colours: ['#ffffff', '#d9f4ff', '#9fdcff', '#5fb8ff'] },
+  { id: 'camonet', name: 'Camo', needs: null, price: 3000, colours: ['#6b6f3c'], weave: 'camo' },
+  { id: 'checkered', name: 'Checkered', needs: null, price: 3000, colours: ['#ffffff'], weave: 'checks' },
+  { id: 'tigernet', name: 'Tiger', needs: null, price: 4000, colours: ['#ff8a1c'], weave: 'tiger' },
+  { id: 'wire', name: 'Steel wire', needs: null, price: 4500, colours: ['#aeb4be'], weave: 'wire' },
+  { id: 'toxic', name: 'Toxic', needs: null, price: 5000, colours: ['#a6f02a'], weave: 'toxic' },
+  { id: 'cosmic', name: 'Cosmic', needs: null, price: 5000, colours: ['#6a3cf0'], weave: 'cosmic' },
+  { id: 'frozen', name: 'Frozen', needs: null, price: 6000, colours: ['#c8ecff'], weave: 'frost' },
+  { id: 'volcano', name: 'Volcano', needs: null, price: 7000, colours: ['#ff5a1c'], weave: 'volcano' },
+  { id: 'spiderweb', name: 'Spider web', needs: null, price: 8000, colours: ['#e6e8f2'], weave: 'web' },
   { id: 'aurora', name: 'Northern lights', needs: null, price: 2500, colours: ['#3df0a0', '#25c9c0', '#3f7df0', '#8a45f0', '#d94ad0'] },
 ];
 

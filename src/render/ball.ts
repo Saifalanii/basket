@@ -69,7 +69,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, RAINBOW = 25, PANELS = 26, WORN = 28, SPECTRUM = 29, NEON = 30, SWIRL = 31, WOOD = 32, GALAXY = 33, CROWN = 34, DOTS = 35, PATCHES = 36;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, RAINBOW = 25, PANELS = 26, WORN = 28, SPECTRUM = 29, NEON = 30, SWIRL = 31, WOOD = 32, GALAXY = 33, CROWN = 34, DOTS = 35, PATCHES = 36, STARRY = 37, WAVES = 38, CIRCUIT = 39, SUNDOWN = 40, CHECKER = 41, OCEAN = 42, LAVA = 43, TIEDYE = 44;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -136,7 +136,20 @@ float leaf(vec3 p) {
 }
 vec3 photo(vec2 uv) { return texture(uPhoto, uv).rgb; }
 
+// The middle of a point of that lattice.
+vec3 latticeAt(float i, float n) { float ph = 2.0 * PI * fract(i * PHI), ct = 1.0 - (2.0 * i + 1.0) / n, st = sqrt(1.0 - ct * ct); return vec3(cos(ph) * st, sin(ph) * st, ct); }
+
+// Cracked rock: how far it is to the nearest crack, and a number for each piece.
+vec2 rocks(vec3 p) {
+  vec3 q = p * 3.3 + 0.16 * (vec3(noise(p * 9.0), noise(p * 9.0 + 7.0), noise(p * 9.0 + 13.0)) - 0.5), c0 = floor(q), near = vec3(0.0); float best = 9.0, own = 0.0;
+  for (int i = 0; i < 27; i++) { vec3 c = c0 + vec3(i % 3 - 1, (i / 3) % 3 - 1, i / 9 - 1), o = c + 0.15 + 0.7 * vec3(hash3(c), hash3(c + 17.3), hash3(c + 41.7)); float d = dot(o - q, o - q); if (d < best) { best = d; near = o; own = hash3(c + 5.1); } }
+  float edge = 9.0;
+  for (int i = 0; i < 27; i++) { vec3 c = c0 + vec3(i % 3 - 1, (i / 3) % 3 - 1, i / 9 - 1), o = c + 0.15 + 0.7 * vec3(hash3(c), hash3(c + 17.3), hash3(c + 41.7)), d = o - near; if (dot(d, d) > 1e-5) edge = min(edge, dot(0.5 * (o + near) - q, normalize(d))); }
+  return vec2(edge / 3.3, own);
+}
+
 float height(vec3 p) {
+  if (uPattern == LAVA) { float e = min(rocks(p).x, seamDistance(p) - 0.018); return 0.040 * smoothstep(0.004, 0.050, e) + 0.014 * fbm(p * 11.0) + 0.006 * noise(p * 45.0); }
   float s = seamDistance(p);
   float land = smoothstep(0.029, 0.055, s);
   float d = inverseSF(p, 5200.0).y;
@@ -152,6 +165,21 @@ float height(vec3 p) {
   if (uPattern == FOOTBALL) return smoothstep(0.0, 0.05, s) * 0.030 + pebble * 0.002;
   if (uPattern == BEACH) return smoothstep(0.0, 0.03, s) * 0.006;
   return land * 0.017 + pebble * 0.0115 * land + fbm(p * 5.0) * 0.004;
+}
+
+// How much light a spot gives off of its own.
+float glowing = 0.0;
+// On a grid on the six sides of a cube: how far it is to the nearest line of a printed circuit, and to the nearest pad.
+vec3 circuit(vec3 p) {
+  vec3 a = abs(p); vec2 q; float side;
+  if (a.x >= a.y && a.x >= a.z) { q = p.yz / a.x; side = p.x > 0.0 ? 1.0 : 2.0; } else if (a.y >= a.z) { q = p.xz / a.y; side = p.y > 0.0 ? 3.0 : 4.0; } else { q = p.xy / a.z; side = p.z > 0.0 ? 5.0 : 6.0; }
+  q = (atan(q) / (PI / 4.0) * 0.5 + 0.5) * 5.0; vec2 c = clamp(floor(q), 0.0, 4.0), f = q - c - 0.5;
+  float k = hash3(vec3(c * 1.7, side * 3.1) + 2.0), m = hash3(vec3(c * 2.3, side * 5.3) + 9.0), line = 9.0, pad = 9.0;
+  if (k < 0.5) f.x = -f.x;
+  // Either two bends at 45 degrees, or a line straight on and one that ends in a pad.
+  if (m < 0.62) { line = min(abs(f.x + f.y - 0.5), abs(f.x + f.y + 0.5)) * 0.7071; }
+  else { line = abs(f.x); pad = max(abs(f.x), abs(f.y)) - 0.02; if (f.y < 0.0 && m > 0.90) line = 9.0; }
+  return vec3(line, pad, hash3(floor(p * 1.6 + 8.0)));
 }
 
 vec3 albedo(vec3 p) {
@@ -200,6 +228,51 @@ vec3 albedo(vec3 p) {
     float size = hash(star.x + 3.0);
     col += vec3(0.9, 0.92, 1.0) * smoothstep(0.006 + 0.013 * size * size, 0.0, star.y) * step(0.62, hash(star.x));
     return mix(uSeam, col, smoothstep(0.026, 0.033, seamDistance(p)));
+  } else if (uPattern == STARRY) { // a violet night with golden stars of four points
+    float mist = fbm(p * 2.2 + 0.8 * noise(p * 3.0)); col = mix(uA * 0.75, uB, smoothstep(0.36, 0.74, mist));
+    vec2 dust = inverseSF(p, 900.0); col += vec3(0.75, 0.68, 1.0) * smoothstep(0.011 * hash(dust.x + 1.0) + 0.002, 0.0, dust.y) * step(0.55, hash(dust.x));
+    vec2 s = inverseSF(p, 70.0); vec3 m = latticeAt(s.x, 70.0), rx = normalize(cross(vec3(0.30, 0.94, 0.16), m)), ry = cross(m, rx); vec2 q = abs(vec2(dot(p - m, rx), dot(p - m, ry)));
+    float big = step(0.42, hash(s.x + 7.0)) * (0.045 + 0.055 * hash(s.x + 2.0)), star = smoothstep(0.0, 0.14, sqrt(max(big, 0.001)) - sqrt(q.x) - sqrt(q.y) + 0.06) * step(0.01, big);
+    col = mix(col, vec3(1.0, 0.72, 0.28), star); col += uB * 0.9 * exp(-s.y * 30.0) * step(0.01, big); glowing = star * 0.5;
+    return mix(uSeam, col, smoothstep(0.026, 0.033, seamDistance(p)));
+  } else if (uPattern == WAVES) { // broad bent bands in two colours, each with fine lines like a wave or the grain of wood
+    vec3 q = p + 0.16 * vec3(noise(p * 1.9), noise(p * 1.9 + 4.0), noise(p * 1.9 + 8.0));
+    float band = q.y * 2.5 + 0.55 * sin(q.x * 2.4 + 0.6) + 0.25 * q.z, in_ = fract(band), mint = smoothstep(0.0, 0.012, in_ - 0.02) * smoothstep(0.0, 0.012, 0.52 - in_);
+    float lines = abs(fract(band * 7.0 + 1.1 * noise(vec3(q.x * 2.4, q.y * 6.0, q.z * 2.4))) - 0.5);
+    col = mix(uB * (0.90 + 0.10 * smoothstep(0.05, 0.20, lines)), mix(uA * 0.66, uA * 1.08, smoothstep(0.04, 0.16, lines)), mint);
+  } else if (uPattern == CIRCUIT) {
+    vec3 w = circuit(p); float s = seamDistance(p), line = smoothstep(0.050, 0.034, w.x), pad = smoothstep(0.02, 0.0, w.y - 0.11), clear = smoothstep(0.075, 0.095, s);
+    vec3 tone = f.x * f.y * f.z > 0.0 ? uB : uSeam; col = uA * (0.75 + 0.5 * noise(p * 4.0)); col = mix(col, uA * 2.2, smoothstep(0.12, 0.10, w.x) * clear * 0.6);
+    col += tone * 0.22 * clear * exp(-max(0.0, min(w.x - 0.034, w.y - 0.11)) * 9.0);
+    float on = max(line, pad) * clear; col = mix(col, tone, on);
+    float twin = smoothstep(0.017, 0.022, s) * smoothstep(0.044, 0.038, s); vec3 rim = p.x * p.y > 0.0 ? uSeam : uB;
+    col = mix(mix(uA * 0.5, col, smoothstep(0.048, 0.054, s)), rim, twin); glowing = 0.55 * max(on, twin); return col;
+  } else if (uPattern == SUNDOWN) { // the sky after the sun has gone, with a grain in it
+    float h = dot(p, normalize(vec3(0.30, 0.25, 0.92))) + 0.10 * (fbm(p * 2.0) - 0.5); vec3 mid = vec3(0.98, 0.10, 0.17);
+    col = h > 0.05 ? mix(mid, uA, smoothstep(0.05, 0.85, h)) : mix(mid, uB, smoothstep(0.05, -0.75, h));
+    col *= 0.90 + 0.20 * noise(p * 120.0); col += 0.10 * step(0.93, noise(p * 75.0));
+  } else if (uPattern == CHECKER) {
+    vec3 q = vec3(p.y, p.z, p.x); float lon = atan(q.y, q.x) / (2.0 * PI) * 12.0, lat = asin(clamp(q.z, -1.0, 1.0)) / PI * 9.0 + 4.5; vec2 f2 = fract(vec2(lon, lat));
+    float on = mod(floor(lon) + floor(lat), 2.0), near = min(min(f2.x, 1.0 - f2.x) * 0.45 * sqrt(1.0 - q.z * q.z), min(f2.y, 1.0 - f2.y) * 0.35);
+    if (lat < 1.0 || lat > 8.0) { on = lat < 1.0 ? 1.0 : 0.0; near = 1.0; } // a plain cap, where the squares would run together
+    col = mix(uB, uA, abs(on - smoothstep(0.004, -0.004, near) * 0.5)); col *= 0.86 + 0.14 * smoothstep(0.0, 0.02, near); col *= 0.93 + 0.14 * fbm(p * 7.0);
+  } else if (uPattern == OCEAN) { // curling waves with foam along their backs
+    vec3 q = p; for (int i = 0; i < 3; i++) { vec2 s = inverseSF(q, 11.0); vec3 m = latticeAt(s.x, 11.0); float t = 2.6 * exp(-s.y * s.y * 7.0) * (hash(s.x) < 0.5 ? -1.0 : 1.0); q = q * cos(t) + cross(m, q) * sin(t) + m * dot(m, q) * (1.0 - cos(t)); q = normalize(q); }
+    float v = q.y * 2.1 + 0.9 * fbm(q * 1.7) + 0.25 * sin(q.x * 3.0), b = fract(v), step_ = floor(v * 1.0);
+    vec3 dark = uA * 0.55, light = vec3(0.07, 0.52, 0.66), pale = vec3(0.30, 0.78, 0.82);
+    col = mix(dark, uA, smoothstep(0.02, 0.06, b)); col = mix(col, light, smoothstep(0.30, 0.33, b + 0.05 * noise(p * 9.0))); col = mix(col, pale, smoothstep(0.62, 0.65, b + 0.05 * noise(p * 8.0 + 3.0)));
+    col = mix(col, uB, smoothstep(0.84, 0.87, b + 0.03 * noise(p * 14.0))); float drop = inverseSF(p, 420.0).y; col = mix(col, uB, smoothstep(0.014, 0.008, drop) * step(0.70, hash(inverseSF(p, 420.0).x)));
+  } else if (uPattern == LAVA) { // black rock on fire underneath
+    vec2 k = rocks(p); float e = min(k.x, seamDistance(p) - 0.018), heat = 0.75 + 0.5 * noise(p * 4.0);
+    vec3 rock = uA * (1.1 + 1.0 * k.y) * (0.55 + 0.9 * fbm(p * 13.0)); float vein = abs(noise(p * 10.0 + 2.0 * noise(p * 16.0)) - 0.5);
+    rock = mix(rock * 0.3, rock, smoothstep(0.004, 0.030, vein));
+    vec3 fire = mix(uB, uSeam, smoothstep(0.016, -0.014, e) * heat); float hot = smoothstep(0.022, 0.008, e), warm = exp(-max(0.0, e) * 34.0) * 0.55;
+    glowing = max(hot, warm * 0.7) * heat; return mix(rock + uB * warm * heat * 0.8, fire, hot);
+  } else if (uPattern == TIEDYE) { // dye that ran outwards in a spiral from where the cloth was tied
+    vec3 c = normalize(vec3(0.446, -0.868, 0.217)); if (dot(p, c) < 0.0) c = -c; vec3 rx = normalize(cross(vec3(0.0, 0.0, 1.0), c)), ry = cross(c, rx); vec2 q = vec2(dot(p, rx), dot(p, ry));
+    float r = acos(clamp(dot(p, c), -1.0, 1.0)), turn = atan(q.y, q.x) / (2.0 * PI), run = 0.20 * (fbm(p * 5.0) - 0.5) + 0.05 * (noise(p * 24.0) - 0.5);
+    float t = fract(turn * 2.0 + r * 1.45 + run * 0.6) * 5.0; vec3 dye[5] = vec3[5](vec3(0.72, 0.38, 0.78), vec3(0.94, 0.42, 0.52), vec3(0.95, 0.80, 0.34), vec3(0.40, 0.82, 0.60), vec3(0.36, 0.62, 0.92));
+    int i = int(t) % 5; col = mix(dye[i], dye[(i + 1) % 5], smoothstep(0.30, 0.95, fract(t))); col = mix(col, vec3(0.97, 0.94, 0.95), 0.42 * smoothstep(0.50, 0.72, fbm(p * 6.0 + 9.0)) + 0.10);
   } else if (uPattern == CROWN) {
     vec3 c = normalize(vec3(0.446, -0.868, 0.217)); // on a big panel, and on the one opposite
     if (dot(p, c) < 0.0) c = -c;
@@ -351,7 +424,7 @@ void main() {
   float phi = vUv.x * 2.0 * PI, theta = (1.0 - vUv.y) * PI;
   vec3 p = vec3(-cos(phi) * sin(theta), cos(theta), sin(phi) * sin(theta)); // three's SphereGeometry
   vec3 s = p.zxy; // keep the lattice poles off the texture poles
-  if (!uNormal) { outColor = vec4(albedo(normalize(s)), 1.0); return; }
+  if (!uNormal) { vec3 c = albedo(normalize(s)); outColor = vec4(c, 1.0 - glowing); return; }
   vec3 up = abs(s.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0);
   vec3 t = normalize(cross(up, s)), b = cross(s, t);
   float e = 0.0035;
@@ -366,6 +439,8 @@ void main() {
 function lightFromBehind(m: MeshStandardMaterial): MeshStandardMaterial {
   m.onBeforeCompile = (shader) => {
     flatten(shader);
+    // What its picture lacks in alpha is light of its own: glowing lava, or a lit line.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', 'totalEmissiveRadiance += diffuseColor.rgb * (1.0 - diffuseColor.a);\n#include <lights_fragment_begin>');
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
       'totalEmissiveRadiance *= 0.06 + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);');
   };

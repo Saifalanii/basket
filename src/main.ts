@@ -80,7 +80,8 @@ let flickSamples: { values: number[]; onCount: (n: number) => void } | null = nu
 function dress(): void {
   stage.dress(progress.data);
   sound.ball = BALLS.find((b) => b.id === progress.data.ball)?.sound;
-  sound.chained = world.net.chain = NETS.find((n) => n.id === progress.data.net)?.chain ?? false;
+  const strung = NETS.find((n) => n.id === progress.data.net);
+  sound.chained = world.net.chain = !!strung?.chain || strung?.weave === 'wire';
 }
 
 const tracker = new ShotTracker({

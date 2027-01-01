@@ -10,9 +10,10 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HoopDesign } from '../game/progress.ts';
 import { BOARD, BOARD_OUTLINE, GRAVITY, NECK, NET_COLS, NET_ROWS, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
-import { ART, boardArt, hoopArt, netColour } from './skins.ts';
+import { ART, boardArt, hoopArt, netColour, seeded } from './skins.ts';
 import type { Board, NetDesign } from './themes.ts';
 import { neonCast, neonRing } from './neon.ts';
+import { icicle, iciclePaint, pass, silk, type Weave, weavePaint } from './weaves.ts';
 import type { Net } from '../physics/net.ts';
 
 const CORD_R = 0.0155;
@@ -255,6 +256,7 @@ export class HoopView {
   }
 
   private strung: NetDesign | null = null;
+  private slim = 1;
   setNet(n: NetDesign): void {
     if (n.id === this.strung?.id) return;
     this.strung = n;
@@ -264,9 +266,82 @@ export class HoopView {
     cords.instanceColor!.needsUpdate = knots.instanceColor!.needsUpdate = true;
     if (n.chain) this.steel ??= { links: chain(), balls: new SphereGeometry(CORD_R * 1.3, 14, 10), paint: new MeshStandardMaterial({ metalness: 0.75, roughness: 0.34, envMapIntensity: 3.2 }) };
     if (n.hemp) this.straw ??= { cords: cord(CORD_R * 1.12, 22, 0.45), paint: lit(new MeshStandardMaterial({ ...threads(true), color: new Color('#fff3df').multiplyScalar(1.5), bumpScale: 1.4, roughness: 1, vertexColors: true }), 'thing') };
+    const w = n.weave;
+    this.slim = w === 'wire' ? 0.62 : w && w !== 'web' ? 0.84 : 1; // a pattern shows better with more air between the cords
+    if (w) {
+      // No colour of its own, but what its pattern goes by.
+      const rnd = seeded(9);
+      for (let l = 0; l < cords.count; l++) cords.setColorAt(l, c.setRGB((Math.floor(net.links[l * 2] / NET_COLS) + 0.5) / NET_ROWS, rnd(), 0));
+      for (let i = 0; i < knots.count; i++) knots.setColorAt(i, c.setRGB(Math.floor(i / NET_COLS) / NET_ROWS, rnd(), 1));
+    }
+    this.trim(w);
+    cords.visible = knots.visible = w !== 'web';
     cords.geometry = n.chain ? this.steel!.links : n.hemp ? this.straw!.cords : this.cord;
     knots.geometry = n.chain ? this.steel!.balls : this.tie;
-    cords.material = knots.material = n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : this.cotton;
+    cords.material = knots.material = w ? (this.woven[w] ??= weavePaint(w)) : n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : this.cotton;
+  }
+  private readonly woven: Partial<Record<Weave, MeshStandardMaterial>> = {};
+  /** The threads of a spider's web, and the ice that hangs from a frozen net. */
+  private webbing: InstancedMesh | null = null;
+  private icicles: InstancedMesh | null = null;
+  private trim(w: Weave | undefined): void {
+    const more = (g: BufferGeometry, m: Material, n: number) => {
+      const made = new InstancedMesh(g, m, n);
+      made.instanceMatrix.setUsage(DynamicDrawUsage); made.frustumCulled = false; made.castShadow = true;
+      made.position.copy(this.cords.position); this.pivot.add(made);
+      return made;
+    };
+    if (w === 'web' && !this.webbing) {
+      this.webbing = more(silk(CORD_R * 0.27), (this.woven.web ??= weavePaint('web')), WEBS.reduce((n, w) => n + w.spokes * (5 + w.rings * SAG), 0));
+      for (let i = 0; i < this.webbing.count; i++) this.webbing.setColorAt(i, C.setRGB(i < WEBS[0].spokes * (5 + WEBS[0].rings * SAG) ? 1 : 0.35, (i * 0.618) % 1, 0)); // the one behind is darker
+    }
+    if (w === 'frost') this.icicles ??= more(icicle(), iciclePaint(), NET_COLS * 2);
+    if (this.webbing) this.webbing.visible = w === 'web';
+    if (this.icicles) this.icicles.visible = w === 'frost';
+  }
+  /** A spot on the net: `u` columns round it, `t` rows down. */
+  private skin(u: number, t: number, to: Vector3): Vector3 {
+    const { pos } = this.net, j = Math.min(NET_ROWS - 2, Math.max(0, Math.floor(t))), f = t - j;
+    const row = (r: number, v: Vector3) => {
+      const x = u - 0.5 * (r % 2), i = Math.floor(x), at = (c: number) => (r * NET_COLS + ((c % NET_COLS) + NET_COLS) % NET_COLS) * 3;
+      return v.fromArray(pos, at(i)).lerp(V.fromArray(pos, at(i + 1)), x - i);
+    };
+    return row(j, to).lerp(row(j + 1, W), f);
+  }
+  private drawTrim(): void {
+    const { pos } = this.net, { webbing, icicles } = this;
+    if (icicles?.visible) for (let i = 0; i < icicles.count; i++) {
+      // Along the hem, and short ones one row higher.
+      const hem = i < NET_COLS, k = (NET_ROWS - (hem ? 1 : 2)) * NET_COLS + (i % NET_COLS);
+      icicles.setMatrixAt(i, M.compose(A.fromArray(pos, k * 3), Q.setFromAxisAngle(Y, i * 2.1), S.set(0.16, (hem ? 0.095 : 0.05) * (1 + 0.45 * Math.sin(i * 4.7)), 0.13)));
+      icicles.instanceMatrix.needsUpdate = true;
+    }
+    if (!webbing?.visible) return;
+    // Two webs, in front and, with fewer rings, behind. Each has a middle, threads that run out from it to the edges, and rings that sag inwards.
+    let n = 0;
+    const line = (fat: number) => {
+      const len = D.subVectors(B, A).length() || 1e-4;
+      Q.setFromUnitVectors(Y, D.divideScalar(len));
+      webbing.setMatrixAt(n++, M.compose(A.add(B).multiplyScalar(0.5), Q, S.set(fat, len + CORD_R * 0.4, fat)));
+    };
+    for (const { at, mid, spokes, rings } of WEBS) {
+      const point = (k: number, f: number, to: Vector3) => {
+        const a = ((k + 0.5 + 0.16 * Math.sin((k % spokes) * 4.1)) / spokes) * TAU, x = Math.cos(a), y = Math.sin(a);
+        // Round near its middle, and out to all four corners at its edge.
+        const wide = 1 + (1 / Math.max(Math.abs(x), Math.abs(y)) - 1) * f;
+        return this.skin(at + x * wide * f * NET_COLS / 4, mid + y * wide * f * (y < 0 ? mid - 0.02 : NET_ROWS - 1 - mid), to);
+      };
+      for (let k = 0; k < spokes; k++) {
+        for (let s = 0; s < 5; s++) { point(k, s / 5, A); point(k, (s + 1) / 5, B); line(1.5); }
+        for (let r = 1; r <= rings; r++) for (let s = 0; s < SAG; s++) {
+          const f = (r / rings) ** 1.12, sag = (q: number) => f * (1 - (r === rings ? 0.10 : 0.17) * 4 * q * (1 - q));
+          // From one thread to the next, straight on the net but for the sagging.
+          const between = (q: number, to: Vector3) => { const own = sag(q); point(k, own, to); point(k + 1, own, E3); return to.lerp(E3, q); };
+          between(s / SAG, A); between((s + 1) / SAG, B); line(r === rings ? 1.5 : 1);
+        }
+      }
+    }
+    webbing.instanceMatrix.needsUpdate = true;
   }
   private steel: { links: BufferGeometry; balls: BufferGeometry; paint: MeshStandardMaterial } | null = null;
   private straw: { cords: BufferGeometry; paint: MeshStandardMaterial } | null = null;
@@ -353,6 +428,7 @@ export class HoopView {
   update(dt: number, lined: number, rim: { pitch: number; roll: number }): void {
     if (this.group.position.y === 0) this.group.position.x = RIM.x; // the net, too, is measured from there
     this.pivot.rotation.set(rim.pitch, 0, -rim.roll);
+    if (this.strung?.weave) pass(dt);
     this.glow *= Math.exp(-dt * 3.4);
     this.paint.emissive.copy(this.base).multiplyScalar(this.glow * 0.7);
     this.paint.color.copy(this.base).lerp(LIT, lined);
@@ -387,21 +463,27 @@ export class HoopView {
       let fat = 1;
       Q.setFromUnitVectors(Y, D.divideScalar(len || 1));
       // No two pieces are turned alike, or quite as thick. Chain is.
-      if (!this.strung?.chain) { Q.multiply(P.setFromAxisAngle(Y, l * 2.4)); fat = 1 + 0.07 * Math.sin(l * 5.3); }
+      if (!this.strung?.chain) { Q.multiply(P.setFromAxisAngle(Y, l * 2.4)); fat = this.slim * (1 + 0.07 * Math.sin(l * 5.3)); }
       M.compose(A.add(B).multiplyScalar(0.5), Q, S.set(fat, len, fat));
       this.cords.setMatrixAt(l, M);
     }
     for (let i = 0; i < pos.length / 3; i++) {
       A.fromArray(pos, i * 3);
       // A knot looks outwards from the middle of the hoop, a little askew.
-      this.knots.setMatrixAt(i, M.compose(A, Q.setFromEuler(E.set(0, Math.atan2(A.x - RIM.x, A.z - RIM.z), 0.35 * Math.sin(i * 7.1))), S.setScalar(1 + 0.08 * Math.sin(i * 3.7))));
+      this.knots.setMatrixAt(i, M.compose(A, Q.setFromEuler(E.set(0, Math.atan2(A.x - RIM.x, A.z - RIM.z), 0.35 * Math.sin(i * 7.1))), S.setScalar(this.slim * (1 + 0.08 * Math.sin(i * 3.7)))));
     }
     this.cords.instanceMatrix.needsUpdate = true;
     this.knots.instanceMatrix.needsUpdate = true;
+    this.drawTrim();
   }
 }
 
 const LIT = new Color('#ffe600');
+/** Pieces of a web's thread from one meeting to the next. */
+const SAG = 4, TAU = Math.PI * 2;
+const WEBS = [{ at: 2, mid: 2.5, spokes: 14, rings: 6 }, { at: 6, mid: 2.5, spokes: 10, rings: 3 }];
+const E3 = new Vector3();
+const W = new Vector3(), V = new Vector3();
 const C = new Color();
 /** The acrylic is a little thicker than a painted ring; the ball meets both alike. */
 const NEON_FAT = 1.12;

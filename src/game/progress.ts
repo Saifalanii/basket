@@ -275,6 +275,14 @@ export const BALLS: BallDesign[] = [
   { id: 'blend', name: 'Spectrum', pattern: 29, a: '#c0803f', b: '#c0803f', seam: '#15121a', gloss: 0.25, metal: 0, needs: null, price: 6000 },
   { id: 'glowseam', name: 'Neon', pattern: 30, a: '#1b1a26', b: '#b63cff', seam: '#20c4f4', gloss: 0.5, metal: 0, needs: null, price: 8000 },
   { id: 'cosmos', name: 'Galaxy', pattern: 33, a: '#4a3cb4', b: '#4a3cb4', seam: '#0e0a1c', gloss: 0.35, metal: 0, needs: null, price: 10000 },
+  { id: 'checker', name: 'Checkered', pattern: 41, a: '#c8242a', b: '#f1e6d2', seam: '#17151a', gloss: 0.2, metal: 0, needs: null, price: 4000 },
+  { id: 'mintwave', name: 'Mint waves', pattern: 38, a: '#58c79c', b: '#f0e6cc', seam: '#123f3c', gloss: 0.2, metal: 0, needs: null, price: 4000 },
+  { id: 'sundown', name: 'Sundown', pattern: 40, a: '#c42aa4', b: '#ff8a34', seam: '#3c1446', gloss: 0.3, metal: 0, needs: null, price: 5000 },
+  { id: 'tiedye', name: 'Tie-dye', pattern: 44, a: '#e8b6ec', b: '#f4e6a0', seam: '#3a2c50', gloss: 0.15, metal: 0, needs: null, price: 6000 },
+  { id: 'oceanball', name: 'Ocean', pattern: 42, a: '#0f6f9e', b: '#d4f4f2', seam: '#0c2236', gloss: 0.5, metal: 0, needs: null, price: 6000 },
+  { id: 'starry', name: 'Starry night', pattern: 37, a: '#2a1470', b: '#7a3cc8', seam: '#e0ab4a', gloss: 0.35, metal: 0, needs: null, price: 8000 },
+  { id: 'circuit', name: 'Circuit', pattern: 39, a: '#141322', b: '#ff2fb4', seam: '#25d4f0', gloss: 0.4, metal: 0, needs: null, price: 9000 },
+  { id: 'lavaball', name: 'Lava', pattern: 43, a: '#3a3234', b: '#ff5a10', seam: '#ffb02a', gloss: 0.1, metal: 0, needs: null, price: 10000 },
   { id: 'silver', name: 'Silver', pattern: 0, a: '#cfd6de', b: '#cfd6de', seam: '#2a2d35', gloss: 0.75, metal: 1, needs: null, price: 9000 },
 ];
 
