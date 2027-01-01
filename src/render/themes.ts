@@ -178,7 +178,7 @@ export const BOARDS: Board[] = [
 ];
 
 /** `colours` run from the ring down. */
-export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean; /** Tubes of light. */ glow?: boolean; /** Of the straw that the rope hoop is made of. */ hemp?: boolean }
+export interface NetDesign { id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number; colours: string[]; chain?: boolean; /** Of the straw that the rope hoop is made of. */ hemp?: boolean }
 export const NETS: NetDesign[] = [
   { id: 'cotton', name: 'White', needs: null, colours: ['#ffffff'] },
   { id: 'tricolour', name: 'Red, white and blue', needs: null, colours: ['#f0283c', '#ffffff', '#2a5cff'] },
@@ -195,7 +195,6 @@ export const NETS: NetDesign[] = [
   { id: 'lava', name: 'Lava', needs: null, price: 3500, colours: ['#ffd23e', '#ff7a1c', '#e8202c', '#5a0f1c'] },
   { id: 'bumblebee', name: 'Bumblebee', needs: null, win: 'marathon', colours: ['#ffcb1f', '#22222a', '#ffcb1f', '#22222a', '#ffcb1f', '#22222a'] },
   { id: 'icicle', name: 'Icicle', needs: null, win: 'three-each', colours: ['#ffffff', '#d9f4ff', '#9fdcff', '#5fb8ff'] },
-  { id: 'neon', name: 'Neon', needs: null, price: 6000, colours: ['#ff4fb0', '#f052c4', '#d257dc', '#ab5cf0', '#8060ff'], glow: true },
   { id: 'aurora', name: 'Northern lights', needs: null, price: 2500, colours: ['#3df0a0', '#25c9c0', '#3f7df0', '#8a45f0', '#d94ad0'] },
 ];
 

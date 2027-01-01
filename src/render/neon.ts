@@ -1,8 +1,5 @@
-import { AdditiveBlending, Color, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector2 } from 'three';
+import { Color, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector2 } from 'three';
 
-/** The gas in a tube: nearly white in its middle, its own colour around that. `u` runs from the middle (0) to the edge (1). */
-const GAS = /* glsl */ `
-vec3 gas(vec3 c, float u, float hot) { return mix(c, vec3(1.0), (0.34 + 0.45 * hot) * pow(max(0.0, 1.0 - u * u), 1.5)) * mix(1.0, 0.72, u * u); }`;
 /** Two soft windows and a strip, as they show in polished glass. */
 const ROOM = /* glsl */ `
 float lamps(vec3 r) {
@@ -22,7 +19,7 @@ export function neonRing(ring: number, tube: number): ShaderMaterial {
       void main() { vP = position; vN = normal; vE = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
         vec4 w = modelMatrix * vec4(position, 1.0); vO = w.xyz - cameraPosition; vW = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `varying vec3 vP, vN, vE, vW, vO; uniform vec3 uC; uniform float uHot; uniform vec2 uSize;
-      ${GAS}${ROOM}
+      ${ROOM}
       void main() {
         vec3 n = normalize(vN), v = normalize(vP - vE), out_ = vec3(normalize(vP.xy), 0.0), in_ = refract(v, n, 1.0 / 1.49);
         float facing = clamp(-dot(v, n), 0.0, 1.0), fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0), R = uSize.y, r = R * 0.17;
@@ -57,25 +54,5 @@ export function neonCast(at: Vector2, ring: number): ShaderMaterial {
     fragmentShader: /* glsl */ `varying vec2 vP; uniform vec3 uC; uniform vec2 uAt; uniform float uR, uHot;
       void main() { vec2 q = vP - uAt; float d = length(vec2(max(0.0, abs(q.x) - uR * 0.55), q.y));
         gl_FragColor = vec4(uC, (0.62 + 0.3 * uHot) / (1.0 + 26.0 * d * d) * smoothstep(0.95, 0.15, d)); }`,
-  });
-}
-
-/** Strands of thin tube for a net, each in its own colour. `soft` is the light in the air round them. */
-export function neonStrand(kind: 'tube' | 'joint' | 'soft'): ShaderMaterial {
-  const soft = kind === 'soft';
-  return new ShaderMaterial({
-    uniforms: { uHot: { value: 0 } }, transparent: soft, depthWrite: !soft, ...(soft ? { blending: AdditiveBlending } : {}),
-    vertexShader: /* glsl */ `varying vec3 vN, vV, vC; varying float vL;
-      void main() { mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.0); vC = instanceColor; vL = position.y;
-        vN = normalize(mat3(m) * normal); vV = cameraPosition - w.xyz;
-        ${kind === 'joint' ? '' : 'vec3 along = normalize(mat3(m)[1]); vV -= along * dot(vV, along); // across the tube, however it leans'}
-        gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: soft
-      ? 'varying vec3 vN, vV, vC; varying float vL; uniform float uHot; void main() { float f = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0); gl_FragColor = vec4(vC, pow(f, 2.6) * smoothstep(0.5, 0.25, abs(vL)) * (0.26 + 0.25 * uHot)); }'
-      : /* glsl */ `varying vec3 vN, vV, vC; uniform float uHot; ${GAS}${ROOM}
-      void main() { vec3 n = normalize(vN), v = normalize(vV); float f = clamp(dot(n, v), 0.0, 1.0), u = sqrt(1.0 - f * f) / 0.72;
-        vec3 c = u < 1.0 ? gas(vC, u, uHot) : vC * 0.45;
-        c = mix(c, vC * 0.42, smoothstep(0.92, 1.08, u)) + 0.16 * smoothstep(0.5, 1.0, lamps(reflect(-v, n)));
-        gl_FragColor = vec4(c, 1.0); }`,
   });
 }

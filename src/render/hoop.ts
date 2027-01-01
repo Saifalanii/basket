@@ -4,7 +4,7 @@ import { gloss } from './doughnut.ts';
 import { fibres, RIMS } from './rims.ts';
 import { lit } from './bounce.ts';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
   type Object3D, Euler, MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,7 +12,7 @@ import type { HoopDesign } from '../game/progress.ts';
 import { BOARD, BOARD_OUTLINE, GRAVITY, NECK, NET_COLS, NET_ROWS, RIM, RIM_R, RIM_TUBE, ROOM } from '../physics/dimensions.ts';
 import { ART, boardArt, hoopArt, netColour } from './skins.ts';
 import type { Board, NetDesign } from './themes.ts';
-import { neonCast, neonRing, neonStrand } from './neon.ts';
+import { neonCast, neonRing } from './neon.ts';
 import type { Net } from '../physics/net.ts';
 
 const CORD_R = 0.0155;
@@ -99,11 +99,10 @@ export class HoopView {
   /** A hoop of clear acrylic with a tube of light in it, and what that throws onto the board. */
   private readonly glassSkin = neonRing(RIM_R, RIM_TUBE);
   private readonly cast: Mesh<ShapeGeometry, ShaderMaterial>;
-  private haze: InstancedMesh | null = null;
   private readonly tube = { value: 0 };
   private readonly ice = { value: 0 };
-  private readonly cords: InstancedMesh<BufferGeometry, MeshStandardMaterial | ShaderMaterial>;
-  private readonly knots: InstancedMesh<BufferGeometry, MeshStandardMaterial | ShaderMaterial>;
+  private readonly cords: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly knots: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly net: Net;
   private readonly pivot = new Group();
 
@@ -262,27 +261,14 @@ export class HoopView {
     const { net, cords, knots } = this, rows = NET_ROWS - 1, c = new Color();
     for (let l = 0; l < net.links.length / 2; l++) cords.setColorAt(l, c.set(netColour(n, Math.floor(net.links[l * 2] / NET_COLS) / rows)));
     for (let i = 0; i < net.pos.length / 3; i++) knots.setColorAt(i, c.set(netColour(n, Math.min(0.999, Math.floor(i / NET_COLS) / rows))));
-    if (n.glow) for (const m of [cords, knots]) for (let i = 0; i < m.count; i++) { m.getColorAt(i, c); m.setColorAt(i, c.convertLinearToSRGB()); }
     cords.instanceColor!.needsUpdate = knots.instanceColor!.needsUpdate = true;
     if (n.chain) this.steel ??= { links: chain(), balls: new SphereGeometry(CORD_R * 1.3, 14, 10), paint: new MeshStandardMaterial({ metalness: 0.75, roughness: 0.34, envMapIntensity: 3.2 }) };
     if (n.hemp) this.straw ??= { cords: cord(CORD_R * 1.12, 22, 0.45), paint: lit(new MeshStandardMaterial({ ...threads(true), color: new Color('#fff3df').multiplyScalar(1.5), bumpScale: 1.4, roughness: 1, vertexColors: true }), 'thing') };
-    if (n.glow) this.light ??= { paint: neonStrand('tube'), bead: neonStrand('joint'), soft: neonStrand('soft'), tube: new CylinderGeometry(CORD_R * 0.92, CORD_R * 0.92, 1, 14, 1, true), joint: new SphereGeometry(CORD_R * 1.0, 14, 10), wide: new CylinderGeometry(CORD_R * 3, CORD_R * 3, 1, 14, 1, true) };
-    cords.geometry = n.glow ? this.light!.tube : n.chain ? this.steel!.links : n.hemp ? this.straw!.cords : this.cord;
-    knots.geometry = n.glow ? this.light!.joint : n.chain ? this.steel!.balls : this.tie;
-    cords.material = knots.material = n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : n.glow ? this.light!.paint : this.cotton;
-    if (n.glow) knots.material = this.light!.bead;
-    if (n.glow && !this.haze) {
-      // A soft light round every strand: the same strands, drawn again and fatter.
-      const haze = this.haze = new InstancedMesh(this.light!.wide, this.light!.soft, cords.count);
-      haze.instanceMatrix = cords.instanceMatrix;
-      haze.frustumCulled = false;
-      haze.position.copy(cords.position);
-      this.pivot.add(haze);
-    }
-    if (this.haze) { this.haze.visible = !!n.glow; this.haze.instanceColor = cords.instanceColor; }
+    cords.geometry = n.chain ? this.steel!.links : n.hemp ? this.straw!.cords : this.cord;
+    knots.geometry = n.chain ? this.steel!.balls : this.tie;
+    cords.material = knots.material = n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : this.cotton;
   }
   private steel: { links: BufferGeometry; balls: BufferGeometry; paint: MeshStandardMaterial } | null = null;
-  private light: { paint: ShaderMaterial; bead: ShaderMaterial; soft: ShaderMaterial; tube: BufferGeometry; joint: BufferGeometry; wide: BufferGeometry } | null = null;
   private straw: { cords: BufferGeometry; paint: MeshStandardMaterial } | null = null;
   private cord!: BufferGeometry;
   private tie!: BufferGeometry;
@@ -388,7 +374,6 @@ export class HoopView {
       held.color.set('#c9d6e4').lerp(LIT, lined); held.emissive.copy(this.paint.emissive); held.metalness = 0.6; held.roughness = 0.35;
       this.paint.color.set('#14141c'); this.paint.emissive.setScalar(0); this.paint.metalness = 0; this.paint.roughness = 0.6;
     }
-    if (this.light) this.light.paint.uniforms.uHot.value = this.light.bead.uniforms.uHot.value = this.light.soft.uniforms.uHot.value = this.glow;
     this.drawNet();
   }
 
