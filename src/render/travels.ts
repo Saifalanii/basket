@@ -1,11 +1,12 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3, type Texture,
+  BufferAttribute, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Vector3, type Texture,
 } from 'three';
 import { ROOM } from '../physics/dimensions.ts';
+import { drifting, type Drift } from './air.ts';
 import { beside, noise, onwards } from './beach.ts';
 import { picture } from './pictures.ts';
 import { yields } from './press.ts';
-import { corals, graves, slabs, WAVES, type Scenery } from './scenery.ts';
+import { corals, graves, WAVES, type Scenery } from './scenery.ts';
 
 /** What sets one place apart from the next. */
 interface Trip {
@@ -19,15 +20,12 @@ interface Trip {
   /** Where the ground gives way to the picture behind it. */
   ends: [from: number, to: number];
   drift: Drift;
-  aurora?: boolean;
   /** The ground needs a fine mesh, for its ripples. */
   fine?: boolean;
   /** Written before `paint`, outside of it. */
   tools?: string;
   more?(clock: { value: number }): Scenery;
 }
-/** Small things that the wind carries past, behind the case. */
-interface Drift { many: number; colours: [string, string]; size: [least: number, more: number]; pace: number; fall: number; low?: boolean; petals?: boolean; /** Air, on its way up. */ bubbles?: boolean; strength: number }
 
 /** Level ground with a little bank where the case has sunk in, `deep` at most. */
 const bank = (x: number, z: number, deep: number, reach: number) => deep * (0.5 + 0.9 * noise(x * 2.3 + 7, z * 2.3)) * Math.exp(-Math.max(0, beside(x, z)) / reach);
@@ -42,10 +40,6 @@ const sahara = (x: number, z: number) => {
   const far = 1 - Math.exp(-Math.max(0, beside(x, z)) / 0.2), crest = Math.max(0, 1 - Math.abs(2 * noise(x * 0.75 + 11.3, z * 1.25 + 2.1) - 1));
   return bank(x, z, 0.06, 0.16) + far * (0.15 * crest ** 1.8 + 0.05 * noise(x * 0.9, z * 0.9)) + ripples(x, z) * Math.min(1, 0.25 + far);
 };
-const snow = (x: number, z: number) => {
-  const far = 1 - Math.exp(-Math.max(0, beside(x, z)) / 0.18), crest = Math.max(0, 1 - Math.abs(2 * noise(x * 1.5 + 2.3, z * 3.4 + 5.1) - 1));
-  return bank(x, z, 0.075, 0.13) + far * (0.075 * crest ** 2 + 0.05 * noise(x * 0.8 + 3, z * 0.8)) + 0.006 * noise(x * 13, z * 13);
-};
 /** The light of a low sun on a slope: 0 in the shade, 1 facing it. */
 const facing = (height: Trip['height'], x: number, z: number, sun: Vector3) => {
   const e = 0.012; N.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
@@ -53,7 +47,7 @@ const facing = (height: Trip['height'], x: number, z: number, sun: Vector3) => {
   if (beside(x, z) < 0.03) N.set(0, 1, 0);
   return Math.min(1, Math.max(0, 0.5 + 1.5 * (N.dot(sun) - sun.y)));
 };
-const N = new Vector3(), WEST = new Vector3(0.72, 0.42, -0.55).normalize(), MOON = new Vector3(-0.7, 0.5, -0.5).normalize();
+const N = new Vector3(), WEST = new Vector3(0.72, 0.42, -0.55).normalize();
 
 export const TRIPS: Record<string, Trip> = {
   // A white hall: polished marble with black smoke in it, and daylight on a plain wall.
@@ -69,68 +63,12 @@ export const TRIPS: Record<string, Trip> = {
       diffuseColor.rgb *= ground; shine = wall * polish * 0.55; diffuseColor.rgb *= 1.0 - 0.5 * polish;`,
     drift: { many: 16, colours: ['#fff3c8', '#ffffff'], size: [0.004, 0.006], pace: 0.02, fall: 0.2, strength: 0.5 },
   },
-  // A crossing in Shinjuku after the rain. The signs shine in the wet road.
-  tokyo: {
-    far: 'tokyo.jpg', floor: 'tar.jpg', wide: 2.1, ends: [2.5, 4.4],
-    height: (x, z) => 0.006 * noise(x * 1.3, z * 1.3) - 0.006,
-    light: (x, z, c) => c.setRGB(0.70, 0.66, 0.84).multiplyScalar((0.8 + 0.4 * noise(x * 0.9 + 3, z * 0.9)) * shade(x, z, 0.5)),
-    paint: `float grey = dot(ground, vec3(0.33));
-      vec3 tar = vec3(0.10, 0.10, 0.125) * (0.35 + 2.3 * grey);
-      float bar = abs(fract((vAt.x + 0.04 * vAt.z) / 0.66 + 0.25) - 0.5) * 0.66, line = smoothstep(0.172, 0.160, bar) * step(vAt.z, 0.5) * smoothstep(-2.72, -2.70, vAt.z);
-      line *= smoothstep(0.10, 0.30, grey + 0.25 * vWear.y);
-      tar = mix(tar, vec3(0.66, 0.67, 0.72) * (0.55 + 0.9 * grey), line * 0.92);
-      diffuseColor.rgb *= tar;
-      // The picture behind, turned over in the water: smeared where the road is only damp, clear in the puddles.
-      vec3 at = vWorld, look = normalize(at - cameraPosition); look.y = -look.y;
-      float pool = smoothstep(0.50, 0.62, vWear.x), wet = mix(0.20, 0.75, pool) * (0.35 + 0.65 * pow(1.0 - max(0.0, look.y), 3.0));
-      vec2 rough = (vec2(grey, vWear.y) - 0.35) * mix(0.22, 0.015, pool);
-      vec3 hit = at + look * ((-6.0 - at.z) / min(-0.05, look.z));
-      vec2 uv = vec2(hit.x / 9.0 + 0.5 + rough.x, (hit.y - uLow + 5.28) / 14.0 + rough.y);
-      shine = textureLod(uFar, clamp(uv, 0.002, 0.998), mix(4.6, 1.6, pool)).rgb * wet * (1.0 - 0.45 * line);`,
-    drift: { many: 34, colours: ['#ffc4dc', '#ff8fc0'], size: [0.016, 0.014], pace: 0.055, fall: 1.7, petals: true, strength: 0.95 },
-  },
-  // Old stone setts by the Thames, still damp.
-  london: {
-    far: 'london.jpg', floor: 'setts.jpg', wide: 1.5, ends: [2.6, 4.4],
-    height: (x, z) => 0.012 * noise(x * 1.7 + 5, z * 1.7) - 0.01,
-    light: (x, z, c) => c.setRGB(0.80, 0.82, 0.92).multiplyScalar((0.78 + 0.4 * noise(x * 0.8 + 1, z * 0.8)) * shade(x, z, 0.55)),
-    paint: `float grey = dot(ground, vec3(0.33));
-      diffuseColor.rgb *= mix(vec3(grey), ground, 0.55) * mix(0.62, 0.95, smoothstep(0.35, 0.7, vWear.x));
-      vec3 at = vWorld, look = normalize(at - cameraPosition); look.y = -look.y;
-      float damp = smoothstep(0.62, 0.38, vWear.x) * smoothstep(0.15, 0.45, grey) * (0.16 + 0.34 * pow(1.0 - max(0.0, look.y), 3.0));
-      vec3 hit = at + look * ((-6.0 - at.z) / min(-0.05, look.z));
-      vec2 uv = vec2(hit.x / 9.0 + 0.5, (hit.y - uLow + 5.28) / 14.0) + (vec2(grey, vWear.y) - 0.35) * 0.16;
-      shine = textureLod(uFar, clamp(uv, 0.002, 0.998), 4.4).rgb * damp;`,
-    drift: { many: 26, colours: ['#d8842c', '#a3441f'], size: [0.018, 0.016], pace: 0.06, fall: 1.9, petals: true, strength: 1 },
-  },
   // Red sand in ripples, with the sun going down behind the dunes.
   sahara: {
     far: 'sahara.jpg', floor: 'sand.jpg', wide: 1.0, ends: [2.7, 4.3], height: sahara, fine: true,
     light: (x, z, c) => { const k = facing(sahara, x, z, WEST), s = k * k * (3 - 2 * k); return c.setRGB(0.62 + 0.95 * s, 0.30 + 0.62 * s, 0.17 + 0.36 * s).multiplyScalar(1.12 * shade(x, z, 0.4)); },
     paint: `diffuseColor.rgb *= pow(ground, vec3(0.75)) * vec3(1.16, 0.98, 0.94);`,
     drift: { many: 60, colours: ['#ffd9a0', '#ffb870'], size: [0.004, 0.006], pace: 0.20, fall: 0.25, low: true, strength: 0.55 },
-  },
-  // Wind-carved snow at night, under the southern lights.
-  antarctica: {
-    far: 'antarctica.jpg', floor: 'snow.jpg', wide: 1.3, ends: [2.6, 4.4], height: snow,
-    light: (x, z, c) => { const k = facing(snow, x, z, MOON), s = k * k * (3 - 2 * k); return c.setRGB(0.20 + 0.42 * s, 0.38 + 0.58 * s, 0.62 + 0.48 * s).multiplyScalar(0.86 * shade(x, z, 0.35)); },
-    paint: `float grain = dot(ground, vec3(0.33)); diffuseColor.rgb *= 0.50 + 0.72 * grain;
-      // Crystals that catch the light, and the glow of the sky.
-      float glint = step(0.9965, fract(sin(dot(floor(vAt.xz * 260.0), vec2(12.99, 78.23))) * 43758.5)) * (1.0 - min(1.0, soft * 6.0));
-      shine = vec3(0.5, 0.9, 1.0) * glint * 0.55 + vec3(0.01, 0.10, 0.07) * (0.75 + 0.25 * sin(uTime * 0.35 + vAt.x));`,
-    drift: { many: 90, colours: ['#ffffff', '#cfe9ff'], size: [0.006, 0.010], pace: 0.05, fall: 1.6, strength: 0.85 },
-    fine: true, more: slabs,
-    aurora: true,
-  },
-  // A lane in the last sun, with the tower at its end.
-  paris: {
-    far: 'paris.jpg', floor: 'pave.jpg', wide: 1.5, ends: [2.6, 4.4],
-    height: (x, z) => 0.012 * noise(x * 1.5 + 2, z * 1.5) - 0.01,
-    light: (x, z, c) => c.setRGB(1.5, 1.32, 1.18).multiplyScalar((0.84 + 0.34 * noise(x * 0.8 + 6, z * 0.8)) * shade(x, z, 0.5)),
-    // Sun through leaves, in long stripes towards us.
-    paint: `float sun = smoothstep(0.42, 0.66, 0.75 * vWear.x + 0.42 * (0.5 + 0.5 * sin((vAt.x * 3.2 - vAt.z * 0.55) * 2.0 + 0.35 * sin(uTime * 0.4 + vAt.z))));
-      diffuseColor.rgb *= pow(ground, vec3(0.9)) * mix(vec3(0.74, 0.72, 0.84), vec3(1.95, 1.50, 0.98), sun);`,
-    drift: { many: 30, colours: ['#ffd9e6', '#ff9fbe'], size: [0.016, 0.014], pace: 0.05, fall: 1.7, petals: true, strength: 0.95 },
   },
   // Midnight, with a full moon.
   graveyard: {
@@ -207,68 +145,11 @@ export class TravelView {
     this.sheet.renderOrder = -5;
     this.sheet.visible = false;
     this.ground.add(this.sheet);
-    if (trip.aurora) this.ground.add(this.aurora());
-    this.ground.add(this.drifting(trip.drift));
+    this.ground.add(drifting(trip.drift, this.clock));
     const more = trip.more?.(this.clock);
     if (more) this.ground.add(...more.things);
     this.group.add(this.ground);
     this.loaded = Promise.all([this.load(), more?.loaded]).then(() => {});
-  }
-
-  /** Curtains of light over the mountains, always moving. */
-  private aurora(): Object3D {
-    const m = new Mesh(new PlaneGeometry(9, 8), new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: 2, uniforms: { uTime: this.clock },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `
-        varying vec2 vP; uniform float uTime;
-        float h(float p) { return fract(sin(p * 127.1) * 43758.5453); }
-        float n(float p) { float i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(h(i), h(i + 1.0), f); }
-        vec3 curtain(float k, float foot, float tall) {
-          float t = uTime * (0.05 + 0.012 * k), x = vP.x + 0.9 * sin(vP.x * 0.55 + t * 2.0 + k * 2.1) + 0.35 * sin(vP.x * 1.7 - t * 3.1 + k);
-          float edge = foot + 0.75 * sin(vP.x * 0.62 + t * 1.7 + k * 1.9) + 0.26 * sin(vP.x * 1.9 - t * 2.3 + k * 4.0), up = (vP.y - edge) / tall;
-          if (up < -0.12 || up > 1.3) return vec3(0.0);
-          // Rays that run along it.
-          float ray = 0.45 + 0.55 * n(x * 5.0 + k * 11.0 + t * 3.0); ray *= 0.65 + 0.35 * n(x * 17.0 - t * 5.0);
-          float glow = smoothstep(-0.10, 0.05, up) * exp(-max(0.0, up) * (2.6 + 1.8 * (1.0 - ray))) * smoothstep(1.3, 0.7, up);
-          float power = 0.35 + 0.65 * n(vP.x * 0.55 + k * 5.0 - t * 1.6);
-          vec3 c = mix(vec3(0.10, 1.0, 0.45), vec3(0.10, 0.65, 0.75), smoothstep(0.1, 0.5, up));
-          c = mix(c, vec3(0.62, 0.22, 0.85), smoothstep(0.40, 0.95, up));
-          return c * glow * (0.35 + 0.65 * ray) * power;
-        }
-        void main() {
-          vec3 c = curtain(0.0, -1.55, 3.6) * 0.95 + curtain(1.0, -0.2, 3.0) * 0.55 + curtain(2.0, -2.2, 2.2) * 0.35;
-          gl_FragColor = vec4(c * smoothstep(-3.55, -2.4, vP.y) * smoothstep(4.0, 2.4, vP.y), 1.0);
-        }`,
-    }));
-    m.position.set(0, 4.3, -5.9);
-    m.renderOrder = -9;
-    return m;
-  }
-
-  private drifting({ many, colours, size, pace, fall, low, petals, bubbles, strength }: Drift): Object3D {
-    const corner = new Float32Array(many * 12), who = new Float32Array(many * 16), index: number[] = [];
-    for (let i = 0; i < many; i++) {
-      const r = (k: number) => { const v = Math.sin(i * 91.7 + k * 47.3) * 4375.5; return v - Math.floor(v); };
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => { corner.set([x, y, 0], (i * 4 + k) * 3); who.set([r(1), r(2), r(3), r(4)], (i * 4 + k) * 4); });
-      index.push(...[0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
-    }
-    const g = new BufferGeometry(), f = (x: number) => x.toFixed(4), rgb = (c: string) => { const k = new Color(c).convertLinearToSRGB(); return `vec3(${f(k.r)}, ${f(k.g)}, ${f(k.b)})`; };
-    g.setIndex(index); g.setAttribute('position', new BufferAttribute(corner, 3)); g.setAttribute('aWho', new BufferAttribute(who, 4));
-    const m = new Mesh(g, new ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uTime: this.clock },
-      vertexShader: `attribute vec4 aWho; uniform float uTime; varying vec2 vQ; varying vec4 vC;
-        void main() { float t = uTime * ${f(pace)} * (0.6 + 0.8 * aWho.w) + aWho.x, go = fract(t);
-          vec3 c = ${bubbles ? 'vec3(-2.6 + 5.2 * aWho.y + 0.05 * sin(uTime * 2.6 + aWho.x * 40.0), -0.1 + 5.4 * go, -2.45 - 2.5 * aWho.z)' : `vec3(-2.9 + 5.8 * go, ${low ? '0.03 + 0.75 * aWho.y * aWho.y' : '0.1 + 4.6 * aWho.y'} + 0.16 * sin(uTime * (0.5 + aWho.z) + aWho.y * 30.0) - ${f(fall)} * (go - 0.5), -2.45 - 2.5 * aWho.z)`};
-          float turn = uTime * (0.6 + 2.0 * aWho.z) + aWho.y * 9.0; vec2 q = position.xy * (${f(size[0])} + ${f(size[1])} * aWho.z)${petals ? ' * vec2(1.0, 0.25 + 0.6 * abs(sin(turn * 0.8)))' : ''};
-          q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q; vQ = position.xy;
-          vC = vec4(mix(${rgb(colours[0])}, ${rgb(colours[1])}, aWho.w)${petals ? ' * (0.72 + 0.28 * sin(turn * 0.8))' : ''}, ${f(strength)} * smoothstep(0.0, 0.1, go) * smoothstep(1.0, 0.9, go) * smoothstep(0.0, 0.15, c.y));
-          vec4 p = modelViewMatrix * vec4(c, 1.0); p.xy += q; gl_Position = projectionMatrix * p; }`,
-      fragmentShader: bubbles ? 'varying vec2 vQ; varying vec4 vC; void main() { float d = length(vQ); gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.9, d) * (0.12 + 0.75 * smoothstep(0.55, 0.95, d) + smoothstep(0.30, 0.15, length(vQ - vec2(-0.35, 0.4))))); }' : `varying vec2 vQ; varying vec4 vC; void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, ${petals ? '0.8' : '0.2'}, length(vQ))); }`,
-    }));
-    m.frustumCulled = false;
-    m.renderOrder = -4;
-    return m;
   }
 
   private async load(): Promise<void> {

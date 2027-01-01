@@ -82,13 +82,13 @@ const LIGHTS: Record<string, Light> = {
   // A low sun through dust and smoke: orange from behind, brown from all around.
   ruins: { sun: ['#ffd9ae', 1.7], sky: ['#dcb79a', 0.98], lamp: ['#ff8a3a', 1.1, 0.9, 0.5, -1.3], shine: 0.16 },
   // Neon from both sides of the street: blue all around, pink close by.
-  tokyo: { sun: ['#fff0f6', 1.25], sky: ['#b9b4ff', 1.05], lamp: ['#ff4fa0', 2.2, -0.9, 0.7, -1.2], shine: 0.24 },
+  tokyo: { sun: ['#ffe2e2', 1.3], sky: ['#ab9cf2', 1.0], lamp: ['#ff4630', 2.2, -0.9, 0.7, -1.2], shine: 0.24 },
   // The last of the day, and the lamps along the river.
-  london: { sun: ['#e9edff', 1.3], sky: ['#aebdf0', 1.12], lamp: ['#ffc070', 1.7, 0.9, 0.4, -1.2], shine: 0.2 },
+  london: { sun: ['#dccdf4', 1.4], sky: ['#b0a8ea', 1.05], lamp: ['#ffb258', 2.0, -0.9, 0.7, -1.2], shine: 0.22 },
   // The sun goes down behind the dunes, and the sand glows.
   sahara: { sun: ['#ffe0b0', 2.1], sky: ['#ffcfae', 1.12], lamp: ['#ff9a4a', 1.2, 0.6, -0.9, -1.0], shine: 0.2 },
   // The last sun of the day, straight down the lane.
-  paris: { sun: ['#ffe3b5', 2.0], sky: ['#ecd0dc', 1.15], lamp: ['#ffb050', 1.4, 0.8, 0.5, -1.3], shine: 0.2 },
+  paris: { sun: ['#ffcf98', 2.05], sky: ['#e9bfd6', 1.12], lamp: ['#ff9c48', 1.7, 0.9, 0.5, -1.3], shine: 0.2 },
   // The moon, and the candle in the nearest pumpkin.
   graveyard: { sun: ['#dfe8ff', 1.45], sky: ['#8fa4e6', 1.0], lamp: ['#ff8a2a', 1.1, 0.5, -0.35, -1.7], shine: 0.18 },
   // Light that has come through water: blue from all around, and thrown back from the sand.
@@ -104,13 +104,16 @@ const LIGHTS: Record<string, Light> = {
   // The sun has just come up, behind the clouds on the left. White stone throws it back.
   summit: { sun: ['#ffe3c0', 2.1], sky: ['#cfdaf0', 1.18], lamp: ['#ffb26a', 1.4, -0.9, 0.9, -1.2], shine: 0.2 },
   // Moonlight on snow, and green from the sky.
-  antarctica: { sun: ['#e6f2ff', 1.7], sky: ['#a9cdf2', 1.0], lamp: ['#3dffa0', 1.5, -0.7, 1.3, -1.2], shine: 0.24 },
+  antarctica: { sun: ['#dfecff', 1.65], sky: ['#98c2f2', 1.0], lamp: ['#3dffa0', 1.5, -0.7, 1.3, -1.2], shine: 0.24 },
 };
 
 /**
  * The screen is the open front of the room, so the camera is built around it: the
  * plane z = 0 always fills the screen exactly, whichever way the eye moves.
  */
+/** Places that are one picture. */
+const PAINTED = new Set(['playroom', 'cell', 'summit', 'paris', 'london', 'tokyo', 'antarctica']);
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly ball: BallView;
@@ -299,7 +302,7 @@ export class Stage {
     if (this.arrived.has(id)) { this.showPlace(id); return; }
     let view = this.places[id];
     if (!view) {
-      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : id === 'beach' ? new BeachView() : id === 'window' ? new WindowView() : id === 'playroom' || id === 'cell' || id === 'summit' ? new IndoorsView(id) : new TravelView(id));
+      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : id === 'beach' ? new BeachView() : id === 'window' ? new WindowView() : PAINTED.has(id) ? new IndoorsView(id) : new TravelView(id));
       view.group.visible = false;
     }
     this.arriving = view.loaded.then(() => this.prepare(view.group, ...(id === 'ruins' ? [this.room.group] : []))).then(() => {

@@ -115,12 +115,6 @@ export function stands(rows: { file: string; at: [x0: number, x1: number, y0: nu
   return { all, loaded };
 }
 
-/** Slabs of old sea ice, pushed up over each other and half snowed in. */
-export function slabs(): Scenery {
-  const { all, loaded } = stands([{ file: 'ice-middle.webp', at: [-2, 2, -0.06, 0.8, -2.95] }, { file: 'ice-front.webp', at: [-1.9, 1.9, -0.06, 0.66, -2.36] }]);
-  return { things: [all], loaded };
-}
-
 /** A reef behind the case, with the light of the waves running over it. */
 export function corals(clock: Clock): Scenery {
   const { all, loaded } = stands([

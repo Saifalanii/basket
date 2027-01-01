@@ -1,4 +1,4 @@
-"""Makes the pictures from tools/reef.py and tools/ice.py ready for the game: python3 develop.py <in.png> <out.webp> <width> colour=.. haze=.. water=#.. blur=.. light=.."""
+"""Makes the pictures from tools/reef.py ready for the game: python3 develop.py <in.png> <out.webp> <width> colour=.. haze=.. water=#.. blur=.. light=.."""
 import sys,numpy as np
 from PIL import Image,ImageFilter
 f,out,wide=sys.argv[1],sys.argv[2],int(sys.argv[3]);k=dict(colour=1,haze=0,water='#000000',blur=0,light=1,gamma=1,fade=0);k.update({a:(b if a=='water' else float(b)) for a,b in(q.split('=') for q in sys.argv[4:])})
