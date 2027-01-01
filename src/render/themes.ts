@@ -126,6 +126,8 @@ export const PLACES: Place[] = [
   { id: 'reef', name: 'Coral Reef', needs: 'divein', view: ['#8fe6f4', '#2fb4dc', '#0f7fc0', '#0a5c96', '#5fa8a8', '#7fb0a0'] },
   { id: 'window', name: 'Rainy Window', needs: 'cosy', view: ['#a4afb8', '#8f9088', '#a07a4a', '#6f7a3a', '#c9c1b2', '#b5ab9b'] },
   { id: 'palace', name: 'Palace', needs: 'royal', view: ['#f4f2ee', '#e9e6e1', '#dedad4', '#f6f4f1', '#8d8b8b', '#efedea'], bright: true },
+  { id: 'playroom', name: 'Playroom', needs: 'playtime', view: ['#7fb3ad', '#93c2ba', '#a9cfc4', '#f1ead9', '#c98a4c', '#dba468'] },
+  { id: 'cell', name: 'Prison Cell', needs: 'locked', view: ['#1c2438', '#5a4020', '#c98a35', '#8a5a22', '#3a4158', '#565d74'] },
 ];
 
 /** The wall behind the hoop, where there is something to see through it. */

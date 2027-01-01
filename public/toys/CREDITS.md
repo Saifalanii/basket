@@ -32,3 +32,7 @@ The pictures of the Earth are smaller copies of the pictures that come with http
 # The insides of the two globes, and the Eiffel Tower
 
 `winter`, `rainforest`, `tower` and `tower-park` were made with Blender for this game, with `tools/winter.py`, `tools/rainforest.py` and `tools/tower.py`.
+
+# The drift car, and the ball and chain
+
+`drift` and `chain`, with their skins, were made with Blender for this game, with `tools/drift.py` and `tools/chain.py`.

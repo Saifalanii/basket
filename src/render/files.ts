@@ -13,5 +13,7 @@ export const FILES: Record<string, string[]> = {
   reef: ['sand.jpg', 'reef.jpg', 'reef-front.webp', 'reef-middle.webp', 'reef-back.webp'],
   window: ['window.jpg'],
   palace: ['marble.jpg', 'palace.jpg'],
+  playroom: ['playroom.jpg'],
+  cell: ['cell.jpg'],
   ruins: ['tar.jpg', 'ruins.jpg', 'grime.jpg'],
 };

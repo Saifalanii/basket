@@ -22,6 +22,8 @@ import { Pumpkin } from './pumpkin.ts';
 import { Pufferfish } from './puffer.ts';
 import { TinFrog } from './frog.ts';
 import { Crown } from './crown.ts';
+import { Drift } from './drift.ts';
+import { Chain } from './chain.ts';
 import type { Toy } from './parts.ts';
 
 import { flavourAt, type ToyId } from './list.ts';
@@ -35,7 +37,7 @@ const MAKE: Record<ToyId, () => Toy> = {
   hourglass: () => new Hourglass(), eight: () => new EightBall(), marbles: () => new Marbles(), lava: () => new Lava(),
   earth: () => new Earth(), balloon: () => new Balloon(), cradle: () => new Cradle(), toxic: () => new Toxic(),
   fuji: () => new Fuji(), eye: () => new LondonEye(), lamp: () => new MagicLamp(), penguin: () => new FrozenPenguin(),
-  tower: () => new Tower(), pumpkin: () => new Pumpkin(), puffer: () => new Pufferfish(), frog: () => new TinFrog(), crown: () => new Crown(),
+  tower: () => new Tower(), pumpkin: () => new Pumpkin(), puffer: () => new Pufferfish(), frog: () => new TinFrog(), crown: () => new Crown(), drift: () => new Drift(), chain: () => new Chain(),
 };
 /** Half of what has to fit across and up the screen, how high the eye is (against its distance), and the height it looks at. */
 const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number]> = {
@@ -44,6 +46,7 @@ const VIEW: Record<ToyId, [wide: number, tall: number, eye: number, look: number
   earth: [1.12, 1.3, 0, -0.04], balloon: [1.14, 1.3, 0, 0], cradle: [1.22, 1.3, 0.2, 0], toxic: [0.86, 1.62, 0.2, 0.02],
   fuji: [1.14, 1.35, 0.27, -0.2], eye: [1.08, 1.4, 0.08, -0.02], lamp: [1.30, 1.35, 0.13, 0.12], penguin: [1.04, 1.36, 0.16, -0.12],
   tower: [0.88, 1.42, 0.10, 0.02], pumpkin: [1.10, 1.4, 0.15, -0.12], puffer: [1.06, 1.42, 0.10, -0.12], frog: [1.22, 1.42, 0.30, -0.18], crown: [1.18, 1.3, 0.22, -0.17],
+  drift: [1.0, 1.3, 0.95, -0.12], chain: [0.86, 1.5, 0.02, 0.12],
 };
 /**
  * The light in the room for each toy: how bright the wall is, the sun and all around, and the foot it stands on, if it
@@ -67,6 +70,8 @@ const MOOD: Record<ToyId, Mood> = {
   puffer: { ...DAY, foot: [-1.25, 0.62] },
   frog: { ...DAY, foot: [-0.795, 0.86] },
   crown: { wall: 0.5, sun: 2.0, sky: 0.8, foot: [-1.14, 1.0] },
+  drift: { ...DAY, foot: [-0.26, 1.24, 0.6] },
+  chain: { wall: 0.42, sun: 2.6, sky: 0.9 },
   balloon: DAY,
   cradle: { ...DAY, foot: [-0.86, 1.1, 0.6] },
 };

@@ -38,6 +38,7 @@ export interface Totals {
   /** Rounds that began with a basket, prizes caught and cookies opened in Power Play, and baskets on the Moon. */ firsts: number; prizes: number; cookies: number; moonBaskets: number; /** The best game of Shatter in the Apocalypse. */ ruins: number;
   /** The best streak in Tokyo, the best game of Moving Target in London, lucky bounces in the Sahara, and the best game of High Tide in Antarctica. */ tokyo: number; london: number; sahara: number; antarctica: number;
   /** The best streak in Paris, the best game of Shatter in the Graveyard, and the most rounds of one Power Play game at the Coral Reef. */ paris: number; graveyard: number; reef: number; /** The best game of Moving Target at the Rainy Window, and the most swishes of one Classic game in the Palace. */ window: number; palace: number;
+  /** The best game of Classic in the Playroom, and the most rounds of one Power Play game in the Prison Cell. */ playroom: number; cell: number;
 }
 
 /** What the player has on: an id for each kind of thing in the locker. */
@@ -93,7 +94,7 @@ const FRESH: Save = {
   totals: {
     rounds: 0, seconds: 0, attempts: 0, baskets: 0, swish: 0, rim: 0, bank: 0, lucky: 0,
     buzzers: 0, bestStreak: 0, swishRound: 0, precisionHits: 0, charged: 0, beach: 0, forest: 0, roof: 0, moon: 0, popped: 0,
-    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0, paris: 0, graveyard: 0, reef: 0, window: 0, palace: 0,
+    saved: 0, clawed: 0, firsts: 0, prizes: 0, cookies: 0, moonBaskets: 0, ruins: 0, tokyo: 0, london: 0, sahara: 0, antarctica: 0, paris: 0, graveyard: 0, reef: 0, window: 0, palace: 0, playroom: 0, cell: 0,
   },
   best: { classic: 0, power: 0, glass: 0, smash: 0, endless: 0, precision: 0 },
   xp: null, bank: 0, bought: [], emblem: '', mastery: {}, achievements: {}, journey: {}, challenges: [], theme: 'purple', floor: 'match', glass: 'clear', board: 'white', ball: 'classic', hoop: 'orange', flame: '', place: 'none', wall: 'clear', net: 'cotton', coached: false, seen: null, guided: null, mode: 'classic', powerGuide: false, powerTwists: false, themesPaid: true, highMoved: false, risingGuide: false, shatterGuide: false, endlessGuide: false, endlessLives: false,
@@ -184,6 +185,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'raincheck', name: 'Rain Check', how: 'Score 45 baskets in one Moving Target game at the Rainy Window', goal: 45, progress: (s) => s.totals.window },
   { id: 'royal', name: 'By Invitation', how: 'Earn 2 stars at the Rainy Window', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'window') },
   { id: 'coronation', name: 'Coronation', how: 'Score 12 swishes in one Classic game in the Palace', goal: 12, progress: (s) => s.totals.palace },
+  { id: 'playtime', name: 'Playtime', how: 'Earn 2 stars in the Palace', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'palace') },
+  { id: 'sideways', name: 'Sideways', how: 'Score 70 points in one Classic game in the Playroom', goal: 70, progress: (s) => s.totals.playroom },
+  { id: 'locked', name: 'Locked Up', how: 'Earn 2 stars in the Playroom', goal: STARS_TO_GO_ON, progress: (s) => stars(s, 'playroom') },
+  { id: 'jailbreak', name: 'Jailbreak', how: 'Win 8 rounds of one Power Play game in the Prison Cell', goal: 8, progress: (s) => s.totals.cell },
   { id: 'popper', name: 'Pop Star', how: 'Pop 5 balloons in Power Play', goal: 5, progress: (s) => s.totals.popped },
   { id: 'nine', name: 'Nine Lives', how: 'Save the ball from the cat 9 times in Power Play', goal: 9, progress: (s) => s.totals.saved },
   { id: 'scratched', name: 'Bad Kitty', how: 'Let the cat pop the ball 5 times', goal: 5, progress: (s) => s.totals.clawed },
@@ -548,6 +553,8 @@ export class Progress {
     if (this.data.place === 'reef' && s.mode === 'power') totals.reef = Math.max(totals.reef, s.result);
     if (this.data.place === 'window' && s.mode === 'endless') totals.window = Math.max(totals.window, s.result);
     if (this.data.place === 'palace' && s.mode === 'classic') totals.palace = Math.max(totals.palace, s.tally.swish);
+    if (this.data.place === 'playroom' && s.mode === 'classic') totals.playroom = Math.max(totals.playroom, s.result);
+    if (this.data.place === 'cell' && s.mode === 'power') totals.cell = Math.max(totals.cell, s.result);
     if (this.data.place === 'antarctica' && s.mode === 'glass') totals.antarctica = Math.max(totals.antarctica, s.result);
     const stop = s.mode === 'practice' ? undefined : JOURNEY.find((x) => x.place === this.data.place), won: Outcome['stars'] = [];
     stop?.goals.forEach((g, i) => {

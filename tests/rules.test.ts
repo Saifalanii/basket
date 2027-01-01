@@ -501,11 +501,11 @@ test('the stars of a place are only won in that place, and not by practising', (
 });
 
 test('the third star of the far places takes its own feat', () => {
-  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7], ['window', 45], ['palace', 12]] as const) {
+  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7], ['window', 45], ['palace', 12], ['playroom', 70], ['cell', 8]] as const) {
     const stop = JOURNEY.find((x) => x.place === id)!, toy = TOYS.find((t) => t.needs === stop.last)!, p = new Progress(memory());
     const feat = (n: number) => {
       const s = new Session(stop.mode);
-      if (id === 'reef') Object.defineProperty(s, 'result', { get: () => n });
+      if (id === 'reef' || id === 'cell') Object.defineProperty(s, 'result', { get: () => n });
       else if (id === 'tokyo' || id === 'paris') for (let i = 0; i < n; i++) make(s, 'rim');
       else if (id === 'sahara') s.tally.lucky = n;
       else if (id === 'palace') s.tally.swish = n;

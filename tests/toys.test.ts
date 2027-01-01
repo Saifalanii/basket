@@ -325,3 +325,44 @@ test('the stream of the hourglass reaches the sand below, and stays inside the g
     for (let i = 1; i < path.length; i++) assert.ok(path[i].distanceTo(path[i - 1]) > 0.002, 'even steps');
   }
 });
+
+test('the ball and chain hangs together, rattles when shaken, swings when tilted and comes to rest', async () => {
+  const { Chain, LINKS, LONG } = await import('../src/toys/chain.ts');
+  const c = new Chain(), longest = () => Math.max(...c.at.slice(0, LINKS).map((p, i) => p.distanceTo(c.at[i + 1])));
+  run(c, 1);
+  assert.equal(c.rattle(), 0, 'left alone it is quiet');
+  assert.ok(Math.abs(c.at[LINKS + 1].x) < 0.01);
+  run(c, 1.5, new Vector3(0.5, -0.86, 0));
+  assert.ok(c.at[LINKS + 1].x > 0.25, 'it swings to the lower side');
+  let loud = 0;
+  for (let i = 0; i < 180; i++) {
+    const k = Math.sin(i * 0.5);
+    c.update(1 / 60, new Vector3(k * 2, -1 + Math.cos(i * 0.6) * 2.4, k), STILL, 1);
+    loud = Math.max(loud, c.rattle());
+    assert.ok(longest() < LONG * 1.12 && c.at.every((p) => Number.isFinite(p.x + p.y + p.z)), 'no link is pulled out of the next');
+    assert.ok(Math.abs(c.at[LINKS + 1].x) < 0.47, 'the ball stays between the sides');
+  }
+  assert.ok(loud > 0.3, `it rattles: ${loud}`);
+  c.take('down', c.at[LINKS + 1].x, c.at[LINKS + 1].y); c.take('move', 0.4, 0.2); run(c, 1);
+  assert.ok(c.at[LINKS + 1].x > 0.2, 'a finger pulls it');
+  c.take('up', 0, 0); run(c, 25); c.rattle(); run(c, 2);
+  assert.ok(Math.abs(c.at[LINKS + 1].x) < 0.05 && c.rattle() === 0, 'at rest again');
+});
+
+test('the toy car goes where the phone is tilted, drifts when it is tilted more, and stops when it is level', async () => {
+  const { Drift } = await import('../src/toys/drift.ts');
+  const d = new Drift(), tilt = (x: number) => new Vector3(x, -Math.sqrt(1 - x * x), 0);
+  run(d, 1);
+  assert.equal(d.speed, 0);
+  run(d, 3, tilt(0.14));
+  assert.ok(d.speed < -0.1 && d.slide < 0.1, 'a little: it just drives');
+  run(d, 3, tilt(0.5));
+  assert.ok(d.speed < -1.5 && d.slide > 0.6, `a lot: it slides ${d.slide}`);
+  const before = d.nose;
+  run(d, 3, tilt(-0.5));
+  assert.ok(d.speed > 1.5 && d.slide > 0.6 && Math.abs(d.nose - before) > 1, 'the other way, and turned round');
+  run(d, 5);
+  assert.ok(d.speed === 0 && d.slide < 0.02 && Math.abs(Math.sin(d.nose)) < 0.05, 'level: it stands, straight on the road');
+  run(d, 0.3, DOWN, 1); const spun = d.nose; run(d, 3);
+  assert.ok(Math.abs(d.nose) > 6 && Math.abs(spun) > 0.5, 'a shake spins it round once');
+});

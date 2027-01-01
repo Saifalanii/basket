@@ -39,4 +39,6 @@ export const JOURNEY: Stop[] = [
   { place: 'reef', where: 'at the Coral Reef', last: 'deepend', mode: 'power', goals: [score('glass', 'High Tide', 85), baskets(1000)] },
   { place: 'window', where: 'at the Rainy Window', last: 'raincheck', mode: 'endless', goals: [score('classic', 'Classic', 65), baskets(1100)] },
   { place: 'palace', where: 'in the Palace', last: 'coronation', mode: 'classic', goals: [score('precision', 'Precision', 25), baskets(1200)] },
+  { place: 'playroom', where: 'in the Playroom', last: 'sideways', mode: 'classic', goals: [score('glass', 'High Tide', 90), baskets(1300)] },
+  { place: 'cell', where: 'in the Prison Cell', last: 'jailbreak', mode: 'power', goals: [score('precision', 'Precision', 26), swishes(300)] },
 ];

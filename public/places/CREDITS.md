@@ -34,3 +34,5 @@
 | `ice-front`, `ice-middle` | Made in Blender for this game (`tools/ice.py`). |
 | `graves-front`, `graves-back`, `graves-candle` | Made in Blender for this game (`tools/graves.py`). The grass is https://polyhaven.com/a/grass_medium_02, the small rocks https://polyhaven.com/a/rock_moss_set_01, the twigs https://polyhaven.com/a/dry_branches_medium_01. CC0. |
 | `splash`, `ocean` | Worked out and drawn in Blender for this game (`tools/splash.py`, `tools/ocean.py`). |
+| `playroom` | Made in Blender for this game (`tools/playroom.py`): the car, the bear, the blocks and the rings are ours. The oak floor is https://polyhaven.com/a/laminate_floor_03, the wood https://polyhaven.com/a/oak_veneer_01, the duck https://polyhaven.com/a/rubber_duck_toy. CC0. |
+| `cell` | Made in Blender for this game (`tools/cell.py`). The concrete is https://polyhaven.com/a/concrete_floor_02, https://polyhaven.com/a/concrete_wall_008 and https://polyhaven.com/a/concrete_wall_004, the lamp https://polyhaven.com/a/industrial_caged_sconce, the stool https://polyhaven.com/a/wooden_stool_02. CC0. |
