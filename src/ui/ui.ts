@@ -856,6 +856,37 @@ export class UI {
     if (to) { const body = d.querySelector('.body')!; body.scrollTop = to.offsetTop - body.clientHeight / 2 + 70; }
   }
 
+  /** What explains this mode, if the player has not seen it yet. */
+  private guideTo(mode: ModeId): (() => void) | null {
+    const guide = { power: () => this.howPower(), glass: () => this.howTide(), smash: () => this.howShatter(), endless: () => this.howEndless() }[mode as string];
+    return guide && !this.progress.data[SEEN[mode as keyof typeof SEEN]] ? guide : null;
+  }
+  /** The stars that are still to be won in the place where the game was played. Tap one to play for it. */
+  private toWin(): HTMLElement | null {
+    const { act, progress } = this, { data } = progress, at = JOURNEY.findIndex((s) => s.place === data.place), stop = JOURNEY[at];
+    if (!stop) return null;
+    const stars = starsOf(data, stop.place), n = stars.filter((s) => s.won).length, after = JOURNEY[at + 1];
+    if (n === stars.length) return null;
+    const beyond = after && at + 1 < JOURNEY.length - 1 ? PLACES.find((p) => p.id === after.place)! : null, lacks = STARS_TO_GO_ON - n;
+    const marks = h('span', { cls: 'trio', 'aria-label': `${n} of 3 stars` }); marks.innerHTML = stars.map((_, k) => starIcon(k < n)).join('');
+    return h('div', { cls: 'towin' },
+      h('header', {}, h('b', {}, PLACES.find((p) => p.id === stop.place)!.name), marks,
+        beyond && lacks > 0 && !progress.unlocked(beyond) && h('span', {}, `${lacks} more ${lacks === 1 ? 'opens' : 'open'} ${beyond.name}`)),
+      h('div', { cls: 'goals', role: 'group', 'aria-label': 'Goals' }, ...stars.map((s, i) => {
+        if (s.won) return null;
+        const toy = i === 2 && TOYS.find((t) => t.needs === stop.last);
+        const b = h('button', { 'data-goal': i, onclick: () => {
+          act.tap();
+          const guide = this.guideTo(s.mode);
+          this.mode = data.mode = s.mode;
+          if (guide) { act.menu(); guide(); } else act.play(s.mode);
+        } }, h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), toy ? h('small', {}, `Wins a toy: ${toy.name}`) : null, meter(s.now, s.goal)));
+        b.insertAdjacentHTML('afterbegin', starIcon(false));
+        b.insertAdjacentHTML('beforeend', '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+        return b;
+      })));
+  }
+
   /** One place up close, with the case standing in it above. Coming here takes the player to it. */
   private stop(place: string): void {
     if (place === 'none') { this.home(); return; }
@@ -869,12 +900,12 @@ export class UI {
     const play = h('button', { cls: 'primary', id: 'play-here', onclick: () => {
       act.tap();
       const { mode } = stars[chosen];
-      const guide = { power: () => this.howPower(), glass: () => this.howTide(), smash: () => this.howShatter(), endless: () => this.howEndless() }[mode as string];
+      const guide = this.guideTo(mode);
       leave = 'play';
       this.mode = mode;
       data.mode = mode;
       d.close();
-      if (guide && !data[SEEN[mode as keyof typeof SEEN]]) { act.locker(false); this.renderMenu(); guide(); } else { act.locker(false); act.play(mode); }
+      if (guide) { act.locker(false); this.renderMenu(); guide(); } else { act.locker(false); act.play(mode); }
     } });
     const goals = h('div', { cls: 'goals', role: 'group', 'aria-label': 'Goals' });
     const wall = h('div');
@@ -1820,6 +1851,8 @@ export class UI {
     const next = c && s.won ? CHALLENGES[CHALLENGES.indexOf(c) + 1] : null;
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
+    /** Out on the Journey it is about the place. */
+    const goals = c ? null : this.toWin();
     const promoted = r.after.rank > r.before.rank;
     const won = r.firstWin && c ? wonBy(c) : null, prize = won ? `${won[1].name} ${won[0]}` : '';
     const gifts = Array.from({ length: r.after.rank - r.before.rank }, (_, i) => giftsOf(r.before.rank + 1 + i)).flat();
@@ -1840,11 +1873,12 @@ export class UI {
       h('div', { cls: 'foot panel' },
       versus,
       this.standingLine(s),
-      h('div', { cls: 'facts' },
+      goals,
+      !goals && h('div', { cls: 'facts' },
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
         run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best streak')),
-      this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
-      r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
+      !goals && this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
+      goals ? h('p', { cls: 'paid' }, h('span', { cls: 'xp' }, `+${r.xp} XP`), r.banked > 0 && coins(r.banked)) : r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
       (promoted || prize || !!r.rim || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
         !!r.rim && ringed(),
         prize && h('div', { cls: 'up' }, this.reveal([won!]), h('b', {}, prize), h('span', {}, 'Unlocked. Put it up in the Locker.')),
