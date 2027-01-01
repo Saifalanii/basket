@@ -49,4 +49,18 @@ def acorn(x,z):
 for x,z in((-.30,.86),(-.22,.90),(.22,.88),(-.60,.66),(.45,.80),(.90,-.1),(-.9,-.1)):acorn(x,z)
 for _ in range(16):                                  # twigs
     x,z=place(.6,.95);a=rr.random()*6.283;L=rr.uniform(.05,.12);p=[(x+math.cos(a)*L*t+rr.normal()*.004,0,z+math.sin(a)*L*t+rr.normal()*.004) for t in(-1,-.4,.3,1)];D.tube([(q[0],high(q[0],q[2])+.014,q[2]) for q in p],lambda t:.006-.003*t,'#5a4230',5)
+edge=[rows[-1][j] for j in range(A+1)];low=lambda x,z:-1.17-.035*(1-min(1,(x*x+z*z)/.75))+.020*nz(x,z,0,3.1,7)+.010*nz(x,z,0,8,9)
+under=[];tint=[]                                    # below: bare earth, where it was lifted out of the wood
+for i in range(18):
+    t=1-i/17;row=[];c=[]
+    for j in range(A+1):
+        x,y,z=edge[j];x*=t;z*=t;k=min(1,i/3);row.append((x,y*(1-k)+low(x,z)*k,z));q=lin('#5a4a42')*(1-.5*k)+lin('#3b2618')*.5*k;e=min(1,i/7);e=e*e*(3-2*e);c.append(q*(1+.55*e)*((.7+.6*(.5+nz(x,z,y*3,8,1)))*(1-e)+e*(.62+.75*(.5+nz(x,z,0,7,1))))*(.9+.2*rr.random()))
+    c[-1]=c[0];row[-1]=row[0];under.append(row);tint.append(c)
+D.grid(np.array(under),np.array(tint).reshape(-1,3))
+for _ in range(60):
+    a=rr.random()*6.283;k=.78*math.sqrt(rr.random());x,z=k*math.cos(a),k*math.sin(a);w=rr.uniform(.012,.048);D.blob(x,low(x,z)+.35*w,z,w,['#7d7078','#665d68','#8c7b6d'][int(rr.integers(3))],1,.5,.6,.2)
+for _ in range(15):                                  # roots, half in it
+    a=rr.random()*6.283;k=.62*math.sqrt(rr.random());x,z=k*math.cos(a),k*math.sin(a);b=rr.random()*6.283;p=[]
+    for i in range(9):p.append((x,low(x,z)-.006+.012*abs(i/8-.5),z));b+=rr.normal()*.38;x+=math.cos(b)*.036;z+=math.sin(b)*.036
+    w=rr.uniform(.009,.017);D.tube(p,lambda t,w=w:w*(1-.8*t),'#a88460',6)
 D.write('wood',None,.07,dark=.22,scale=1.5)

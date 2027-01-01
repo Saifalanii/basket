@@ -85,7 +85,9 @@ export class Hourglass implements Toy {
     this.heaps = [heap(SAND * 0.62, 1), heap(SAND * 0.38, -1)]; // on the shelf it is running already
 
     const ys = Array.from({ length: 121 }, (_, i) => END * (i / 60 - 1));
-    const inner = new LatheGeometry(ys.map((y) => new Vector2(Math.max(0.0001, bulb(y) - 0.003), y)), 72);
+    const side = ys.map((y) => new Vector2(Math.max(0.0001, bulb(y) - 0.003), y)), inner = new LatheGeometry(side, 72);
+    // For the sand the flat ends are closed too: what lies on them is seen from below when the glass leans.
+    const closed = new LatheGeometry([new Vector2(0.0001, -END), ...side, new Vector2(0.0001, END)], 72);
     const v = () => ({ value: [new Vector3(), new Vector3()] });
     this.sand = new ShaderMaterial({
       uniforms: { uEye: { value: new Vector3() }, uSun: { value: new Vector3() }, uSky: { value: new Vector3() }, uPixel: this.pixel, uN: v(), uC: v(), uHigh: { value: [0, 0] }, uSlope: { value: [0, 0] } },
@@ -126,7 +128,7 @@ void main() {
   #include <colorspace_fragment>
 }`,
     });
-    const sand = new Mesh(inner, this.sand);
+    const sand = new Mesh(closed, this.sand);
     sand.onBeforeRender = (renderer, _s, camera) => {
       this.pixel.value = 2 / (camera.projectionMatrix.elements[5] * renderer.getDrawingBufferSize(SIZE).y);
       const u = this.sand.uniforms, back = Q.copy(this.group.quaternion).invert();
@@ -173,14 +175,14 @@ void main() {
     this.grains.instanceMatrix.setUsage(DynamicDrawUsage);
     this.grains.frustumCulled = false;
 
-    // Nothing but glass: thin at the neck, and a thick flat foot at either end.
+    // Nothing but glass: thin at the neck, and a thick flat foot at either end, clear enough to show the sand from below.
     const lathe = (at: number[][]) => new LatheGeometry(at.map(([x, y]) => new Vector2(x, y)), 96);
     const half = [...ys.filter((y) => y >= 0 && y < END - CURVE).map((y) => [bulb(y) + WALL, y]), ...Array.from({ length: 15 }, (_, i) => {
       const a = (i / 14) * (Math.PI / 2), k = 0.1;
       return [WIDE + WALL - k + k * Math.cos(a), END + SLAB - k + k * Math.sin(a)];
     }), [0.2, END + SLAB], [0, END + SLAB]];
     const outer = lathe([...half.slice(1).reverse().map(([x, y]) => [x, -y]), ...half]);
-    const walls = [new Mesh(outer, crystal(BackSide, 0.5)), new Mesh(inner, crystal(BackSide, 0.35)), new Mesh(inner, crystal(FrontSide, 0.45)), new Mesh(outer, crystal())];
+    const walls = [new Mesh(outer, crystal(BackSide, 0.5)), new Mesh(inner, crystal(BackSide, 0.35)), new Mesh(inner, crystal(FrontSide, 0.45)), new Mesh(outer, crystal(FrontSide, 1, true))];
     walls.forEach((w, i) => { w.renderOrder = i < 2 ? 1 + i : 3 + i; });
     this.group.add(sand, this.stream, this.grains, ...walls);
     this.level();

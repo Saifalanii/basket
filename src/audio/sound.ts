@@ -104,6 +104,9 @@ const HORN = 2.7;
 /** Seconds from one round of clapping for a basket to the next, at least. */
 const CLAPS = 7;
 
+/** Takes of one sound that were recorded less loud than the others are made as loud. */
+const EVEN: Partial<Record<Clip, readonly number[]>> = { cradle: [2.1, 1, 2.5] };
+
 /** Plays recorded clips (see public/sounds/CREDITS.md). Speed of impact sets loudness and brightness. */
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -226,13 +229,14 @@ export class Sound {
     if (!ctx || !set || level < 0.004) return;
     const t = ctx.currentTime + (o.delay ?? 0);
     const s = ctx.createBufferSource();
-    s.buffer = set[this.turn++ % set.length];
+    const which = this.turn++ % set.length;
+    s.buffer = set[which];
     s.playbackRate.value = (o.rate ?? 1) * (o.exact ? 1 : 0.97 + Math.random() * 0.06);
     const f = ctx.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.value = o.cutoff ?? 18000;
     const g = ctx.createGain();
-    g.gain.value = level;
+    g.gain.value = level * (EVEN[name]?.[which] ?? 1);
     const p = ctx.createStereoPanner();
     p.pan.value = o.pan ?? 0;
     s.connect(f).connect(g).connect(p).connect(this.fx);
@@ -448,7 +452,7 @@ export class Sound {
   /** Two steel balls on their threads meet. */
   cradle(speed: number): void {
     const k = Math.min(1, speed / 2.6);
-    if (this.ready('cradle', 0.05)) this.clip('cradle', 0.06 + 0.8 * k ** 1.2, { rate: 0.98 + 0.04 * Math.random(), cutoff: 4000 + 14000 * k });
+    if (this.ready('cradle', 0.05)) this.clip('cradle', 0.12 + 1.03 * k ** 1.1, { rate: 0.98 + 0.04 * Math.random(), cutoff: 4000 + 14000 * k });
   }
   /** Marbles knock together, or against the glass. */
   marble(speed: number): void {

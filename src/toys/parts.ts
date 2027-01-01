@@ -115,13 +115,13 @@ void main() {
  * Thick, polished glass: clear where it is seen straight on, darker where one looks along the wall, with a bright
  * outline and long lamps mirrored in it. Used for both faces of the wall, so its thickness shows.
  */
-export function crystal(side: Side = FrontSide, strength = 1): ShaderMaterial {
+export function crystal(side: Side = FrontSide, strength = 1, clearEnds = false): ShaderMaterial {
   return new ShaderMaterial({
     side, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     uniforms: { uStrength: { value: strength } },
-    vertexShader: 'varying vec3 vN, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader: 'varying vec3 vN, vP; varying float vEnd; void main(){ vEnd = abs(normal.y); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `
-varying vec3 vN, vP; uniform float uStrength; ${LAMPS}
+varying vec3 vN, vP; varying float vEnd; uniform float uStrength; ${LAMPS}
 void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN);
   if (dot(n, v) < 0.0) n = -n;
@@ -135,6 +135,7 @@ void main() {
   // Along the wall the light has a long way through the glass.
   float thick = smoothstep(0.62, 0.16, c) * 0.34;
   float line = smoothstep(0.20, 0.05, c) * 0.42;
+  ${clearEnds ? 'thick *= 1.0 - smoothstep(0.90, 0.99, vEnd); line *= 1.0 - smoothstep(0.90, 0.99, vEnd);' : ''}
   vec3 col = room * (f + line) + vec3(light) + vec3(0.10, 0.05, 0.30) * thick;
   gl_FragColor = vec4(col * uStrength, clamp((f + line) * 0.8 + thick + light * 0.8, 0.0, 1.0) * uStrength);
 }`,
