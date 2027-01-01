@@ -38,4 +38,5 @@ export const JOURNEY: Stop[] = [
   { place: 'graveyard', where: 'in the Graveyard', last: 'spooked', mode: 'smash', goals: [{ ...score('endless', 'Moving Target', 30), how: 'Score 30 in Moving Target' }, swishes(200)] },
   { place: 'reef', where: 'at the Coral Reef', last: 'deepend', mode: 'power', goals: [score('glass', 'High Tide', 85), baskets(1000)] },
   { place: 'window', where: 'at the Rainy Window', last: 'raincheck', mode: 'endless', goals: [score('classic', 'Classic', 65), baskets(1100)] },
+  { place: 'palace', where: 'in the Palace', last: 'coronation', mode: 'classic', goals: [score('precision', 'Precision', 25), baskets(1200)] },
 ];

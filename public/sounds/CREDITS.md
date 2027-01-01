@@ -77,6 +77,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `graveyard` | Owls in the woods at night: DreamSavvyr, https://freesound.org/s/758441/, and a ghostly wind: kangaroovindaloo, https://freesound.org/s/267449/ |
 | `reef` | Under water: DCSFX, https://freesound.org/s/366159/ |
 | `window` | Rain against a window, recorded on its sill: cori for PDSounds, `Rain against the window.ogg` on Wikimedia Commons (public domain) |
+| `palace` | A nearly empty church in the south of France, with footsteps: xkeril, https://freesound.org/s/637118/ |
 | `wind-1..2`, `hop-1..4` | A wind-up toy: https://freesound.org/s/118816/ |
 | `sparkle` | Magic bells: DreamArtSoundDesigners, https://freesound.org/s/720502/ |
 | `shimmer` | The tower lights up: Qvantor, https://freesound.org/s/877981/ |

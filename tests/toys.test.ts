@@ -276,6 +276,18 @@ test('the pufferfish puffs up, holds it, and lets it out', async () => {
   assert.ok(f.puff < 0.05);
 });
 
+test('the crown lights up when it is shaken, once, and calms down again', async () => {
+  const { Crown } = await import('../src/toys/crown.ts');
+  const c = new Crown(), down = new Vector3(0, -1, 0), still = new Vector3();
+  const run = (seconds: number, shake: number) => { let n = 0; for (let i = 0; i < seconds * 60; i++) { c.update(1 / 60, down, still, shake); if (c.shimmer()) n++; } return n; };
+  assert.equal(run(4, 0.05), 0);
+  assert.equal(c.sparkle, 0);
+  assert.equal(run(2, 0.9), 1);
+  assert.ok(c.sparkle > 0.8);
+  assert.equal(run(16, 0), 0);
+  assert.equal(c.sparkle, 0);
+});
+
 test('the tin frog hops for as long as it was wound up, and then stands still', async () => {
   const { TinFrog, HOPS } = await import('../src/toys/frog.ts');
   const f = new TinFrog(), down = new Vector3(0, -1, 0), still = new Vector3();

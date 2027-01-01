@@ -32,6 +32,7 @@ import { Tower } from './toys/tower.ts';
 import { Pumpkin } from './toys/pumpkin.ts';
 import { Pufferfish } from './toys/puffer.ts';
 import { TinFrog } from './toys/frog.ts';
+import { Crown } from './toys/crown.ts';
 import { Toxic } from './toys/toxic.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
@@ -391,7 +392,7 @@ function floorFor(mode: ModeId | null): void {
 
 /** What is heard around the case during a game: the place it stands in, and the weather over it. */
 function surround(playing = true): void {
-  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins', 'tokyo', 'london', 'sahara', 'antarctica', 'paris', 'graveyard', 'reef', 'window'] as const).find((id) => id === progress.data.place) || null;
+  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins', 'tokyo', 'london', 'sahara', 'antarctica', 'paris', 'graveyard', 'reef', 'window', 'palace'] as const).find((id) => id === progress.data.place) || null;
   void sound.ambience(!playing ? null : place ?? (world.springy ? 'sea' : null));
   void sound.weather(!playing ? null : windy ? 'breeze' : raining ? 'rain' : null);
 }
@@ -921,6 +922,7 @@ function playToy(dt: number): void {
   else if (toys.toy instanceof MagicLamp) { sound.stir('lamp', toys.toy.rubbing); if (toys.toy.genie()) sound.genie(); }
   else if (toys.toy instanceof LondonEye) { for (let n = Math.min(2, toys.toy.bangs()); n > 0; n--) sound.firework(); }
   else if (toys.toy instanceof Tower) { sound.stir('tower', toys.toy.sparkle); if (toys.toy.shimmer()) sound.shimmer(); }
+  else if (toys.toy instanceof Crown) { sound.stir('crown', toys.toy.sparkle); if (toys.toy.shimmer()) sound.shimmer(); }
   else if (toys.toy instanceof Pumpkin) { if (toys.toy.laugh()) sound.laugh(); }
   else if (toys.toy instanceof Pufferfish) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }
   else if (toys.toy instanceof TinFrog) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }

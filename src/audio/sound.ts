@@ -21,7 +21,7 @@ export const FILES = {
   wind: ['wind-1', 'wind-2'], hop: ['hop-1', 'hop-2', 'hop-3', 'hop-4'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef' | 'window';
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef' | 'window' | 'palace';
 /** A long recording that plays, or is on its way. */
 interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; level: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
@@ -30,6 +30,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   fuji: { file: 'eruption', level: 0.75, loop: 13 },
   lamp: { file: 'lamp', level: 0.7, loop: 14 },
   tower: { file: 'sparkle', level: 0.5, loop: 24 },
+  crown: { file: 'sparkle', level: 0.4, loop: 24 },
   eye: { file: 'bigben', level: 0.32, loop: 0 },
   penguin: { file: 'antarctica', level: 0.3, loop: 40 },
   globe: { file: 'musicbox', level: 0.55, loop: 0 },
@@ -49,6 +50,7 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   graveyard: { file: 'graveyard', level: 0.36, loop: 44 },
   reef: { file: 'reef', level: 0.34, loop: 44 },
   window: { file: 'window', level: 0.34, loop: 44 },
+  palace: { file: 'palace', level: 0.5, loop: 44 },
   pumpkin: { file: 'graveyard', level: 0.34, loop: 44 },
   puffer: { file: 'reef', level: 0.34, loop: 44 },
   sea: { file: 'waves', level: 0.4, loop: 36 },
@@ -401,7 +403,7 @@ export class Sound {
       source.loop = true;
       if (loop) { source.loopStart = 0.3; source.loopEnd = 0.3 + loop; }
       // These are only heard as something moves.
-      gain.gain.value = name === 'rain' || name === 'hourglass' || name === 'earth' || name === 'fuji' || name === 'lamp' || name === 'tower' ? 0 : level * (layer === this.near ? this.softer : 1);
+      gain.gain.value = name === 'rain' || name === 'hourglass' || name === 'earth' || name === 'fuji' || name === 'lamp' || name === 'tower' || name === 'crown' ? 0 : level * (layer === this.near ? this.softer : 1);
       const veil = ctx.createGain(), fade = new Fade(veil.gain);
       source.connect(gain).connect(veil).connect(this.fx);
       source.start(0, loop ? 0.3 : 0);
@@ -425,7 +427,7 @@ export class Sound {
     if (name === 'earth' && voice && this.ctx && this.ready('gust', 0.08)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, k > 0.1 ? 0.15 : 0.9);
   }
   /** The mountain rumbles, or the finger rubs the brass, 0 to 1. */
-  stir(what: 'fuji' | 'lamp' | 'tower', k: number): void {
+  stir(what: 'fuji' | 'lamp' | 'tower' | 'crown', k: number): void {
     const { voice, name } = this.near;
     if (name === what && voice && this.ctx && this.ready('stir', 0.05)) voice.gain.gain.setTargetAtTime(voice.level * k, this.ctx.currentTime, what === 'fuji' ? 0.3 : 0.07);
   }

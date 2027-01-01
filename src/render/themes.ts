@@ -124,9 +124,8 @@ export const PLACES: Place[] = [
   { id: 'paris', name: 'Paris', needs: 'bonjour', view: ['#5a78c0', '#a9a4cc', '#f0bfa0', '#ffcf80', '#8a7466', '#6d5f58'] },
   { id: 'graveyard', name: 'Graveyard', needs: 'midnight', view: ['#0d1226', '#1b2744', '#2f4260', '#22303a', '#33302a', '#231f1a'] },
   { id: 'reef', name: 'Coral Reef', needs: 'divein', view: ['#8fe6f4', '#2fb4dc', '#0f7fc0', '#0a5c96', '#5fa8a8', '#7fb0a0'] },
-  // Joins once it has its step in the Journey, its sound and its toy:
-  // { id: 'palace', name: 'Palace', needs: 'cosy', view: ['#f4f2ee', '#e9e6e1', '#dedad4', '#f6f4f1', '#8d8b8b', '#efedea'], bright: true },
   { id: 'window', name: 'Rainy Window', needs: 'cosy', view: ['#a4afb8', '#8f9088', '#a07a4a', '#6f7a3a', '#c9c1b2', '#b5ab9b'] },
+  { id: 'palace', name: 'Palace', needs: 'royal', view: ['#f4f2ee', '#e9e6e1', '#dedad4', '#f6f4f1', '#8d8b8b', '#efedea'], bright: true },
 ];
 
 /** The wall behind the hoop, where there is something to see through it. */
