@@ -136,7 +136,14 @@ float leaf(vec3 p) {
 }
 vec3 photo(vec2 uv) { return texture(uPhoto, uv).rgb; }
 
+// How far it is to the middle of the nearest tube of light.
+float tubes(vec3 p) { float t = tennis(p) * 0.62; return abs(t - 0.13 * clamp(floor(t / 0.13 + 0.5), -1.0, 1.0)); }
+
 float height(vec3 p) {
+  if (uPattern == STRIPES) {
+    float t = abs(tennis(p) * 0.62), u = min(1.0, tubes(p) / 0.030), outside = smoothstep(0.205, 0.235, t);
+    return outside * (0.020 + 0.0115 * (1.0 - smoothstep(0.004, 0.024, inverseSF(p, 5200.0).y))) + (1.0 - outside) * 0.024 * sqrt(1.0 - u * u);
+  }
   float s = seamDistance(p);
   float land = smoothstep(0.029, 0.055, s);
   float d = inverseSF(p, 5200.0).y;
@@ -343,10 +350,12 @@ vec3 albedo(vec3 p) {
   col = mix(col, col * 0.72, smoothstep(0.58, 0.75, fbm(p * 9.0 + 2.0)) * 0.12);
   float d = inverseSF(p, 5200.0).y;
   col *= mix(0.86, 1.05, 1.0 - smoothstep(0.006, 0.026, d));
-  if (uPattern == STRIPES) { // a dark ball with lines of light along its seams, and one more beside each
-    float sd = seamDistance(p), line = 1.0 - smoothstep(0.022, 0.030, sd), thin = smoothstep(0.070, 0.076, sd) * (1.0 - smoothstep(0.084, 0.090, sd));
-    vec3 tone = mix(uB, uSeam, smoothstep(-0.25, 0.35, sin(p.x * 2.4 + p.y * 2.0 + p.z * 1.7 + 0.6)));
-    return mix(col, tone, max(line, thin * 0.85));
+  if (uPattern == STRIPES) { // three tubes of frosted light side by side in a groove that winds round a dark ball
+    float t = tennis(p) * 0.62, near = tubes(p), u = near / 0.030, groove = 1.0 - smoothstep(0.215, 0.225, abs(t));
+    vec3 tone = mix(uB, uSeam, smoothstep(-0.13, 0.13, t)), skin = mix(col, uA * 0.45, groove);
+    skin = mix(skin * 0.25, skin, smoothstep(0.0, 0.016, abs(abs(t) - 0.22)));
+    skin += tone * 0.30 * exp(-max(0.0, near - 0.030) * 26.0);
+    return mix(skin, mix(tone, vec3(1.0, 0.95, 0.92), 0.26 * pow(max(0.0, 1.0 - u * u), 1.6)) * mix(1.0, 0.62, clamp(u * u, 0.0, 1.0)), 1.0 - smoothstep(0.92, 1.06, u));
   }
   vec3 seam = uPattern == NEON ? mix(uB, uSeam, smoothstep(-0.30, 0.40, sin(p.x * 2.6 + p.y * 2.2 + p.z * 1.9 + 0.9))) : uSeam;
   return mix(seam, col, smoothstep(0.026, 0.033, seamDistance(p)));
@@ -467,7 +476,7 @@ export class BallView {
     if (d.photo) u.uPhoto.value = photoOf(d);
     u.uA.value.set(d.a); u.uB.value.set(d.b); u.uSeam.value.set(d.seam);
     u.uPattern.value = d.pattern;
-    this.shine.value = d.pattern === 37 ? 0.75 : 0;
+    this.shine.value = d.pattern === 37 ? 0.6 : 0;
     this.material.roughness = d.metal ? 0.36 : 0.92 - d.gloss * 0.3;
     this.material.metalness = d.metal;
     const scene = new Scene();

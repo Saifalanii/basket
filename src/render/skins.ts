@@ -185,8 +185,11 @@ export function hoopPicture(d: { id: string; art?: string; colour: string }): st
     x.lineWidth = 27;
     if (d.art === 'tube') {
       const ring = (w: number, c: string) => { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(87, 87, 62, 0, 7); x.stroke(); };
-      ring(30, '#bfe9ff55'); x.shadowColor = d.colour; x.shadowBlur = 20; ring(10, d.colour); x.shadowBlur = 0; ring(4, '#eafcff');
-      x.lineWidth = 3; x.strokeStyle = '#ffffffcc'; x.beginPath(); x.arc(87, 87, 74, 3.5, 4.8); x.stroke();
+      ring(34, '#0c6fa85c'); ring(30, '#d6f4ff40'); ring(25, '#07406e66');
+      x.shadowColor = d.colour; x.shadowBlur = 24; ring(11, d.colour); ring(9, d.colour); x.shadowBlur = 0; ring(6, '#f2fdff');
+      x.lineCap = 'round'; x.lineWidth = 4; x.strokeStyle = '#ffffffd9'; x.beginPath(); x.arc(87, 87, 75, 3.6, 4.6); x.stroke();
+      x.lineCap = 'butt'; x.lineWidth = 32; x.strokeStyle = '#c9d2de'; x.beginPath(); x.arc(87, 87, 62, -1.94, -1.2); x.stroke();
+      x.strokeStyle = '#16161e'; x.beginPath(); x.arc(87, 87, 62, -1.86, -1.28); x.stroke();
       return;
     }
     if (d.art === 'neon') {
