@@ -950,7 +950,9 @@ function frame(now: number): void {
   const real = Math.min(0.1, Math.max(0, (now - previous) / 1000));
   previous = now;
   if (document.hidden) return;
-  if (state === 'toy') { playToy(real); if (!query.has('dpr')) stage.adapt(real); return; }
+  // Before anything is drawn: a change of sharpness wipes the canvas, and an empty one would be shown for a frame.
+  if (!query.has('dpr') && (state === 'toy' || shown)) stage.adapt(real, state !== 'play');
+  if (state === 'toy') { playToy(real); return; }
   if (!shown) return;
   const a = tick(real);
   if (state !== 'paused') alpha = a;
@@ -959,7 +961,6 @@ function frame(now: number): void {
   stage.showPrizes(run instanceof PowerSession ? run.prizes.all : [], state === 'paused' ? 0 : real);
   stage.render(state === 'paused' ? 0 : real * (state === 'play' ? Math.max(timeScale, 0.36) : 1), alpha);
   if (state === 'play') ui.passing(...stage.seen(world.pos), 0.1);
-  if (!query.has('dpr')) stage.adapt(real, state !== 'play');
 }
 
 // ---- device --------------------------------------------------------------
