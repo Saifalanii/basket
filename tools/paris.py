@@ -91,6 +91,6 @@ for i,(x,z,h,k) in enumerate([(1.2,-30,-7.6,.36),(7.4,-27,-7.2,.34),(-3.4,-33,-7
 src=open(S+'tower.py').read();src=src[:src.index("d.write('tower'")];g={'__file__':S+'tower.py'};exec(src,g);d=g['d'];V=np.concatenate(d.V);TX,TZ,TK=8.0,-72,7.0;TY=5.15-1.2*TK
 me=bpy.data.meshes.new('tower');me.from_pydata([P(x*TK+TX,y*TK+TY,z*TK+TZ) for x,y,z in V],[],d.F);o=bpy.data.objects.new('tower',me);sc.collection.objects.link(o);me.materials.append(paint('tower','#8a6242',.6,.2))
 # --- light
-card(S+'sc-paris.png',-195,-48,48,-27,46,float(os.environ.get('CARD','1.5')));sun(SUN,8.5,'#ff9a48',.012);sky('evening_road_01_puresky.hdr',float(os.environ.get('TURN','0')),float(os.environ.get('SKY','.55')),1.0)
+card(S+'sc-paris.png',-195,-48,48,-38,54,float(os.environ.get('CARD','1.5')));sun(SUN,8.5,'#ff9a48',.012);sky('evening_road_01_puresky.hdr',float(os.environ.get('TURN','0')),float(os.environ.get('SKY','.55')),1.0)
 mist(-38,.10,'#ffbf95',.9,-14,0);mist(-56,.22,'#ffbf95',.9,-16,2);mist(-68,.25,'#ffb890',.9,-18,3);mist(-90,.5,'#ffc49c',.9,-24,-2)
 ghost(.10);shoot(sys.argv[3],float(sys.argv[1]),int(sys.argv[2]),focus=9.5,stop=float(os.environ.get('STOP','3')),exposure=float(os.environ.get('EXP','0')))

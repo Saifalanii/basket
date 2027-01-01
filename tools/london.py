@@ -123,5 +123,5 @@ for x in np.arange(-38,48,2.3):ball(x,YW+.7,-50,.10,lit,n=10)
 for x in np.arange(-36,44,6):area((x,YW+.3,-48.5),(x,YW+4,-52),5,.4,300,'#ffa64a')
 area((TXB-.6,yh+1.0,-51),(TXB,yh+7,-55),2,1,1100,'#ffab52');area((TXB-6,yh+1,-52),(TXB,yh+9,-55),1.5,1,500,'#ff9a48')
 # --- light
-card(S+'sc-london.png',-195,-48,48,-28,46,float(os.environ.get('CARD','1.1')));sky('qwantani_dusk_2_puresky.hdr',float(os.environ.get('TURN','0')),float(os.environ.get('SKY','.5')),1.0,tint=(.8,.85,1.2))
+card(S+'sc-london.png',-195,-48,48,-38,54,float(os.environ.get('CARD','1.1')));sky('qwantani_dusk_2_puresky.hdr',float(os.environ.get('TURN','0')),float(os.environ.get('SKY','.5')),1.0,tint=(.8,.85,1.2))
 ghost(.08);shoot(sys.argv[3],float(sys.argv[1]),int(sys.argv[2]),focus=9.5,stop=float(os.environ.get('STOP','3')),exposure=float(os.environ.get('EXP','0')))

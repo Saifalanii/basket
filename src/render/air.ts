@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, Object3D, PlaneGeometry, 
 /** Small things that the wind carries past, behind the case. */
 export interface Drift { many: number; colours: [string, string]; size: [least: number, more: number]; pace: number; fall: number; low?: boolean; petals?: boolean; /** Air, on its way up. */ bubbles?: boolean; strength: number }
 
-/** Curtains of light over the mountains, always moving. */
+/** Curtains of light over the mountains, always moving: they end where the mountains of the picture begin. */
 export function aurora(clock: { value: number }): Object3D {
   const m = new Mesh(new PlaneGeometry(9, 8), new ShaderMaterial({
     transparent: true, depthWrite: false, blending: 2, uniforms: { uTime: clock },
@@ -26,10 +26,10 @@ export function aurora(clock: { value: number }): Object3D {
       }
       void main() {
         vec3 c = curtain(0.0, -1.55, 3.6) * 0.95 + curtain(1.0, -0.2, 3.0) * 0.55 + curtain(2.0, -2.2, 2.2) * 0.35;
-        gl_FragColor = vec4(c * smoothstep(-3.55, -2.4, vP.y) * smoothstep(4.0, 2.4, vP.y), 1.0);
+        gl_FragColor = vec4(c * 0.6 * smoothstep(-1.95, -1.4, vP.y) * smoothstep(4.0, 2.4, vP.y), 1.0);
       }`,
   }));
-  m.position.set(0, 4.3, -5.9);
+  m.position.set(0, 5.9, -5.9);
   m.renderOrder = -9;
   return m;
 }

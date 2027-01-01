@@ -134,6 +134,6 @@ tokyo(14.6,-112,FL-3,31.5)
 sink(.62,.72,.078)
 # --- light
 mist(-40,.35,'#6a2f86',.55,-9,1);mist(-64,.45,'#7a3a98',.55,-12,2);mist(-92,.55,'#8a3f9c',.55,-16,4);mist(-108,.35,'#a8467c',.6,-18,6)
-card(S+'sc-tokyo.png',-195,-48,48,-28,46,float(os.environ.get('CARD','.55')));sky('qwantani_dusk_2_puresky.hdr',0,float(os.environ.get('SKY','.14')),1.0,tint=(.7,.75,1.3))
+card(S+'sc-tokyo.png',-195,-48,48,-38,54,float(os.environ.get('CARD','.55')));sky('qwantani_dusk_2_puresky.hdr',0,float(os.environ.get('SKY','.14')),1.0,tint=(.7,.75,1.3))
 area((-1.0,G+4.2,-3.5),(.6,FL,-4.5),1.5,1.5,260,'#ff8a5a');area((-.6,G+2.6,-9.6),(1.6,FL,-7.5),3.2,1.2,420,'#ffb866')
 ghost(.06);shoot(sys.argv[3],float(sys.argv[1]),int(sys.argv[2]),focus=9.0,stop=float(os.environ.get('STOP','3')),exposure=float(os.environ.get('EXP','0')))

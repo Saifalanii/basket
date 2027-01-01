@@ -109,11 +109,11 @@ def penguins(L_):
     V=np.concatenate([v[:,:3]*1.5+h[2:5] for v,h in zip(Vs,H)]);U=np.concatenate([v[:,6:8] for v in Vs]);o0=np.cumsum([0]+[len(v) for v in Vs]);F=np.concatenate([f+q for f,q in zip(Fs,o0)]);print('PENG',n,V.min(0),V.max(0))
     me=bpy.data.meshes.new('p');me.from_pydata([P(*v) for v in V],[],F.tolist());uv=me.uv_layers.new();uv.data.foreach_set('uv',U[F.ravel()].ravel().astype('f'));me.shade_smooth();me.materials.append(m)
     for x,z,t,s in L_:o=bpy.data.objects.new('p',me);sc.collection.objects.link(o);o.location=P(x,FL+at(x,z)-V[:,1].min()*s-.02,z);o.rotation_euler=(0,0,t);o.scale=(s,)*3
-PENG=os.environ.get('TOYS','/home/user/basket/public/toys/')
+PENG=os.environ.get('TOYS','../public/toys/')
 penguins([(1.85,-7.4,-.45,1.02),(2.75,-8.2,-1.0,.98),(2.28,-7.9,.3,.56),(1.25,-9.9,.9,.95),(-.9,-11.6,1.2,.95)])
 shrink(.84,-3.4,lambda o:o.name[0]!='f' or o.name[:2]=='fl')
 # --- light: the sky, the moon behind us to the left, and the tent
-card(S+'sc-aurora.png',-195,-46,46,-25,33,float(os.environ.get('CARD','1.15')));world('#4f86d0',float(os.environ.get('SKY','.22')))
+card(S+'sc-aurora.png',-195,-46,46,-30,54,float(os.environ.get('CARD','1.15')));world('#4f86d0',float(os.environ.get('SKY','.22')))
 sun((-.72,.42,-.42),3.0,'#c8dcff',.02)
 g=area((3,16,-16),(0,FL,-12),26,10,900,'#5dffb4');g.visible_glossy=False
 area((10,12,-60),(0,FL+2,-34),40,12,1800,'#58e6c0');sun((.5,.35,-.8),.18,'#48ffb4',.5)
