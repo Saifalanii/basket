@@ -1,4 +1,5 @@
 import { BOUNCE, lit } from './bounce.ts';
+import { keepWall } from '../ui/opening';
 import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, Euler, Group, Mesh, MeshStandardMaterial, NeutralToneMapping, OrthographicCamera, PCFShadowMap, PointLight, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3,
   WebGLRenderer,
@@ -465,7 +466,7 @@ export class Stage {
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
     this.tank.setColours(t.out[1], t.out[2]);
-    paintPage(t);
+    paintPage(t); keepWall(t.wall);
   }
   private theme = '';
 

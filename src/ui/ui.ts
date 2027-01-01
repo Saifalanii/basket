@@ -1,4 +1,5 @@
 import { MUSIC } from '../audio/sound.ts';
+import { nameSign } from './opening';
 import type { UpdateState } from '../updates.ts';
 import { flavourAt, TOYS, type ToyId } from '../toys/list.ts';
 import './style.css';
@@ -426,7 +427,7 @@ export class UI {
     };
     this.titleEl.replaceChildren(h('h2', {}, mode.name), h('p', {}, mode.line));
     this.screens.menu.replaceChildren(
-      h('h1', {}, h('img', { src: './logo/name.webp', alt: 'Pocket Hoops', width: 1080, height: 195 })),
+      h('h1', {}, nameSign()),
       this.versionEl,
       this.looks(h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(this.counting ?? progress.data.bank))),
       h('div', { cls: 'foot panel' },

@@ -1,4 +1,5 @@
 import { BOUNCE } from './render/bounce.ts';
+import { openGame } from './ui/opening';
 import { Leaderboard, type Card } from './online/board.ts';
 import { Vector3 } from 'three';
 import { EndlessSession } from './game/endless.ts';
@@ -1030,10 +1031,12 @@ showcase(ui.mode);
 void document.fonts?.ready.then(resize);
 world.field.copy(neutral);
 requestAnimationFrame(frame);
+setTimeout(openGame, 15000); // whatever happens, the menu can be reached
 void stage.ready().then(() => {
   shown = true;
   previous = performance.now();
   canvas.classList.add('on');
+  openGame(query.has('debug'));
   void stage.warmUp(() => state === 'menu' && !document.hidden);
 });
 
