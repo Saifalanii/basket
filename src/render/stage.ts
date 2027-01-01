@@ -466,7 +466,7 @@ export class Stage {
     this.theme = `${t.id} ${floor.id}`;
     this.room.setTheme(t, floor);
     this.tank.setColours(t.out[1], t.out[2]);
-    paintPage(t); keepWall(t.wall);
+    paintPage(t); keepWall(t.wall, t.bright);
   }
   private theme = '';
 

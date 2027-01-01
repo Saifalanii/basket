@@ -2,7 +2,7 @@
 import bpy,math,os,sys,numpy as np
 from mathutils import Vector
 from PIL import Image,ImageFilter
-S=os.path.dirname(os.path.abspath(__file__))+'/';W,H=1440,420
+S=os.path.dirname(os.path.abspath(__file__))+'/';W,H=1900,554
 bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.device='CPU';sc.cycles.samples=int(sys.argv[1]) if len(sys.argv)>1 else 96;sc.cycles.use_denoising=False
 sc.render.film_transparent=True;sc.render.resolution_x,sc.render.resolution_y=W,H;sc.view_settings.view_transform='Standard'
 def mat(name,c,rough=.45,metal=0,glow=0):
@@ -92,7 +92,7 @@ def shot(*groups,box=None):
     if box:sc.render.border_min_x,sc.render.border_max_x,sc.render.border_min_y,sc.render.border_max_y=box[0]/W,box[2]/W,1-box[3]/H,1-box[1]/H
     sc.render.filepath=S+'logo_raw.png';sc.render.image_settings.color_mode='RGBA';bpy.ops.render.render(write_still=True);return Image.open(S+'logo_raw.png').convert('RGBA').copy()
 def ink(a):       # a dark edge all round, a little thicker below, so that it can be read on any wall
-    e=np.clip(13.5-edt(a<.5),0,1);low=np.zeros_like(e);low[9:]=e[:-9];return np.maximum(a,np.maximum(e,low))
+    e=np.clip(17.8-edt(a<.5),0,1);low=np.zeros_like(e);low[12:]=e[:-12];return np.maximum(a,np.maximum(e,low))
 def alpha(i):return np.array(i.getchannel('A'),float)/255
 def bounds(a,m):y,x=np.where(a>.02);return [int(x.min())-m,int(y.min())-m,int(x.max())+1+m,int(y.max())+1+m]
 net(0);letters=shot('letters');la=alpha(letters)
@@ -106,7 +106,7 @@ for o in GROUP['ball']:o.parent=piv;o.matrix_parent_inverse=piv.matrix_world.inv
 TURNS=16;balls=[]
 for k in range(TURNS):piv.rotation_euler.x=-k/TURNS*2*math.pi;balls.append(shot('ball',box=BB))
 A=ink(np.maximum(la,rest));INK=np.array([0x2a,0x0c,0x5c],float);col=np.array(letters.convert('RGB'),float)*la[...,None]+INK*(1-la[...,None]);full=bounds(np.maximum(A,0),1)
-sign=Image.fromarray(np.dstack([col,A*255]).round().astype('u1')).crop(full);k=1080/sign.width;P=S+'logo/';os.makedirs(P,exist_ok=True)
+sign=Image.fromarray(np.dstack([col,A*255]).round().astype('u1')).crop(full);k=1800/sign.width;P=S+'logo/';os.makedirs(P,exist_ok=True)
 fit=lambda i:i.resize((max(1,round(i.width*k)),max(1,round(i.height*k))),Image.LANCZOS)
 fit(sign).save(P+'letters.webp',quality=88,method=6)
 def strip(name,all_,quality,solid=80):
