@@ -275,7 +275,7 @@ export const BALLS: BallDesign[] = [
   { id: 'blend', name: 'Spectrum', pattern: 29, a: '#c0803f', b: '#c0803f', seam: '#15121a', gloss: 0.25, metal: 0, needs: null, price: 6000 },
   { id: 'glowseam', name: 'Neon', pattern: 30, a: '#1b1a26', b: '#b63cff', seam: '#20c4f4', gloss: 0.5, metal: 0, needs: null, price: 8000 },
   { id: 'cosmos', name: 'Galaxy', pattern: 33, a: '#4a3cb4', b: '#4a3cb4', seam: '#0e0a1c', gloss: 0.35, metal: 0, needs: null, price: 10000 },
-  { id: 'checker', name: 'Checkered', pattern: 41, a: '#c8242a', b: '#f1e6d2', seam: '#17151a', gloss: 0.2, metal: 0, needs: null, price: 4000 },
+  { id: 'checkball', name: 'Checkered', pattern: 41, a: '#c8242a', b: '#f1e6d2', seam: '#17151a', gloss: 0.2, metal: 0, needs: null, price: 4000 },
   { id: 'mintwave', name: 'Mint waves', pattern: 38, a: '#58c79c', b: '#f0e6cc', seam: '#123f3c', gloss: 0.2, metal: 0, needs: null, price: 4000 },
   { id: 'sundown', name: 'Sundown', pattern: 40, a: '#c42aa4', b: '#ff8a34', seam: '#3c1446', gloss: 0.3, metal: 0, needs: null, price: 5000 },
   { id: 'tiedye', name: 'Tie-dye', pattern: 44, a: '#e8b6ec', b: '#f4e6a0', seam: '#3a2c50', gloss: 0.15, metal: 0, needs: null, price: 6000 },
