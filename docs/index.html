@@ -14,14 +14,29 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
 <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <script type="module" crossorigin src="./assets/index-Bak6WFJk.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-5y0P9VsY.css">
+  <script type="module" crossorigin src="./assets/index-CMPA29Uy.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-scQOIv_I.css">
   <script>window.early={};try{({"beach":["sand.jpg","sand-n.jpg","beach-front.webp"],"forest":["leaves.jpg","leaves-n.jpg","moss.jpg","forest.jpg","forest-back.webp","forest-fern.webp","forest-front.webp"],"roof":["pebbles.jpg","pebbles-n.jpg","city.jpg","bulb.jpg"],"moon":["dust.jpg","moon.jpg"],"tokyo":["tar.jpg","tokyo.jpg"],"london":["setts.jpg","london.jpg"],"sahara":["sand.jpg","sahara.jpg"],"antarctica":["snow.jpg","antarctica.jpg","ice-front.webp","ice-middle.webp"],"paris":["pave.jpg","paris.jpg"],"graveyard":["graves.jpg","graveyard.jpg","graves-back.webp","graves-front.webp","graves-candle.jpg"],"reef":["sand.jpg","reef.jpg","reef-front.webp","reef-middle.webp","reef-back.webp"],"window":["window.jpg"],"palace":["marble.jpg","palace.jpg"],"ruins":["tar.jpg","ruins.jpg","grime.jpg"]}[JSON.parse(localStorage.getItem('pocket-hoops:v1')).place]||[]).forEach(function(f){(early[f]=new Image).src='./places/'+f})}catch(e){}</script>
 </head>
 <body>
 <div id="app">
 <canvas id="toy" aria-label="A purple room with a basketball and a hoop"></canvas>
 <div id="ui"></div>
+<div id="opening" onpointerdown="this.dataset.skip=1">
+<div class="wall"><img src="./logo/leather.webp" alt="" fetchpriority="high"></div>
+<div class="logo" role="img" aria-label="Pocket Hoops">
+<div class="word"><b><img src="./logo/letters.webp" alt="" fetchpriority="high"></b></div>
+<div class="word">
+<b><img src="./logo/letters.webp" alt=""></b>
+<i class="ball x edge"><i class="y"><i class="ink"></i></i></i>
+<i class="hoop"><img src="./logo/back.webp" alt=""></i>
+<i class="ball x"><i class="y"><i class="turn"><img src="./logo/ball.webp" alt="" fetchpriority="high"></i></i></i>
+<i class="hoop"><img src="./logo/front.webp" alt=""></i>
+</div>
+</div>
+<div class="wait"><p></p><div class="track"><i class="done"></i><i class="end"><i class="turn"><img src="./logo/ball.webp" alt=""></i></i></div></div>
+</div>
+<script>(function(o){var t=['Tilt to roll, flick up to shoot','Nothing but net? That\u2019s a swish','Score again and again for a combo'];o.querySelector('p').textContent=t[Math.floor(Math.random()*t.length)];try{var w=localStorage.getItem('pocket-hoops:wall')||'';o.classList.toggle('bright',w[0]==='!');o.querySelector('.wall').style.background=w.replace('!','')}catch(e){}})(document.getElementById('opening'))</script>
 </div>
 </body>
 </html>
