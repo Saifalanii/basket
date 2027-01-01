@@ -7,6 +7,8 @@ import { Paw } from './paw.ts';
 export type CatCue = 'meow' | 'scratch' | 'clink' | 'hit' | 'miss';
 /** When it is after the ball: it comes in through its hole, follows the ball about, strikes, and is gone. */
 const AIM = 0.7, STRIKE = 2.0, HIT = STRIKE + 0.2, BACK = HIT + 0.35, AWAY = BACK + 0.5;
+/** Its arm is only so long: it reaches to the middle, and a ball further to the right is safe. */
+const ARM = 0.05;
 /** The ball is hit if it is this near to the claw. */
 export const CLAW = BALL_R + 0.05;
 /** When things happen, in seconds: it reaches in, scratches once round, hooks the piece out and lets it drop, waves through the hole, and is gone. */
@@ -72,7 +74,7 @@ export class CatView {
   /** It follows the ball until it strikes. Then only a ball that has rolled on is safe. */
   private stalk(dt: number, ball: Vector3): void {
     const was = this.hunt, t = (this.hunt = was + dt), { paw, prey } = this;
-    if (t < STRIKE) prey.lerp(A.copy(ball).setY(Math.min(ball.y, HOLE.y)), was === 0 ? 1 : 1 - Math.exp(-dt * 7));
+    if (t < STRIKE) prey.lerp(A.copy(ball).setY(Math.min(ball.y, HOLE.y)).setX(Math.min(ball.x, ARM)), was === 0 ? 1 : 1 - Math.exp(-dt * 7));
     const hole = B.set(-sideAt(HOLE.z), HOLE.y, HOLE.z), out = smooth(0.25, AIM, t) * (1 - smooth(BACK + 0.12, AWAY, t)), down = smooth(STRIKE, HIT, t) * (1 - smooth(BACK, AWAY, t));
     // It sways as it takes aim, and draws back a little before it strikes.
     const wait = smooth(AIM - 0.2, AIM, t) * (1 - smooth(STRIKE - 0.05, STRIKE + 0.05, t)), up = smooth(STRIKE - 0.32, STRIKE - 0.04, t) * (1 - smooth(STRIKE, STRIKE + 0.08, t));
