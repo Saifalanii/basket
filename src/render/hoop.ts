@@ -94,10 +94,20 @@ export class HoopView {
     fragmentShader: 'varying vec3 vN, vV; uniform vec3 uC; void main() { float a = pow(max(0.0, dot(normalize(vN), normalize(vV))), 2.4) * 0.75; gl_FragColor = vec4(uC * a, a); }',
   }));
   private glowing = 0;
+  /** The lit stripe inside a hoop of glass. */
+  private readonly core = new Mesh<TorusGeometry, MeshBasicMaterial>(undefined, new MeshBasicMaterial({ toneMapped: false }));
+  private neon: HoopDesign | null = null;
+  /** Clear glass: nearly nothing where one looks through it, bright at its edges, with a streak of shine on top. */
+  private readonly glassSkin = new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 vN, vV, vW; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vW = normalize(mat3(modelMatrix) * normal); vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 vN, vV, vW; void main() { float edge = pow(1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), 1.8); float shine = pow(max(0.0, dot(normalize(vW), normalize(vec3(-0.25, 0.8, 0.55)))), 24.0); gl_FragColor = vec4(mix(vec3(0.72, 0.9, 1.0), vec3(1.0), max(edge, shine)), clamp(0.10 + 0.8 * edge + shine, 0.0, 0.95)); }',
+  });
+  private haze: InstancedMesh | null = null;
   private readonly tube = { value: 0 };
   private readonly ice = { value: 0 };
-  private readonly cords: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
-  private readonly knots: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly cords: InstancedMesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>;
+  private readonly knots: InstancedMesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>;
   private readonly net: Net;
   private readonly pivot = new Group();
 
@@ -156,7 +166,8 @@ export class HoopView {
     neck.position.sub(hinge);
     this.halo.visible = false;
     this.halo.renderOrder = 3;
-    rim.add(this.halo);
+    this.core.visible = false;
+    rim.add(this.halo, this.core);
     this.pivot.add(rim, neck);
     this.fit();
     // A tube of gas is nearly white where one looks straight into it, and coloured towards its edges.
@@ -188,6 +199,7 @@ export class HoopView {
     this.group.add(block, board, this.edge, target, plate, this.pivot);
     this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
     this.halo.castShadow = this.halo.receiveShadow = false;
+    this.core.castShadow = this.core.receiveShadow = false;
     this.setNet({ id: '', name: '', needs: null, colours: ['#ffffff'] });
     target.castShadow = false;
     // The modelled board, when it is here, instead of the plain slab.
@@ -210,6 +222,8 @@ export class HoopView {
     this.ring.position.set(0, RIM.y, RIM.z).sub(this.pivot.position);
     this.halo.geometry.dispose();
     this.halo.geometry = new TorusGeometry(RIM_R, RIM_TUBE * 2.5, 18, 72);
+    this.core.geometry.dispose();
+    this.core.geometry = new TorusGeometry(RIM_R, RIM_TUBE * 0.3, 12, 96);
   }
 
   private worn: Board | null = null;
@@ -256,9 +270,20 @@ export class HoopView {
     if (n.hemp) this.straw ??= { cords: cord(CORD_R * 1.12, 22, 0.45), paint: lit(new MeshStandardMaterial({ ...threads(true), color: new Color('#fff3df').multiplyScalar(1.5), bumpScale: 1.4, roughness: 1, vertexColors: true }), 'thing') };
     cords.geometry = n.chain ? this.steel!.links : n.hemp ? this.straw!.cords : this.cord;
     knots.geometry = n.chain ? this.steel!.balls : this.tie;
-    cords.material = knots.material = n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : this.cotton;
+    if (n.glow) this.light ??= { paint: new MeshBasicMaterial({ toneMapped: false }), soft: new MeshBasicMaterial({ transparent: true, opacity: 0.09, depthWrite: false, blending: AdditiveBlending }), wide: cord(CORD_R * 2.3, 0, 0.66) };
+    cords.material = knots.material = n.chain ? this.steel!.paint : n.hemp ? this.straw!.paint : n.glow ? this.light!.paint : this.cotton;
+    if (n.glow && !this.haze) {
+      // A soft light round every strand: the same strands, drawn again and fatter.
+      const haze = this.haze = new InstancedMesh(this.light!.wide, this.light!.soft, cords.count);
+      haze.instanceMatrix = cords.instanceMatrix;
+      haze.frustumCulled = false;
+      haze.position.copy(cords.position);
+      this.pivot.add(haze);
+    }
+    if (this.haze) { this.haze.visible = !!n.glow; this.haze.instanceColor = cords.instanceColor; }
   }
   private steel: { links: BufferGeometry; balls: BufferGeometry; paint: MeshStandardMaterial } | null = null;
+  private light: { paint: MeshBasicMaterial; soft: MeshBasicMaterial; wide: BufferGeometry } | null = null;
   private straw: { cords: BufferGeometry; paint: MeshStandardMaterial } | null = null;
   private cord!: BufferGeometry;
   private tie!: BufferGeometry;
@@ -302,8 +327,14 @@ export class HoopView {
     ring.roughness = d.metal ? 0.42 : shaped ? 1 : 0.9;
     ring.needsUpdate = true;
     this.glowing = d.art === 'neon' ? 1 : 0;
-    this.halo.visible = this.glowing > 0;
+    const glass = d.art === 'tube';
+    this.neon = glass ? d : null;
+    this.halo.visible = this.glowing > 0 || glass;
+    this.core.visible = glass;
     this.tube.value = 0;
+    (this.ring as Mesh).material = glass ? this.glassSkin : this.ringPaint;
+    this.ring.renderOrder = glass ? 4 : 0;
+    this.ring.castShadow = !glass;
     if (this.glowing) this.ringBase.set('#2a0418');
     this.halo.material.uniforms.uC.value.set(d.colour);
 
@@ -347,6 +378,14 @@ export class HoopView {
       this.tube.value = 0.75 + 0.25 * this.glow;
       this.ringPaint.emissive.copy(this.base).multiplyScalar(0.9 + 0.5 * this.glow).lerp(LIT, lined);
     }
+    if (this.neon) {
+      this.core.material.color.set(this.neon.colour).lerp(WHITE, 0.08 + 0.5 * this.glow).lerp(LIT, lined);
+      (this.halo.material.uniforms.uC.value as Color).set(this.neon.colour).lerp(LIT, lined).multiplyScalar(0.28 + 0.5 * this.glow);
+      // What holds it is clear metal, not lit.
+      this.paint.color.set('#c9d6e4').lerp(LIT, lined); this.paint.metalness = 0.6; this.paint.roughness = 0.35;
+      const { plate: held } = this.modelled;
+      held.color.copy(this.paint.color); held.emissive.copy(this.paint.emissive); held.metalness = 0.6; held.roughness = 0.35;
+    }
     this.drawNet();
   }
 
@@ -375,6 +414,7 @@ export class HoopView {
 }
 
 const LIT = new Color('#ffe600');
+const WHITE = new Color('#ffffff');
 const A = new Vector3();
 const B = new Vector3();
 const D = new Vector3();

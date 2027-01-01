@@ -69,7 +69,7 @@ vec3 fields(vec3 p) {
   return vec3(p.x, p.y, oval / max(length(g), 0.2));
 }
 
-const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, RAINBOW = 25, PANELS = 26, WORN = 28, SPECTRUM = 29, NEON = 30, SWIRL = 31, WOOD = 32, GALAXY = 33, CROWN = 34, DOTS = 35, PATCHES = 36;
+const int CAMO = 6, LEOPARD = 7, ZEBRA = 8, TENNIS = 9, FOOTBALL = 10, BEACH = 11, EIGHT = 13, BASEBALL = 14, VOLLEY = 15, CANDY = 17, BERRY = 18, GOLF = 20, SKY = 21, JUPITER = 22, EYE = 23, RAINBOW = 25, PANELS = 26, WORN = 28, SPECTRUM = 29, NEON = 30, SWIRL = 31, WOOD = 32, GALAXY = 33, CROWN = 34, DOTS = 35, PATCHES = 36, STRIPES = 37;
 
 // A tennis ball's one winding seam, as a signed distance.
 float tennis(vec3 p) {
@@ -343,6 +343,11 @@ vec3 albedo(vec3 p) {
   col = mix(col, col * 0.72, smoothstep(0.58, 0.75, fbm(p * 9.0 + 2.0)) * 0.12);
   float d = inverseSF(p, 5200.0).y;
   col *= mix(0.86, 1.05, 1.0 - smoothstep(0.006, 0.026, d));
+  if (uPattern == STRIPES) { // a dark ball with lines of light along its seams, and one more beside each
+    float sd = seamDistance(p), line = 1.0 - smoothstep(0.022, 0.030, sd), thin = smoothstep(0.070, 0.076, sd) * (1.0 - smoothstep(0.084, 0.090, sd));
+    vec3 tone = mix(uB, uSeam, smoothstep(-0.25, 0.35, sin(p.x * 2.4 + p.y * 2.0 + p.z * 1.7 + 0.6)));
+    return mix(col, tone, max(line, thin * 0.85));
+  }
   vec3 seam = uPattern == NEON ? mix(uB, uSeam, smoothstep(-0.30, 0.40, sin(p.x * 2.6 + p.y * 2.2 + p.z * 1.9 + 0.9))) : uSeam;
   return mix(seam, col, smoothstep(0.026, 0.033, seamDistance(p)));
 }
@@ -363,9 +368,13 @@ void main() {
 `;
 
 /** Fire light falls on the ball's edges, since the flame stands behind it. */
-function lightFromBehind(m: MeshStandardMaterial): MeshStandardMaterial {
+function lightFromBehind(m: MeshStandardMaterial, shine?: { value: number }): MeshStandardMaterial {
   m.onBeforeCompile = (shader) => {
     flatten(shader);
+    shader.uniforms.uShine = shine ?? { value: 0 };
+    // Lines of light give off their own, and the dark skin between them none.
+    shader.fragmentShader = `uniform float uShine;\n${shader.fragmentShader}`.replace('#include <lights_fragment_begin>',
+      'totalEmissiveRadiance += diffuseColor.rgb * smoothstep(0.06, 0.22, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * uShine;\n#include <lights_fragment_begin>');
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
       'totalEmissiveRadiance *= 0.06 + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);');
   };
@@ -374,7 +383,8 @@ function lightFromBehind(m: MeshStandardMaterial): MeshStandardMaterial {
 
 export class BallView {
   readonly group = new Group();
-  readonly material = lightFromBehind(new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap }));
+  private readonly shine = { value: 0 };
+  readonly material = lightFromBehind(new MeshStandardMaterial({ roughness: 0.6, normalMapType: ObjectSpaceNormalMap }), this.shine);
 
   private readonly mesh: Mesh<SphereGeometry, MeshStandardMaterial>;
   /** The printed, see-through ball; made the first time it is worn. */
@@ -457,6 +467,7 @@ export class BallView {
     if (d.photo) u.uPhoto.value = photoOf(d);
     u.uA.value.set(d.a); u.uB.value.set(d.b); u.uSeam.value.set(d.seam);
     u.uPattern.value = d.pattern;
+    this.shine.value = d.pattern === 37 ? 0.75 : 0;
     this.material.roughness = d.metal ? 0.36 : 0.92 - d.gloss * 0.3;
     this.material.metalness = d.metal;
     const scene = new Scene();

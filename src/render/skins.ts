@@ -183,6 +183,12 @@ export function hoopPicture(d: { id: string; art?: string; colour: string }): st
   return small(`hoop-${d.id}`, 174, 174, (x) => {
     const art = hoopArt(d.art!), R = 73, N = 144;
     x.lineWidth = 27;
+    if (d.art === 'tube') {
+      const ring = (w: number, c: string) => { x.lineWidth = w; x.strokeStyle = c; x.beginPath(); x.arc(87, 87, 62, 0, 7); x.stroke(); };
+      ring(30, '#bfe9ff55'); x.shadowColor = d.colour; x.shadowBlur = 20; ring(10, d.colour); x.shadowBlur = 0; ring(4, '#eafcff');
+      x.lineWidth = 3; x.strokeStyle = '#ffffffcc'; x.beginPath(); x.arc(87, 87, 74, 3.5, 4.8); x.stroke();
+      return;
+    }
     if (d.art === 'neon') {
       x.shadowColor = d.colour; x.shadowBlur = 22; x.strokeStyle = d.colour; x.lineWidth = 15;
       x.beginPath(); x.arc(87, 87, 62, 0, 7); x.stroke(); x.stroke();

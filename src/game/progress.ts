@@ -275,12 +275,13 @@ export const BALLS: BallDesign[] = [
   { id: 'blend', name: 'Spectrum', pattern: 29, a: '#c0803f', b: '#c0803f', seam: '#15121a', gloss: 0.25, metal: 0, needs: null, price: 6000 },
   { id: 'glowseam', name: 'Neon', pattern: 30, a: '#1b1a26', b: '#b63cff', seam: '#20c4f4', gloss: 0.5, metal: 0, needs: null, price: 8000 },
   { id: 'cosmos', name: 'Galaxy', pattern: 33, a: '#4a3cb4', b: '#4a3cb4', seam: '#0e0a1c', gloss: 0.35, metal: 0, needs: null, price: 10000 },
+  { id: 'neonlines', name: 'Neon stripes', pattern: 37, a: '#15131f', b: '#c93f94', seam: '#2fa9bd', gloss: 0.4, metal: 0, needs: null, price: 9000 },
   { id: 'silver', name: 'Silver', pattern: 0, a: '#cfd6de', b: '#cfd6de', seam: '#2a2d35', gloss: 0.75, metal: 1, needs: null, price: 9000 },
 ];
 
 export interface HoopDesign { id: string; name: string; colour: string; metal: number; needs: string | null; win?: string; price?: number;
   /** What is wound or painted round the ring: see skins.ts. */
-  art?: 'candy' | 'sailor' | 'caution' | 'rainbow' | 'doughnut' | 'rope' | 'neon' | 'ice' }
+  art?: 'candy' | 'sailor' | 'caution' | 'rainbow' | 'doughnut' | 'rope' | 'neon' | 'tube' | 'ice' }
 
 export const HOOPS: HoopDesign[] = [
   { id: 'orange', name: 'Rim orange', colour: '#ff5a1f', metal: 0, needs: null },
@@ -298,7 +299,8 @@ export const HOOPS: HoopDesign[] = [
   { id: 'caution', name: 'Caution', colour: '#ffc800', metal: 0, needs: 'fragile', art: 'caution' },
   { id: 'rope', name: 'Ship\u2019s rope', colour: '#d8b078', metal: 0, needs: 'hands', art: 'rope' },
   { id: 'rainbow', name: 'Rainbow', colour: '#ff8a1c', metal: 0, needs: 'spectrum', art: 'rainbow' },
-  { id: 'neon', name: 'Neon', colour: '#ff2fa8', metal: 0, needs: 'neon', art: 'neon' },
+  { id: 'neon', name: 'Neon', colour: '#1fd6ff', metal: 0, needs: 'neon', art: 'tube' },
+  { id: 'pinkglow', name: 'Pink glow', colour: '#ff2fa8', metal: 0, needs: 'neon', art: 'neon' },
   { id: 'chrome', name: 'Chrome', colour: '#dfe6ee', metal: 1, needs: null, price: 3500 },
   { id: 'rose', name: 'Rose gold', colour: '#f0a08c', metal: 1, needs: null, price: 8000 },
   { id: 'amethyst', name: 'Amethyst', colour: '#7a35ee', metal: 0, needs: null, price: 1500 },
