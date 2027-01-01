@@ -25,6 +25,7 @@ import { AWAY_DEEP, AWAY_FLAT, TABLE, TankView } from './tank.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES, WALLS, paintPage, photoOf as floorPhoto } from './themes.ts';
 import { boardReady } from './skins.ts';
 import type { Surface } from '../physics/world.ts';
+import { loadFlat } from './flat.ts';
 import { IceView } from './ice.ts';
 import { CracksView } from './cracks.ts';
 import { BeachView } from './beach.ts';
@@ -185,8 +186,8 @@ export class Stage {
     this.hoop.room = this.scene.environment;
     this.hoop.reflect(this.scene.environmentIntensity);
     this.scene.add(this.room.group, this.ball.group, this.hoop.group, this.confetti.mesh, this.fire.mesh, this.fire.embers, this.fire.light, this.ice.group, this.tank.group, this.prizes.group);
-    this.hoop.hang(this.ice.lid);
-    this.hoop.hang(this.ice.icicles);
+    this.hoop.hang(this.ice.ring);
+    this.hoop.group.add(this.ice.board);
     this.weather.frostPhoto = this.ice.frost;
     lit(this.ball.material, 'ball');
     this.ball.material.emissiveIntensity = 0;
@@ -382,6 +383,8 @@ export class Stage {
     this.gilded = null;
     this.gild(false);
     this.prizes.prepare();
+    void loadFlat();
+    void this.ice.load().then(() => this.renderer.compile(this.scene, this.camera));
     const { cat, rescue } = this;
     this.weather.prepare(this.renderer, this.camera);
     // Shown once out of sight, so that no phone has to stop and think the first time.
@@ -542,7 +545,7 @@ export class Stage {
     // The net hangs still in its picture, and swings on afterwards.
     const { net } = world, swinging = [net.pos.slice(), net.prev.slice()];
     net.hang();
-    const aside = [this.confetti.mesh, this.prizes.group, this.ice.lid, this.ice.icicles, this.cat_?.group, this.rescue_?.group, this.lights?.mesh, this.rail, fire.mesh, fire.embers]
+    const aside = [this.confetti.mesh, this.prizes.group, this.ice.ring, this.ice.board, this.cat_?.group, this.rescue_?.group, this.lights?.mesh, this.rail, fire.mesh, fire.embers]
       .filter((o): o is NonNullable<typeof o> => !!o?.visible);
     for (const o of aside) o.visible = false;
     // From here the end of the glass can be seen, which in the game is off the screen. So the case gets its foot.

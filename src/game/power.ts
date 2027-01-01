@@ -72,8 +72,8 @@ export const STORM = { first: 5, charge: 5, calm: [3, 6] };
 export const SHOCK_SECONDS = 1.5;
 /** Seconds in which clean glass steams up again: when the round starts, and at its end. */
 export const FOG = { slow: 17, fast: 7 };
-/** Hits that break the ice on the hoop, the speed they need, how many seconds the hoop then stays open, and the seconds between two hits, or a ball would break it by bouncing. */
-export const ICE = { hits: [2, 3], hard: 2.2, open: 9, between: 0.9 };
+/** Hits that break the ice on the hoop, the speed they need, how many seconds the hoop then stays open, and the seconds between two hits, so that one blow never counts twice. A ball that comes down on it again hits it again. */
+export const ICE = { hits: [2, 3], hard: 1.9, open: 10, between: 0.25 };
 /** From this round on the hoop slides as well, whatever the twist. */
 const ALWAYS_SLIDES = FIRST_TWIST + TWISTS.length;
 export const twistOf = (round: number): Twist | null => (round < FIRST_TWIST ? null : TWISTS[(round - FIRST_TWIST) % TWISTS.length]);
@@ -336,7 +336,9 @@ export class PowerSession extends Session {
 
   override miss(m: Miss): void {
     if (this.chipped && this.inFlight) {
+      // The ice was in the way: no miss, and no mark against the player's accuracy.
       this.chipped = this.inFlight = false;
+      this.tally.attempts--;
       this.settle();
       return;
     }

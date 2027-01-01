@@ -113,8 +113,8 @@ const SEA_THICK = 9;
 export const CATCH = { pull: 6, slow: 1.5 };
 /** The same from behind, so that a ball that drops through the net comes out from under it. */
 const UNDER = 13;
-/** A popped ball: seconds until its air is out, and until the next ball. */
-const POP = { air: 1.15, next: 2.1 };
+/** A popped ball: seconds until it stops flying about, how long it then still sinks together, and when the next ball comes. */
+const POP = { air: 1, sink: 0.55, next: 2.2 };
 /** How fast the ball goes sideways after a basket, at least and at most. */
 const ASIDE = [0.35, 0.75];
 /** In High Tide: how far from the middle the ball then floats, as a share of that. */
@@ -199,7 +199,7 @@ export class World {
     this.jet.set(Math.random() < 0.5 ? -0.6 : 0.6, 1, 0.1);
   }
   /** How much of its air is gone, 0 to 1. */
-  get limp(): number { return this.popped === null ? 0 : Math.min(1, this.popped / POP.air) ** 0.8; }
+  get limp(): number { return this.popped === null ? 0 : 0.5 * Math.min(1, this.popped / POP.air) + 0.5 * Math.min(1, Math.max(0, this.popped - POP.air) / POP.sink); }
   private lose(): void {
     const { pos, vel, spin, jet, tmp } = this, t = (this.popped! += STEP);
     if (t > POP.next) {
@@ -218,7 +218,7 @@ export class World {
       jet.z = (-0.5 - pos.z) * 1.5;
       jet.normalize();
       vel.addScaledVector(jet, push * STEP).multiplyScalar(1 - 7 * STEP);
-      spin.set(3, 9, 14);
+      spin.set(3, 9, 14).multiplyScalar(1 - t / POP.air);
     } else {
       vel.x *= 1 - 8 * STEP; vel.z *= 1 - 8 * STEP;
       if (this.grounded) vel.y = Math.min(0, vel.y);
@@ -228,10 +228,10 @@ export class World {
 
   /** A lid of ice closes the hoop. */
   lid = false;
-  /** It breaks, and the ball that did it goes on down with half its speed. */
+  /** It breaks, and the ball that did it drops right through the middle. */
   breakLid(speed: number): void {
     this.lid = false;
-    this.vel.y = -Math.max(1.5, speed * 0.5);
+    this.vel.set((RIM.x - this.pos.x) * 6, -Math.max(1.5, speed * 0.5), (RIM.z - this.pos.z) * 6);
   }
 
   /** There is water instead of a floor, and how deep the ball dips into it. */

@@ -1,3 +1,4 @@
+import { CRUMPLE, FLAT_UNIFORMS, flatten, flatShadow } from './flat.ts';
 import {
   AdditiveBlending, BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion,
   ShaderMaterial, SphereGeometry, Vector2, Vector3, type WebGLRenderer,
@@ -58,15 +59,16 @@ function mirrors(): { glass: BufferGeometry; middles: BufferGeometry } {
 /** A real mirror ball: flat pieces of glass that catch the lamps as it turns, and flash. */
 export class MirrorBall {
   readonly body = new Group();
-  private readonly shared = { uTime: { value: 0 }, uWall: { value: new Color('#8f3bff') }, uFire: { value: new Color(0) }, uHigh: { value: 800 } };
+  private readonly shared = { uTime: { value: 0 }, uWall: { value: new Color('#8f3bff') }, uFire: { value: new Color(0) }, uHigh: { value: 800 }, ...FLAT_UNIFORMS };
 
   constructor() {
     const { glass, middles } = mirrors();
     const core = new Mesh(new SphereGeometry(BALL_R * 0.972, 40, 24), new MeshStandardMaterial({ color: '#4d5162', roughness: 0.8 }));
+    core.material.onBeforeCompile = flatten; core.customDepthMaterial = flatShadow();
     const skin = new Mesh(glass, new ShaderMaterial({
       uniforms: this.shared,
-      vertexShader: /* glsl */ `attribute float own; varying vec3 vN, vP; varying float vOwn;
-        void main() { vOwn = own; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }`,
+      vertexShader: /* glsl */ `attribute float own; varying vec3 vN, vP; varying float vOwn; ${CRUMPLE}
+        void main() { vOwn = own; vec3 q = position, n = normal, a, b; crumple(q, n, a, b); vec4 p = modelMatrix * vec4(q, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * n); gl_Position = projectionMatrix * viewMatrix * p; }`,
       fragmentShader: /* glsl */ `varying vec3 vN, vP; varying float vOwn; uniform vec3 uFire; ${PARTY}
         void main() {
           vec3 n = normalize(vN), r = reflect(normalize(vP - cameraPosition), n);
@@ -89,9 +91,11 @@ export class MirrorBall {
     const glints = new Points(middles, new ShaderMaterial({
       uniforms: this.shared, transparent: true, depthWrite: false, blending: AdditiveBlending,
       vertexShader: /* glsl */ `uniform float uHigh; varying float vK, vSize; varying vec3 vC, vP; ${PARTY}
+        ${CRUMPLE}
         void main() {
-          vec4 p = modelMatrix * vec4(position, 1.0);
-          vec3 n = normalize(mat3(modelMatrix) * normal), eye = normalize(cameraPosition - p.xyz), r = reflect(-eye, n);
+          vec3 q = position, face = normal, a, b; crumple(q, face, a, b);
+          vec4 p = modelMatrix * vec4(q, 1.0);
+          vec3 n = normalize(mat3(modelMatrix) * face), eye = normalize(cameraPosition - p.xyz), r = reflect(-eye, n);
           vK = 0.0; vC = vec3(1.0);
           for (int i = 0; i < LAMPS; i++) { float d = smoothstep(0.984, 0.999, dot(r, lampAt(i).xyz)); if (d > vK) { vK = d; vC = mix(lampColour(i), vec3(1.0), 0.45); } }
           vK *= smoothstep(0.05, 0.3, dot(n, eye));

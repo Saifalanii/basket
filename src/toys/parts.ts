@@ -161,8 +161,8 @@ vec3 roomed(sampler2D map, vec3 r, float soft) {
 }`;
 export interface Shape { geometry: BufferGeometry; x: number; y: number; z: number }
 /** What the scripts in tools/ made in Blender: for each part its sizes and its pivot, then where, facing where and where in the paint, as whole numbers. */
-export async function shapes(name: string, parts: number): Promise<Shape[]> {
-  const r = await fetch(`./toys/${name}.bin`);
+export async function shapes(name: string, parts: number, folder = 'toys'): Promise<Shape[]> {
+  const r = await fetch(`./${folder}/${name}.bin`);
   if (!r.ok) throw new Error(name);
   const bytes = await r.arrayBuffer(), head = new Float32Array(bytes, 0, parts * 5), all: Shape[] = [];
   let at = head.byteLength;

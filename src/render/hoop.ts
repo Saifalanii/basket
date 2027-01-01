@@ -5,7 +5,7 @@ import { fibres, RIMS } from './rims.ts';
 import { lit } from './bounce.ts';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, type Material, Matrix4, Mesh,
-  Euler, MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, ShaderMaterial, Vector2, Vector3,
+  type Object3D, Euler, MeshBasicMaterial, MeshStandardMaterial, Path, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { HoopDesign } from '../game/progress.ts';
@@ -201,7 +201,7 @@ export class HoopView {
   }
 
   /** Something that hangs on the ring, and moves and bends with it. */
-  hang(thing: Mesh): void { thing.position.set(0, RIM.y, RIM.z).sub(this.pivot.position); this.pivot.add(thing); }
+  hang(thing: Object3D): void { thing.position.set(0, RIM.y, RIM.z).sub(this.pivot.position); this.pivot.add(thing); }
 
   /** Draw the ring at its present size. */
   fit(): void {

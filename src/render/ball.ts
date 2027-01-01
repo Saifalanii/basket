@@ -5,6 +5,7 @@ import {
 } from 'three';
 import type { BallDesign } from '../game/progress.ts';
 import { BALL_R } from '../physics/dimensions.ts';
+import { flatShadow, flatten, setFlat } from './flat.ts';
 import { latticeGeometry } from './lattice.ts';
 import { MirrorBall } from './mirrorball.ts';
 
@@ -364,6 +365,7 @@ void main() {
 /** Fire light falls on the ball's edges, since the flame stands behind it. */
 function lightFromBehind(m: MeshStandardMaterial): MeshStandardMaterial {
   m.onBeforeCompile = (shader) => {
+    flatten(shader);
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
       'totalEmissiveRadiance *= 0.06 + pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);');
   };
@@ -407,6 +409,7 @@ export class BallView {
     this.material.normalScale.set(0.35, 0.35);
     this.mesh = new Mesh(new SphereGeometry(BALL_R, 64, 40), this.material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.customDepthMaterial = flatShadow();
     this.group.add(this.mesh);
   }
 
@@ -433,6 +436,7 @@ export class BallView {
       const skin = lightFromBehind(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }));
       this.lattice = new Mesh(latticeGeometry(BALL_R, d.a, d.seam), skin);
       this.lattice.castShadow = this.lattice.receiveShadow = true;
+      this.lattice.customDepthMaterial = this.mesh.customDepthMaterial;
       this.group.add(this.lattice);
     }
     if (this.lattice) this.lattice.visible = open;
@@ -500,14 +504,12 @@ export class BallView {
 
   /** How much of its air is gone, 0 to 1. */
   limp = 0;
-  /** An empty skin lies flat, wide and with a dent in it, on whatever is below. */
+  /** An empty skin caves in and comes to lie on whatever is below. */
   private sag(position: Vector3): void {
-    const k = this.limp, flat = 1 - 0.7 * k;
     this.align.identity(); this.inverse.identity();
     this.group.position.copy(position);
-    this.group.position.y -= BALL_R * (1 - flat) * k;
     this.group.quaternion.identity();
-    this.group.scale.set(1 + 0.10 * k, flat, 1 + 0.10 * k);
+    this.group.scale.setScalar(1);
   }
 
   update(position: Vector3, rotation: Quaternion, dt: number): void {
@@ -525,7 +527,7 @@ export class BallView {
     this.group.position.copy(position).addScaledVector(this.normal, Math.min(0, s - 1) * BALL_R);
     this.group.quaternion.copy(this.align);
     this.group.scale.set(w, s, w);
-    if (this.limp > 0) this.sag(position);
+    if (setFlat(this.limp, rotation)) this.sag(position);
     this.mesh.quaternion.copy(this.inverse).multiply(rotation);
     if (this.gilt?.mesh.visible) {
       this.gilt.mesh.quaternion.copy(this.mesh.quaternion);

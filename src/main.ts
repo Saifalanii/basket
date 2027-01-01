@@ -206,7 +206,7 @@ let smashedIce = 0;
 function chip(run: PowerSession, speed: number): void {
   const result = run.chip(speed);
   if (result === 'smash') { smashedIce = speed; stage.ice.smash(); sound.shatter(); ui.iceBroken(); }
-  else if (result) ui.iceCracked(run.ice);
+  else if (result) { stage.ice.crack(); sound.crack(1); ui.iceCracked(run.ice); }
 }
 /** Ice on the hoop, as the round has it. It never closes on a ball or on a shot that is under way. */
 function changeIce(): void {
@@ -215,7 +215,7 @@ function changeIce(): void {
   if (run && state === 'play' && !busy && run.refreeze()) { sound.freeze(); ui.frozenOver(); }
   world.lid = !!run && (run.ice > 0 || smashedIce > 0);
   const closed = run && run.ice > 0;
-  stage.ice.set(!run || run.resting ? 0 : closed ? 1 : Math.max(0, 0.75 * (1 - run.thaw / 2.5)), closed ? run.thick - run.ice : 0);
+  stage.ice.set(!run || run.resting ? 0 : closed ? 1 : Math.max(0, 0.75 * (1 - run.thaw / 2.5)), closed ? (run.thick - run.ice) / (run.thick - 1) : 0, !!run && !run.resting);
   stage.weather.frost = !run || run.resting ? 0 : closed ? 1 : 0.45 + 0.55 * (1 - run.thaw / ICE.open);
 }
 /** The water as high as the round has it, flowing there rather than jumping. */
