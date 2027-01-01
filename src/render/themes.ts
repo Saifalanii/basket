@@ -143,6 +143,8 @@ export const WALLS: Wall[] = [
 export interface Board {
   id: string; name: string; needs: string | null; rank?: number; win?: string; price?: number;
   colour: string; frame: string; finish?: 'wood' | 'glass';
+  /** The shooter's square, if it is not the frame's colour. */
+  square?: string;
   /** What is painted on it: see skins.ts. Then `colour` is what it looks like from afar. */
   art?: string;
 }
@@ -171,6 +173,7 @@ export const BOARDS: Board[] = [
   { id: 'waves', name: 'Waves', needs: null, price: 2500, colour: '#1d5fa8', frame: '#ff4d3d', art: 'waves' },
   { id: 'glassaqua', name: 'Aqua glass', needs: null, price: 3000, colour: '#1fd6d0', frame: '#ffffff', finish: 'glass' },
   { id: 'retro', name: 'Arcade', needs: null, price: 6000, colour: '#1a1147', frame: '#3df2ff', art: 'arcade' },
+  { id: 'graffiti', name: 'Graffiti', needs: null, price: 9000, colour: '#4a3a78', frame: '#6a34d6', square: '#f7f4ee', art: 'graffiti' },
   { id: 'glassgreen', name: 'Green glass', needs: null, win: 'lucky-day', colour: '#1fcf6a', frame: '#ffffff', finish: 'glass' },
   { id: 'glassviolet', name: 'Violet glass', needs: null, win: 'silk-road', colour: '#c9a0ff', frame: '#ffffff', finish: 'glass' },
   { id: 'glasspink', name: 'Pink glass', needs: null, win: 'one-shot', colour: '#ff4fa8', frame: '#ffffff', finish: 'glass' },

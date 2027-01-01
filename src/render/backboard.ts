@@ -27,20 +27,24 @@ async function shapes(): Promise<Record<Part, BufferGeometry>> {
   })) as Record<Part, BufferGeometry>;
 }
 
+const OLD = { value: 0 };
 /** What the paint on it is: how much of the shade that lies on it shows, and whether the square is painted on it. */
 function shaded(m: MeshStandardMaterial, square: Color | null): void {
   const own = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
-    if (square) s.uniforms.uSquare = { value: square };
+    if (square) { s.uniforms.uSquare = { value: square }; s.uniforms.uOld = OLD; }
     s.vertexShader = `attribute float open; varying float vOpen; varying vec3 vFlat;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOpen = open; vFlat = position;');
-    s.fragmentShader = `varying float vOpen; varying vec3 vFlat; uniform vec3 uSquare;
+    s.fragmentShader = `varying float vOpen; varying vec3 vFlat; uniform vec3 uSquare; uniform float uOld;
       float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
       ${s.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
       ${square ? `{ // The square, brushed on: half the board's width, just over the ring.
         vec2 q = abs(vFlat.xy - vec2(0.0, 0.42)) - vec2(0.352, 0.282) + 0.012;
-        float d = abs(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.012) - 0.02, soft = fwidth(d) * 0.75;
+        float d = abs(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.012) - mix(0.02, 0.011, uOld), soft = fwidth(d) * 0.75;
         float on = (1.0 - smoothstep(-soft, soft, d)) * step(-0.004, vFlat.z);
+        // On a board that has been out for years, a thin line with bits gone.
+        if (uOld > 0.0) on *= 1.0 - 0.85 * smoothstep(0.60, 0.68, 0.55 * grain(vFlat.xy * 34.0) + 0.28 * grain(vFlat.xy * 95.0 + 7.0) + 0.17 * grain(vFlat.xy * 240.0));
         diffuseColor = mix(diffuseColor, vec4(uSquare, 1.0), on);
       }` : ''}
       #ifdef PLY // the layers of it, across and along in turn
@@ -93,7 +97,8 @@ export class Backboard {
 
   wear(b: Board): void {
     const wood = b.finish === 'wood', glass = b.finish === 'glass', { face, lip, flat, cut } = this.parts;
-    this.square.set(b.frame);
+    this.square.set(b.square ?? b.frame);
+    OLD.value = b.square ? 1 : 0;
     this.trim.color.set(glass ? '#e9ebf0' : b.frame);
     if (!face || !lip || !flat || !cut) return;
     face.visible = lip.visible = !wood; flat.visible = cut.visible = wood;

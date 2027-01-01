@@ -90,6 +90,7 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     x.globalCompositeOperation = 'source-over';
     for (let i = 1; i < 8; i++) { x.fillStyle = 'rgba(40,6,6,.55)'; x.fillRect(i * 128 - 3, 0, 6, PX); x.fillStyle = 'rgba(255,190,170,.16)'; x.fillRect(i * 128 + 3, 0, 4, PX); }
   },
+  graffiti(x, photo) { x.fillStyle = '#3a2f5c'; x.fillRect(0, 0, PX, PX); if (photo) x.drawImage(photo, 0, 0, PX, PX); },
   /** Tread plate, bolted on. */
   steel(x, photo) {
     x.fillStyle = '#87929a'; x.fillRect(0, 0, PX, PX);
@@ -103,8 +104,8 @@ const DRAW: Record<string, (x: Pen, photo: HTMLImageElement | null) => void> = {
     }
   },
 };
-/** Some use a photograph that a floor has as well. */
-const PHOTOS: Record<string, string> = { barn: 'planks', steel: 'steel' };
+/** Some use a photograph that a floor has as well, or a picture of their own (tools/graffiti.py). */
+const PHOTOS: Record<string, string> = { barn: 'floors/planks', steel: 'floors/steel', graffiti: 'boards/graffiti' };
 
 const images = new Map<string, HTMLImageElement>();
 function photo(name: string, then: () => void): HTMLImageElement | null {
@@ -112,7 +113,7 @@ function photo(name: string, then: () => void): HTMLImageElement | null {
   if (known?.complete && known.naturalWidth) return known;
   const image = known ?? new Image();
   image.addEventListener('load', then, { once: true });
-  if (!known) { images.set(name, image); image.src = `./floors/${name}.jpg`; }
+  if (!known) { images.set(name, image); image.src = `./${name}.jpg`; }
   return null;
 }
 
