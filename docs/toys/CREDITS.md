@@ -40,3 +40,5 @@ The pictures of the Earth are smaller copies of the pictures that come with http
 # The champion cup
 
 `trophy.bin` was modelled in Blender for this game, with `tools/trophy.py`. What its gold mirrors, `studio.jpg`, is https://polyhaven.com/a/studio_small_09, made darker and turned by `tools/studio.py`. CC0.
+
+`balloon.bin` was modelled in Blender for this game, with `tools/balloon.py`. It is the toy and the balloons to pop in Power Play.
