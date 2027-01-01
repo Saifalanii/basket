@@ -28,7 +28,9 @@ def band(r0,r1,w,a0,a1,m,n=40):
     F_+=[(0,1,2,3),tuple(n*4+j for j in(3,2,1,0))];me=bpy.data.meshes.new('b');me.from_pydata(V,[],F_);o=bpy.data.objects.new('b',me);sc.collection.objects.link(o);active(o);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT');d=o.modifiers.new('b','BEVEL');d.width=.009;d.segments=3;d.limit_method='ANGLE';o=mesh(o);active(o);bpy.ops.object.shade_auto_smooth(angle=.6);o=mesh(o);o.data.materials.append(m);return o
 H=math.pi/2;O=[band(.125,.160,.062,H+.06,3*H-.1,iron),band(.125,.160,.062,-H+.1,H-.06,iron)]
 O+=[rod((0,.160,z0),(0,.160,z1),.030,dark,28,.006) for z0,z1 in((-.070,-.026),(-.022,.022),(.026,.070))]
+for o in O:active(o);o.rotation_euler=(0,0,math.pi/2);bpy.ops.object.transform_apply(rotation=True) # round the bar, not flat against it
 O+=[box(-.060,.060,-.245,-.138,.055,-.055,dark,.014),rod((0,-.172,.055),(0,-.172,.066),.020,bar,24,.004),box(-.005,.005,-.215,-.180,.060,.02,kind('hole','#08080a',.9),.001)]
 e=stadium(.15,.13,.0235,dark);e.rotation_euler=(0,0,math.pi/2);e.location=P(0,-.278,0);active(e);bpy.ops.object.transform_apply(location=True,rotation=True);O.append(e);C=part(O,'cuff')
+active(C);C.location=P(0,-.030,0);bpy.ops.object.transform_apply(location=True) # it hangs on the bar
 Q=rod((-1.49,0,0),(1.49,0,0),.088,bar,40)
 bake('chain',{'ball':B,'link':K,'cuff':C,'bar':Q},{},1024,.20,('#9a9ea6',.012),spread={'link':(1.2,0,1),'cuff':(-1.2,0,1),'bar':(0,0,2)})

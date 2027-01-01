@@ -7,7 +7,7 @@ const PARTS = ['ball', 'link', 'cuff', 'bar'] as const;
 export const LINKS = 6;
 export const LONG = 0.178;
 /** The bar that the cuff is locked round, where the first link hangs below it, and from the last link to the middle of the ball. */
-const BAR = 1.22, CUFF = 0.3, NECK = 0.485;
+const BAR = 1.22, CUFF = 0.33, NECK = 0.485;
 /** The ball, and how far it swings before it meets the sides of the phone. */
 const R = 0.4, SIDE = 0.83, DEEP = 0.75;
 const GRAVITY = 13, STEP = 1 / 240, ROUNDS = 24;
