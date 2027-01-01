@@ -107,6 +107,9 @@ const LIGHTS: Record<string, Light> = {
   antarctica: { sun: ['#dfecff', 1.65], sky: ['#98c2f2', 1.0], lamp: ['#3dffa0', 1.5, -0.7, 1.3, -1.2], shine: 0.24 },
 };
 
+/** As sharp as a place is drawn at most. */
+const PLACE_RATIO = 1.5;
+
 /**
  * The screen is the open front of the room, so the camera is built around it: the
  * plane z = 0 always fills the screen exactly, whichever way the eye moves.
@@ -315,9 +318,13 @@ export class Stage {
       if (this.place === id) this.place = '';
     });
   }
+  /** A place has much more to draw than a plain colour, so it is drawn a little less sharply. */
+  private get dots(): number { return this.shown === 'none' ? this.ratio : Math.min(this.ratio, PLACE_RATIO); }
+
   private showPlace(id: string): void {
     const colours = PLACES.find((p) => p.id === id)?.view ?? [], clear = colours.length > 0;
     this.shown = id;
+    if (this.width && this.renderer.getPixelRatio() !== this.dots) this.resize(this.width, this.height);
     for (const [k, v] of Object.entries(this.places)) v.group.visible = k === id;
     this.tank.table.visible = !clear;
     this.shine(id);
@@ -652,7 +659,7 @@ export class Stage {
     this.height = Math.max(1, height);
     setAspect(this.height / this.width);
     this.base = ROOM.floor;
-    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setPixelRatio(this.dots);
     this.renderer.setSize(this.width, this.height, false);
     this.toyroom?.resize(this.width / this.height);
   }
