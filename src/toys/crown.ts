@@ -129,15 +129,19 @@ void main() {
   shimmer(): boolean { if (!this.said) return false; this.said--; return true; }
 }
 
-/** On top, where a king has an orb: a golden basketball. */
-function orb(gold: MeshStandardMaterial): Mesh {
-  gold.color.set('#ffb52e');
+/** Cuts the seams of a basketball into the gold of a ball. */
+export function seams(gold: MeshStandardMaterial): void {
   gold.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBall = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBall;').replace('#include <color_fragment>', `#include <color_fragment>
       vec3 q = normalize(vBall); float seam = min(min(abs(q.x), abs(q.y)), abs(abs(q.z) - sqrt(0.36 + 0.16 * q.x * q.x)));
       diffuseColor.rgb *= 1.0 - 0.90 * (1.0 - smoothstep(0.032, 0.032 + 1.5 * fwidth(seam) + 0.008, seam));`);
   };
+}
+/** On top, where a king has an orb: a golden basketball. */
+function orb(gold: MeshStandardMaterial): Mesh {
+  gold.color.set('#ffb52e');
+  seams(gold);
   const ball = part(new SphereGeometry(0.118, 48, 32), gold, 0, 0.383);
   ball.rotation.set(0.35, 0.5, 0.15);
   return ball;

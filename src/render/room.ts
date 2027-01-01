@@ -109,7 +109,7 @@ void main() {
   light = mix(light, light * uDye * 1.5, 0.75 * uDyed);
   // Looking into the thickness of the bend: a bright line, then the dark rim.
   float rim = 1.0 - cosine;
-  float bright = smoothstep(0.80, 0.86, rim) * (1.0 - smoothstep(0.88, 0.93, rim));
+  float bright = smoothstep(0.76, 0.84, rim) * (1.0 - smoothstep(0.90, 0.95, rim));
   float dark = smoothstep(0.92, 0.99, rim);
   float up = smoothstep(0.15, 0.6, n.y), roof = smoothstep(0.97, 0.999, n.y); // seen from above it is a pane like the sides, not the thickness of a bend
   bright *= 1.0 - roof; dark *= 1.0 - up;
@@ -133,8 +133,21 @@ void main() {
 #else
   add += uDye * 0.2 * uDyed; // coloured glass, seen at a slant
 #endif
-  add += edge * (0.13 * body + 0.22 * inner);
-  add = mix(add, edge, bright * 0.7); a = mix(a, 1.0, bright * 0.7);
+  add += edge * (0.07 * body + 0.13 * inner);
+  // Polished: the line in the bend is white where it meets the light from above on the left, and thin and clear elsewhere.
+  float glint = 0.0;
+#ifdef OUTSIDE
+  glint = smoothstep(0.35, 1.0, dot(normalize(vec2(n.x, n.y) + 1e-4), normalize(vec2(-0.62, 0.78)))) + 0.45 * smoothstep(0.55, 1.0, n.x) * smoothstep(1.3, 0.2, abs(vP.y - 0.9));
+  edge = mix(edge, vec3(1.0, 0.99, 0.96), 0.6 * min(1.0, glint) * (1.0 - uDyed));
+#endif
+#ifdef OUTSIDE
+  // And a soft streak of light down the middle of the bend: strongest in the corner on the left, broken along the sides.
+  float streak = smoothstep(0.36, 0.50, rim) * (1.0 - smoothstep(0.52, 0.74, rim)) * (1.0 - roof);
+  float along = 0.16 + 0.84 * min(1.0, glint) + 0.5 * step(n.y, 0.5) * smoothstep(0.55, 0.0, abs(vP.y + 0.35 * sign(n.x) - 0.1)) * step(0.3, abs(n.x));
+  add += mix(edge, vec3(1.0), 0.6) * streak * along * 0.32 * (1.0 - 0.6 * uDyed);
+#endif
+  float shine = bright * min(1.0, 0.62 + 0.36 * glint);
+  add = mix(add, edge, shine); a = mix(a, 1.0, shine);
   add = mix(add, uLine, dark * 0.6); a = mix(a, 1.0, dark * 0.6);
   add = mix(add, vec3(0.93, 1.0, 0.98), mark * 0.9); a = mix(a, 1.0, mark * 0.9);
   a = clamp(max(a, max(add.r, max(add.g, add.b))), 0.0, 1.0); // a lamp hides what is behind it

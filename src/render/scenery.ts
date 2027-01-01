@@ -129,7 +129,7 @@ export function corals(clock: Clock): Scenery {
     m.onBeforeCompile = (s) => {
       s.uniforms.uTime = clock;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime; ${WAVES}`).replace('#include <opaque_fragment>', 'outgoingLight *= 1.12 + 0.75 * waves(vec2(vW.x, vW.z - vW.y * 1.6), uTime);\n#include <opaque_fragment>');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime; ${WAVES}`).replace('#include <opaque_fragment>', 'outgoingLight *= 1.12 + 0.75 * waves(vec2(vW.x, vW.z - vW.y * 1.6), uTime);\noutgoingLight = mix(outgoingLight, vec3(0.015, 0.20, 0.46), 0.52 * smoothstep(-2.4, -3.5, vW.z));\n#include <opaque_fragment>');
     };
     m.customProgramCacheKey = () => 'reef';
   });

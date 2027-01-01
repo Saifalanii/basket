@@ -463,7 +463,7 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .trio { display: flex; justify-content: center; }
 #journey header h2, #stop header h2 { flex: none; }
 .count { display: flex; align-items: center; gap: 6px; margin: 4px auto 0 14px; font-size: 24px; font-weight: 800; }
-.map { position: relative; height: 530px; margin: 4px -12px 0; }
+.map { position: relative; margin: 4px -12px 0; }
 .map .home { left: 0; top: 0; width: 100%; translate: none; display: flex; align-items: center; gap: 14px; height: 62px; padding: 0 12px; border-radius: 22px; background: color-mix(in srgb, var(--deep) 84%, #fff); text-align: left; font-size: 15px; color: var(--dim); }
 .map .home i { flex: none; width: 48px; height: 48px; border-width: 3px; box-shadow: none; } .map .home b { display: block; margin: 0 0 2px; color: var(--paper); }
 .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -472,6 +472,8 @@ dialog.debut[open] { align-items: center; justify-content: center; gap: 6px; pad
 .map i { display: grid; place-items: center; width: 78px; height: 78px; border: 4px solid #fff; border-radius: 50%; background: 50% 60% / cover; box-shadow: 0 5px 0 #1d0650; }
 .map b { margin-top: 10px; white-space: nowrap; font: 800 21px/1 var(--big); }
 .map .trio { margin-top: 2px; }
+/* The last of them stands alone. */
+.map .top { width: 60%; } .map .top i { width: 104px; height: 104px; border-color: var(--pop); } .map .top b { font-size: 25px; } .map .top small { margin-top: 5px; color: #cfc6ea; font-size: 14px; }
 .map .shut i { background: linear-gradient(145deg, #8f8b9d, #5f5b70); border-color: #a7a3b5; } .map .shut i svg { width: 40px; color: #dedbe6; } .map .shut b { color: #b9afd0; }
 .map .now i { border-color: var(--pop); box-shadow: 0 5px 0 #a86a00, 0 0 0 6px #ffd23e40; }
 .map [data-new]::before { content: 'New'; position: absolute; z-index: 1; top: -4px; left: calc(50% + 14px); padding: 4px 8px 3px; border-radius: 9px; background: var(--pop); color: #2a0f5c; font: 900 18px/1 var(--big); }

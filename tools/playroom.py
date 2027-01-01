@@ -7,7 +7,7 @@ oak=photo('oak',A+'laminate_floor_03/',4.6,'xy',(1.12,1.02,.90),(.18,.62),.5)
 box(-9,9,FL-.3,FL,9,WALL-.2,oak,0)
 wall=paint('wall','#74bdb4',.85,grain=.10);white=paint('white','#f6f1e6',.38,coat=.2)
 box(-9,9,FL,9,WALL,WALL-.3,wall,0);box(-9,9,FL,FL+.42,WALL+.10,WALL,white,.03);box(-9,9,FL+.40,FL+.47,WALL+.13,WALL,white,.025)
-RED,BLUE,YEL,GRN,ORG=[paint(n,c,.34,coat=.5,wear=.10) for n,c in(('red','#e0241c'),('blue','#1f74d6'),('yel','#ffbd14'),('grn','#3aa655'),('org','#ff8126'))]
+RED,BLUE,YEL,GRN,ORG=[paint(n,c,.34,coat=.5,wear=.10) for n,c in(('red','#c8140f'),('blue','#1f74d6'),('yel','#ffbd14'),('grn','#3aa655'),('org','#ff8126'))]
 beech=photo('beech',A+'oak_veneer_01/',1.3,'xz',(1.25,1.12,.95),(.3,.6),.4)
 lamp=paint('lamp','#fffbe8',.1,coat=1);black,chrome,glass,cream=paint('black','#1b1a1e',.6),paint('chrome','#dfe3e8',.12,1),paint('glass','#26323f',.05,coat=1),paint('cream','#fff3d8',.35,coat=.3)
 # --- the red rally car
@@ -17,6 +17,13 @@ def car():
     for x in WX:
         for s in(-1,1):o=bpy.data.objects.new('w',wheel.data);sc.collection.objects.link(o);o.location=P(x,y,s*z);o.rotation_euler=(0,0,0 if s>0 else math.pi);O.append(o)
     wheel.hide_render=True
+    for m in body.data.materials:
+        # deep enough to stay red in the sun
+        b=m.node_tree.nodes.get('Principled BSDF') if m else None
+        if b:
+            for n in [b]+list(m.node_tree.nodes):
+                for i in n.inputs:
+                    if i.type=='RGBA' and not i.is_linked and i.default_value[0]>.3 and i.default_value[1]<.25*i.default_value[0]:i.default_value=(.50,.006,.006,1)
     return O
 # --- blocks with a raised frame and a shape on each side
 def block(m,letter,a=.62):
@@ -55,19 +62,49 @@ def rings():
     O=[rod((0,0,0),(0,.10,0),.42,beech,64,.03),rod((0,.05,0),(0,1.22,0),.055,beech,24,.03)];y=.10
     for r,m in((.30,RED),(.265,ORG),(.23,YEL),(.195,GRN),(.16,BLUE)):O.append(ring(0,y+.105,0,r,.105,m));y+=.195
     O.append(ball(0,y+.09,0,.13,RED));return O
-def panes(x0,x1,y0,y1,way,cols,rows,z=None,t=14):
-    "the sun only comes through a window of some panes: x0..x1, y0..y1 is where it falls on the far wall"
-    z=WALL if z is None else z;m=paint('k','#ffffff');f=lambda x,y:P(x+way[0]/way[2]*t,y+way[1]/way[2]*t,z+t)
-    def q(a,b,c,d):
-        me=bpy.data.meshes.new('p');me.from_pydata([f(a,c),f(b,c),f(b,d),f(a,d)],[],[(0,1,2,3)]);o=bpy.data.objects.new('p',me);sc.collection.objects.link(o);o.visible_camera=o.visible_diffuse=o.visible_glossy=False;me.materials.append(m)
-    q(-60,x0,-60,60);q(x1,60,-60,60);q(x0,x1,-60,y0);q(x0,x1,y1,60)
-    for i in range(1,cols):c=x0+(x1-x0)*i/cols;q(c-.05,c+.05,y0,y1)
-    for i in range(1,rows):c=y0+(y1-y0)*i/rows;q(x0,x1,c-.05,c+.05)
+# --- a shelf with books and a plant
+def shelf(x0,x1,y):
+    return [box(x0,x1,y-.055,y,WALL+.46,WALL,plank,.012)]+[box(x-.022,x+.022,y-.24,y-.055,WALL+.30,WALL,plank,.008) for x in(x0+.12,x1-.12)]
+def books(x,y,seed):
+    r=np.random.default_rng(seed);C=['#c8452f','#2f6fb0','#e9b13a','#3f8f6b','#e7dcc4','#8a4f9a','#d97a34','#31506e'];pages=paint('pages','#f3e9d2',.9)
+    for i,c in enumerate(C):
+        w,h,d=r.uniform(.055,.095),r.uniform(.36,.50),r.uniform(.26,.32);z=WALL+.06+d;m=paint('b'+c,c,.62,wear=.18,grain=.15);lean=-.16 if i==len(C)-1 else 0
+        O=[box(0,w,0,h,d,d-.014,m,.006,3),box(0,.010,0,h,d,0,m,.004,2),box(w-.010,w,0,h,d,0,m,.004,2),box(.010,w-.010,.012,h-.012,d-.014,.01,pages,0)]
+        for k in(.14,.80):O.append(box(.004,w-.004,h*k,h*k+.018,d+.003,d-.004,cream,.002,2))
+        e=group(O);e.location=P(x+(.07 if lean else 0),y,WALL+.06);e.rotation_euler=(0,-lean*1.0,0);x+=w+.006
+# --- a picture in a frame: a basketball for a planet
+def frame(x,y,w,h):
+    z=WALL;f=.065
+    for(a,b,c,d)in((-w/2,w/2,h/2-f,h/2),(-w/2,w/2,-h/2,-h/2+f),(-w/2,-w/2+f,-h/2,h/2),(w/2-f,w/2,-h/2,h/2)):box(x+a,x+b,y+c,y+d,z+.075,z,plank,.012)
+    flat=lambda n,c:paint(n,c,.9,grain=.12);box(x-w/2+f,x+w/2-f,y-h/2+f,y+h/2-f,z+.02,z,flat('mount','#f4ecda'),0);i=.055;box(x-w/2+f+i,x+w/2-f-i,y-h/2+f+i,y+h/2-f-i,z+.026,z,flat('night','#243a78'),0)
+    def disc(cx,cy,r,m,d,sx=1,sy=1,rot=0):
+        bpy.ops.mesh.primitive_cylinder_add(radius=r,depth=.006,vertices=72,location=P(cx,cy,z+d),rotation=(math.pi/2,rot,0));o=bpy.context.object;o.scale=(sx,sy,1);o.data.materials.append(m);return o
+    org,line,gold,pale=flat('o','#ee7a2b'),flat('l','#4a2012'),flat('g','#ffcf4d'),flat('p','#fdf3d6');R=.155
+    def stroke(pts,r,m,d):
+        c=bpy.data.curves.new('s','CURVE');c.dimensions='3D';c.bevel_depth=r;p=c.splines.new('POLY');p.points.add(len(pts)-1)
+        for q,(u,v) in zip(p.points,pts):q.co=(*P(x+u,y+v,z+d),1)
+        o=bpy.data.objects.new('s',c);sc.collection.objects.link(o);c.materials.append(m);o.scale=(1,1,1)
+    L=[(.29*math.cos(t)*math.cos(.38)-.065*math.sin(t)*math.sin(.38),.29*math.cos(t)*math.sin(.38)+.065*math.sin(t)*math.cos(.38)) for t in np.linspace(0,2*math.pi,80)]
+    stroke(L[:41],.011,gold,.030);disc(x,y,R,org,.034)
+    stroke([(0,-R),(0,R)],.006,line,.038);stroke([(-R,0),(R,0)],.006,line,.038)
+    for s in(-1,1):stroke([(s*(R*.52-.0+ (R*.40)*(1-math.cos(a))*.9),R*.86*math.sin(a)/1) for a in np.linspace(-1.1,1.1,24)],.006,line,.038)
+    stroke(L[40:],.011,gold,.044)
+    for(u,v,r)in((-.24,.20,.016),(.22,.24,.022),(.27,-.20,.014),(-.20,-.24,.020),(.02,.29,.012),(-.29,-.05,.012),(.10,-.28,.012)):disc(x+u,y+v,r,pale,.03)
+plank=photo('plank',A+'oak_veneer_01/',1.5,'xz',(1.02,.86,.66),(.35,.65),.5)
+def window(way,y0,y1,z0,z1,nz,ny,X=-7.5,c=.075):
+    "the sun only comes in through a window in the wall on the left"
+    m=paint('k','#ffffff')
+    def q(a,b,d,e):
+        me=bpy.data.meshes.new('p');me.from_pydata([P(X,d,a),P(X,d,b),P(X,e,b),P(X,e,a)],[],[(0,1,2,3)]);o=bpy.data.objects.new('p',me);sc.collection.objects.link(o);o.visible_camera=o.visible_diffuse=o.visible_glossy=False;me.materials.append(m)
+    q(-60,z0,-60,60);q(z1,60,-60,60);q(z0,z1,-60,y0);q(z0,z1,y1,60)
+    for i in range(1,nz):k=z0+(z1-z0)*i/nz;q(k-c,k+c,y0,y1)
+    for i in range(1,ny):k=y0+(y1-y0)*i/ny;q(z0,z1,k-c,k+c)
 group(car(),(-.80,0,-3.75),-.60,.72)
 group(teddy(),(1.0,0,-4.85),-.26,.92)
 group(block(BLUE,'A'),(-1.50,0,-5.2),.30);group(block(RED,'B'),(-.78,0,-5.35),-.18);group(block(YEL,'C'),(-1.14,.62,-5.25),.12)
 group(rings(),(.08,0,-4.95),0,.80)
 scan(A,'rubber_duck_toy',(.62,0,-3.35),-.5,1.7)
-W=(-.60,.62,.52);sun(W,5.6,'#ffe2b0',.008);panes(-1.9,1.5,-7.6,2.6,W,3,5)
-area((-3,4.5,2),(0,-1.5,-4.5),5,4,330,'#e6efff');world('#e6ecf6',.75);EXP=.42
-ghost(.13);shoot(sys.argv[4],float(sys.argv[2]),int(sys.argv[3]),focus=3.4,stop=1.6,exposure=EXP)
+shelf(-2.3,-.62,.58);books(-1.50,.58,3);frame(1.13,.92,.98,.98)
+W=(-.80,.45,.42);sun(W,6.4,'#ffdcaa',.012);window(W,1.1,6.4,-4.25,1.3,4,3)
+area((3,4.5,3),(0,-1.0,-5),5,4,120,'#bcd6ff');area((-1,3,3),(0,-2,-3),4,3,170,'#ffe2bd');world('#b9cdf0',.62);EXP=-.06
+ghost(.13);shoot(sys.argv[4],float(sys.argv[2]),int(sys.argv[3]),focus=3.4,stop=1.6,exposure=EXP,look='Khronos PBR Neutral',contrast='None')

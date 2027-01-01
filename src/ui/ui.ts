@@ -21,7 +21,7 @@ import { PANES, PAPER, ShatterSession, WORN } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
 import { PracticeSession } from '../game/practice.ts';
 import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, saves, BACK_FROM, backTo, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
-import { JOURNEY, STARS_TO_GO_ON } from '../game/journey.ts';
+import { JOURNEY, STARS_TO_GO_ON, STARS_TO_THE_TOP } from '../game/journey.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
 type Child = Node | string | null | false;
@@ -814,26 +814,27 @@ export class UI {
     const stops = JOURNEY.map((s) => ({ ...s, name: PLACES.find((p) => p.id === s.place)!.name, open: progress.unlocked(PLACES.find((p) => p.id === s.place)!), stars: starsOf(progress.data, s.place) }));
     const won = (s: (typeof stops)[number]) => s.stars.filter((x) => x.won).length;
     // Where there is something to do: the last one that is open, or else the first that still lacks a star.
-    const shut = stops.findIndex((s) => !s.open), now = shut > 0 ? stops[shut - 1] : shut === 0 ? undefined : stops.find((s) => won(s) < 3);
+    const shut = stops.findIndex((s) => !s.open), top = stops.length - 1, now = shut > 0 && shut < top ? stops[shut - 1] : shut === 0 ? undefined : stops.find((s) => s.open && won(s) < 3);
     const all = stops.reduce((n, s) => n + won(s), 0), every = 3 * stops.length;
     const next = h('div', { cls: 'onward', role: 'status' });
     const say = (title: string, line: string) => { next.innerHTML = starIcon(true); next.append(h('div', {}, h('b', {}, title), h('p', {}, line))); };
     const lacks = (i: number) => (i ? STARS_TO_GO_ON - won(stops[i - 1]) : 0);
     const locked = (i: number) => {
       const a = ACHIEVEMENTS.find((x) => x.id === PLACES.find((p) => p.id === stops[i].place)!.needs)!;
-      if (!i) say(`${a.how} to open ${stops[i].name}`, `You have ${Math.min(a.goal, a.progress(progress.data))}. They count everywhere`);
+      if (i === top) say(`${STARS_TO_THE_TOP - all} more ${STARS_TO_THE_TOP - all === 1 ? 'star opens' : 'stars open'} ${stops[i].name}`, `You have ${all} of ${STARS_TO_THE_TOP}. Win 3 in every place`);
+      else if (!i) say(`${a.how} to open ${stops[i].name}`, `You have ${Math.min(a.goal, a.progress(progress.data))}. They count everywhere`);
       else if (stops[i - 1].open) say(`${lacks(i)} more ${lacks(i) === 1 ? 'star opens' : 'stars open'} ${stops[i].name}`, `You have ${won(stops[i - 1])} of 3 ${stops[i - 1].where}`);
       else say(`${stops[i].name} is still far away`, `${stops[i - 1].name} comes first`);
     };
     if (shut >= 0) locked(shut); else if (now) say('Every place is open', `${every - all} stars to go`); else say(`All ${every} stars`, 'You have been everywhere and won it all');
     // The path runs to the right, turns, and comes back.
-    const at = (i: number) => { const row = Math.floor(i / 4), c = i % 4; return [12.5 + 25 * (row % 2 ? 3 - c : c), row]; };
+    const at = (i: number) => { if (i === top) return [50, Math.ceil(top / 4)]; const row = Math.floor(i / 4), c = i % 4; return [12.5 + 25 * (row % 2 ? 3 - c : c), row]; };
     const path = stops.slice(1).map((s, i) => {
       const [x, r] = at(i), [to, q] = at(i + 1), y = (k: number) => 117 + 152 * k, side = x > 50 ? 17 : -17;
       return `<path d="${r === q ? `M${x} ${y(r)}Q${(x + to) / 2} ${y(r) - 26} ${to} ${y(r)}` : `M${x} ${y(r)}C${x + side} ${y(r) + 55} ${x + side} ${y(q) - 55} ${to} ${y(q)}`}" class="${s.open ? 'gone' : ''}"/>`;
     }).join('');
-    const map = h('div', { cls: 'map' });
-    map.innerHTML = `<svg viewBox="0 0 100 530" preserveAspectRatio="none" aria-hidden="true"><path d="M12.5 40V117" class="${stops[0].open ? 'gone' : ''}"/>${path}</svg>`;
+    const high = 78 + 152 * at(top)[1] + 176, map = h('div', { cls: 'map', style: `height:${high}px` });
+    map.innerHTML = `<svg viewBox="0 0 100 ${high}" preserveAspectRatio="none" aria-hidden="true"><path d="M12.5 40V117" class="${stops[0].open ? 'gone' : ''}"/>${path}</svg>`;
     const go = (place: string) => { on = true; d.close(); this.stop(place); };
     map.append(h('button', { cls: `home${shut ? '' : ' now'}`, 'data-stop': 'none', onclick: () => { act.tap(); go('none'); } }, h('i', { style: this.view(PLACES[0]) }), h('span', {}, h('b', {}, 'Home'), 'A solid room in your own colour')));
     stops.forEach((s, i) => {
@@ -841,10 +842,10 @@ export class UI {
       if (!s.open) picture.innerHTML = LOCK;
       const marks = h('span', { cls: 'trio' }); marks.innerHTML = s.stars.map((_, k) => starIcon(k < n)).join('');
       map.append(h('button', {
-        'data-stop': s.place, cls: `${s.open ? '' : 'shut'}${s === now ? ' now' : ''}`, style: `left:${x}%;top:${78 + row * 152}px`, 'data-new': fresh.includes(`place-${s.place}`) ? '' : null,
+        'data-stop': s.place, cls: `${s.open ? '' : 'shut'}${s === now ? ' now' : ''}${i === top ? ' top' : ''}`, style: `left:${x}%;top:${78 + row * 152}px`, 'data-new': fresh.includes(`place-${s.place}`) ? '' : null,
         'aria-label': s.open ? `${s.name}, ${n} of 3 stars` : `${s.name}, locked`,
         onclick: () => { act.tap(); if (s.open) go(s.place); else locked(i); },
-      }, picture, h('b', {}, s.name), s.open ? marks : null));
+      }, picture, h('b', {}, s.name), s.open ? marks : i === top ? h('small', {}, `${all} of ${STARS_TO_THE_TOP} stars`) : null));
     });
     let on = false;
     const count = h('span', { cls: 'count num', 'aria-label': `${all} of ${every} stars` }); count.innerHTML = `${starIcon(true)}${all} of ${every}`;
@@ -879,7 +880,7 @@ export class UI {
     const wall = h('div');
     const draw = () => {
       goals.replaceChildren(...stars.map((s, i) => {
-        const gift = s.won ? 'Done' : i === 2 ? `Wins a toy: ${toy.name}` : beyond && !progress.unlocked(beyond) && n === STARS_TO_GO_ON - 1 ? `Opens ${beyond.name}` : '';
+        const gift = s.won ? 'Done' : i === 2 ? `Wins a toy: ${toy.name}` : beyond && after !== JOURNEY[JOURNEY.length - 1] && !progress.unlocked(beyond) && n === STARS_TO_GO_ON - 1 ? `Opens ${beyond.name}` : '';
         const b = h('button', { 'aria-pressed': i === chosen, 'data-goal': i, cls: s.won ? 'done' : '', onclick: () => { act.tap(); chosen = i; draw(); } },
           h('div', {}, h('b', {}, s.how.replace(new RegExp(` ${stop.where}$`, 'i'), '')), gift ? h('small', {}, gift) : null, s.won ? null : h('div', { cls: 'way' }, ...picturesOf(s.how).map(picture), meter(s.now, s.goal))));
         b.insertAdjacentHTML('afterbegin', starIcon(s.won));

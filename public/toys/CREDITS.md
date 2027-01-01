@@ -36,3 +36,7 @@ The pictures of the Earth are smaller copies of the pictures that come with http
 # The drift car, and the ball and chain
 
 `drift` and `chain`, with their skins, were made with Blender for this game, with `tools/drift.py` and `tools/chain.py`.
+
+# The champion cup
+
+The marble in `trophy.jpg` was made with Blender for this game, with `tools/slab.py`.

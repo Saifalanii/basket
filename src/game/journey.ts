@@ -41,4 +41,8 @@ export const JOURNEY: Stop[] = [
   { place: 'palace', where: 'in the Palace', last: 'coronation', mode: 'classic', goals: [score('precision', 'Precision', 25), baskets(1200)] },
   { place: 'playroom', where: 'in the Playroom', last: 'sideways', mode: 'classic', goals: [score('glass', 'High Tide', 90), baskets(1300)] },
   { place: 'cell', where: 'in the Prison Cell', last: 'jailbreak', mode: 'power', goals: [score('precision', 'Precision', 26), swishes(300)] },
+  // The end of it: open to whoever has won every star before.
+  { place: 'summit', where: 'at the Summit', last: 'champion', mode: 'power', goals: [score('classic', 'Classic', 75), baskets(1500)] },
 ];
+/** All the stars that the last place asks for. */
+export const STARS_TO_THE_TOP = 3 * (JOURNEY.length - 1);

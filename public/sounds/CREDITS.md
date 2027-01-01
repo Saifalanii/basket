@@ -81,6 +81,7 @@ From freesound.org, trimmed, with the tone lifted so a phone's small speaker car
 | `wind-1..2`, `hop-1..4` | A wind-up toy: https://freesound.org/s/118816/ |
 | `playroom` | A wall clock in a room with an open window: yake01, https://freesound.org/s/580946/ |
 | `cell` | Drops in a cave: Sclolex, https://freesound.org/s/177958/, and a jail door, far away: TurtleLG, https://freesound.org/s/80449/ |
+| `summit` | Mixed from `antarctica` and `breeze`: the same recordings. |
 | `link-1..4` | A chain: kyles, https://freesound.org/s/637356/ |
 | `rattle-1..4` | A heavy chain: audioninja001, https://freesound.org/s/455078/ |
 | `squeal` | Tyres: audible-edge, https://freesound.org/s/71739/ |

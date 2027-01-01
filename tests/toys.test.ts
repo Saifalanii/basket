@@ -366,3 +366,16 @@ test('the toy car goes where the phone is tilted, drifts when it is tilted more,
   run(d, 0.3, DOWN, 1); const spun = d.nose; run(d, 3);
   assert.ok(Math.abs(d.nose) > 6 && Math.abs(spun) > 0.5, 'a shake spins it round once');
 });
+
+test('confetti flies out of the champion cup when it is shaken, lands, and goes back in', async () => {
+  const { Trophy } = await import('../src/toys/trophy.ts');
+  const t = new Trophy();
+  run(t, 1);
+  assert.ok(t.flying === 0 && !t.cheer(), 'left alone, nothing flies');
+  run(t, 0.8, DOWN, 0.9);
+  assert.ok(t.flying > 30 && t.cheer() && !t.cheer(), `${t.flying} in the air, and one cheer`);
+  run(t, 6);
+  assert.equal(t.flying, 0, 'all of it has landed');
+  run(t, 12); run(t, 0.8, DOWN, 0.9);
+  assert.ok(t.flying > 30, 'and again');
+});

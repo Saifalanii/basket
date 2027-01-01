@@ -14,6 +14,6 @@ export const FILES: Record<string, string[]> = {
   window: ['window.jpg'],
   palace: ['marble.jpg', 'palace.jpg'],
   playroom: ['playroom.jpg'],
-  cell: ['cell.jpg'],
+  cell: ['cell.jpg'], summit: ['summit.jpg'],
   ruins: ['tar.jpg', 'ruins.jpg', 'grime.jpg'],
 };

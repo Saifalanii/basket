@@ -98,9 +98,11 @@ const LIGHTS: Record<string, Light> = {
   // Grey daylight through the wet glass, and a lamp in the room.
   window: { sun: ['#fff4e6', 1.7], sky: ['#dfe6ee', 1.3], lamp: ['#ffd2a0', 0.6, 0.9, 0.6, -1.4], shine: 0.2 },
   // Morning sun through the window of the playroom, thrown back by the oak floor.
-  playroom: { sun: ['#ffeccb', 2.1], sky: ['#e6e6de', 1.15], lamp: ['#ffb870', 0.6, -0.6, -1.2, -1.0], shine: 0.2 },
+  playroom: { sun: ['#ffe0ae', 2.35], sky: ['#d3e0ea', 1.08], lamp: ['#ffae60', 1.3, -0.9, 0.5, -1.1], shine: 0.2 },
   // The moon through the bars, and the lamp in the corridor.
-  cell: { sun: ['#dbe5ff', 1.5], sky: ['#9fb0e0', 0.95], lamp: ['#ffa850', 2.2, -0.6, 0.9, -1.4], shine: 0.2 },
+  cell: { sun: ['#ffe2bd', 1.55], sky: ['#98a6dc', 0.86], lamp: ['#ffa040', 3.0, -0.5, 1.0, -1.3], shine: 0.2 },
+  // The sun has just come up, behind the clouds on the left. White stone throws it back.
+  summit: { sun: ['#ffe3c0', 2.1], sky: ['#cfdaf0', 1.18], lamp: ['#ffb26a', 1.4, -0.9, 0.9, -1.2], shine: 0.2 },
   // Moonlight on snow, and green from the sky.
   antarctica: { sun: ['#e6f2ff', 1.7], sky: ['#a9cdf2', 1.0], lamp: ['#3dffa0', 1.5, -0.7, 1.3, -1.2], shine: 0.24 },
 };
@@ -297,7 +299,7 @@ export class Stage {
     if (this.arrived.has(id)) { this.showPlace(id); return; }
     let view = this.places[id];
     if (!view) {
-      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : id === 'beach' ? new BeachView() : id === 'window' ? new WindowView() : id === 'playroom' || id === 'cell' ? new IndoorsView(id) : new TravelView(id));
+      view = this.places[id] = this.add(id === 'forest' ? new ForestView() : id === 'roof' ? new RoofView() : id === 'moon' ? new MoonView() : id === 'ruins' ? new RuinsView() : id === 'beach' ? new BeachView() : id === 'window' ? new WindowView() : id === 'playroom' || id === 'cell' || id === 'summit' ? new IndoorsView(id) : new TravelView(id));
       view.group.visible = false;
     }
     this.arriving = view.loaded.then(() => this.prepare(view.group, ...(id === 'ruins' ? [this.room.group] : []))).then(() => {

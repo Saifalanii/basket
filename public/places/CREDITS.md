@@ -25,7 +25,7 @@
 | `snow` | https://polyhaven.com/a/snow_02. CC0. |
 | `paris` | Out of focus: https://polyhaven.com/a/little_paris_eiffel_tower. CC0. The sky is coloured again. |
 | `graveyard` | Out of focus: https://polyhaven.com/a/snowy_cemetery, turned into night. CC0. The moon and the mist are drawn. |
-| `reef` | Out of focus: a panorama of the National Marine Sanctuary of American Samoa by the NOAA Office of National Marine Sanctuaries, https://archive.org/details/noaa-sanctuaries-american-samoa-pano-americansamoa-bigmomma-s-jpg (public domain). |
+| `reef` | Made with an image generator for this game by its maker. The bubbles were taken out, because ours move. |
 | `pave` | https://polyhaven.com/a/cobblestone_pavement. CC0. |
 | `graves` | https://polyhaven.com/a/forest_leaves_02. CC0. |
 | `tools/stone` (on the gravestones) | https://polyhaven.com/a/mossy_rock. CC0. |
@@ -36,3 +36,4 @@
 | `splash`, `ocean` | Worked out and drawn in Blender for this game (`tools/splash.py`, `tools/ocean.py`). |
 | `playroom` | Made in Blender for this game (`tools/playroom.py`): the car, the bear, the blocks and the rings are ours. The oak floor is https://polyhaven.com/a/laminate_floor_03, the wood https://polyhaven.com/a/oak_veneer_01, the duck https://polyhaven.com/a/rubber_duck_toy. CC0. |
 | `cell` | Made in Blender for this game (`tools/cell.py`). The concrete is https://polyhaven.com/a/concrete_floor_02, https://polyhaven.com/a/concrete_wall_008 and https://polyhaven.com/a/concrete_wall_004, the lamp https://polyhaven.com/a/industrial_caged_sconce, the stool https://polyhaven.com/a/wooden_stool_02. CC0. |
+| `summit` | Made in Blender for this game (`tools/summit.py`, `tools/summit_far.py`, `tools/summit_join.py`): the steps, the cup, the mountains and the clouds below are ours. The sky is https://polyhaven.com/a/kloppenheim_06_puresky, the rock https://polyhaven.com/a/marble_cliff_04. CC0. |

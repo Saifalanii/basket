@@ -8,7 +8,7 @@ import { PracticeSession } from '../src/game/practice.ts';
 import { BOARDS, FLOORS, GLASSES, NETS, PLACES, THEMES } from '../src/render/themes.ts';
 import { flameAt, FLAMES, rankAt, startOf } from '../src/game/ranks.ts';
 import { ACHIEVEMENTS, BALLS, HOOPS, Progress, starsOf, type Terms } from '../src/game/progress.ts';
-import { JOURNEY } from '../src/game/journey.ts';
+import { JOURNEY, STARS_TO_THE_TOP } from '../src/game/journey.ts';
 import { wayTo } from '../src/game/ways.ts';
 import { CHALLENGES, Session } from '../src/game/rules.ts';
 import type { ShotKind } from '../src/game/shot.ts';
@@ -479,13 +479,31 @@ test('two stars of a place open the next, the third brings its toy, and nothing 
     if (next) assert.equal(p.unlocked(next), false, `${next.id} is shut`);
     const out = play();
     assert.deepEqual(out.stars.map((x) => x.how), [stop.goals[1].how]);
-    if (next) assert.ok(p.unlocked(next) && out.unlocked.some((a) => a.id === next.needs), `${next.id} is open`);
+    if (next?.id === 'summit') assert.equal(p.unlocked(next), false, 'the last place takes more than two stars');
+    else if (next) assert.ok(p.unlocked(next) && out.unlocked.some((a) => a.id === next.needs), `${next.id} is open`);
     assert.deepEqual(play().stars, [], 'a star is won once');
     assert.ok(starsOf(p.data, stop.place).slice(0, 2).every((x) => x.won));
     // Who had a place under the old rules keeps it.
     assert.ok(new Progress(memory(`{"achievements":{"${place.needs}":1}}`)).unlocked(place));
   });
   assert.equal(JOURNEY.length, PLACES.length - 1);
+});
+
+test('the Summit opens with every star before it, and not one less', () => {
+  const all = JOURNEY.slice(0, -1), p = new Progress(memory()), top = PLACES.find((x) => x.id === 'summit')!;
+  assert.ok(STARS_TO_THE_TOP === 48 && JOURNEY[all.length].place === 'summit');
+  p.data.journey = Object.fromEntries(all.flatMap((s) => s.goals.map((g, k) => [`${s.place}-${k + 1}`, g.goal])));
+  for (const s of all) p.data.achievements[s.last] = 1;
+  p.data.journey['beach-1'] = 24;
+  p.data.place = 'beach';
+  const play = (n: number) => { const s = new Session('classic'); while (s.result < n) make(s, 'rim'); s.finish(); return p.record(s); };
+  play(3);
+  assert.equal(p.unlocked(top), false, '47 are not enough');
+  const out = play(25);
+  assert.ok(p.unlocked(top) && out.unlocked.some((a) => a.id === 'topworld'));
+  // Places that are added later do not take it away.
+  p.data.journey['beach-1'] = 0;
+  assert.ok(p.unlocked(top));
 });
 
 test('the stars of a place are only won in that place, and not by practising', () => {
@@ -501,11 +519,11 @@ test('the stars of a place are only won in that place, and not by practising', (
 });
 
 test('the third star of the far places takes its own feat', () => {
-  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7], ['window', 45], ['palace', 12], ['playroom', 70], ['cell', 8]] as const) {
+  for (const [id, points] of [['tokyo', 15], ['sahara', 60], ['london', 40], ['antarctica', 70], ['paris', 20], ['graveyard', 55], ['reef', 7], ['window', 45], ['palace', 12], ['playroom', 70], ['cell', 8], ['summit', 10]] as const) {
     const stop = JOURNEY.find((x) => x.place === id)!, toy = TOYS.find((t) => t.needs === stop.last)!, p = new Progress(memory());
     const feat = (n: number) => {
       const s = new Session(stop.mode);
-      if (id === 'reef' || id === 'cell') Object.defineProperty(s, 'result', { get: () => n });
+      if (id === 'reef' || id === 'cell' || id === 'summit') Object.defineProperty(s, 'result', { get: () => n });
       else if (id === 'tokyo' || id === 'paris') for (let i = 0; i < n; i++) make(s, 'rim');
       else if (id === 'sahara') s.tally.lucky = n;
       else if (id === 'palace') s.tally.swish = n;
@@ -530,6 +548,7 @@ test('every locked thing leads to where it is won', () => {
   for (const it of locked as Terms[]) {
     const way = wayTo(it), how = ACHIEVEMENTS.find((a) => a.id === it.needs)?.how ?? '';
     if (it.win) { assert.ok('challenge' in way && CHALLENGES.some((c) => c.id === way.challenge), it.id); continue; }
+    if (it.needs === 'topworld') { assert.deepEqual(way, { place: 'summit' }); continue; }
     const at = JOURNEY.find((s) => how.toLowerCase().endsWith(s.where.toLowerCase()));
     if (at) { assert.deepEqual(way, { place: at.place }, how); continue; }
     if (/challenge/.test(how)) { assert.deepEqual(way, { challenges: true }); continue; }

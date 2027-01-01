@@ -36,6 +36,7 @@ import { TinFrog } from './toys/frog.ts';
 import { Crown } from './toys/crown.ts';
 import { Drift } from './toys/drift.ts';
 import { Chain } from './toys/chain.ts';
+import { Trophy } from './toys/trophy.ts';
 import { Toxic } from './toys/toxic.ts';
 import { Marbles } from './toys/marbles.ts';
 import { World, type Impact } from './physics/world.ts';
@@ -395,7 +396,7 @@ function floorFor(mode: ModeId | null): void {
 
 /** What is heard around the case during a game: the place it stands in, and the weather over it. */
 function surround(playing = true): void {
-  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins', 'tokyo', 'london', 'sahara', 'antarctica', 'paris', 'graveyard', 'reef', 'window', 'palace', 'playroom', 'cell'] as const).find((id) => id === progress.data.place) || null;
+  const place = settings().placeSound && (['beach', 'forest', 'roof', 'moon', 'ruins', 'tokyo', 'london', 'sahara', 'antarctica', 'paris', 'graveyard', 'reef', 'window', 'palace', 'playroom', 'cell', 'summit'] as const).find((id) => id === progress.data.place) || null;
   void sound.ambience(!playing ? null : place ?? (world.springy ? 'sea' : null));
   void sound.weather(!playing ? null : windy ? 'breeze' : raining ? 'rain' : null);
 }
@@ -932,6 +933,7 @@ function playToy(dt: number): void {
   else if (toys.toy instanceof Tower) { sound.stir('tower', toys.toy.sparkle); if (toys.toy.shimmer()) sound.shimmer(); }
   else if (toys.toy instanceof Crown) { sound.stir('crown', toys.toy.sparkle); if (toys.toy.shimmer()) sound.shimmer(); }
   else if (toys.toy instanceof Drift) { sound.stir('drift', toys.toy.slide); sound.drive(toys.toy.motor); }
+  else if (toys.toy instanceof Trophy) { if (toys.toy.cheer()) sound.cheer(); if (stirred > 0.2) sound.ruffle(stirred); }
   else if (toys.toy instanceof Chain) { const loose = toys.toy.rattle(), hit = toys.toy.knock(); if (loose) sound.link(loose); if (hit || stirred > 0.35) sound.rattle(Math.max(hit * 0.5, stirred)); }
   else if (toys.toy instanceof Pumpkin) { if (toys.toy.laugh()) sound.laugh(); }
   else if (toys.toy instanceof Pufferfish) { for (let c = toys.toy.heard(); c; c = toys.toy.heard()) sound[c](); }

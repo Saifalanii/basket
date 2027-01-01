@@ -22,7 +22,7 @@ export const FILES = {
   link: ['link-1', 'link-2', 'link-3', 'link-4'], rattle: ['rattle-1', 'rattle-2', 'rattle-3', 'rattle-4'],
   marble: ['marble-1', 'marble-2', 'marble-3', 'marble-4', 'marble-5'], slosh: ['slosh-1', 'slosh-2', 'slosh-3'],
 };
-type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef' | 'window' | 'palace' | 'playroom' | 'cell' | 'motor';
+type Around = ToyId | 'sea' | 'rain' | 'breeze' | 'beach' | 'forest' | 'roof' | 'moon' | 'ruins' | 'tokyo' | 'london' | 'sahara' | 'antarctica' | 'paris' | 'graveyard' | 'reef' | 'window' | 'palace' | 'playroom' | 'cell' | 'summit' | 'motor';
 /** A long recording that plays, or is on its way. */
 interface Layer { name: Around | null; voice: { source: AudioBufferSourceNode; gain: GainNode; fade: Fade; level: number } | null }
 /** Long recordings: one for each toy and place, the sea of Glass House, and the rain and the wind of Power Play. `loop` is where a seamless one repeats, in seconds. */
@@ -54,6 +54,8 @@ export const AMBIENCE: Partial<Record<Around, { file: string; level: number; loo
   palace: { file: 'palace', level: 0.5, loop: 44 },
   playroom: { file: 'playroom', level: 0.62, loop: 44 },
   cell: { file: 'cell', level: 0.62, loop: 44 },
+  summit: { file: 'summit', level: 0.5, loop: 44 },
+  trophy: { file: 'summit', level: 0.3, loop: 44 },
   chain: { file: 'cell', level: 0.34, loop: 44 },
   drift: { file: 'squeal', level: 0.42, loop: 8 },
   motor: { file: 'motor', level: 0.34, loop: 14 },
@@ -474,6 +476,9 @@ export class Sound {
     const k = Math.min(1, speed / 2.6);
     if (this.ready('cradle', 0.05)) this.clip('cradle', 0.12 + 1.03 * k ** 1.1, { rate: 0.98 + 0.04 * Math.random(), cutoff: 4000 + 14000 * k });
   }
+  /** The cup of the champion: the brass, and a handful of paper. */
+  cheer(): void { if (this.ready('cheer', 3)) this.clip('tada', 0.34, { rate: 1, cutoff: 4200 }); }
+  ruffle(k: number): void { if (this.ready('ruffle', 0.28)) this.clip('rustle', 0.10 + 0.22 * Math.min(1, k), { rate: 1.2 + 0.3 * Math.random() }); }
   /** One link of the iron chain clinks on the next, or all of it rattles. */
   link(k: number): void { if (this.ready('link', 0.11)) this.clip('link', 0.10 + 0.42 * Math.min(1, k), { rate: 0.80 + 0.14 * Math.random() }); }
   rattle(k: number): void { if (k > 0.2 && this.ready('rattle', 0.34)) this.clip('rattle', 0.25 + 0.65 * Math.min(1, k), { rate: 0.90 + 0.12 * Math.random() }); }

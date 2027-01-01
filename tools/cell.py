@@ -42,7 +42,8 @@ def soft(x0,x1,y0,y1,z0,z1,m,puff,seed,wr=.02):
 tick=paint('tick','#d8d3c4',.95,grain=.2);N,L=tick.node_tree.nodes,tick.node_tree.links
 w=N.new('ShaderNodeTexWave');w.bands_direction='X';w.inputs['Scale'].default_value=1.6;w.inputs['Distortion'].default_value=.15;t=N.new('ShaderNodeTexCoord');L.new(t.outputs['Object'],w.inputs['Vector']);r=N.new('ShaderNodeValToRGB');r.color_ramp.interpolation='CONSTANT';r.color_ramp.elements[0].color=lin('#d8d3c4');r.color_ramp.elements[1].color=lin('#5b6f8f');r.color_ramp.elements[1].position=.78;L.new(w.outputs[0],r.inputs[0]);L.new(r.outputs[0],N['Principled BSDF'].inputs['Base Color'])
 soft(X0+.02,X1+.02,BY,BY+.20,Z1,Z0,tick,.06,1)
-wool=paint('wool','#6f7480',1,grain=.5);soft(X0+.06,X1+.05,BY+.19,BY+.29,Z0+.95,Z0+.06,wool,.045,2,.03)
+wool=paint('wool','#6f7480',1,grain=.5);soft(X0+.04,X1+.07,BY+.185,BY+.27,Z1+.03,Z0+1.25,wool,.045,2,.03)
+pil=paint('pil','#c9c6bd',1,grain=.3);soft(X0+.10,X1-.06,BY+.19,BY+.40,Z0+.98,Z0+.30,pil,.10,5,.05)
 for z in(Z0,Z1):link((X1-.02,BY,z),(X0+.04,BY+1.35,z),steel)
 # on the floor: a wooden stool with a tin mug, and a bucket
 scan(A,'wooden_stool_02',(.70,0,-4.0),.25,3.4)
@@ -73,6 +74,8 @@ def panes(x0,x1,z0,z1,way,n):
         me=bpy.data.meshes.new('p');me.from_pydata([f(a,c),f(b,c),f(b,d),f(a,d)],[],[(0,1,2,3)]);o=bpy.data.objects.new('p',me);sc.collection.objects.link(o);o.visible_camera=o.visible_diffuse=o.visible_glossy=False;me.materials.append(m)
     q(-40,x0,-40,40);q(x1,40,-40,40);q(x0,x1,-40,z0);q(x0,x1,z1,40)
     for i in range(1,n+1):c=x0+(x1-x0)*i/(n+1);q(c-.045,c+.045,z0,z1)
-W=(.34,.72,.60);sun(W,4.2,'#a9c4ff',.02);panes(-.95,1.25,-4.9,1.2,W,4)
-area((1.5,3.5,2),(.6,-1.0,-5),2.5,2.5,240,'#8fb0ff');area((1.6,1.2,-1.6),(.7,-1.8,-4.2),.8,.8,26,'#cfdcff');area((-.2,1.5,-1.5),(-1.5,-1.0,-3.8),.8,.8,16,'#ffd9a8');world('#6f8ad0',.30);EXP=.6
+W=(.34,.72,.60);sun(W,1.5,'#9dbcff',.02);panes(-.95,1.25,-4.9,1.2,W,4)
+# the lamp of the corridor falls through the bars, over the floor of the cell
+L0=P(-.25,2.9,-7.9);l=bpy.data.lights.new('k','SPOT');l.energy=5200;l.color=lin('#ffa94e')[:3];l.shadow_soft_size=.045;l.spot_size=1.9;l.spot_blend=.5;o=bpy.data.objects.new('k',l);sc.collection.objects.link(o);o.location=L0;o.rotation_euler=(Vector(L0)-Vector(P(.1,FL,-3.3))).to_track_quat('Z','Y').to_euler()
+area((1.5,3.5,2),(.6,-1.0,-5),2.5,2.5,95,'#86aaff');area((1.6,1.2,-1.6),(.7,-1.8,-4.2),.8,.8,20,'#ffd9b0');area((-.2,1.5,-1.5),(-1.5,-1.0,-3.8),.8,.8,20,'#ffd9a8');world('#5f7fd6',.20);EXP=.75
 ghost(.12);shoot(sys.argv[4],float(sys.argv[2]),int(sys.argv[3]),focus=4.4,stop=1.6,exposure=EXP)

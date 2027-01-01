@@ -20,6 +20,7 @@ export function wayTo(it: Terms): Way {
   // The third star of a place is won there, and so are the two that open the next.
   const own = JOURNEY.find((s) => s.last === id);
   if (own) return { place: own.place };
+  if (id === 'topworld') return { place: 'summit' };
   const from = JOURNEY.find((s) => ACHIEVEMENTS.find((a) => a.id === id)?.how === `Earn 2 stars ${s.where}`);
   if (from) return { place: from.place };
   return { mode: (id && MODE_OF[id]) || null };
