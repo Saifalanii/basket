@@ -6,14 +6,14 @@ export type PowerId = 'time' | 'hot' | 'double' | 'chance' | 'rim' | 'magnet' | 
 export interface Power { id: PowerId; name: string; line: string; price: number }
 export const POWERS: Power[] = [
   { id: 'time', name: '+10 seconds', line: 'More time next round', price: 250 },
-  { id: 'hot', name: 'Hot start', line: '+2 a basket until you miss', price: 200 },
+  { id: 'hot', name: 'Hot start', line: '+2 points a basket until you miss', price: 200 },
   { id: 'double', name: 'Double coins', line: 'Every basket pays twice', price: 200 },
-  { id: 'chance', name: 'Second chance', line: 'One miss costs you nothing', price: 150 },
+  { id: 'chance', name: 'Free miss', line: 'Your first miss costs nothing', price: 150 },
   { id: 'rim', name: 'Bigger rim', line: 'A wider hoop next round', price: 500 },
   { id: 'magnet', name: 'Magnet ball', line: 'Shots bend to the hoop', price: 600 },
   { id: 'gold', name: 'Golden ball', line: '3 baskets count double', price: 400 },
   { id: 'swish', name: 'Swish clock', line: 'Every swish adds 2 seconds', price: 300 },
-  { id: 'late', name: 'Last chance', line: '5 more seconds when time runs out', price: 350 },
+  { id: 'late', name: 'Overtime', line: '5 more seconds when time runs out', price: 350 },
   { id: 'freeze', name: 'Steady hoop', line: 'The hoop stands still', price: 350 },
   { id: 'rain', name: 'Prize rain', line: 'Twice as many prizes in the air', price: 250 },
   { id: 'board', name: 'Board bonus', line: '+3 for a shot off the board', price: 150 },

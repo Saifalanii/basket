@@ -109,7 +109,7 @@ const giftsOf = (rank: number): [Kind, Ware][] => [
 /** The shelves of the Locker, with plain icons that cannot be taken for things to put on. */
 const SHELVES: [string, Kind, Ware[], string][] = [
   ['Balls', 'ball', BALLS, '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 2.100A8 8 0 0 1 16.900 5.700 9.500 9.500 0 0 0 15.100 11H13zM11 4.100V11H8.900A9.500 9.500 0 0 0 7.100 5.700 8 8 0 0 1 11 4.100zM5.700 7.100A7.500 7.500 0 0 1 6.900 11H4.100a8 8 0 0 1 1.600-3.900zm12.600 0a8 8 0 0 1 1.600 3.900h-2.800a7.500 7.500 0 0 1 1.200-3.900zM4.100 13h2.800a7.500 7.500 0 0 1-1.200 3.900A8 8 0 0 1 4.100 13zm4.800 0H11v6.900a8 8 0 0 1-3.900-1.600A9.500 9.500 0 0 0 8.900 13zm4.100 0h2.100a9.500 9.500 0 0 0 1.800 5.300 8 8 0 0 1-3.900 1.600zm4.100 0h2.800a8 8 0 0 1-1.600 3.900 7.500 7.500 0 0 1-1.200-3.900z"/>'],
-  ['Hoops', 'hoop', HOOPS, '<ellipse cx="12" cy="14" rx="9.400" ry="6.200" fill="none" stroke="currentColor" stroke-width="3"/><rect x="7.500" y="2.500" width="9" height="6" rx="1.500"/>'],
+  ['Hoops', 'hoop', HOOPS, '<rect x="8" y="2.500" width="8" height="6" rx="1.300"/><ellipse cx="12" cy="11.500" rx="9.800" ry="3.700" fill="none" stroke="currentColor" stroke-width="2.800"/><path d="M4.600 16l2.200 5.500M19.400 16l-2.200 5.500M9.400 17l1.300 4.500M14.600 17l-1.300 4.500" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/>'],
   ['Boards', 'board', BOARDS, '<path fill-rule="evenodd" d="M2 19V11C2 6 6.500 3 12 3s10 3 10 8v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm5-9v7.500h10V10zm2.200 2.200h5.600v3.100H9.200z"/>'],
   ['Nets', 'net', NETS, '<path d="M4 4h16M5 4l3 16M19 4l-3 16M8 20h8M9.700 4l7.600 9M14.300 4l-7.600 9M6.700 13l7 7M17.300 13l-7 7" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/>'],
   ['Themes', 'theme', THEMES, '<path fill-rule="evenodd" d="M12 2C6.300 2 2 6.300 2 12s4.300 10 10 10c1.500 0 2.400-1.100 2.400-2.300 0-1.500-1-1.800-1-2.900 0-.9.700-1.600 1.700-1.600H17c3 0 5-2 5-4.700C22 5.500 17.500 2 12 2zM6.500 13.500a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400zm3-5a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400zm5.200 0a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400zm3.300 4a1.700 1.700 0 1 1 0-3.400 1.700 1.700 0 0 1 0 3.400z"/>'],
@@ -249,13 +249,15 @@ const SEEN = { power: 'powerGuide', glass: 'risingGuide', smash: 'shatterGuide',
 /** A star of the Journey. */
 const starIcon = (won: boolean) => `<svg class="star${won ? ' won' : ''}" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.500l5.900 12.400 13.600 1.800-9.900 9.500 2.400 13.500L24 35.200l-12 6.500 2.400-13.500-9.900-9.500 13.600-1.800z"/></svg>`;
 const ICONS = {
-  path: '<path d="M7 21h9.500a3.700 3.700 0 0 0 0-7.400h-7a3.700 3.700 0 0 1 0-7.400H12" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-dasharray=".1 4.200"/><circle cx="5" cy="21" r="2.600"/><path fill-rule="evenodd" d="M17.800 1a5 5 0 0 1 5 5c0 3.300-5 8-5 8s-5-4.700-5-8a5 5 0 0 1 5-5zm0 3.100a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z"/>',
-  /** From Material Design Icons, Apache 2.0. */
+  /** This, the gear and the bear are from Material Design Icons, Apache 2.0. */
+  path: '<path d="M18,15A3,3 0 0,1 21,18A3,3 0 0,1 18,21C16.69,21 15.58,20.17 15.17,19H14V17H15.17C15.58,15.83 16.69,15 18,15M18,17A1,1 0 0,0 17,18A1,1 0 0,0 18,19A1,1 0 0,0 19,18A1,1 0 0,0 18,17M18,8A1.43,1.43 0 0,0 19.43,6.57C19.43,5.78 18.79,5.14 18,5.14C17.21,5.14 16.57,5.78 16.57,6.57A1.43,1.43 0 0,0 18,8M18,2.57A4,4 0 0,1 22,6.57C22,9.56 18,14 18,14C18,14 14,9.56 14,6.57A4,4 0 0,1 18,2.57M8.83,17H10V19H8.83C8.42,20.17 7.31,21 6,21A3,3 0 0,1 3,18C3,16.69 3.83,15.58 5,15.17V14H7V15.17C7.85,15.47 8.53,16.15 8.83,17M6,17A1,1 0 0,0 5,18A1,1 0 0,0 6,19A1,1 0 0,0 7,18A1,1 0 0,0 6,17M6,3A3,3 0 0,1 9,6C9,7.31 8.17,8.42 7,8.83V10H5V8.83C3.83,8.42 3,7.31 3,6A3,3 0 0,1 6,3M6,5A1,1 0 0,0 5,6A1,1 0 0,0 6,7A1,1 0 0,0 7,6A1,1 0 0,0 6,5M11,19V17H13V19H11M7,13H5V11H7V13Z"/>',
   bear: '<path d="M15.75 19.13c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 11.25c-1.24 0-2.25-.84-2.25-1.87c0-1.04 1.01-1.88 2.25-1.88s2.25.84 2.25 1.88c0 1.03-1.01 1.87-2.25 1.87m-3.75 7.88c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 8.25c.41 0 .75.34.75.75s-.34.75-.75.75s-.75-.34-.75-.75s.34-.75.75-.75M18.75 12c-.32 0-.63.07-.91.2c-.48-.61-1.13-1.13-1.91-1.53c.57-.8.91-1.77.91-2.82v-.06c1.09-.23 1.91-1.2 1.91-2.37c0-1.33-1.09-2.42-2.42-2.42c-.69 0-1.33.29-1.75.75a4.81 4.81 0 0 0-5.16 0C9 3.29 8.36 3 7.67 3C6.34 3 5.25 4.09 5.25 5.42c0 1.16.82 2.13 1.9 2.37v.06c0 1.05.35 2.03.91 2.82c-.77.4-1.42.92-1.9 1.53A2.24 2.24 0 0 0 3 14.25c0 1.25 1 2.25 2.25 2.25h.06c-.04.24-.06.5-.06.75c0 2.07 1.34 3.75 3 3.75c1.01 0 1.9-.63 2.45-1.59c.42.06.85.09 1.3.09s.88-.03 1.3-.09c.55.96 1.44 1.59 2.45 1.59c1.66 0 3-1.68 3-3.75c0-.25-.02-.51-.06-.75h.06c1.25 0 2.25-1 2.25-2.25S20 12 18.75 12"/>',
   locker: '<path fill-rule="evenodd" d="M4.500 1.500h15a2 2 0 0 1 2 2v15.500a2 2 0 0 1-2 2v1.700h-3V21h-9v1.700h-3V21a2 2 0 0 1-2-2V3.500a2 2 0 0 1 2-2zM4.700 3.700v15.100h6.200V3.700zm8.400 0v15.100h6.200V3.700zM6 5.700h3.600v1.500H6zm0 2.700h3.600v1.500H6zm8.400-2.700H18v1.500h-3.600zm0 2.700H18v1.500h-3.600zM8.300 12.200h1.600v3.300H8.300zm5.800 0h1.600v3.300h-1.600z"/>',
   cup: '<path fill-rule="evenodd" d="M7 3h10v2h4v3a5 5 0 0 1-4.600 5 5.400 5.400 0 0 1-3 2v2.600H17V21H7v-3.400h3.600V15a5.400 5.400 0 0 1-3-2A5 5 0 0 1 3 8V5h4zm0 4.200H5.200V8A2.800 2.800 0 0 0 7 10.500zm10 0v3.300A2.800 2.800 0 0 0 18.800 8v-.8z"/>',
   podium: '<circle cx="12" cy="4.200" r="2.700"/><path d="M8.700 9.700a1.200 1.200 0 0 1 1.200-1.200h4.200a1.200 1.200 0 0 1 1.200 1.200V21H8.700z"/><path d="M1.500 14.200A1.200 1.200 0 0 1 2.700 13h4.700v8H2.700a1.200 1.200 0 0 1-1.200-1.200z"/><path d="M16.600 15.500h4.700a1.200 1.200 0 0 1 1.200 1.200v3.100a1.200 1.200 0 0 1-1.200 1.200h-4.700z"/>',
-  sliders: '<path d="M4 6h8.200a3 3 0 0 1 5.600 0H20v2.600h-2.200a3 3 0 0 1-5.600 0H4zM4 15.400h2.200a3 3 0 0 1 5.600 0H20V18h-8.200a3 3 0 0 1-5.600 0H4z"/>',
+  gear: '<path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/>',
+  /** A phone that leans both ways. */
+  tilt: '<rect x="7.500" y="1.800" width="9" height="16.200" rx="2.200" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M5 21.800a13 13 0 0 1-3.600-6M19 21.800a13 13 0 0 0 3.600-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M-.100 17l1.100-4.300 3.200 3zM24.100 17l-1.100-4.300-3.200 3z"/>',
 };
 const CLOCK = '<circle cx="24" cy="26" r="18" fill="#fff"/><path d="M24 16v10l7 5" stroke="#ff3d6e" stroke-width="4.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4h10" stroke="#ff3d6e" stroke-width="5" stroke-linecap="round"/>';
 const PRIZE_ICON = '<path d="M24 5l5.500 12 13 1.500-9.700 8.800 2.700 12.800L24 33.500 12.500 40l2.700-12.800L5.500 18.500l13-1.500z" fill="#ffc61a" stroke="#ffc61a" stroke-width="5" stroke-linejoin="round"/><path d="M16 19l6 9m0-9l-6 9M26.500 20.500c1-3 6.500-2.500 6 1-.4 2.500-5 4-6 6.500h6.500" stroke="#a35f00" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -312,13 +314,7 @@ export class UI {
     this.screens.hud.append(
       this.beginEl,
       h('button', { cls: 'pause', 'aria-label': 'Pause', onclick: () => { act.tap(); act.pause(); } }, h('i')),
-      h('button', { cls: 'level', onclick: (e: Event) => {
-        const b = e.currentTarget as HTMLElement;
-        act.level();
-        b.textContent = 'Set';
-        clearTimeout(this.levelled);
-        this.levelled = window.setTimeout(() => { b.textContent = 'Level'; }, 900);
-      } }, 'Level'),
+      this.tiltButton(),
       h('div', { cls: 'score num' }, this.scoreEl, this.scoreText),
       this.helpEl, this.comboEl,
       this.callEl, this.recEl, this.coachEl,
@@ -328,6 +324,20 @@ export class UI {
     document.addEventListener('keydown', () => document.documentElement.classList.add('keys'));
     document.addEventListener('pointerdown', () => document.documentElement.classList.remove('keys'), true);
     this.renderMenu();
+  }
+
+  /** Makes the way the phone is held now the middle. */
+  private tiltButton(): HTMLElement {
+    const word = h('span', {}, 'Reset tilt'), b = h('button', { cls: 'level', onclick: () => {
+      this.act.level();
+      word.textContent = 'Done';
+      b.classList.add('set');
+      this.say('Tilt reset', 'Hold it like this to keep the ball still', 1900, false);
+      clearTimeout(this.levelled);
+      this.levelled = window.setTimeout(() => { word.textContent = 'Reset tilt'; b.classList.remove('set'); }, 1200);
+    } }, word);
+    b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.tilt}</svg>`);
+    return b;
   }
 
   show(name: ScreenName): void {
@@ -416,7 +426,7 @@ export class UI {
     };
     this.titleEl.replaceChildren(h('h2', {}, mode.name), h('p', {}, mode.line));
     this.screens.menu.replaceChildren(
-      h('h1', {}, 'Pocket Hoops'),
+      h('h1', {}, h('img', { src: './logo/name.webp', alt: 'Pocket Hoops', width: 1080, height: 195 })),
       this.versionEl,
       this.looks(h('button', { cls: 'wallet', id: 'wallet', 'aria-label': `${progress.data.bank} coins. Open the Locker`, onclick: () => { act.tap(); this.locker(); } }, coins(this.counting ?? progress.data.bank))),
       h('div', { cls: 'foot panel' },
@@ -436,7 +446,7 @@ export class UI {
         } }, this.mode === 'challenge' ? 'Choose a challenge' : 'Play'),
         h('nav', { cls: 'links' },
           link('Journey', ICONS.path, () => this.journey(), places), link('Locker', ICONS.locker, () => this.locker(), fresh.length - toys - places), link('Awards', ICONS.cup, () => this.awards()),
-          link('Leaderboard', ICONS.podium, () => this.leaderboard()), link('Toys', ICONS.bear, () => this.toys(), toys), link('Settings', ICONS.sliders, () => this.settings()))),
+          link('Leaderboard', ICONS.podium, () => this.leaderboard()), link('Toys', ICONS.bear, () => this.toys(), toys), link('Settings', ICONS.gear, () => this.settings()))),
     );
   }
 
@@ -741,7 +751,7 @@ export class UI {
       const n = progress.scoredWith(b.id), rim = progress.rimOf(b.id), next = RIMS.find((r) => n < r.at), mine = progress.unlocked(b);
       const d = this.sheet(b.name, [
         this.coin(b.id, rim, 'big'),
-        h('p', { cls: 'hush' }, !mine ? 'Get this ball in the Locker first' : next ? `${(next.at - n).toLocaleString('en')} more ${next.at - n === 1 ? 'basket' : 'baskets'} with it for ${next.name}` : 'The best rim there is'),
+        h('p', { cls: 'hush' }, !mine ? 'Get this ball in the Locker first' : next ? `${(next.at - n).toLocaleString('en')} more ${next.at - n === 1 ? 'basket' : 'baskets'} with it for ${next.name}` : 'The best ring there is'),
         meter(n, next?.at ?? RIMS[RIMS.length - 1].at),
         h('div', { cls: 'rims' }, ...RIMS.map((r) => h('div', { cls: n < r.at ? 'shut' : '' }, this.coin(b.id, r), h('b', {}, r.name), h('span', { cls: 'num' }, r.at.toLocaleString('en'))))),
         rim && shown === b.id && h('p', { cls: 'hush now' }, 'This is the one others see on the leaderboard'),
@@ -751,9 +761,9 @@ export class UI {
     };
     const rank = (b: BallDesign) => (b.id === data.ball ? -1 : progress.unlocked(b) ? 0 : 1);
     const list = [...BALLS].sort((a, b) => rank(a) - rank(b) || progress.scoredWith(b.id) - progress.scoredWith(a.id));
-    return [h('p', { cls: 'hush' }, 'Score with a ball to earn better rims for it. Everyone sees them on the leaderboard.'),
+    return [h('p', { cls: 'hush' }, 'Score with a ball to earn better rings for it. Everyone sees them on the leaderboard.'),
       h('div', { cls: 'rims' }, ...RIMS.map((r) => h('div', {}, this.coin(data.ball, r), h('b', {}, r.name), h('span', { cls: 'num' }, r.at.toLocaleString('en'))))),
-      h('div', { cls: 'shelfhead' }, h('h3', {}, 'Your balls'), h('p', {}, `${BALLS.filter((b) => progress.rimOf(b.id)).length} of ${BALLS.length} with a rim`)),
+      h('div', { cls: 'shelfhead' }, h('h3', {}, 'Your balls'), h('p', {}, `${BALLS.filter((b) => progress.rimOf(b.id)).length} of ${BALLS.length} with a ring`)),
       h('div', { cls: 'pins' }, ...list.map((b) => {
         const n = progress.scoredWith(b.id), next = RIMS.find((r) => n < r.at), mine = progress.unlocked(b);
         return h('button', { cls: mine ? '' : 'shut', 'data-ball': b.id, 'aria-pressed': shown === b.id, onclick: () => { act.tap(); open(b); } }, this.coin(b.id, progress.rimOf(b.id)), h('span', {}, b.name),
@@ -906,7 +916,7 @@ export class UI {
       const on = data.achievements[t.needs];
       const earned = on ? `Unlocked ${new Date(on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).replaceAll(' ', '\u00a0')}` : 'Tap to play';
       return h('button', { 'data-toy': t.id, 'data-new': fresh.includes(`toy-${t.id}`) ? `toy-${t.id}` : null, cls: open ? '' : 'shut', 'aria-disabled': !open, 'aria-label': `${t.name}${open ? '' : ', locked'}`, onclick: () => {
-        if (!open) return;
+        if (!open) { this.act.tap(); if (place && !this.progress.unlocked(place)) { d.close(); this.journey(place.id); } else { picture.animate([0, -7, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 260); } return; }
         this.progress.see([`toy-${t.id}`]);
         this.act.tap(); d.close(); this.act.toy(t.id);
       } }, picture, h('b', {}, t.name), h('small', {}, open ? earned : place && !this.progress.unlocked(place) ? `Open ${place.name} on the Journey first` : a.how), !open && !(place && !this.progress.unlocked(place)) && meter(a.progress(data), a.goal));
@@ -1035,9 +1045,9 @@ export class UI {
       fact('Shot accuracy', t.attempts ? pct(t.baskets / t.attempts) : '–'),
       fact('Baskets', `${t.baskets} of ${t.attempts}`),
       fact('Swishes', t.swish), fact('Off the rim', t.rim), fact('Off the backboard', t.bank), fact('Lucky bounces', t.lucky),
-      fact('Longest streak', t.bestStreak),
+      fact('Best streak', t.bestStreak),
       fact('Classic best', best.classic), fact('Power Play rounds won', best.power), fact('High Tide best', best.glass), fact('Shatter best', best.smash), fact('Moving Target best', best.endless), fact('Precision best', best.precision),
-      fact('Rounds played', t.rounds), fact('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
+      fact('Games played', t.rounds), fact('Time played', mins < 60 ? `${mins} min` : `${(mins / 60).toFixed(1)} h`),
     ];
   }
 
@@ -1103,7 +1113,7 @@ export class UI {
   private player(r: Row): void {
     this.sheet(r.name, [
       this.who(r, `${titleAt(r.rank)}, rank ${r.rank}`, `${r.score} in Classic`),
-      fact('Shot accuracy', `${r.accuracy}%`), fact('Baskets', r.baskets), fact('Longest streak', r.streak),
+      fact('Shot accuracy', `${r.accuracy}%`), fact('Baskets', r.baskets), fact('Best streak', r.streak),
       fact('Power Play rounds won', r.power), fact('High Tide best', r.tide), fact('Shatter best', r.smash), fact('Moving Target best', r.moving), fact('Precision best', r.precision),
     ], { id: 'player' });
   }
@@ -1329,7 +1339,7 @@ export class UI {
         row('First unlocks', 'Shows the first of each kind again, one each time you come to the menu', h('button', { cls: 'secondary', id: 'again-debuts', onclick: (e: Event) => {
           act.tap(); progress.data.guided = []; progress.save(); (e.currentTarget as HTMLElement).textContent = 'Ready';
         } }, 'Show again')),
-        row('Level each round', 'Uses your pose after the countdown', toggle('autoLevel', 'Level each round')),
+        row('Reset tilt each game', 'Uses how you hold the phone when a game starts', toggle('autoLevel', 'Reset tilt each game')),
         row('Your flick', s.flickShots >= 5 ? 'Matched to how you shoot' : 'Learns from your shots as you play', h('button', { cls: 'secondary', onclick: () => {
           act.tap(); sensing(() => this.measure(draw));
         } }, 'Relearn')),
@@ -1340,17 +1350,19 @@ export class UI {
       ];
 
       body.replaceChildren(...[
-        row('Level', 'Also on screen while you play', h('button', { cls: 'secondary', onclick: (e: Event) => {
+        h('h3', {}, 'Playing'),
+        row('Reset tilt', 'Hold the phone the way you like to play, then tap', h('button', { cls: 'secondary', onclick: (e: Event) => {
           const b = e.currentTarget as HTMLElement;
-          sensing(() => { act.level(); b.textContent = 'Set'; });
-        } }, 'Set level')),
-        row('Aim help', 'How much a shot bends towards the hoop', pick([['low', 'Low'], ['medium', 'Mid'], ...(this.tuning || s.aimHelp === 'high' ? [['high', 'High'] as [string, string]] : [])], s.aimHelp, (v) => {
+          sensing(() => { act.level(); b.textContent = 'Done'; setTimeout(() => { b.textContent = 'Reset'; }, 1500); });
+        } }, 'Reset')),
+        row('Aim help', 'How much your shots bend towards the hoop', pick([['low', 'Low'], ['medium', 'Normal'], ...(this.tuning || s.aimHelp === 'high' ? [['high', 'High'] as [string, string]] : [])], s.aimHelp, (v) => {
           s.aimHelp = v as AimHelp; set(); draw();
         })),
-        row('Slow motion', 'On the big shots', toggle('slowMotion', 'Slow motion')),
+        row('Slow motion', 'On important shots', toggle('slowMotion', 'Slow motion')),
+        h('h3', {}, 'Sound'),
         row('Sound effects', '', slider('effects', 0, 1, 'Sound effects')),
         ...(MUSIC ? [row('Music', 'On the menu', slider('music', 0, 1, 'Music'))] : []),
-        row('Environment sounds', 'Such as waves at the beach', toggle('placeSound', 'Environment sounds')),
+        row('Place sounds', 'Like the waves at the beach', toggle('placeSound', 'Place sounds')),
         ...hidden,
         h('div', { cls: 'stack' }, reset),
         version,
@@ -1434,9 +1446,9 @@ export class UI {
     }));
     this.guide('power', [
       [BALL, 'Bring the number to zero', 'It shows the points you still need.', chips('30 seconds', `Miss: \u2212${MISS_SECONDS} seconds`)],
-      [svg(TWIST_ICONS.slide), `From round ${FIRST_TWIST} it gets harder`, '', dangers],
-      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Score too: prize \u00d72', 'Miss: free')],
-      [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'A second try')],
+      [svg(TWIST_ICONS.storm), `From round ${FIRST_TWIST} it gets harder`, '', dangers],
+      [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Score too: double prize', 'Miss: costs nothing')],
+      [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'A rescue')],
     ]);
   }
 
@@ -1460,7 +1472,7 @@ export class UI {
     this.guide('smash', [
       [svg(WHOLE), 'Don\u2019t hit the glass', 'Hard shots crack it. Tilting and rolling never do.', chips('No clock, take your time')],
       [svg(CRACKED), `${PANES} cracks and it breaks`, 'Then the game is over.'],
-      [BALL, 'Score before that', 'The glass gets thinner, the ring smaller.', chips(`From shot ${PAPER} every miss cracks it`, `From shot ${WORN} it cracks by itself`)],
+      [BALL, 'Score before that', 'The glass gets thinner, the hoop smaller.', chips(`From shot ${PAPER} every miss cracks it`, `From shot ${WORN} it cracks by itself`)],
     ]);
   }
 
@@ -1490,9 +1502,9 @@ export class UI {
 
   /** Spend or save: how far these coins go towards a second try in the next round. */
   private saving(run: PowerSession): HTMLElement {
-    if (run.rescued) return h('p', { cls: 'saving' }, h('b', {}, 'Second try', h('em', {}, 'Used')));
+    if (run.rescued) return h('p', { cls: 'saving' }, h('b', {}, 'Rescue', h('em', {}, 'Used')));
     const price = run.rescuePrice('coin', run.round + 1), short = price - run.coins;
-    return h('p', { cls: `saving${short > 0 ? '' : ' enough'}` }, h('b', {}, 'Second try if you lose', coins(price)),
+    return h('p', { cls: `saving${short > 0 ? '' : ' enough'}` }, h('b', {}, 'Rescue if you lose', coins(price)),
       h('span', { role: 'img', 'aria-label': `${run.coins} of ${price} coins`, style: `--k:${Math.min(1, run.coins / price)}` }),
       short > 0 ? `${short} coins to go` : 'You have enough');
   }
@@ -1576,7 +1588,7 @@ export class UI {
     const d = this.sheet('You\u2019ve got it', [
       ...([[BALL, 'Swishes pay best', 'More points, and in Classic an extra second.'],
         [COIN, 'Baskets earn coins', 'Spend them on new looks in the Locker.'],
-        [PHONE, 'Ball drifts to one side?', 'Tap Level while you play.']] as const).map(([picture, title, line]) => {
+        [PHONE, 'Ball rolls to one side?', 'Tap Reset tilt while you play.']] as const).map(([picture, title, line]) => {
         const i = h('i');
         i.innerHTML = picture;
         return h('div', { cls: 'ware' }, i, h('div', {}, h('b', {}, title), h('p', {}, line)));
@@ -1616,7 +1628,7 @@ export class UI {
     else if (s.timeLeft !== null) { left = seconds(s.timeLeft); leftText = s.overtime ? 'Last ball' : run ? `left in round ${run.round}` : 'left'; hurry = s.timeLeft > 0 && s.timeLeft < 10; }
     else if (s.shotsLeft !== null) { left = String(s.shotsLeft); leftText = s.shotsLeft === 1 ? 'shot left' : 'shots left'; }
     else if (s instanceof EndlessSession) { left = String(s.lives); leftText = s.lives === 1 ? 'last life' : 'lives'; hurry = s.lives === 1; }
-    else { left = String(s.bestStreak); leftText = 'longest run'; }
+    else { left = String(s.bestStreak); leftText = 'best streak'; }
     if (left + leftText !== this.shown.left) {
       this.shown.left = left + leftText;
       this.leftNum.textContent = left;
@@ -1669,7 +1681,7 @@ export class UI {
     }
     el.getAnimations().forEach((a) => a.cancel());
     const digits = [...String(n)].map(Number);
-    const number = h('b', { cls: digits.length > 2 ? 'long' : '' }, ...[0, ...digits.map((d) => d + 1)].map((at) => h('i', { style: `--at:${at}` })));
+    const number = h('b', { cls: ['', '', 'long', 'longest'][Math.min(3, digits.length)] }, ...[0, ...digits.map((d) => d + 1)].map((at) => h('i', { style: `--at:${at}` })));
     const fresh = !el.firstChild;
     if (fresh) el.replaceChildren(h('span'), number); else el.lastChild!.replaceWith(number);
     if (!up) return;
@@ -1740,8 +1752,8 @@ export class UI {
     this.leftNum.animate([{ transform: 'none', color: '#fff' }, { transform: 'scale(1.3)', color: less ? '#ff5470' : '#5dff9b' }, { transform: 'none', color: '#fff' }], { duration: 700, easing: 'ease-out' });
   }
 
-  paperThin(): void { this.say('Paper thin', 'Now every miss cracks the glass', 2200, true); }
-  wornOut(): void { this.say('Giving way', 'Now the glass cracks by itself', 2200, true); }
+  paperThin(): void { this.say('Thin glass', 'Now every miss cracks it', 2200, true); }
+  wornOut(): void { this.say('Worn out', 'Now the glass cracks by itself', 2200, true); }
   cracked(run: ShatterSession): void { const left = PANES - run.cracks; this.say('Crack', left === 1 ? 'One more and it breaks' : `${left} more and it breaks`, 1800, true); }
   charged(): void { this.say('Lightning', 'Swish for double. Don\'t touch the rim', 1900, true); }
   shocked(): void { this.say('Zapped', 'The rim was electric', 1500, true); }
@@ -1754,7 +1766,7 @@ export class UI {
   frozenOver(): void { this.say('Frozen over', 'Break the ice again', 1500, true); }
   smashed(): void { this.say('Shattered', '', 1800, true); }
 
-  spared(): void { this.say('Second chance', 'That miss cost you nothing', 2600, true); }
+  spared(): void { this.say('Free miss', 'That one cost you nothing', 2600, true); }
 
   /** A prize was hit. */
   grabbed(g: Grabbed): void {
@@ -1764,14 +1776,14 @@ export class UI {
   }
 
   /** The power-up that comes to the rescue when the clock runs out. */
-  lastChance(): void { this.addTime(LATE_SECONDS); this.say('Last chance', `${LATE_SECONDS} more seconds`, 2200, true); }
+  lastChance(): void { this.addTime(LATE_SECONDS); this.say('Overtime', `${LATE_SECONDS} more seconds`, 2200, true); }
 
   shakenIn(points: number): void {
     this.say(points ? `Shaken in +${points}` : 'Shaken in', points ? '' : 'Just for fun', 2000, true);
   }
 
   miss(near: boolean, hint: string | null): void {
-    const why = { soft: 'A touch soft', hot: 'Too much on it', left: 'Drifted left', right: 'Drifted right' }[hint ?? ''] ?? '';
+    const why = { soft: 'Too soft', hot: 'Too hard', left: 'Too far left', right: 'Too far right' }[hint ?? ''] ?? '';
     if (near) this.say('So close', why, 2800, false);
     else if (why) this.say(why, '', 2800, false);
   }
@@ -1801,7 +1813,7 @@ export class UI {
         void act.online.send().catch(() => {});
         b.replaceChildren('Shown');
       } }, 'Show');
-      return h('div', { cls: 'up' }, this.coin(ball, r.rim), h('b', {}, `${r.rim!.name} rim`), h('span', {}, `${r.rim!.at.toLocaleString('en')} baskets with this ball`), !on && b);
+      return h('div', { cls: 'up' }, this.coin(ball, r.rim), h('b', {}, `${r.rim!.name} ring`), h('span', {}, `${r.rim!.at.toLocaleString('en')} baskets with this ball`), !on && b);
     };
     this.screens.results.replaceChildren(
       h('h2', {}, c ? c.name : run ? 'Rounds won' : MODES.find((m) => m.id === s.mode)!.name),
@@ -1811,7 +1823,7 @@ export class UI {
       this.standingLine(s),
       h('div', { cls: 'facts' },
         fact(s.tally.attempts ? pct(s.accuracy) : '–', 'accuracy'), fact(`${s.tally.baskets}/${s.tally.attempts}`, 'baskets'),
-        run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best run')),
+        run ? fact(`${run.roundScore}/${run.target}`, `round ${run.round}`) : fact(s.tally.swish, 'swishes'), fact(s.bestStreak, 'best streak')),
       this.rankBar(r.after, promoted ? 0 : r.before.part, `+${r.xp} XP`),
       r.banked > 0 && h('p', { cls: 'paid' }, coins(r.banked), 'more to spend in the Locker'),
       (promoted || prize || !!r.rim || r.unlocked.length > 0 || r.stars.length > 0) && h('div', { cls: 'won' },
@@ -1833,11 +1845,11 @@ export class UI {
       if (c) versus.textContent = c.goal;
       else if (r.isBest) {
         versus.className = 'versus best';
-        versus.textContent = r.previousBest ? `New best, up from ${r.previousBest}` : 'First score on the board';
+        versus.textContent = r.previousBest ? `New best, up from ${r.previousBest}` : 'Your first score';
       } else {
         const gap = r.previousBest - s.result;
-const left = run ? `${run.toGo} more needed` : gap ? `${gap} short of it` : '';
-        versus.replaceChildren(chips(!!r.previousBest && `Your best ${r.previousBest}`, gap === 0 && s.result ? 'Level with it' : left || 'No baskets this time'));
+const left = run ? `${run.toGo} more needed` : gap ? `${gap} more to match it` : '';
+        versus.replaceChildren(chips(!!r.previousBest && `Your best ${r.previousBest}`, gap === 0 && s.result ? 'Same as your best' : left || 'No baskets this time'));
       }
       this.debut(1500);
       total.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.6,.4,1)' });

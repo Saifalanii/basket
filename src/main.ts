@@ -828,7 +828,7 @@ function followHold(): void {
   if (state !== 'play' || !usingMotion || !settings().autoLevel) return;
   if (motion.interpreter.relevel(now(), tracker.active || world.launching || (!world.springy && !world.supported && world.pos.y > ROOM.floor + 0.6))) {
     recorder.event(now(), 'level');
-    ui.hint('Levelled to how you hold it');
+    ui.hint('Tilt reset to how you hold it');
   }
 }
 

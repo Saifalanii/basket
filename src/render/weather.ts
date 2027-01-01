@@ -153,15 +153,19 @@ void main() {
   if (uCold > 0.0) {
     // Frost grows in from the edge of the glass, furthest where its needles are.
     vec2 e = min(vUv, 1.0 - vUv) * vec2(uSize.x / uSize.y, 1.0);
-    float g = dot(texture2D(uFrost, p * 1.35 + vec2(0.1, 0.37)).rgb, vec3(0.333)), near_ = -log(exp(-e.x * 26.0) + exp(-e.y * 26.0)) / 26.0;
+    float big = dot(texture2D(uFrost, p * 2.3 + vec2(0.1, 0.37)).rgb, vec3(0.333)), small = dot(texture2D(uFrost, p.yx * 5.7 + 0.21).rgb, vec3(0.333)), g = big * 0.68 + small * 0.32;
+    float near_ = -log(exp(-e.x * 26.0) + exp(-e.y * 26.0)) / 26.0;
     // It leaves the score and the pause button at the top and the clock and the coins at the bottom alone.
     vec2 q = vec2(abs(vUv.x - 0.5) * 2.0, vUv.y);
-    float words = max(smoothstep(0.62, 0.40, q.x) * smoothstep(0.80, 0.86, q.y), smoothstep(0.16, 0.10, q.y) * smoothstep(0.99, 0.90, q.x));
-    words = max(words, smoothstep(0.085, 0.05, distance(vUv * vec2(uSize.x / uSize.y, 1.0), vec2(0.062, 0.955))));
-    float ice = smoothstep(0.0, 0.03, uCold * (0.034 + (g - 0.42) * 0.075) - near_) * (1.0 - 0.9 * words);
+    float words = max(smoothstep(0.62, 0.40, q.x) * smoothstep(0.80, 0.86, q.y) * smoothstep(0.965, 0.935, q.y), smoothstep(0.16, 0.10, q.y) * smoothstep(0.99, 0.90, q.x));
+    words = max(words, smoothstep(0.050, 0.026, distance(vUv * vec2(uSize.x / uSize.y, 1.0), vec2(0.062, 0.900))));
+    float ice = smoothstep(0.0, 0.014, uCold * (0.029 + (g - 0.42) * 0.105) - near_) * (1.0 - 0.94 * words);
     if (ice > 0.0) {
       vec3 behind = texture2D(uSeen, clamp(vUv + (g - 0.5) * 0.03, 0.002, 0.998)).rgb;
-      col = mix(col, mix(behind, vec3(0.90, 0.96, 1.0), 0.18 + 0.72 * smoothstep(0.35, 0.9, g)), ice * 0.92);
+      // Thick and white right at the edge, and clear blue ice between its needles further in.
+      float rime = smoothstep(0.040, 0.004, near_ / uCold), white = clamp(0.16 + 0.95 * smoothstep(0.30, 0.72, g) + 0.55 * rime, 0.0, 1.0);
+      vec3 snow = mix(vec3(0.66, 0.84, 0.97), vec3(0.97, 0.99, 1.0), smoothstep(0.25, 0.75, g * 0.75 + rime * 0.35));
+      col = mix(col, mix(mix(behind, vec3(0.55, 0.80, 0.98), 0.25), snow, white), ice * 0.96);
     }
   }
   gl_FragColor = vec4(col, 1.0);
