@@ -6,10 +6,10 @@ import {
  * A cartoon cat's front paw with short, soft fur, modelled in Blender (tools/paw.py). In its own
  * space it points along +x, its toes lie side by side along y, and the pads look to -z.
  */
-/** The claws: where each comes out of its toe, which way it points, and its size. The first is the one that scratches. */
-const CLAWS = [[0.512, 0.122, -0.062, 0.2, 1], [0.506, -0.122, -0.062, -0.2, 0.9], [0.358, 0.342, -0.062, 0.72, 0.86], [0.345, -0.342, -0.062, -0.72, 0.86], [-0.045, -0.196, -0.125, -0.5, 0.6]] as const;
+/** The one claw: where it comes out of its toe, which way it points, and its size. */
+const CLAW = [0.468, 0.095, -0.03, 0.12, 0.72] as const;
 /** The fur: this many layers over the skin, and how long it is. */
-const LAYERS = 11, FUR = 0.042;
+const LAYERS = 11, FUR = 0.027;
 
 const VERTEX = /* glsl */ `
 uniform float uBend, uLong; varying vec3 vP, vN, vW, vO; varying float vSky, vUp;
@@ -43,7 +43,7 @@ const PAINT = /* glsl */ `
 #ifdef HORN
 #define SHINE 0.6
 #else
-#define SHINE 0.07
+#define SHINE 0.3
 #endif
 uniform vec3 uTone; varying vec3 vP, vN, vW, vO; varying float vSky, vUp;
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -61,7 +61,7 @@ void main() {
   vec3 id = vec3(floor(q), o.x > max(o.y, o.z) ? 1.0 : o.y > o.z ? 2.0 : 3.0);
   float own = h1(id + 7.0);
   hair = own;
-  if (length(fract(q) - 0.5 - 0.3 * (vec2(h1(id), h1(id + 3.1)) - 0.5)) > (0.62 + 0.2 * own) * (1.0 - vUp * (0.72 + 0.45 * tuft))) discard;
+  if (length(fract(q) - 0.5 - 0.3 * (vec2(h1(id), h1(id + 3.1)) - 0.5)) > (0.62 + 0.2 * own) * (1.0 - vUp * (0.66 + 0.3 * tuft))) discard;
 #endif
   // Dark bands round an orange leg, frayed where they end, and a white sock.
   float a = atan(vP.y, vP.z), fray = (tuft - 0.5) * 0.035 + (hair - 0.5) * 0.035, band = abs(fract((vP.x + 0.03 * cos(a * 2.0) + fray) / 0.3) - 0.5);
@@ -70,16 +70,16 @@ void main() {
   c = mix(c, vec3(1.0, 0.96, 0.91) * 1.12, smoothstep(-0.20, -0.15, vP.x + fray + 0.03 * sin(a * 5.0)));
   c *= 0.93 + 0.14 * tuft;
   c *= mix(0.62, 1.12, vUp) * (0.92 + 0.16 * hair); // darker down between the hairs
-  vec3 light = mix(vec3(0.44, 0.35, 0.58), vec3(1.14, 1.08, 1.0), smoothstep(-0.65, 0.85, lit)) * mix(vec3(0.30, 0.16, 0.24), vec3(1.0), sky);
+  vec3 light = mix(vec3(0.44, 0.35, 0.58), vec3(1.14, 1.08, 1.0), smoothstep(-0.65, 0.85, lit)) * mix(vec3(0.66, 0.52, 0.62), vec3(1.0), sky);
   c = c * light + c * vec3(1.0, 0.86, 0.95) * rim * 0.55 * sky; // light caught in the tips of the fur
 #else
 #ifdef HORN
-  c = mix(vec3(0.80, 0.38, 0.34), c, smoothstep(0.25, 0.75, vSky)); // pink where it is alive inside
+  c = mix(vec3(0.95, 0.72, 0.66), c, smoothstep(0.25, 0.75, vSky)); // pink where it is alive inside
   float sky_ = 1.0;
 #else
   // Soft skin with a fine grain, and light goes through it.
   float grain = soft(vP * 210.0) * 0.6 + soft(vP * 95.0) * 0.4, sky_ = sky;
-  c *= 0.90 + 0.20 * grain; n = normalize(n + 0.16 * (grain - 0.5));
+  c *= 0.97 + 0.06 * grain;
 #endif
   c *= mix(vec3(0.62, 0.36, 0.46), vec3(1.08, 1.04, 1.02), smoothstep(-0.75, 0.75, lit)) * mix(vec3(0.62, 0.30, 0.36), vec3(1.0), sky_);
   vec3 h = normalize(sun + eye);
@@ -113,7 +113,7 @@ async function model(): Promise<BufferGeometry[]> {
 /** A hooked claw: from the toe it runs forward and down to a point. */
 function claw(long: number): TubeGeometry {
   const way = new CatmullRomCurve3([new Vector3(-0.05, 0, 0.02), new Vector3(0.05 * long, 0, 0.015), new Vector3(0.12 * long, 0, -0.03), new Vector3(0.15 * long, 0, -0.1 * long)]);
-  const g = new TubeGeometry(way, 16, 0.04, 12), p = g.attributes.position as BufferAttribute, o = new Vector3(), sky = new Float32Array(p.count);
+  const g = new TubeGeometry(way, 16, 0.046, 12), p = g.attributes.position as BufferAttribute, o = new Vector3(), sky = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const u = Math.floor(i / 13) / 16, k = (1 - u) ** 0.7;
     way.getPointAt(u, o);
@@ -129,14 +129,15 @@ export class Paw {
   readonly group = new Group();
   /** Where the claw ends, in the paw's own space. */
   readonly point = new Vector3();
-  private readonly claws: Mesh[];
+  private readonly claw: Mesh;
 
   constructor() {
     const long = 1.35, hook = claw(long), horn = paint(new Vector3(0.90, 0.80, 0.68), 'HORN');
-    this.claws = CLAWS.map(([, , , turn]) => { const c = new Mesh(hook, horn); c.rotation.z = turn; c.frustumCulled = false; this.group.add(c); return c; });
-    this.unsheathe(1);
-    const [x, y, z, turn] = CLAWS[0];
-    this.point.set(x + 0.15 * long * Math.cos(turn), y + 0.15 * long * Math.sin(turn), z - 0.1 * long);
+    const [x, y, z, turn, size] = CLAW, far = 0.15 * long * size;
+    this.claw = new Mesh(hook, horn); this.claw.rotation.z = turn; this.claw.frustumCulled = false;
+    this.group.add(this.claw);
+    this.unsheathe(0);
+    this.point.set(x + far * Math.cos(turn), y + far * Math.sin(turn), z - 0.1 * long * size);
     void model().then(([skin, pads]) => {
       const fur = new InstancedBufferGeometry();
       fur.setIndex(skin.index);
@@ -145,17 +146,15 @@ export class Paw {
       fur.instanceCount = LAYERS;
       const none = new Vector3(), shade = new Mesh(skin, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
       shade.castShadow = true;
-      for (const m of [new Mesh(skin, paint(none, 'COAT')), new Mesh(fur, paint(none, 'COAT', 'FURRY')), new Mesh(pads, paint(new Vector3(0.74, 0.30, 0.285))), shade]) { m.frustumCulled = false; this.group.add(m); }
+      for (const m of [new Mesh(skin, paint(none, 'COAT')), new Mesh(fur, paint(none, 'COAT', 'FURRY')), new Mesh(pads, paint(new Vector3(1.0, 0.33, 0.43))), shade]) { m.frustumCulled = false; this.group.add(m); }
     }).catch(() => { /* It is only a decoration: the claw is there without it. */ });
   }
 
-  /** How far the claws are out, 0 to 1. They slide out of the toes. */
+  /** How far the claw is out, 0 to 1. It slides out of the toe. */
   unsheathe(k: number): void {
-    CLAWS.forEach(([x, y, z, turn, size], i) => {
-      const c = this.claws[i], back = (1 - k) * 0.16 * size;
-      c.position.set(x - back * Math.cos(turn), y - back * Math.sin(turn), z + back * 0.25);
-      c.visible = k > 0.02; c.scale.setScalar(size * (0.5 + 0.5 * k));
-    });
+    const [x, y, z, turn, size] = CLAW, back = (1 - k) * 0.17, c = this.claw;
+    c.position.set(x - back * Math.cos(turn), y - back * Math.sin(turn), z);
+    c.visible = k > 0.02; c.scale.setScalar(size * (0.5 + 0.5 * k));
   }
   bend(k: number): void { bend.value = k; }
   /** How much longer the leg is than usual. */
