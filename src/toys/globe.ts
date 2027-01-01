@@ -31,7 +31,7 @@ export interface Inside {
   bumps: [x: number, y: number, z: number, r: number][];
   flakes: { geometry: BufferGeometry; material: Material; count: number; sink: number; /** Seconds until the water has calmed down. */ calms: number; /** The share that has yet to come down. */ aloft: number; /** Leaves have colours, and tumble. */ tint?: (i: number) => Color };
   alive?: { group: Group; update(dt: number, stir: number): void };
-  foot: { base: string; plate: string; ink: string };
+  foot: { base: string; plate: string; ink: string; /** What the ground is made of, seen from the side. */ earth: string };
 }
 
 /** A little hoop, like the one in the game. */
@@ -86,7 +86,7 @@ export function winter(): Inside {
   return {
     still, scene: 'winter', ground, bumps: BALLS,
     flakes: { geometry: new IcosahedronGeometry(0.0105, 0), material: new MeshLambertMaterial({ color: '#ffffff', emissive: '#aab6e8', emissiveIntensity: 0.35 }), count: 2400, sink: 0.46, calms: 1.9, aloft: 0.2 },
-    foot: { base: '#121116', plate: '#e3b04b', ink: '#5b3a0c' },
+    foot: { base: '#121116', plate: '#e3b04b', ink: '#5b3a0c', earth: '#eef0ff' },
   };
 }
 
@@ -108,7 +108,7 @@ export class Globe implements Toy {
 
   constructor(inside: Inside) {
     this.inside = inside;
-    const { flakes: { geometry, material, count, aloft, tint }, foot: { base, plate: metal, ink }, ground } = inside;
+    const { flakes: { geometry, material, count, aloft, tint }, foot: { base, plate: metal, ink, earth }, ground } = inside;
     this.pos = new Float32Array(count * 3);
     this.vel = new Float32Array(count * 3);
     this.size = new Float32Array(count);
@@ -127,6 +127,12 @@ export class Globe implements Toy {
     const plate = new CylinderGeometry(0.858, 0.858, 0.15, 24, 1, true, -0.36, 0.72);
     still.add(part(plate, new MeshStandardMaterial({ map: brass, roughness: 0.42, metalness: 0.35 }), 0, -0.9));
     this.group.add(fuse(still));
+    // The ground is deep: it lies against the glass all the way down into the foot.
+    const deep = new LatheGeometry(Array.from({ length: 7 }, (_, i) => { const y = -0.63 + i * 0.0205; return new Vector2(Math.sqrt(0.984 - y * y), y); }), 96), n = deep.attributes.normal, at = deep.attributes.position;
+    // Its upper edge goes up and down with the ground, and a little way in under it.
+    for (let i = 6; i < at.count; i += 7) { const x = at.getX(i), z = at.getZ(i), y = Math.max(-0.512, ground(x, z)) + 0.007; at.setXYZ(i, x * 0.994, y, z * 0.994); }
+    for (let i = 0; i < n.count; i++) { P.set(n.getX(i), 0, n.getZ(i)).normalize().multiplyScalar(0.75); n.setXYZ(i, P.x, 0.66, P.z); }
+    this.group.add(part(deep, new MeshStandardMaterial({ color: earth, roughness: 0.9 })));
 
     this.flakes = new InstancedMesh(geometry, material, count);
     if (tint) for (let i = 0; i < count; i++) this.flakes.setColorAt(i, tint(i));
