@@ -66,14 +66,19 @@ export class FireView {
             if (r > 0.002 && h > best) { best = h; along = 1.0 - r / uPoints[0].z; climb = run + l * t; }
             run += l;
           }
+          // Most of the box is empty air. There is no flame and no glow this far out, and under -0.25 no flame: the film is not looked at.
+          if (best <= -0.8) discard;
+          float light = 0.0;
+          if (best > -0.25) {
           vec2 q = (vP - uPoints[0].xy) / ${BALL_R.toFixed(3)};
           // The film stands the way the flame does.
           vec2 at = vec2(q.x * uDir.y - q.y * uDir.x, dot(q, uDir));
           vec2 uv = vec2(at.x / 3.4 + 0.5, (at.y + 1.5) / 4.6);
           // Two layers of the same film, half a loop apart and one of them mirrored, close the biggest gaps.
-          float light = max(film(uv, 0.0), 0.85 * film(vec2(1.0 - uv.x, uv.y * 0.9), ${FRAMES / 2}.0));
+          light = max(film(uv, 0.0), 0.85 * film(vec2(1.0 - uv.x, uv.y * 0.9), ${FRAMES / 2}.0));
           vec2 rim = smoothstep(vec2(0.0), vec2(0.06), uv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - uv);
           light = pow(light, 1.5) * rim.x * rim.y;
+          }
           // Towards the edge and the tip only the brightest sheets are left, so it frays by itself.
           float need = 1.05 * (1.0 - smoothstep(-0.25, 0.45, best)) + 0.34 * smoothstep(0.15, 0.95, along);
           float cover = smoothstep(0.0, 0.42, light - need);
