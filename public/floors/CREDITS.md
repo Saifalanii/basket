@@ -5,9 +5,9 @@ Photographs of real surfaces. All are CC0, from Poly Haven and ambientCG.
 | File | Source |
 | --- | --- |
 | `street` | https://polyhaven.com/a/clean_asphalt |
-| `logs` | https://polyhaven.com/a/old_linoleum_flooring_01 |
+| `logs`, `logs-n` | Made for this game (`tools/floors.py`); the chips between the slices are https://polyhaven.com/a/yellow_flower_mulch |
 | `desert` | https://polyhaven.com/a/sandstone_cracks |
-| `steel` | https://ambientcg.com/view?id=DiamondPlate001 |
+| `steel`, `steel-n` | Made for this game (`tools/floors.py`) |
 | `pool` | https://ambientcg.com/view?id=Tiles132A |
 | `planks` | https://ambientcg.com/view?id=WoodFloor041 |
 | `asphalt` | https://polyhaven.com/a/tarred_gravel, lighter and grey |

@@ -44,8 +44,9 @@ export const THEMES: Theme[] = [
 
 /** Floors and glass go with any theme. `rank` is the rank that brings it, instead of an award. */
 export interface Floor { id: string; name: string; needs: string | null; rank?: number; price?: number; ground: string | null; zone?: string; wood?: boolean;
-  /** A photograph in public/floors: how often it repeats across, and the paint on it. With the `zone` in the colour of the ground only lines are painted. */
-  photo?: { tiles: number; lines: string };
+  /** A photograph in public/floors: how often it repeats across, and the paint on it. With the `zone` in the colour of the ground only lines are painted.
+   *  With `relief` there is a second picture, of which way its surface faces (tools/floors.py). */
+  photo?: { tiles: number; lines: string; relief?: boolean };
   /** Drawn all over the court: see patterns.ts. `lines` is the paint on it. */
   pattern?: { kind: Pattern; colours: string[]; lines: string };
   /** How much of a varnish shows on it: 1 unless given, 0 is dull. */
@@ -59,8 +60,8 @@ export const FLOORS: Floor[] = [
   { id: 'planks', name: 'Old planks', needs: null, rank: 13, ground: '#54402f', gloss: 0.35, photo: { tiles: 1.5, lines: '#fff3d8' } },
   { id: 'desert', name: 'Desert', needs: null, rank: 16, ground: '#d59a63', zone: '#b4432a', gloss: 0, photo: { tiles: 1.5, lines: '#fff6e6' } },
   { id: 'pool', name: 'Pool tiles', needs: 'dry', ground: '#2fb8de', photo: { tiles: 2, lines: '#ffffff' } },
-  { id: 'steel', name: 'Steel plate', needs: 'thunder', ground: '#6d7a7a', zone: '#ffc21f', gloss: 0.8, photo: { tiles: 2, lines: '#ffffff' } },
-  { id: 'logs', name: 'Log slices', needs: 'hundred', ground: '#c98a45', gloss: 0.5, photo: { tiles: 1.6, lines: '#ffffff' } },
+  { id: 'steel', name: 'Steel plate', needs: 'thunder', ground: '#6d7a7a', zone: '#ffc21f', gloss: 0.8, photo: { tiles: 2, lines: '#ffffff', relief: true } },
+  { id: 'logs', name: 'Log slices', needs: 'hundred', ground: '#c98a45', gloss: 0.4, photo: { tiles: 1, lines: '#ffffff', relief: true } },
   { id: 'midnight', name: 'Midnight', needs: null, price: 2000, ground: '#1c1d4d', zone: '#ff2f92' },
   { id: 'flamingo', name: 'Flamingo', needs: null, price: 2000, ground: '#ffb3c9', zone: '#f2487f' },
   { id: 'asphalt', name: 'Asphalt', needs: null, ground: '#64656a', zone: '#64656a', gloss: 0, photo: { tiles: 1.5, lines: '#ffffff' } },

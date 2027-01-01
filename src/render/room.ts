@@ -1,7 +1,7 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   BackSide, type BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Path, PlaneGeometry,
-  RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, TextureLoader, LinearFilter, Vector2, Vector3, Vector4,
+  RepeatWrapping, RingGeometry, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, type Texture, TextureLoader, LinearFilter, Vector2, Vector3, Vector4,
 } from 'three';
 import { lit } from './bounce.ts';
 import { lay } from './patterns.ts';
@@ -151,6 +151,12 @@ const VARNISH = /* glsl */ `
   if (uGloss > 0.0) {
     vec3 d = normalize(vP - cameraPosition), r = vec3(d.x, -d.y, d.z), lit = 2.0 * reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.02));
     float grain = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+    #ifdef USE_NORMALMAP
+      // What stands up bends the mirror image, and catches the light of the lamp behind the hoop.
+      vec3 up = inverseTransformDirection(normal, viewMatrix), m = reflect(d, normalize(up + vec3(0.0, 1.4, 0.0)));
+      r = normalize(vec3(m.x, max(m.y, 0.05), min(m.z, -0.05)));
+      outgoingLight += lit * uGloss * 0.16 * pow(max(0.0, dot(reflect(d, up), normalize(vec3(-0.25, 0.72, -0.65)))), 18.0);
+    #endif
     float rough = 0.03 + 0.05 * grain;
     float far = (-D - vP.z) / min(r.z, -1e-3);
     vec3 h = vP + r * far, c = texture2D(uWall, vec2(h.x / 2.11 + 0.5, (h.y - LOW) / (HIGH - LOW)), 4.0).rgb;
@@ -370,9 +376,26 @@ export class RoomView {
     const photo = photoOf(floor, () => { if (this.laid === floor) this.lay(floor, t); });
     const look = floor.ground ? floor : { ...t, photo: undefined, pattern: undefined };
     put(this.floorMesh.material, this.markings(look.ground!, look.zone ?? (floor.pattern ? look.ground! : t.zone), look.wood, photo, floor.photo ?? floor.pattern, floor.pattern));
+    this.relieve(floor);
     this.courtColour.copy(average(this.floorMesh.material.map!.image as HTMLCanvasElement));
     if (this.floorMesh.visible) this.glass.uCourt.value = this.floorMesh.material.map;
   }
+  /** Which way the surface of a floor faces, if it has slices of wood or treads that stand up. */
+  private relieve(floor: Floor): void {
+    const m = this.floorMesh.material, show = (t: Texture | null) => { if (!m.normalMap !== !t) m.needsUpdate = true; m.normalMap = t; };
+    if (!floor.photo?.relief) { show(null); return; }
+    const known = this.reliefs.get(floor.id);
+    if (known) { show(known); return; }
+    show(null);
+    new TextureLoader().load(`./floors/${floor.id}-n.webp`, (t) => {
+      // Laid like the photograph: square on the court, from its far edge.
+      const across = floor.photo!.tiles, along = (across * ROOM.depth) / 2.7;
+      t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(across, along); t.offset.y = -along % 1; t.anisotropy = 4;
+      this.reliefs.set(floor.id, t);
+      if (this.laid === floor) show(t);
+    });
+  }
+  private readonly reliefs = new Map<string, Texture>();
   private laid: Floor | null = null;
 
   constructor() {
