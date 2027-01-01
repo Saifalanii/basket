@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  BALL_R, PANE, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, HOLE, LID, lidCurve, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, waterAt,
+  BALL_R, PANE, BOARD, BOARD_OUTLINE, CASE, FRONT_Z, GRAVITY, GUST, LID, lidCurve, METRES, NECK, PHYSICS_DT, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, TURN_SCALE, waterAt,
 } from './dimensions.ts';
 import { Net, type NetBall } from './net.ts';
 
@@ -437,7 +437,7 @@ export class World {
     if (this.turning > 0) this.swing();
     const gust = this.wind > 0 ? this.gust : 0;
     // It pushes a ball in the air to the right, most of all in front of the hole. On the floor the ball stays put.
-    if (gust > 0 && !this.grounded) vel.x += gust * (WIND.all + WIND.near * Math.exp(-((pos.y - HOLE.y) ** 2 + (pos.z - HOLE.z) ** 2) / 0.35) * Math.max(0, 1 - (pos.x + 1) / 1.6)) * STEP;
+    if (gust > 0 && !this.grounded) vel.x += gust * (WIND.all + WIND.near * Math.exp(-((pos.y - GUST.y) ** 2 + (pos.z - GUST.z) ** 2) / 0.35) * Math.max(0, 1 - (pos.x + 1) / 1.6)) * STEP;
     // Only below the hoop, so that a ball on the rim is left to real forces, and never on a
     // sea, where the ball is in the air all the time and would be thrown about.
     if (this.shot || this.springy || this.open || pos.y > RIM.y - BALL_R) this.steer = 0;

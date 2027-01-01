@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { BALL_R, PANE, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, HOLE, NET_COLS, NET_LENGTH, NET_ROWS } from '../src/physics/dimensions.ts';
+import { BALL_R, PANE, BOARD, GRAVITY, METRES, RIM, RIM_R, RIM_TUBE, ROOM, sideAt, GUST, NET_COLS, NET_LENGTH, NET_ROWS } from '../src/physics/dimensions.ts';
 import { ROLL_PULL, World } from '../src/physics/world.ts';
 
 /** Small seeded generator, so failures repeat. */
@@ -315,7 +315,7 @@ test('the wind carries a ball in the air a little to the right, most in front of
     return w.pos.x + 0.4;
   };
   assert.equal(drift(0, 0.8, -0.85, 0, 120), 0);
-  const far = drift(1, 1.6, -0.3, 0, 100), near = drift(1, HOLE.y, HOLE.z, 3, 100);
+  const far = drift(1, 1.6, -0.3, 0, 100), near = drift(1, GUST.y, GUST.z, 3, 100);
   assert.ok(far > 0.01 && near > far * 1.3 && near < 0.3, `${far} ${near}`);
   assert.ok(Math.abs(drift(1, ROOM.floor + BALL_R, -0.4, 0, 960)) < 0.03);
 });

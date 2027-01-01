@@ -74,7 +74,9 @@ export const NET_LENGTH = 0.42;
 export const CASE = { foot: 0.54, deep: 0.54, shallow: 0.16 };
 
 /** The hole that the cat cuts into the left wall. The ball is a little too large for it. */
-export const HOLE = { y: -0.55, z: -1.5, r: 0.2 };
+export const HOLE = { y: -1.4, z: -1.25, r: 0.2 };
+/** Where the wind from it is strongest: it blows up into the room. */
+export const GUST = { y: -0.55, z: -1.5 };
 
 /** How high the water of High Tide stands over the court: from its start (0) to just under the net (1), or over the hoop. */
 export const waterAt = (part: number): number => -0.1 + (RIM.y - 1.05 - ROOM.floor + 0.1) * part;

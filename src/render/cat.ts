@@ -157,7 +157,7 @@ export class CatView {
       }
       if (f.t < 1) f.t = Math.min(1, f.t + dt / f.long);
       const k = f.t, w = f.turn, x = -1 + 1.95 * k;
-      A.set(x, HOLE.y + f.y * k * 2 + 0.09 * Math.sin(k * 11 + w) - 0.75 * k * k, HOLE.z + f.z * k + 0.08 * Math.cos(k * 8 + w));
+      A.set(x, HOLE.y + f.y * k * 2 + 0.09 * Math.sin(k * 11 + w) + 1.1 * k - 0.6 * k * k, HOLE.z + f.z * k + 0.08 * Math.cos(k * 8 + w));
       Q.setFromEuler(E.set(w + k * 9, w * 2 + k * 6, k * 13 + w, 'XYZ'));
       const s = f.t < 1 ? f.size * smooth(0, 0.08, k) * (1 - smooth(0.86, 1, k)) : 0;
       this.leaves.setMatrixAt(i, M.compose(A, Q, ONE.setScalar(s)));
