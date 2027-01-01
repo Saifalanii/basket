@@ -99,8 +99,8 @@ def drips(mask, count, long, wide, seed):
 for a in [(120, 330, 190, '#d3238c', .85, 1), (905, 330, 200, '#1e8fd6', .85, 2), (150, 740, 210, '#1677c9', .8, 3), (890, 760, 210, '#d9287f', .8, 4),
           (512, 215, 250, '#5b2bc0', .8, 5), (330, 860, 150, '#17a6a0', .6, 6), (700, 880, 150, '#f07b1e', .55, 7), (300, 230, 110, '#14a3b8', .55, 8), (735, 225, 110, '#e8468a', .55, 9)]:
     fog(*a)
-# Small tags by others, whole, in the corners that are left.
-for text, x, y, size, turn, colour, k in [('swish', 140, 262, 84, 22, '#f4efe6', .75), ('pocket', 690, 262, 66, -22, '#f4efe6', .75), ('23', 830, 700, 84, 8, '#ffd33a', .85), ('hoops', 82, 712, 70, -8, '#f4efe6', .7)]:
+# A small tag by someone else.
+for text, x, y, size, turn, colour, k in [('23', 806, 700, 84, 8, '#ffd33a', .85)]:
     f = ImageFont.truetype(hand, size * 2)
     im = Image.new('L', (900, 500)); ImageDraw.Draw(im).text((40, 40), text, font=f, fill=255)
     im = im.rotate(turn, expand=True, resample=Image.BICUBIC); big = Image.new('L', (N, N)); big.paste(im, (x * 2 - 40, y * 2 - 120)); lay(soft(np.asarray(big) > 127, 2), colour, k)
@@ -143,7 +143,7 @@ for i in order:
 # ---- The crown, clear above the square ----
 cx, base = 1024, 684
 pts = [(-330, 0), (-400, -236), (-222, -118), (-176, -340), (-70, -140), (14, -392), (70, -150), (190, -318), (216, -120), (384, -272), (330, 0), (160, 26), (0, 34), (-160, 26)]
-tilt = np.radians(-4); pts = [(x * np.cos(tilt) - y * np.sin(tilt), x * np.sin(tilt) + y * np.cos(tilt)) for x, y in (np.array(pts) * 0.80)]  # drawn in one go, by hand
+tilt = np.radians(-4); pts = [(x * np.cos(tilt) - y * np.sin(tilt), x * np.sin(tilt) + y * np.cos(tilt)) for x, y in (np.array(pts) * 0.75)]  # drawn in one go, by hand
 im = Image.new('L', (N, N)); ImageDraw.Draw(im).polygon([(cx + x, base + y) for x, y in pts], fill=255)
 m = wobble(soft(away(np.asarray(im) > 127) < 6, 6) > .5, 4, 90)
 for x, y in (pts[1], pts[3], pts[5], pts[7], pts[9]): m |= np.hypot(xx - cx - x, yy - base - y + 4) < 21 + 3 * noise(30, 95)

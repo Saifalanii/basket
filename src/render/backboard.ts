@@ -33,7 +33,8 @@ function shaded(m: MeshStandardMaterial, square: Color | null): void {
   const own = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     own.call(m, s, r);
-    if (square) { s.uniforms.uSquare = { value: square }; s.uniforms.uOld = OLD; }
+    if (square) s.uniforms.uSquare = { value: square };
+    s.uniforms.uOld = OLD;
     s.vertexShader = `attribute float open; varying float vOpen; varying vec3 vFlat;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOpen = open; vFlat = position;');
     s.fragmentShader = `varying float vOpen; varying vec3 vFlat; uniform vec3 uSquare; uniform float uOld;
       float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -67,6 +68,7 @@ export class Backboard {
   private readonly steel = new MeshStandardMaterial({ color: '#c3c7d0', roughness: 0.55, metalness: 0.35 });
   private readonly parts: Partial<Record<Part, Mesh<BufferGeometry, MeshStandardMaterial>>> = {};
   private readonly square = new Color();
+  private rust: Texture | null = null;
   readonly paint: MeshStandardMaterial;
   readonly plate: MeshStandardMaterial;
 
@@ -99,7 +101,10 @@ export class Backboard {
     const wood = b.finish === 'wood', glass = b.finish === 'glass', { face, lip, flat, cut } = this.parts;
     this.square.set(b.square ?? b.frame);
     OLD.value = b.square ? 1 : 0;
-    this.trim.color.set(glass ? '#e9ebf0' : b.frame);
+    // A worn frame has a picture of its own.
+    if (b.worn && !this.rust) { this.rust = new TextureLoader().load(`./${b.worn}`); this.rust.wrapS = this.rust.wrapT = RepeatWrapping; this.rust.repeat.set(1 / 1.6, 1 / 1.6); this.rust.offset.set(0.5, 0.2); this.rust.colorSpace = SRGBColorSpace; this.rust.anisotropy = 8; }
+    if (!!b.worn !== !!this.trim.map) { this.trim.map = b.worn ? this.rust : null; this.trim.needsUpdate = true; }
+    this.trim.color.set(glass ? '#e9ebf0' : b.worn ? '#ffffff' : b.frame);
     if (!face || !lip || !flat || !cut) return;
     face.visible = lip.visible = !wood; flat.visible = cut.visible = wood;
   }
