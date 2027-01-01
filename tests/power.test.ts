@@ -416,7 +416,7 @@ test('every gift opens, whatever the dice say', () => {
   assert.equal(seen.size, 5);
 });
 
-test('a lost run can be rescued once, and goes on where it was', () => {
+test('a lost run can be rescued, and goes on where it was', () => {
   const s = new PowerSession(() => 0.1);
   score(s);
   const at = s.roundScore;
@@ -424,7 +424,7 @@ test('a lost run can be rescued once, and goes on where it was', () => {
   s.tick(31);
   assert.ok(s.over);
   assert.equal(s.rescue('coin'), 'heads');
-  assert.ok(s.rescued);
+  assert.deepEqual(s.rescues, ['balloon', 'cookie']);
   assert.ok(s.revive('heads'));
   assert.deepEqual([s.over, s.timeLeft, s.roundScore, s.round], [false, 10, at, 1]);
   s.tick(11);
@@ -443,6 +443,7 @@ test('a coin is fair, and two cookies out of three bring time, as do four balloo
   const N = 200, s = new PowerSession();
   let at = 0;
   Object.assign(s, { random: () => (at++ % N) / N });
+  s.round = 3;
   const good = (kind: 'coin' | 'cookie' | 'balloon') => Array.from({ length: N }, () => s.rescue(kind)).filter((f) => FATE_SECONDS[f]).length / N;
   assert.equal(good('coin'), 0.5);
   assert.equal(good('cookie'), 0.66);
@@ -462,8 +463,9 @@ test('a rescue is paid with what the run has earned, never from the bank', () =>
   assert.ok(run.payRescue('coin'));
   assert.equal(run.coins, 40);
   run.coins = 5000;
-  run.rescued = true;
+  run.used.add('coin');
   assert.equal(run.payRescue('coin'), false, 'once a run');
+  assert.ok(run.payRescue('cookie'), 'but the others are left');
   run.coins = 40;
   // What is left goes to the bank, once.
   assert.equal(p.deposit(run), 40);
@@ -480,6 +482,41 @@ test('the cookie that gives the coins back gives back what was paid', () => {
   assert.equal(run.coins, 500);
   assert.equal(run.rescue('cookie'), 'refund');
   assert.equal(run.coins, 800);
+  assert.equal(run.rescuePrice('coin'), 200, 'and nothing gets dearer');
+});
+
+test('once a rescue fails the others cost half more, for the rest of the run', () => {
+  const run = new PowerSession(() => 0.9);
+  run.round = 8;
+  const prices = () => (['coin', 'balloon', 'cookie'] as const).map((k) => run.rescuePrice(k));
+  assert.deepEqual(prices(), [550, 690, 830]);
+  assert.equal(run.rescue('coin'), 'tails');
+  assert.deepEqual(prices(), [825, 1035, 1245]);
+  assert.equal(run.cheapest(), 1035);
+  assert.equal(run.rescue('balloon'), 'empty');
+  assert.equal(run.rescuePrice('cookie'), 1245, 'only once');
+  run.rescue('cookie');
+  assert.equal(run.cheapest(), null);
+});
+
+test('a cookie can take the run back to half the way, and the best round still counts', () => {
+  const run = new PowerSession(() => 0.7);
+  run.round = 3;
+  assert.equal(run.rescue('cookie'), 'luck', 'too early to be of use');
+  run.round = 9;
+  run.coins = 70;
+  run.active.add('rim');
+  run.roundScore = 5;
+  run.tick(31);
+  assert.ok(run.over);
+  assert.equal(run.rescue('cookie'), 'back');
+  assert.ok(run.revive('back'));
+  assert.deepEqual([run.round, run.roundScore, run.timeLeft, run.coins, run.over, run.active.size], [4, 0, secondsOf(4), 70, false, 0]);
+  assert.equal(run.result, 8);
+  for (let r = 4; r < 9; r++) { while (!run.resting) score(run); run.next(); }
+  assert.deepEqual([run.round, run.result], [9, 8]);
+  while (!run.resting) score(run);
+  assert.equal(run.result, 9);
 });
 
 test('what is unlocked is new until it has been looked at, but nothing is new at first', () => {

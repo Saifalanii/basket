@@ -44,19 +44,23 @@ const STORM_SECONDS = 60;
 const DEARER = 0.1;
 const dearer = (price: number, round: number, by = DEARER): number => Math.round(price * (1 + (round - 1) * by) / 10) * 10;
 
-/** When the clock has run out: one way back into the round for each run, paid with what this run has earned. */
+/** When the clock has run out: three ways back into the game, each of them once a run, paid with what this run has earned. */
 export type Rescue = 'coin' | 'cookie' | 'balloon';
-export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund' | 'empty';
-/**
- * Prices, and how much of them is added each round. Set by simulated runs: a good player who saves can pay
- * four times out of five, one who spends in the shop every other time.
- */
+export type Fate = 'heads' | 'tails' | 'more' | 'big' | 'triple' | 'luck' | 'refund' | 'empty' | 'back';
+/** Prices, and how much of them is added each round. */
 const RESCUES: Record<Rescue, number> = { coin: 200, balloon: 250, cookie: 300 };
 const RESCUE_DEARER = 0.25;
+/** Once one has failed, the others cost this many times as much for the rest of the run. */
+const AFTER_A_LOSS = 1.5;
 /** Seconds that each fate puts on the clock. The rest end the run. */
 export const FATE_SECONDS: Partial<Record<Fate, number>> = { heads: 10, more: 10, big: 15, triple: 5 };
+/** Whether the run goes on. */
+export const saves = (fate: Fate): boolean => fate === 'back' || !!FATE_SECONDS[fate];
+/** From this round on a cookie can take the run back to half the way it has come. Before that it would be no use. */
+export const BACK_FROM = 4;
+export const backTo = (round: number): number => Math.floor(round / 2);
 /** What is in the cookies, out of a hundred. */
-const COOKIES: [Fate, number][] = [['more', 28], ['big', 16], ['triple', 22], ['luck', 22], ['refund', 12]];
+const COOKIES: [Fate, number][] = [['more', 28], ['big', 16], ['triple', 22], ['back', 17], ['luck', 11], ['refund', 6]];
 
 /** What is in the balloons. Which is which is not known. */
 export const BALLOONS: Fate[] = ['more', 'more', 'big', 'triple', 'empty', 'empty'];
@@ -148,7 +152,9 @@ export class PowerSession extends Session {
   get twist(): Twist | null { return twistOf(this.round); }
   get slide(): [reach: number, seconds: number] | null { return this.active.has('freeze') ? null : slideOf(this.round); }
   /** Rounds survived. */
-  override get result(): number { return this.round - (this.resting ? 0 : 1); }
+  override get result(): number { return Math.max(this.furthest, this.round - (this.resting ? 0 : 1)); }
+  /** Rounds survived before the run was taken back. */
+  private furthest = 0;
 
   protected override pay(points: number): { points: number; coins: number } {
     let won = points + (this.hot ? HOT_POINTS : 0) + (this.offBoard && this.active.has('board') ? BOARD_POINTS : 0);
@@ -288,12 +294,18 @@ export class PowerSession extends Session {
 
   /** The next basket counts triple. */
   triple = false;
-  /** A run is saved only once. */
-  rescued = false;
-  rescuePrice(kind: Rescue, round = this.round): number { return dearer(RESCUES[kind], round, RESCUE_DEARER); }
+  /** What has been tried in this run. */
+  readonly used = new Set<Rescue>();
+  /** One has failed, so the others cost more. */
+  failed = false;
+  get rescues(): Rescue[] { return (Object.keys(RESCUES) as Rescue[]).filter((kind) => !this.used.has(kind)); }
+  /** The cheapest that is left, or null. */
+  cheapest(round = this.round): number | null { return this.rescues.length ? Math.min(...this.rescues.map((kind) => this.rescuePrice(kind, round))) : null; }
+  usualPrice(kind: Rescue, round = this.round): number { return dearer(RESCUES[kind], round, RESCUE_DEARER); }
+  rescuePrice(kind: Rescue, round = this.round): number { return this.usualPrice(kind, round) * (this.failed ? AFTER_A_LOSS : 1); }
   payRescue(kind: Rescue): boolean {
     const price = this.rescuePrice(kind);
-    if (this.rescued || price > this.coins) return false;
+    if (this.used.has(kind) || price > this.coins) return false;
     this.coins -= price;
     this.paid = price;
     return true;
@@ -310,22 +322,32 @@ export class PowerSession extends Session {
   clawed = 0;
   /** Toss the coin, open the cookie, or pop a balloon. */
   rescue(kind: Rescue): Fate {
-    this.rescued = true;
+    this.used.add(kind);
+    const fate = this.draw(kind);
+    // Who gets the coins back has lost nothing.
+    if (fate === 'refund') { this.coins += this.paid; this.paid = 0; } else if (!saves(fate)) this.failed = true;
+    return fate;
+  }
+  private draw(kind: Rescue): Fate {
     if (kind === 'cookie') this.cookies++;
     let at = this.random() * 100;
     if (kind === 'coin') return at < 50 ? 'heads' : 'tails';
     if (kind === 'balloon') { this.popped++; return BALLOONS[Math.min(BALLOONS.length - 1, Math.floor((at / 100) * BALLOONS.length))]; }
     const fate = (COOKIES.find(([, share]) => (at -= share) < 0) ?? COOKIES[0])[0];
-    if (fate === 'refund') { this.coins += this.paid; this.paid = 0; }
-    return fate;
+    return fate === 'back' && this.round < BACK_FROM ? 'luck' : fate;
   }
 
   /** Back into the round, if fate has it so. */
   revive(fate: Fate): boolean {
-    const seconds = FATE_SECONDS[fate];
-    if (!this.over || !seconds) return false;
+    if (!this.over || !saves(fate)) return false;
     this.over = this.overtime = this.inFlight = false;
-    this.timeLeft = seconds;
+    if (fate === 'back') {
+      this.furthest = this.result;
+      this.bought = [];
+      this.enter(backTo(this.round));
+      return true;
+    }
+    this.timeLeft = FATE_SECONDS[fate]!;
     this.charge = 0;
     this.calm = STORM.first;
     if (fate === 'big') this.active.add('rim');
@@ -380,9 +402,12 @@ export class PowerSession extends Session {
   }
 
   next(): void {
-    if (!this.resting) return;
+    if (this.resting) this.enter(this.round + 1);
+  }
+
+  private enter(round: number): void {
     this.resting = this.overtime = false;
-    this.round++;
+    this.round = round;
     this.roundScore = 0;
     this.active.clear();
     for (const id of this.bought) this.active.add(id);

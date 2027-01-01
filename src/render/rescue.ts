@@ -3,7 +3,7 @@ import {
   PlaneGeometry, Quaternion, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
 import { balloon, Burst, HUES, Thread, TIE } from './balloon.ts';
-import { FATE_SECONDS, type Fate, type Rescue } from '../game/power.ts';
+import { saves, type Fate, type Rescue } from '../game/power.ts';
 import { ROOM } from '../physics/dimensions.ts';
 
 /** What the paper in a cookie says. The last line is what it means. */
@@ -11,6 +11,7 @@ export const FORTUNES: Partial<Record<Fate, [string, string]>> = {
   more: ['The clock smiles on you', '10 more seconds'],
   big: ['A wide door opens', '15 more seconds and a bigger rim'],
   triple: ['One shot is worth three', '5 seconds. The next basket counts triple'],
+  back: ['Time turns back', 'Play on from an earlier round'],
   luck: ['Better luck next time', 'No more seconds in this one'],
   refund: ['What you give comes back', 'Your coins, but not your time'],
 };
@@ -423,7 +424,7 @@ export class RescueView {
   get showing(): boolean { return this.kind !== null; }
 
   private write(fate: Fate): void {
-    const [line, meaning] = FORTUNES[fate]!, { material } = this.slip, good = !!FATE_SECONDS[fate];
+    const [line, meaning] = FORTUNES[fate]!, { material } = this.slip, good = saves(fate);
     material.map?.dispose();
     material.map = canvasOf(1024, 330, (c) => {
       c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 1024, 330);
@@ -546,7 +547,7 @@ export class RescueView {
   }
 
   private letter(fate: Fate): void {
-    const [big, small] = PRIZES[fate]!, { material } = this.word, good = !!FATE_SECONDS[fate];
+    const [big, small] = PRIZES[fate]!, { material } = this.word, good = saves(fate);
     material.map?.dispose();
     material.map = canvasOf(1024, 512, (c) => {
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';

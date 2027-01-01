@@ -19,7 +19,7 @@ import { EndlessSession, FIRST_STEP, LIVES } from '../game/endless.ts';
 import { PANES, PAPER, ShatterSession, WORN } from '../game/glass.ts';
 import { TideSession } from '../game/tide.ts';
 import { PracticeSession } from '../game/practice.ts';
-import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, FATE_SECONDS, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
+import { FIRST_TWIST, LATE_SECONDS, MISS_SECONDS, MORE_SECONDS, PowerSession, secondsOf, SLOTS, targetOf, twistOf, saves, BACK_FROM, backTo, type Fate, type Grabbed, type PowerId, type Rescue, type Twist } from '../game/power.ts';
 import { JOURNEY, STARS_TO_GO_ON } from '../game/journey.ts';
 import { CHALLENGES, MODES, type Award, type Challenge, type ModeId, type Session } from '../game/rules.ts';
 
@@ -1449,7 +1449,7 @@ export class UI {
       [BALL, 'Bring the number to zero', 'It shows the points you still need.', chips('30 seconds', `Miss: \u2212${MISS_SECONDS} seconds`)],
       [svg(TWIST_ICONS.storm), `From round ${FIRST_TWIST} it gets harder`, '', dangers],
       [svg(PRIZE_ICON), 'Hit the prizes in the air', 'Wait until one is over the hoop.', chips('Score too: double prize', 'Miss: costs nothing')],
-      [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'A rescue')],
+      [COIN, 'Baskets earn coins', 'Spend them between rounds.', chips('Power-ups', 'Three rescues')],
     ]);
   }
 
@@ -1503,28 +1503,31 @@ export class UI {
 
   /** Spend or save: how far these coins go towards a second try in the next round. */
   private saving(run: PowerSession): HTMLElement {
-    if (run.rescued) return h('p', { cls: 'saving' }, h('b', {}, 'Rescue', h('em', {}, 'Used')));
-    const price = run.rescuePrice('coin', run.round + 1), short = price - run.coins;
+    const price = run.cheapest(run.round + 1);
+    if (price === null) return h('p', { cls: 'saving' }, h('b', {}, 'Rescues', h('em', {}, 'All used')));
+    const short = price - run.coins;
     return h('p', { cls: `saving${short > 0 ? '' : ' enough'}` }, h('b', {}, 'Rescue if you lose', coins(price)),
       h('span', { role: 'img', 'aria-label': `${run.coins} of ${price} coins`, style: `--k:${Math.min(1, run.coins / price)}` }),
       short > 0 ? `${short} coins to go` : 'You have enough');
   }
 
-  /** The clock has run out. Without enough coins it still shows what a second try costs. `choose` gets null for no, thanks. */
+  /** The clock has run out. Without enough coins it still shows what a rescue costs. `choose` gets null for no, thanks. */
   rescue(run: PowerSession, choose: (kind: Rescue | null) => void): void {
-    const purse = run.coins, short = run.rescuePrice('coin') - purse;
+    const purse = run.coins, short = run.cheapest()! - purse, last = run.rescues.length === 1;
     let kind: Rescue | null = null;
     const offer = (id: Rescue, icon: string, name: string, line: string) => {
-      const price = run.rescuePrice(id), i = h('i');
+      const price = run.rescuePrice(id), used = run.used.has(id), i = h('i');
       i.innerHTML = icon;
-      return h('button', { cls: 'ware', 'data-rescue': id, disabled: price > purse ? '' : null, onclick: () => { this.act.tap(); kind = id; d.close(); } },
-        i, h('div', {}, h('b', {}, name), h('p', {}, line)), coins(price));
+      return h('button', { cls: 'ware', 'data-rescue': id, disabled: used || price > purse ? '' : null, onclick: () => { this.act.tap(); kind = id; d.close(); } },
+        i, h('div', {}, h('b', {}, name), h('p', {}, line)),
+        used ? h('span', { cls: 'done' }, 'Used') : h('span', { cls: 'cost' }, run.failed && h('s', {}, String(run.usualPrice(id))), coins(price)));
     };
     const d = this.sheet(short > 0 ? 'Out of time' : 'Not over yet?', [
-      h('div', { cls: 'purse' }, coins(purse), h('div', {}, h('b', {}, short > 0 ? `${short} coins short` : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`), h('p', {}, short > 0 ? 'Save some in the shop next time.' : 'One second try in a run.'))),
+      h('div', { cls: 'purse' }, coins(purse), h('div', {}, h('b', {}, short > 0 ? `${short} coins short` : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`),
+        h('p', {}, short > 0 ? 'Save some in the shop next time.' : last ? 'This is your last rescue.' : run.failed ? 'One failed, so these cost more.' : 'If one fails, the others cost half more.'))),
       offer('coin', COIN, 'Coin toss', 'Flick it. Heads gives you 10 seconds'),
       offer('balloon', svg(BALLOON), 'Balloons', 'Pop one of six. Four hold a prize, two are empty'),
-      offer('cookie', svg(COOKIE), 'Fortune cookie', 'Slice it. More time, a triple basket or bad luck'),
+      offer('cookie', svg(COOKIE), 'Fortune cookie', run.round < BACK_FROM ? 'Slice it. More time, a triple basket or bad luck' : `Slice it. More time, or even back to round ${backTo(run.round)}`),
       h('div', { cls: 'stack' }, h('button', { cls: short > 0 ? 'primary' : 'secondary', id: 'no-rescue', onclick: () => { this.act.tap(); d.close(); } }, short > 0 ? 'See results' : 'No thanks, end the run')),
     ], { close: null, id: 'rescue', onclose: () => choose(kind) });
   }
@@ -1533,11 +1536,11 @@ export class UI {
   rescuing(on: boolean): void { this.screens.hud.classList.toggle('rescuing', on); }
 
   /** What came of it, until the next tap. */
-  fate(fate: Fate, run: PowerSession): void {
-    const good = !!FATE_SECONDS[fate], needs = `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`;
+  fate(fate: Fate, run: PowerSession, kind: Rescue): void {
+    const good = saves(fate), needs = fate === 'back' ? `Back to round ${backTo(run.round)}` : `${run.toGo} point${run.toGo === 1 ? '' : 's'} to go`;
     const said = fate === 'heads' ? 'Heads! 10 more seconds' : fate === 'tails' ? 'Tails. No more seconds' : '';
     this.ready([said, good && needs].filter(Boolean).join('\n'), good ? 'Tap to play on' : 'Tap to go on');
-    if (!said) this.beginEl.append(h('span', { cls: 'unseen' }, (run.popped ? PRIZES : FORTUNES)[fate]!.filter(Boolean).join('. ')));
+    if (!said) this.beginEl.append(h('span', { cls: 'unseen' }, (kind === 'balloon' ? PRIZES : FORTUNES)[fate]!.filter(Boolean).join('. ')));
   }
 
   private upNext(run: PowerSession): HTMLElement {

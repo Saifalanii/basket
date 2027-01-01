@@ -358,7 +358,7 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 
 /* The rescue in Power Play. */
 
-#rescue .ware { min-height: 84px; }
+#rescue .ware { min-height: 84px; } .cost { flex: none; display: grid; justify-items: end; gap: 3px; } .cost s { font: 700 17px/1 var(--big); color: var(--dim); } .ware .done { flex: none; }
 #hud.rescuing > .pause, #hud.rescuing > .level, #hud.rescuing > .helping, #hud.rescuing > .score, #hud.rescuing > .foot { visibility: hidden; }
 #hud.rescuing .begin { touch-action: none; }
 #hud.rescuing .begin div { bottom: 15%; }

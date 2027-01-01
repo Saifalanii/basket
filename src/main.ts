@@ -13,7 +13,7 @@ import { HIGH, NARROWER, PAPER, ShatterSession, WORN } from './game/glass.ts';
 import { TideSession } from './game/tide.ts';
 import { PracticeSession } from './game/practice.ts';
 import type { Prize } from './game/prizes.ts';
-import { MISS_SECONDS, SHOCK_SECONDS, FATE_SECONDS, ICE, PowerSession, type Fate, type Rescue, type Twist } from './game/power.ts';
+import { MISS_SECONDS, SHOCK_SECONDS, ICE, PowerSession, saves, type Fate, type Rescue, type Twist } from './game/power.ts';
 import { ShotTracker } from './game/shot.ts';
 import { DEFAULT_FLICK, NEUTRAL_DOWN } from './input/interpreter.ts';
 import { learnFlick, type Habit } from './input/learner.ts';
@@ -558,22 +558,22 @@ const TWIST_LINES: Record<Twist, string> = { slide: 'The hoop moves', storm: 'St
 /** Between two rounds of Power Play. */
 function openShop(run: PowerSession): void {
   state = 'shop';
-  ui.shop(run, () => {
-    run.next();
-    // The hoop is hung anew in the middle, and only then starts to slide.
-    world.centreHoop();
-    sizeHoop(run.active.has('rim') ? BIG_RIM_R : run.twist === 'small' ? SMALL_RIM_R : USUAL_RIM_R);
-    stage.setRail(!!run.slide);
-    if (run.twist === 'fog') stage.weather.fog.fill(0.3);
-    world.slideHoop(...(run.slide ?? [0, 0]));
-    if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
-    getReady();
-    ui.resetHud(session!);
-    ui.updateHud(run, true);
-  });
+  ui.shop(run, () => { run.next(); enterRound(run); });
+}
+function enterRound(run: PowerSession): void {
+  // The hoop is hung anew in the middle, and only then starts to slide.
+  world.centreHoop();
+  sizeHoop(run.active.has('rim') ? BIG_RIM_R : run.twist === 'small' ? SMALL_RIM_R : USUAL_RIM_R);
+  stage.setRail(!!run.slide);
+  if (run.twist === 'fog') stage.weather.fog.fill(0.3);
+  world.slideHoop(...(run.slide ?? [0, 0]));
+  if (run.active.has('hot')) { sound.ignite(); stage.fire.goal = 0.4; }
+  getReady();
+  ui.resetHud(run);
+  ui.updateHud(run, true);
 }
 
-// Out of time in Power Play: a coin or a cookie may bring some back, once a run.
+// Out of time in Power Play: a coin, a cookie and a balloon may each bring some back, once a run.
 let chosen: Rescue | null = null;
 let fate: Fate | null = null;
 function offerRescue(run: PowerSession): void {
@@ -600,9 +600,14 @@ function tapRescue(strength = 1): void {
     ui.ready(null);
     stage.rescue.go(fate, strength);
   } else if (stage.rescue.done) {
-    const back = run.revive(fate), wide = fate === 'big';
+    const back = run.revive(fate), wide = fate === 'big', earlier = fate === 'back';
     leaveRescue();
-    if (!back) { endRound(); return; }
+    if (!back) {
+      // Whoever can pay may try another.
+      if ((run.cheapest() ?? Infinity) <= run.coins) offerRescue(run); else endRound();
+      return;
+    }
+    if (earlier) { enterRound(run); return; }
     if (wide) sizeHoop(BIG_RIM_R);
     if (run.heat >= FIRE) stage.fire.goal = 0.4;
     if (run.twist === 'fog') stage.weather.fog.fill(0.3);
@@ -632,9 +637,9 @@ stage.onRescueCue = (cue, level) => sound.rescue(cue, level);
 function tellFate(): void {
   if (state !== 'rescue' || !fate || toldFate || !stage.rescue.done || !(session instanceof PowerSession)) return;
   toldFate = true;
-  const good = !!FATE_SECONDS[fate];
+  const good = saves(fate);
   if (good) { sound.won(); stage.confetti.burst(50); }
-  ui.fate(fate, session);
+  ui.fate(fate, session, chosen!);
 }
 
 /** The practice is done, or skipped. It does not come back by itself. */
@@ -893,7 +898,7 @@ function tick(real: number): number {
     ui.recording(recorder.state === 'on' ? recorder.left : null);
     if (recorder.frame(now(), real, world.pos, world.field)) { ui.recording(null); pause(); return 0; }
     if ((session.over || session.resting) && endingIn < 0) { if (session.resting) sound.won(); endingIn = session.mode === 'glass' || session.mode === 'smash' ? 1.9 : 1; }
-    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else if (session instanceof PowerSession && !session.rescued) offerRescue(session); else endRound(); } }
+    if (endingIn >= 0) { endingIn -= real; if (endingIn < 0) { endingIn = -1; if (session instanceof PowerSession && session.resting) openShop(session); else if (session instanceof PowerSession && session.rescues.length) offerRescue(session); else endRound(); } }
   }
   return alpha;
 }
