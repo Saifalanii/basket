@@ -1600,7 +1600,6 @@ export class UI {
   get clear(): number { return parseFloat(getComputedStyle(this.screens.hud).paddingTop) || 0; }
 
   resetHud(s: Session): void {
-    for (const f of ['word', 'ink', 'edge']) new Image().src = `./combo/${f}.webp`; // there at once when the first is due
     this.shown = { score: -1, left: '-', right: '-' }; // nothing it can ever say, so that what the last game left is cleared
     this.screens.hud.classList.toggle('tide', s instanceof TideSession);
     this.screens.hud.classList.toggle('power', s instanceof PowerSession);
@@ -1712,7 +1711,10 @@ export class UI {
       ], { duration: 520 + (i % 3) * 70, delay: SWELL, fill: 'backwards' });
       return star;
     });
-    const box = h('div', { cls: 'trio', 'aria-hidden': 'true' }, ...stars);
+    const box = h('div', { cls: 'stars', 'aria-hidden': 'true' }, ...stars);
+    // The stars are the colour that the streak had reached.
+    box.classList.toggle('warm', el.classList.contains('warm'));
+    box.classList.toggle('hot', el.classList.contains('hot'));
     el.after(box);
     setTimeout(() => box.remove(), 900);
   }
@@ -1726,11 +1728,13 @@ export class UI {
       if (el.firstChild) this.popCombo();
       return;
     }
+    el.classList.toggle('warm', n >= 5 && n < 10);
+    el.classList.toggle('hot', n >= 10);
     el.getAnimations().forEach((a) => a.cancel());
-    const digits = [...String(n)].map(Number);
-    const number = h('b', { cls: ['', '', 'long', 'longest'][Math.min(3, digits.length)] }, ...[0, ...digits.map((d) => d + 1)].map((at) => h('i', { style: `--at:${at}` })));
+    const number = h('b', { cls: ['', '', 'long', 'longest'][Math.min(3, String(n).length)] }, `×${n}`);
     const fresh = !el.firstChild;
-    if (fresh) el.replaceChildren(h('span'), number); else el.lastChild!.replaceWith(number);
+    if (fresh) el.replaceChildren(h('span', {}, 'Combo'), number, h('i', {}, '✦'), h('i', {}, '✦'), h('i', {}, '✦'));
+    else el.querySelector('b')!.replaceWith(number);
     if (!up) return;
     const pop = [{ transform: 'scale(.3) rotate(-30deg)', easing: 'cubic-bezier(.2,1.4,.4,1)' }, { transform: 'scale(1.3) rotate(8deg)', offset: 0.45 }, { transform: 'scale(.93) rotate(-4deg)', offset: 0.7 }, { transform: 'none' }];
     if (fresh) el.animate(pop, { duration: 480 });

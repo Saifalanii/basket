@@ -125,7 +125,10 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 /* Heads-up display */
 #hud { transition-duration: .2s; }
 #hud .pause { position: absolute; left: 30px; top: calc(var(--top) + 2px); width: 48px; height: 48px; display: grid; place-items: center; filter: drop-shadow(0 3px 0 var(--shade)); }
-#hud .level { position: absolute; right: 14px; top: calc(var(--top) + 4px); width: 64px; height: 56px; padding-top: 1px; border-radius: 15px; background: var(--deep); color: var(--paper); font: 750 12.5px/1 var(--text); white-space: nowrap; }
+#hud .level { position: absolute; right: 14px; top: calc(var(--top) + 4px); width: 64px; height: 56px; padding-top: 1px; color: var(--paper); font: 750 12.5px/1 var(--text); white-space: nowrap; filter: drop-shadow(0 1.5px 0 var(--shade)) drop-shadow(0 0 3px var(--shade)); }
+/* No box behind the bottom numbers: the light only falls away towards them. */
+#hud::after { content: ''; position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; height: 190px; background: linear-gradient(transparent, color-mix(in srgb, var(--shade) 40%, transparent) 55%, color-mix(in srgb, var(--shade) 65%, transparent)); pointer-events: none; }
+#hud.practice::after, #hud.rescuing::after { display: none; }
 #hud .level svg { display: block; width: 27px; height: 27px; margin: 0 auto 2px; fill: currentColor; overflow: visible; }
 #hud .level.set { color: var(--pop); }
 /* Under the Reset tilt button, clear of the score. */
@@ -135,19 +138,19 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .score { font-size: clamp(120px, calc(var(--w) * .38), 168px); text-align: center; margin-top: 4px; font-weight: 900; text-shadow: 0 6px 0 var(--shade); }
 .score b { display: inline-block; font-weight: inherit; }
 /* Below the net, where nothing white sits behind it. */
-.call { position: absolute; left: 0; right: 0; top: 52%; text-align: center; font: 900 40px/1 var(--big); color: var(--pop); text-shadow: 0 0 2px var(--shade), 1.5px 0 0 var(--shade), -1.5px 0 0 var(--shade), 0 -1.5px 0 var(--shade), 0 3px 0 var(--shade); opacity: 0; }
+.call { position: absolute; left: 0; right: 0; top: 52%; text-align: center; font: 900 40px/1 var(--big); color: var(--pop); text-shadow: 0 4px 0 var(--shade), 0 0 3px var(--shade), 0 0 12px var(--shade); opacity: 0; }
 /* Outlined all round, as white alone is lost over surf, snow and clouds. */
 .call { transition: filter .12s; }
 .call.faint { filter: opacity(.3); }
-.call small { display: block; font: 700 16px/1.3 var(--text); letter-spacing: .02em; margin-top: 3px; color: #fff; text-shadow: 1.5px 0px 0 var(--shade), -1.5px 0px 0 var(--shade), 0px 1.5px 0 var(--shade), 0px -1.5px 0 var(--shade), 1.05px 1.05px 0 var(--shade), -1.05px 1.05px 0 var(--shade), 1.05px -1.05px 0 var(--shade), -1.05px -1.05px 0 var(--shade), 0 3px 0 var(--shade), 0 0 5px var(--shade); }
+.call small { display: block; font: 900 23px/1.15 var(--big); margin-top: 4px; color: #fff; text-shadow: 0 2.5px 0 var(--shade), 0 0 3px var(--shade), 0 0 8px var(--shade); }
 /* Clear of the screen's round corners and the home bar. */
 #hud .foot { margin: auto 16px 8px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
-#hud .foot .num { font-size: 58px; font-weight: 900; text-shadow: 0 4px 0 #0f1018; }
-#hud .foot p { font-size: 15px; line-height: 1.2; margin-top: 3px; color: #fff; font-weight: 750; text-shadow: 0 1.5px 0 #0f1018, 0 0 5px #0f1018cc; }
+#hud .foot .num { font-size: 58px; font-weight: 900; text-shadow: 0 5px 0 var(--shade); }
+#hud .foot p { font-size: 15px; line-height: 1.2; margin-top: 3px; color: #fff; font-weight: 750; text-shadow: 0 2px 0 var(--shade), 0 0 6px var(--shade); }
 #hud .foot div:last-child { text-align: right; }
 #hud .foot > div { position: relative; }
 #hud .foot .num { transform-origin: 0 100%; }
-.plus { position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; font: 900 36px/1 var(--big); color: #5dff9b; white-space: nowrap; text-shadow: 0 3px 0 #0f1018; }
+.plus { position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; font: 900 36px/1 var(--big); color: #5dff9b; white-space: nowrap; text-shadow: 0 3px 0 var(--shade); }
 .plus.less { padding: 5px 12px; border-radius: 12px; background: #e0174a; color: #fff; font-size: 30px; text-shadow: none; }
 .begin span { white-space: pre-line; }
 #hud .foot .hurry { color: #fff34d; animation: beat 1s infinite; }
@@ -166,6 +169,7 @@ h1, h2, .num { font-family: var(--big); font-weight: 800; line-height: .86; lett
 .bright .begin p, .bright #menu .version, .bright #results > h2, .bright #results > .versus { color: var(--shade); text-shadow: none; }
 .bright #hud .pause { filter: drop-shadow(0 3px 0 var(--button)); }
 .bright #hud .pause i { border-color: var(--shade); }
+.bright #hud .level { color: var(--shade); filter: drop-shadow(0 1.5px 0 var(--button)); }
 .bright .rec { color: var(--shade); text-shadow: none; }
 
 /* Results */
@@ -370,23 +374,30 @@ dialog .build { margin: 6px 0 0; padding: 12px 0; text-align: center; font-size:
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Baskets in a row: below the score and left of the board, where nothing else is written. */
-.combo { position: absolute; left: 3px; top: calc(var(--top) + 122px); width: 106px; }
+.combo { position: absolute; left: 10px; top: calc(var(--top) + 122px); width: 112px; rotate: -8deg; --hot: #ffd93d; }
 .combo:empty { display: none; }
-.combo span { display: block; aspect-ratio: 447 / 211; background: url('/combo/word.webp') center / 100% 100%; }
+.combo span { position: relative; z-index: 1; display: block; font: 900 30px/1 var(--big); color: #fff; text-transform: uppercase; text-shadow: 0 3px 0 var(--shade); }
+.combo b { position: relative; isolation: isolate; display: block; width: max-content; padding-left: 8px; margin-top: -2px; font: 900 78px/.86 var(--big); color: var(--hot); text-shadow: 0 5px 0 var(--shade); transform-origin: 45% 60%; }
+.combo b.long { font-size: 62px; padding-left: 2px; } .combo b.longest { font-size: 48px; padding-left: 2px; }
+/* A glow that breathes behind the number. */
+.combo b::before { content: ''; position: absolute; z-index: -1; inset: -12px -14px; background: radial-gradient(closest-side, var(--hot), transparent); opacity: .5; animation: breathe 1.1s infinite alternate ease-in-out; }
+.combo i { position: absolute; color: var(--hot); font: 400 20px/1 var(--text); font-style: normal; filter: drop-shadow(0 2px 0 var(--shade)); animation: twinkle .9s infinite alternate ease-in-out; }
+.combo i:nth-of-type(1) { left: 96px; top: 2px; }
+.combo i:nth-of-type(2) { left: 104px; top: 52px; font-size: 14px; animation-delay: -.5s; }
+.combo i:nth-of-type(3) { left: -4px; top: 64px; font-size: 12px; animation-delay: -.25s; }
+.combo i:nth-of-type(n+2) { display: none; }
+/* It heats up: more sparks, and it will not keep still. */
+.combo.warm, .stars.warm { --hot: #ff9a2e; } .combo.hot, .stars.hot { --hot: #ff5fd0; }
+.combo.warm i:nth-of-type(2), .combo.hot i { display: block; }
+.combo.warm b { animation: shake .36s infinite linear; } .combo.hot b { animation: shake .26s infinite linear; }
+@media (prefers-reduced-motion: reduce) { .combo b, .combo b::before, .combo i { animation: none !important; } }
+@keyframes breathe { to { opacity: .85; transform: scale(1.18); } }
+@keyframes twinkle { from { transform: scale(.7) rotate(0deg); } to { transform: scale(1.25) rotate(70deg); } }
+@keyframes shake { 0%, 100% { translate: 0; rotate: 0deg; } 25% { translate: 1px -1px; rotate: 2deg; } 75% { translate: -1px 1px; rotate: -2deg; } }
 /* From the middle of the sign. */
 .stars { position: absolute; left: 44px; top: calc(var(--top) + 158px); }
 .stars i { position: absolute; width: 22px; height: 22px; margin: -11px; }
-.stars svg { display: block; fill: #ffc22e; stroke: #1b0f38; stroke-width: 1.6; overflow: visible; }
-/* Eleven square cells: the x and ten digits. The pale edges of all go behind the ink of all. */
-.combo b { position: relative; isolation: isolate; display: flex; margin: -11px 0 0 12px; transform-origin: 40% 50%; }
-.combo i { --cell: 50px; position: relative; width: var(--cell); height: var(--cell); margin-right: -23px; }
-.combo i::before, .combo i::after { content: ''; position: absolute; inset: 0; background: url('/combo/ink.webp') calc(var(--at) * -1 * var(--cell)) 0 / calc(var(--cell) * 11) 100%; }
-.combo i::before { z-index: -1; background-image: url('/combo/edge.webp'); }
-/* Two figures are smaller, so that they end before the board begins. */
-.combo .long { margin: -7px 0 0 5px; }
-.combo .long i { --cell: 42px; margin-right: -19.300px; }
-.combo .longest { margin: -3px 0 0 3px; }
-.combo .longest i { --cell: 33px; margin-right: -15.200px; }
+.stars svg { display: block; fill: var(--hot, #ffc22e); stroke: #1b0f38; stroke-width: 1.6; overflow: visible; }
 /* High Tide has a smaller case, so the board is nearer to the edge. */
 .tide .combo { transform-origin: 0 0; scale: .8; }
 .short .combo { transform-origin: 0 0; scale: .9; top: calc(var(--top) + 96px); }
