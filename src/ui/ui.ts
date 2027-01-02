@@ -1853,9 +1853,9 @@ export class UI {
     const next = c && s.won ? CHALLENGES[CHALLENGES.indexOf(c) + 1] : null;
     const fact = (v: string | number, label: string) => h('div', {}, h('div', { cls: 'num' }, String(v)), h('p', {}, label));
 
-    /** Out on the Journey: the place where this was, with the way back to the map and its challenges. */
+    /** In a place of the Journey: its challenges, and the way back. Only Classic goes back to the map, the other games to the menu. */
     const here = c ? undefined : JOURNEY.find((x) => x.place === this.progress.data.place)?.place;
-    const back = !!here && h('button', { cls: 'secondary back', id: 'to-places', 'aria-label': 'Back to the places', onclick: () => { act.tap(); act.menu(); this.journey(here); } });
+    const back = !!here && h('button', { cls: 'secondary back', id: 'to-places', 'aria-label': s.mode === 'classic' ? 'Back to the places' : 'Back to the menu', onclick: () => { act.tap(); act.menu(); if (s.mode === 'classic') this.journey(here); } });
     const win = !!here && h('button', { cls: 'secondary', id: 'to-win', onclick: () => { act.tap(); this.challengesHere(here); } }, 'Challenges');
     if (win) win.insertAdjacentHTML('afterbegin', starIcon(true));
     if (back) back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
